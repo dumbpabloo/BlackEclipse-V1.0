@@ -1,7 +1,7 @@
 {
-  "digest": "539cb149c3da6414",
+  "digest": "e03d900d1268d101",
   "manifestVersion": "1",
-  "toolCount": 1238,
+  "toolCount": 1258,
   "tools": [
     {
       "deprecated": false,
@@ -406,7 +406,7 @@
             "type": "boolean"
           },
           "source": {
-            "description": "Only when no recipe fits: a short Python program. It reads its data from `inputs` and puts its answer in `result`. It may `import eclipse_tools` and call the read-only bindings market_snapshot(symbol, market?); live_quote(symbol, market?); price_history(symbol, market?, interval?, range?, start?, end?) (the required argument has no '?'); arguments are JSON values and fetched data stays out of the conversation. No network, no writes, no files outside its own folder.",
+            "description": "Only when no recipe fits: a short Python program. It reads its data from `inputs` and puts its answer in `result`. Files attached to this conversation are available read-only in the sandbox as `attachments` (a dict mapping filename -> absolute path, e.g. `import pandas as pd; df = pd.read_csv(attachments['data.csv'])`); the full file is readable even when the prompt preview is truncated. Bare `open()` is blocked by the sandbox; use pandas/csv readers on the attachment path. It may `import eclipse_tools` and call the read-only bindings market_snapshot(symbol, market?); live_quote(symbol, market?); price_history(symbol, market?, interval?, range?, start?, end?) (the required argument has no '?'); arguments are JSON values and fetched data stays out of the conversation. No network, no writes, no files outside its own folder.",
             "type": "string"
           },
           "timeout_s": {
@@ -1363,7 +1363,7 @@
     },
     {
       "deprecated": false,
-      "description": "Create a persistent autonomous bot (a scheduled agent) that runs in the background even after the browser closes. Set triggerType to manual, one_time, interval, cron, event, condition or webhook; provide objective; optionally name, agentId (any installed preset), description, state, workspaceRoot, autonomy, and the execution, retry, concurrency, limits, delivery and permissions blocks the Bots UI also exposes. For a strategy trading bot (actionType='run_strategy'): pass mode='demo' with connectionId, symbols, timeframe, stopLossPoints and a positive maxMarginPerOrder to create a WORKING demo bot — the tool asks the operator, in this chat, to approve the strategy version and the demo trading mandate (single-use bot_authority card), then prepares the trial/mandate/consent and activates it. mode='shadow' prepares a shadow trial; mode='live' is refused for a new bot (raise tier after a scored record). A bot gets the SAME tool surface as an interactive turn of its agent.",
+      "description": "Create a persistent autonomous bot (a scheduled agent) that runs in the background even after the browser closes. Set triggerType to manual, one_time, interval, cron, event, condition or webhook; provide objective; optionally name, agentId (any installed preset), description, state, workspaceRoot, autonomy, and the execution, retry, concurrency, limits, delivery and permissions blocks the Bots UI also exposes. Agentic bots (actionType='run_agent') are created ACTIVE: never pass state='draft' or triggerType='manual' when the operator asked for a team that runs; use triggerType='interval' (e.g. intervalSeconds=300) and timezone='UTC'. ALWAYS write a clear, specific description: what the bot does (its role), its inputs/outputs, and for a strategy bot the strategy id/version, symbols, timeframe and mode. A short generic label like 'Strategy research' is not enough. For a strategy trading bot (actionType='run_strategy'): pass mode='demo' with connectionId, symbols, timeframe, stopLossPoints and a positive maxMarginPerOrder to create a WORKING demo bot — the tool asks the operator, in this chat, to approve the strategy version and the demo trading mandate (single-use bot_authority card), then prepares the trial/mandate/consent and activates it. mode='shadow' prepares a shadow trial; mode='live' is refused for a new bot (raise tier after a scored record). A bot gets the SAME tool surface as an interactive turn of its agent.",
       "effect": "external_action",
       "inputSchema": {
         "properties": {
@@ -1446,6 +1446,7 @@
             "type": "object"
           },
           "description": {
+            "description": "Plain-language summary shown in the Bots UI: what this bot does and, for run_strategy, which strategy (id/version), symbols, timeframe and mode.",
             "type": "string"
           },
           "dynamicSymbols": {
@@ -1724,11 +1725,19 @@
     },
     {
       "deprecated": false,
-      "description": "Delete a bot. Its run history is retained for auditing.",
+      "description": "Delete a bot. Its run history is retained for auditing. Two steps: first call with botId only to get a proposalId, then call again with confirm=true and that proposalId (both appear in the schema/result).",
       "effect": null,
       "inputSchema": {
         "properties": {
           "botId": {
+            "type": "string"
+          },
+          "confirm": {
+            "description": "True with the proposalId from the first call to commit the delete.",
+            "type": "boolean"
+          },
+          "proposalId": {
+            "description": "The single-use proposalId returned by the confirmation step.",
             "type": "string"
           }
         },
@@ -10678,7 +10687,7 @@
             "type": "boolean"
           },
           "strategy": {
-            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions, nested per side as rules.entry.long / rules.entry.short with {conditions: [{left, op, right}]} (a flat rules.entry is rejected with the expected path); risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread — an object, or a plain number as shorthand for a fixed per-trade cost). A minimal working spec: {\"id\":\"mom\",\"name\":\"Momentum\",\"universe\":{\"symbols\":[\"SPY\"]},\"indicators\":[{\"id\":\"f\",\"type\":\"sma\",\"params\":{\"period\":50}}],\"rules\":{\"entry\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_above\",\"right\":{\"ref\":\"f\"}}]}},\"exit\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_below\",\"right\":{\"ref\":\"f\"}}]}}}}.",
+            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions, nested per side as rules.entry.long / rules.entry.short with {conditions: [{left, op, right}]} (a flat rules.entry is rejected with the expected path). An operand is {ref}, {value} or {expr}; expr supports + - * /, min/max, neg/abs and a causal lag ({\"op\":\"lag\",\"operand\":{\"ref\":\"high\"},\"bars\":1} is the previous bar's high). Unknown fields are rejected, not ignored. stop_loss/trailing_stop with type 'atr' (and position_sizing type 'atr') need a declared atr indicator or an explicit atr_indicator; without one the stop is never placed. risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread — an object, or a plain number as shorthand for a fixed per-trade cost). A minimal working spec: {\"id\":\"mom\",\"name\":\"Momentum\",\"universe\":{\"symbols\":[\"SPY\"]},\"indicators\":[{\"id\":\"f\",\"type\":\"sma\",\"params\":{\"period\":50}}],\"rules\":{\"entry\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_above\",\"right\":{\"ref\":\"f\"}}]}},\"exit\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_below\",\"right\":{\"ref\":\"f\"}}]}}}}.",
             "properties": {
               "asset_class": {
                 "type": "string"
@@ -12113,6 +12122,27 @@
         "type": "object"
       },
       "name": "detect_outliers",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Diagnose why a backtest experiment succeeded or failed: trade count/sparsity, cost drag (gross vs net), long/short asymmetry, worst-5 trade concentration, day-of-week & intraday UTC hour loss clusters, and evidence-backed next-version ideas.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "experimentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "experimentId"
+        ],
+        "type": "object"
+      },
+      "name": "diagnose_experiment",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -15294,6 +15324,99 @@
     },
     {
       "deprecated": false,
+      "description": "A-share announcements (tencent; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_a_share_announcements",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Academic papers (arXiv / OpenAlex) (arxiv; licence tier open; PIT=False). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_academic_papers",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Block trades (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_block_trades",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Get normalized bond / Treasury data (price, yield, coupon, maturity, duration, spread, rating). Unsupported analytics are never fabricated.",
       "effect": null,
       "inputSchema": {
@@ -15333,6 +15456,68 @@
         "type": "object"
       },
       "name": "get_capability_matrix",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "A-share individual/sector/market fund flow (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_china_fund_flow",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Sell-side research reports + consensus EPS (gildata; licence tier commercial; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_consensus_eps",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -15491,6 +15676,68 @@
     },
     {
       "deprecated": false,
+      "description": "Dragon-Tiger seat list (龙虎榜) (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_dragon_tiger",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "ETF look-through holdings (akshare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_etf_holdings",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Status of an experiment (by id) or a background run (by runId). Also returns the persisted walk-forward windows and OOS coverage; accepts 'v2.0.1' and '2.0.1' identically when a strategy version is supplied.",
       "effect": null,
       "inputSchema": {
@@ -15514,6 +15761,37 @@
         "type": "object"
       },
       "name": "get_experiment_status",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Fund NAV history (akshare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_fund_nav",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -15690,6 +15968,37 @@
     },
     {
       "deprecated": false,
+      "description": "Lockup expiry schedule (tushare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_lockup_expiry",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Get the global long/short account ratio history for a futures pair (long %, short %, ratio, series). Requires a CoinGlass key; absent it is UNAVAILABLE.",
       "effect": null,
       "inputSchema": {
@@ -15723,6 +16032,37 @@
         "type": "object"
       },
       "name": "get_long_short_ratio",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Margin trading balances (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_margin_trading",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -15890,6 +16230,37 @@
         "type": "object"
       },
       "name": "get_news",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Northbound / Southbound net flow (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_northbound_flow",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -16075,6 +16446,37 @@
     },
     {
       "deprecated": false,
+      "description": "Prediction market odds (Polymarket / Kalshi) (polymarket; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_prediction_markets",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Report live provider health: success/failure counts, circuit-breaker state, observed latency and the durable health mirror. A tripped provider is skipped by routing rather than silently returning nothing.",
       "effect": null,
       "inputSchema": {
@@ -16147,6 +16549,68 @@
         "type": "object"
       },
       "name": "get_run_manifest",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Sector / concept boards (eastmoney; licence tier personal; PIT=False). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_sector_boards",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Shareholder count history (tushare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Explicit provider selection.",
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_shareholder_count",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -22086,6 +22550,24 @@
     },
     {
       "deprecated": false,
+      "description": "List registered local CSV/Parquet research datasets.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_local_datasets",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "List the quantitative method families a user can understand and choose from, filterable by category, asset class, horizon and complexity.",
       "effect": null,
       "inputSchema": {
@@ -24522,6 +25004,55 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Compare paper accounts by NAV return, drawdown and realised P&L.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "account_ids": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_ids"
+        ],
+        "type": "object"
+      },
+      "name": "paper_compare",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Export a paper account's full ledger as JSON or a fills CSV.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "json",
+              "csv"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "type": "object"
+      },
+      "name": "paper_export",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
       "version": "1.0.0"
     },
     {
@@ -31705,7 +32236,7 @@
     },
     {
       "deprecated": false,
-      "description": "Run a user-authored Python `Strategy` (subclass of ~harness.quant.sdk.Strategy) in the isolated SDK runtime over real historical data; returns a full backtest result. The decision code runs in a separate, env-scrubbed, time-limited process; accounting uses the ONE engine. This is the ESCAPE HATCH, not the default: a Python strategy supplies its own per-bar decisions, so signal activation is not traced (no dead-condition diagnosis) and the code-generation failure modes the spec engine removes - API misuse, loops, timeouts - are back. Prefer create_strategy unless the user explicitly needs code.",
+      "description": "Run a Python `Strategy` subclass (`harness.quant.sdk.Strategy`) in the isolated, env-scrubbed SDK runtime on the shared deterministic backtest engine. Pass either `strategyCode` (inline source) or `strategyId` (loads a strategy saved via `save_python_strategy`, inheriting its stored symbols/interval/params/dataSource). Use `create_strategy` for simple indicator rules; use the Python SDK for intraday session/ORB filters, market structure, custom indicators, stateful stops/partials, pairs/spreads, cross-sectional rotation, or ML/factor features.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -31757,6 +32288,10 @@
             "description": "Python source defining a Strategy subclass.",
             "type": "string"
           },
+          "strategyId": {
+            "description": "Optional saved Python SDK strategy id.",
+            "type": "string"
+          },
           "symbols": {
             "items": {
               "type": "string"
@@ -31765,12 +32300,12 @@
           },
           "timeoutSeconds": {
             "type": "number"
+          },
+          "version": {
+            "description": "Optional version when loading strategyId.",
+            "type": "string"
           }
         },
-        "required": [
-          "strategyCode",
-          "symbols"
-        ],
         "type": "object"
       },
       "name": "run_python_strategy",
@@ -35054,6 +35589,62 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Compare a shadow rule strategy against the user's actual journal outcomes and paper marks; missing marks are explicit.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "journal_marks": {
+            "type": "object"
+          },
+          "rules": {
+            "type": "object"
+          },
+          "trades": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules",
+          "trades"
+        ],
+        "type": "object"
+      },
+      "name": "shadow_compare",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Replay validated shadow rules over journal trades and return included/excluded decisions with explicit assumptions.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "rules": {
+            "type": "object"
+          },
+          "trades": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules",
+          "trades"
+        ],
+        "type": "object"
+      },
+      "name": "shadow_replay",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
       "version": "1.0.0"
     },
     {
@@ -39750,7 +40341,7 @@
     },
     {
       "deprecated": false,
-      "description": "Run a short Python program that calls tools through `tools.call(name, **args)` / `tools.text(name, **args)`, fetches market/reference data through `data.fetch(kind, **params)` (quote, ohlcv, profile, fundamentals, macro, news, search), and sets `result`. Process-isolated, no network, 200 tool calls / 50k code chars / 300s max. Use it to loop, filter or join work across several tool results and keep bulk rows out of the answer. Read-only tools run directly; an EFFECTFUL tool runs only through this run's approval chain (and is refused without one). `data.fetch` is a fixed alias over the read-only retrieval tools and records a provenance event; it cannot open a socket, name a provider or take a credential.",
+      "description": "Run a short Python program that calls tools through `tools.call(name, **args)` / `tools.text(name, **args)`, fetches market/reference data through `data.fetch(kind, **params)` (quote, ohlcv, profile, fundamentals, macro, news, search), reads attached conversation files via `attachments[\"<filename>\"]` (a dict mapping name to an absolute read-only path, e.g. `pd.read_csv(attachments[\"data.csv\"])`), and sets `result`. Process-isolated, no network, 200 tool calls / 50k code chars / 300s default, 600s max / up to 4 GB memory. Use it to loop, filter or join work across several tool results and keep bulk rows out of the answer. Read-only tools run directly; an EFFECTFUL tool runs only through this run's approval chain (and is refused without one). `data.fetch` is a fixed alias over the read-only retrieval tools and records a provenance event; it cannot open a socket, name a provider or take a credential.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -39759,7 +40350,7 @@
             "type": "string"
           },
           "timeout_s": {
-            "description": "Seconds (default 120, max 300).",
+            "description": "Seconds (default 300, max 600; CPU budget tracks the timeout).",
             "type": "integer"
           }
         },
@@ -41320,7 +41911,7 @@
       "inputSchema": {
         "properties": {
           "strategy": {
-            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions, nested per side as rules.entry.long / rules.entry.short with {conditions: [{left, op, right}]} (a flat rules.entry is rejected with the expected path); risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread — an object, or a plain number as shorthand for a fixed per-trade cost). A minimal working spec: {\"id\":\"mom\",\"name\":\"Momentum\",\"universe\":{\"symbols\":[\"SPY\"]},\"indicators\":[{\"id\":\"f\",\"type\":\"sma\",\"params\":{\"period\":50}}],\"rules\":{\"entry\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_above\",\"right\":{\"ref\":\"f\"}}]}},\"exit\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_below\",\"right\":{\"ref\":\"f\"}}]}}}}.",
+            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions, nested per side as rules.entry.long / rules.entry.short with {conditions: [{left, op, right}]} (a flat rules.entry is rejected with the expected path). An operand is {ref}, {value} or {expr}; expr supports + - * /, min/max, neg/abs and a causal lag ({\"op\":\"lag\",\"operand\":{\"ref\":\"high\"},\"bars\":1} is the previous bar's high). Unknown fields are rejected, not ignored. stop_loss/trailing_stop with type 'atr' (and position_sizing type 'atr') need a declared atr indicator or an explicit atr_indicator; without one the stop is never placed. risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread — an object, or a plain number as shorthand for a fixed per-trade cost). A minimal working spec: {\"id\":\"mom\",\"name\":\"Momentum\",\"universe\":{\"symbols\":[\"SPY\"]},\"indicators\":[{\"id\":\"f\",\"type\":\"sma\",\"params\":{\"period\":50}}],\"rules\":{\"entry\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_above\",\"right\":{\"ref\":\"f\"}}]}},\"exit\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_below\",\"right\":{\"ref\":\"f\"}}]}}}}.",
             "properties": {
               "asset_class": {
                 "type": "string"
