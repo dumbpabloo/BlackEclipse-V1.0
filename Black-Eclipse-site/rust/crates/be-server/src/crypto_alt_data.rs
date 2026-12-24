@@ -1401,10 +1401,13 @@ async fn get_alt_data(
     }
 
     let result = fetch_market_data(state.db.pool(), &request).await;
-    alt_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(key, (now_ms(), result.clone()));
+    {
+        let mut guard = alt_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() >= 64 && !guard.contains_key(&key) {
+            guard.clear();
+        }
+        guard.insert(key, (now_ms(), result.clone()));
+    }
     with_cache_header(Json(result).into_response(), "miss")
 }
 

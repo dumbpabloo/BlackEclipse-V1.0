@@ -62,7 +62,7 @@ pub fn build_investor_economy_router() -> Router {
 
 pub(crate) async fn country_metrics(iso2: &str) -> (Vec<Value>, &'static str) {
     let iso = iso2.to_uppercase();
-    let client = reqwest::Client::new();
+    let client = crate::safe_http::shared_client();
     let mut metrics = Vec::new();
     for metric in &METRICS {
         let Some((_, _, series_id, yoy)) = COUNTRY_SERIES
@@ -145,7 +145,7 @@ async fn get_economy(Query(params): Query<HashMap<String, String>>) -> Response 
         .find(|m| m.id == requested)
         .unwrap_or(&METRICS[0]);
     let mut values = Map::new();
-    let client = reqwest::Client::new();
+    let client = crate::safe_http::shared_client();
     for (iso2, metric_id, series_id, yoy) in COUNTRY_SERIES {
         if metric_id != metric.id || iso2.is_empty() {
             continue;
@@ -193,7 +193,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         // Unknown metric falls back to inflation (network fetch may fail -> UNAVAILABLE).
-        let body: Value = reqwest::Client::new()
+        let body: Value = crate::safe_http::shared_client()
             .get(format!("http://{addr}/api/investor-eye/economy?metric=nope"))
             .send()
             .await

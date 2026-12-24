@@ -2802,7 +2802,7 @@ mod tests {
             let _ = axum::serve(listener, build_chat_router("http://127.0.0.1:1")).await;
         });
         let base = format!("http://{addr}");
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let created: Value = client
             .post(format!("{base}/api/chat/checkpoints"))

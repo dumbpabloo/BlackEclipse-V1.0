@@ -449,6 +449,9 @@ pub(crate) async fn get_cached_market_scan(market: &str) -> Result<Vec<ScanRow>,
     }
     let rows = scan_market(market, 20_000).await?;
     if let Ok(mut cache) = scan_cache().lock() {
+        if cache.len() >= 64 && !cache.contains_key(market) {
+            cache.clear();
+        }
         cache.insert(
             market.to_string(),
             ScanCacheEntry {

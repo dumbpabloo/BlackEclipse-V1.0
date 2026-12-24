@@ -105,10 +105,11 @@ fn get_cached(market: &str) -> Option<(i64, Value)> {
 }
 
 fn set_cached(market: &str, data: Value) {
-    memory_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(market.to_string(), (now_ms(), data));
+    let mut guard = memory_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() >= 128 && !guard.contains_key(market) {
+        guard.clear();
+    }
+    guard.insert(market.to_string(), (now_ms(), data));
 }
 
 async fn load_persisted_payload(db: &JddsDb, market: &str) -> Option<Value> {

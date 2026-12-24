@@ -76,6 +76,10 @@ async function loadQuotes(symbols: string[]): Promise<QuoteRow[]> {
   const res = await fetch(`/api/quote?symbols=${encodeURIComponent(key)}`);
   const d = (await res.json()) as { quotes?: QuoteRow[] };
   const data = (d.quotes ?? []).filter(q => q.found && q.price > 0);
+  if (quoteCache.size >= 32 && !quoteCache.has(key)) {
+    const first = quoteCache.keys().next().value;
+    if (first !== undefined) quoteCache.delete(first);
+  }
   quoteCache.set(key, { t: Date.now(), data });
   return data;
 }

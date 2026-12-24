@@ -910,7 +910,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let body: Value = reqwest::Client::new()
+        let body: Value = crate::safe_http::shared_client()
             .get(format!("{base}/api/orderflow/depth-map?symbol=BTCUSDT&from={}&to={}", t1 - 1000, t2 + 1000))
             .send().await.unwrap().json().await.unwrap();
         assert_eq!(body["available"], true);

@@ -14,7 +14,7 @@
 // the app rather than several.
 
 import { useEffect, useMemo, useRef } from "react";
-import * as echarts from "echarts";
+import * as echarts from '@/lib/chart/echarts';
 import { Maximize2 } from "@/lib/icons";
 import type { JourneyEdge, JourneyNode, LearningJourney } from "@/lib/harness/skills-types";
 

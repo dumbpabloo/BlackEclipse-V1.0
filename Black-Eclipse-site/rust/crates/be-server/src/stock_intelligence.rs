@@ -1089,6 +1089,12 @@ async fn get_intelligence(
         }
     }
     let payload = build_intelligence(state.db.pool(), &symbol, &market).await;
+    drop(_guard);
+    if let Ok(mut map) = key_locks().lock() {
+        if map.get(&key).is_some_and(|lock| std::sync::Arc::strong_count(lock) <= 2) {
+            map.remove(&key);
+        }
+    }
     if let Ok(mut cache) = response_cache().lock() {
         if cache.len() > 200 {
             cache.clear();

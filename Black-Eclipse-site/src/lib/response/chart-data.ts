@@ -26,6 +26,15 @@ interface BarsPayload {
 }
 
 const FETCH_CACHE = new Map<string, Promise<{ categories: string[]; bars: ChartBar[]; name: string }>>();
+const FETCH_CACHE_MAX = 24;
+
+function capCache<K, V>(cache: Map<K, V>, max: number): void {
+  while (cache.size > max) {
+    const first = cache.keys().next().value as K | undefined;
+    if (first === undefined) break;
+    cache.delete(first);
+  }
+}
 
 function rangeFor(source: ChartDataSource): string {
   const interval = (source.interval ?? '1d').toLowerCase();
@@ -89,6 +98,7 @@ export async function fetchChartBars(
     };
   })();
   FETCH_CACHE.set(key, run);
+  capCache(FETCH_CACHE, FETCH_CACHE_MAX);
   // A failed fetch must be retryable; keep successful responses cached.
   run.catch(() => FETCH_CACHE.delete(key));
   return run;
@@ -161,6 +171,7 @@ export async function fetchQuantFigure(source: QuantFigureSource): Promise<Chart
     return figure.spec;
   })();
   QUANT_FETCH_CACHE.set(key, run);
+  capCache(QUANT_FETCH_CACHE, 16);
   run.catch(() => QUANT_FETCH_CACHE.delete(key));
   return run;
 }
@@ -219,6 +230,7 @@ export async function fetchMlFigure(source: MlFigureSource): Promise<ChartSpec> 
     return figure.spec;
   })();
   ML_FETCH_CACHE.set(key, run);
+  capCache(ML_FETCH_CACHE, 16);
   run.catch(() => ML_FETCH_CACHE.delete(key));
   return run;
 }

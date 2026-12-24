@@ -779,6 +779,9 @@ async fn get_verification(
     }
     let lock = {
         let mut locks = key_locks().lock().unwrap_or_else(|e| e.into_inner());
+        if locks.len() >= 512 {
+            locks.clear();
+        }
         locks
             .entry(key.clone())
             .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
@@ -803,10 +806,13 @@ async fn get_verification(
         price,
     )
     .await;
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(key, (now_ms(), payload.clone()));
+    {
+        let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() >= 256 && !guard.contains_key(&key) {
+            guard.clear();
+        }
+        guard.insert(key, (now_ms(), payload.clone()));
+    }
     Json(payload).into_response()
 }
 
