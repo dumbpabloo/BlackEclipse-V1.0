@@ -35,20 +35,39 @@ class WindowsOCREngine(OCREngine):
     id = "winocr"
 
     def __init__(self) -> None:
+        # Lazy probe: importing winsdk (~100 modules) is deferred until OCR is
+        # actually queried/read, not when the computer manager is constructed.
+        self._probed = False
+        self._available = False
+        self._reason = ""
+
+    def _probe(self) -> None:
+        if self._probed:
+            return
+        self._probed = True
         ok, reason = _winsdk_available()
-        self.available = False
-        self.reason = reason
         if not ok:
+            self._reason = reason
             return
         try:
             from winsdk.windows.media.ocr import OcrEngine  # noqa: PLC0415
 
             if OcrEngine.try_create_from_user_profile_languages() is None:
-                self.reason = "Windows has no OCR language pack installed"
+                self._reason = "Windows has no OCR language pack installed"
                 return
-            self.available = True
+            self._available = True
         except Exception as exc:  # noqa: BLE001
-            self.reason = f"the Windows OCR engine couldn't initialise ({str(exc)[:120]})"
+            self._reason = f"the Windows OCR engine couldn't initialise ({str(exc)[:120]})"
+
+    @property
+    def available(self) -> bool:
+        self._probe()
+        return self._available
+
+    @property
+    def reason(self) -> str:
+        self._probe()
+        return self._reason
 
     def read(self, image: Any, *, bounds: Optional[Bounds] = None) -> OCRResult:
         if not self.available:

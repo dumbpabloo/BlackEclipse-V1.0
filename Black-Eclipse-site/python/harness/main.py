@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from .agents import AGENT_PRESETS, DEFAULT_AGENT_ID
 from .boot import lifespan
+from .routes import install_routes
 from .deps import (
     IDENTITY_BOUNDARY,
     _LOOPBACK_HOSTS,
@@ -32,97 +33,21 @@ from .deps import (
     deployment_exposure,
     deployment_guard,
     identity_boundary,
+    peek_service,
     require_operator,
     service,
 )
+from .mcp_lazy import mcp_summary
 from .models import list_providers
+from .routers.browser import browser_health
+from .routers.runtime import require_operator_accepting_runs
+from .routers.security import security_health_safe
 from .model_runtime import ALIASES, get_runtime
 from .persistence import now_iso
 from .runtime_lock import enforce_instance_lock
 from .run_stream import run_event_frames
 from .research.engine import run_research
 from .research.mandate import parse_mandate
-from .routers.agent_presets import router as agent_presets_router
-from .routers.personas import router as personas_router
-from .routers.browser import browser_health, router as browser_router
-from .routers.code import router as code_router
-from .routers.delegations import router as delegations_router
-from .routers.channels import router as channels_router
-from .routers.application import router as application_router
-from .routers.artifacts import router as artifacts_router
-from .routers.canvas import router as canvas_router                      
-from .routers.presentations import router as presentations_router
-from .routers.charts import router as charts_router
-from .routers.chart_tools import router as chart_tools_router
-from .routers.notebook import router as notebook_router
-from .routers.a2a import router as a2a_router
-from .routers.team import router as team_router
-from .routers.conversations import router as conversations_router
-from .routers.advisory import router as advisory_router
-from .routers.automation import router as automation_router
-from .routers.code_intel import router as code_intel_router
-from .routers.runs import router as runs_router
-from .routers.sandbox import router as sandbox_router
-from .routers.computer import router as computer_router
-from .routers.events import router as events_router
-from .routers.evaluation import router as evaluation_router
-from .routers.eval_gates import router as eval_gates_router
-from .routers.evolution import router as evolution_router; from .routers.dynamic import router as dynamic_router; from .routers.kernel_ui import router as kernel_ui_router
-from .routers.evolution_corpus import router as evolution_corpus_router; from .routers.evolution_memory import router as evolution_memory_router
-from .routers.execution import router as execution_router
-from .routers.fabric import router as fabric_router
-from .routers.financial import router as financial_router
-from .routers.finance_guardrails import router as finance_guardrails_router
-from .routers.git import router as git_router
-from .routers.graph_assets import router as graph_assets_router
-from .routers.graphs import router as graphs_router
-from .routers.grants import router as grants_router
-from .routers.jobs import router as jobs_router
-from .routers.learning import router as learning_router
-from .routers.mcp import router as mcp_router
-from .routers.openbb import router as openbb_router
-from .routers.market import router as market_router
-from .routers.memory import router as memory_router
-from .routers.ml import router as ml_router
-from .routers.observability import router as observability_router
-from .routers.orchestration import router as orchestration_router
-from .routers.plugins import router as plugins_router
-from .routers.ledger import router as ledger_router
-from .routers.portfolio import router as portfolio_router
-from .routers.sod import router as sod_router
-from .routers.quant import router as quant_router
-from .routers.quant_desk import router as quant_desk_router
-from .routers.quant_reports import router as quant_reports_router
-from .routers.quant_live import router as quant_live_router
-from .routers.bot_trading import router as bot_trading_router
-from .routers.quant_research import router as quant_research_router
-from .routers.quant_system import router as quant_system_router
-from .routers.projects import router as projects_router
-from .routers.gallery import router as gallery_router
-from .routers.venues import router as venues_router
-from .routers.sharing import router as sharing_router
-from .routers.research import router as research_router
-from .routers.experiments import router as experiments_router
-from .routers.research_mode import router as research_mode_router
-from .routers.research_data import router as research_data_router
-from .routers.search import router as search_router
-from .routers.sources import router as sources_router
-from .routers.provenance import router as provenance_router
-from .routers.security import router as security_router, security_health_safe
-from .routers.sessions import router as sessions_router
-from .routers.skills import router as skills_router
-from .routers.tasks import router as tasks_router
-from .routers.terminal import router as terminal_router
-from .routers.trading import router as trading_router
-from .routers.transcription import router as transcription_router
-from .routers.ui import router as ui_router
-from .routers.video import router as video_router
-from .routers.workspace import router as workspace_router
-from .routers.recovery import router as recovery_router
-from .routers.runtime import require_operator_accepting_runs, router as runtime_router
-from .routers.autonomy import router as autonomy_router
-from .routers.auth import router as auth_router
-from .routers.capabilities import router as capabilities_router; from .routers.harness_runtime import router as harness_runtime_router
 from .schemas import ModelSettings, RunRequest, RunResult
 from .sdk.middleware import install_sdk
 from .skills.draft import propose_draft
@@ -136,89 +61,9 @@ enforce_instance_lock()
 logging.basicConfig(level=logging.INFO, format="[harness-py] %(levelname)s %(name)s: %(message)s")
 app = FastAPI(title="BlackEclipse Harness Runtime", version="0.1.0", lifespan=lifespan)
 install_sdk(app)
+install_routes(app)
 
 # Route groups extracted into `harness/routers/` (public surface: `harness.main:app`).
-app.include_router(agent_presets_router)
-app.include_router(auth_router)
-app.include_router(personas_router)
-app.include_router(a2a_router)
-app.include_router(team_router)
-app.include_router(conversations_router)
-app.include_router(advisory_router)
-app.include_router(application_router)
-app.include_router(artifacts_router)
-app.include_router(canvas_router)
-app.include_router(presentations_router)
-app.include_router(charts_router)
-app.include_router(chart_tools_router)
-app.include_router(notebook_router)
-app.include_router(automation_router)
-app.include_router(bot_trading_router)
-app.include_router(code_router)
-app.include_router(delegations_router)
-app.include_router(channels_router)
-app.include_router(code_intel_router)
-app.include_router(runs_router)
-app.include_router(sandbox_router)
-app.include_router(browser_router)
-app.include_router(computer_router)
-app.include_router(events_router)
-app.include_router(evaluation_router)
-app.include_router(eval_gates_router)
-app.include_router(evolution_router); app.include_router(dynamic_router); app.include_router(kernel_ui_router)
-app.include_router(evolution_corpus_router); app.include_router(evolution_memory_router)
-app.include_router(execution_router)
-app.include_router(fabric_router)
-app.include_router(financial_router)
-app.include_router(finance_guardrails_router)
-app.include_router(git_router)
-app.include_router(grants_router)
-app.include_router(graph_assets_router)
-app.include_router(graphs_router)
-app.include_router(jobs_router)
-app.include_router(learning_router)
-app.include_router(mcp_router)
-app.include_router(openbb_router)
-app.include_router(market_router)
-app.include_router(memory_router)
-app.include_router(ml_router)
-app.include_router(observability_router)
-app.include_router(orchestration_router)
-app.include_router(plugins_router)
-app.include_router(portfolio_router)
-app.include_router(ledger_router)
-app.include_router(sod_router)
-app.include_router(trading_router)
-app.include_router(transcription_router)
-app.include_router(quant_router)
-app.include_router(quant_reports_router)
-app.include_router(quant_desk_router)
-app.include_router(quant_research_router)
-app.include_router(quant_live_router)
-app.include_router(quant_system_router)
-app.include_router(projects_router)
-app.include_router(gallery_router)
-app.include_router(venues_router)
-app.include_router(sharing_router)
-app.include_router(research_router)
-app.include_router(experiments_router)
-app.include_router(research_mode_router)
-app.include_router(research_data_router)
-app.include_router(search_router)
-app.include_router(sources_router)
-app.include_router(provenance_router)
-app.include_router(security_router)
-app.include_router(sessions_router)
-app.include_router(skills_router)
-app.include_router(tasks_router)
-app.include_router(terminal_router)
-app.include_router(ui_router)
-app.include_router(video_router)
-app.include_router(workspace_router)
-app.include_router(recovery_router)
-app.include_router(runtime_router)
-app.include_router(autonomy_router)
-app.include_router(capabilities_router); app.include_router(harness_runtime_router)
 # Process start time (epoch ms). The TS launcher compares this against the
 # build time of `python/harness/` to detect an orphaned runtime from an earlier
 # `npm run dev` that is still holding the port and serving stale code.
@@ -246,11 +91,12 @@ def health_live() -> dict[str, Any]:
     This endpoint must stay constant-time: no I/O, no subsystem calls, no
     registries. It answers exactly the fields the supervisor reasons about.
     """
+    built = peek_service()
     return {
         "ok": True,
         "service": "harness-runtime",
         "startedAtMs": _STARTED_AT_MS,
-        "activeRuns": len(getattr(service, "_active", {}) or {}),
+        "activeRuns": len(getattr(built, "_active", {}) or {}) if built is not None else 0,
         "pid": os.getpid(),
     }
 
@@ -288,7 +134,7 @@ def health() -> dict[str, Any]:
         },
         # MCP (Phase 5): configured/connected server counts + registered tool
         # count. Never includes secret values or full server output.
-        "mcp": service.mcp.summary(),
+        "mcp": mcp_summary(service),
         "plugins": service.plugins.summary() if getattr(service, "plugins", None) is not None else {},  # noqa: E501
         # Code Intelligence & Understanding Engine (CIUE): the process-wide runtime
         # state (index size, running language tools). Content-free.

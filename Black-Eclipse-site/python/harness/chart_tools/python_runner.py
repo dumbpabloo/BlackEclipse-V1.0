@@ -24,7 +24,7 @@ from .eclipse_quant_sdk import ECLIPSE_QUANT_PRELUDE
 _MAX_PY_SOURCE = 48_000
 _DEFAULT_TIMEOUT_S = 10
 _MAX_TIMEOUT_S = 20
-_CACHE_MAX = 64
+_CACHE_MAX = 16
 
 _LOOKAHEAD_RE = re.compile(r"\.shift\(\s*-\s*\d+")
 

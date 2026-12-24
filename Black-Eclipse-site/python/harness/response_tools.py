@@ -125,8 +125,20 @@ def _fmt_schema_prompt(payload: dict[str, Any]) -> str:
 
 
 _SCHEMA_CACHE: dict[str, tuple[float, str]] = {}
+_SCHEMA_CACHE_MAX = 32
 _SCHEMA_HIT_TTL_S = 300.0
 _SCHEMA_MISS_TTL_S = 60.0
+
+
+def _cache_schema(cache_key: str, value: tuple[float, str]) -> None:
+    """Insert with a hard cap; the schema digest is keyed by base URL."""
+    if len(_SCHEMA_CACHE) >= _SCHEMA_CACHE_MAX and cache_key not in _SCHEMA_CACHE:
+        now = _time.monotonic()
+        for key in [k for k, (exp, _) in _SCHEMA_CACHE.items() if exp <= now]:
+            _SCHEMA_CACHE.pop(key, None)
+        if len(_SCHEMA_CACHE) >= _SCHEMA_CACHE_MAX:
+            _SCHEMA_CACHE.pop(next(iter(_SCHEMA_CACHE)), None)
+    _SCHEMA_CACHE[cache_key] = value
 
 
 async def response_schema_prompt_block(data_bridge: Any) -> str:
@@ -152,15 +164,15 @@ async def response_schema_prompt_block(data_bridge: Any) -> str:
         payload = await data_bridge.fetch("response_contract", {"op": "schema"})
     except Exception:  # noqa: BLE001 - a digest must never break the run
         if cache_key:
-            _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
+            _cache_schema(cache_key, (now + _SCHEMA_MISS_TTL_S, ""))
         return ""
     if not isinstance(payload, dict) or payload.get("status") != "OK":
         if cache_key:
-            _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
+            _cache_schema(cache_key, (now + _SCHEMA_MISS_TTL_S, ""))
         return ""
     rendered = _fmt_schema_prompt(payload)
     if cache_key:
-        _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_HIT_TTL_S, rendered)
+        _cache_schema(cache_key, (now + _SCHEMA_HIT_TTL_S, rendered))
     return rendered
 
 

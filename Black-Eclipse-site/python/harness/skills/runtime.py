@@ -30,7 +30,6 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field, ValidationError
 
 from ..events import RunEmitter
-from ..graph import execute_run
 from ..persistence import AgentMemoryStore
 from ..schemas import AgentConfig, ModelSettings, RunInput, RunRequest
 from ..tools import DataBridge, ToolRegistry, _args_model
@@ -377,6 +376,8 @@ async def execute_skill(
     )
 
     try:
+        from ..graph import execute_run  # noqa: PLC0415
+
         result = await execute_run(
             run_request, tool_registry, data_bridge, memory_store, bus,
             memory_service=memory_service, skill_registry=registry,

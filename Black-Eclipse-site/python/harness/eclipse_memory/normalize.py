@@ -254,12 +254,15 @@ def axis_polarity(text: str) -> dict[str, int]:
 
 
 _AXIS_CACHE: dict[tuple[str, ...], frozenset[str]] = {}
+_AXIS_CACHE_MAX = 4096
 
 
 def _axis_token_set(terms: tuple[str, ...]) -> frozenset[str]:
     cached = _AXIS_CACHE.get(terms)
     if cached is None:
         cached = frozenset(canonical_tokens(terms))
+        if len(_AXIS_CACHE) >= _AXIS_CACHE_MAX:
+            _AXIS_CACHE.clear()
         _AXIS_CACHE[terms] = cached
     return cached
 

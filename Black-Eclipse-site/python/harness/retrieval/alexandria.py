@@ -37,6 +37,8 @@ from .sources import SourceOutcome
 ALEXANDRIA_SOURCE = "ALEXANDRIA"
 DEFAULT_MAX_CREDITS_PER_RUN = 25
 DISCOVERY_CACHE_TTL_S = 24 * 3600
+# Hard cap for the client's discovery/execution caches (values can be large).
+_CACHE_MAX = 64
 
 # Canonical Eclipse market/exchange codes -> EODHD ticker suffix.
 # Only exchanges explicitly mapped here are rewritten; unknown markets keep the
@@ -259,6 +261,18 @@ class AlexandriaClient:
             return None
         return entry.value
 
+    @staticmethod
+    def _store_cached(store: dict[str, _CacheEntry], key: str, entry: _CacheEntry) -> None:
+        """Insert with a hard size cap: evict expired entries, then the soonest-expiring."""
+        if len(store) >= _CACHE_MAX and key not in store:
+            now = time.monotonic()
+            for stale in [k for k, v in store.items() if v.expires_at < now]:
+                store.pop(stale, None)
+            while len(store) >= _CACHE_MAX:
+                oldest = min(store, key=lambda k: store[k].expires_at)
+                store.pop(oldest, None)
+        store[key] = entry
+
     async def discover(
         self,
         query: str,
@@ -305,10 +319,10 @@ class AlexandriaClient:
                     addr = f"{tool.get('provider', '')}/{tool.get('capability', '')}".strip("/")
                     if addr:
                         self._tool_schemas[addr] = tool
-            self._discovery_cache[cache_key] = _CacheEntry(
+            self._store_cached(self._discovery_cache, cache_key, _CacheEntry(
                 value=payload,
                 expires_at=time.monotonic() + self._discovery_ttl_s,
-            )
+            ))
         return payload
 
     def get_cached_schema(self, provider: str, capability: str) -> Optional[dict[str, Any]]:
@@ -419,10 +433,10 @@ class AlexandriaClient:
                 else EXECUTION_TTL_BY_TYPE.get(data_type or "", 3600)
             )
             if effective_ttl > 0:
-                self._execution_cache[cache_key] = _CacheEntry(
+                self._store_cached(self._execution_cache, cache_key, _CacheEntry(
                     value=payload,
                     expires_at=time.monotonic() + effective_ttl,
-                )
+                ))
         return payload
 
 

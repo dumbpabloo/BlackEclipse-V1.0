@@ -43,7 +43,7 @@ class CacheEntry:
 class RetrievalCache:
     """In-process, TTL'd, with in-flight deduplication."""
 
-    def __init__(self, max_entries: int = 512) -> None:
+    def __init__(self, max_entries: int = 128) -> None:
         self._entries: dict[str, CacheEntry] = {}
         self._inflight: dict[str, asyncio.Future[FinancialRetrievalResult]] = {}
         self._max_entries = max_entries

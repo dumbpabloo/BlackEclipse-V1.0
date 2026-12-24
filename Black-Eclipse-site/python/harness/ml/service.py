@@ -297,10 +297,14 @@ async def run_experiment_job(
             progress(fraction, message)
 
     try:
-        result = await asyncio.to_thread(
-            _run_experiment, arrays, manifest, config,
-            should_cancel=_should_cancel, on_progress=_on_progress,
-            max_folds=cfg.max_folds, deadline=time.monotonic() + cfg.max_seconds)
+        from ..heavy_worker import run_ml_experiment_job  # noqa: PLC0415
+
+        result = await run_ml_experiment_job(
+            arrays, manifest, config, cfg.max_folds, cfg.max_seconds,
+            inline=(cancel_event is not None or progress is not None),
+            runner=_run_experiment, should_cancel=_should_cancel,
+            on_progress=_on_progress,
+        )
     except asyncio.CancelledError:
         # A hard cancel (Fabric) must not leave a run stuck "running".
         store.finish_run(run_id, status="cancelled",

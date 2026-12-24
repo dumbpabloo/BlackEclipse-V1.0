@@ -508,6 +508,34 @@ def build(
     rows: Any = None,
 ) -> bytes:
     """Build file bytes for `fmt` from the neutral content vocabulary."""
+    from ..heavy_worker import WorkerJobError, run_job, worker_enabled  # noqa: PLC0415
+
+    canonical = canonical_format(fmt)
+    if canonical in ("docx", "xlsx", "pptx") and worker_enabled():
+        opts = {
+            "title": title, "blocks": blocks, "sheets": sheets,
+            "slides": slides, "rows": rows,
+        }
+        try:
+            return run_job("documents", "build", (canonical, opts))
+        except WorkerJobError as exc:
+            raise DocumentError(
+                "DOCUMENT_BUILD_FAILED", f"the document could not be built: {exc}"
+            ) from exc
+    return _build_inprocess(
+        canonical, title=title, blocks=blocks, sheets=sheets, slides=slides, rows=rows,
+    )
+
+
+def _build_inprocess(
+    fmt: str,
+    *,
+    title: str = "",
+    blocks: Optional[Sequence[dict[str, Any]]] = None,
+    sheets: Optional[Sequence[dict[str, Any]]] = None,
+    slides: Optional[Sequence[dict[str, Any]]] = None,
+    rows: Any = None,
+) -> bytes:
     canonical = canonical_format(fmt)
     blocks = blocks or []
     if canonical == "docx":

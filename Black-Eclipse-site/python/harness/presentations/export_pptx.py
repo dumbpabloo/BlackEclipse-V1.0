@@ -13,11 +13,6 @@ from typing import Any, Optional
 
 from .model import DeckError, DeckSpec
 
-try:  # imported lazily by the caller too; kept importable for tests
-    from pptx import Presentation  # noqa: F401
-except Exception:  # pragma: no cover - a missing library is reported by export
-    Presentation = None  # type: ignore[assignment]
-
 
 def _require_library() -> Any:
     try:
