@@ -39,6 +39,7 @@ import { StageRail, computeCompleted, computeStudioStage } from './stage-rail';
 import { NAVIGATE_EVENT, consumeStrategyTarget, type NavigateIntent } from '@/lib/navigation/app-nav';
 import { CompactSummary } from './compact-summary';
 import { EmptyResults, ResultPanels } from './result-panels';
+import { DiagnosisPanel } from './diagnosis-panel';
 import { ResearchStudio } from './research-studio';
 import { SpecCard, type Issue } from './spec-card';
 import { type ThesisInputs } from './thesis-panel';
@@ -52,13 +53,15 @@ import { LiveStrategyPanel } from './live-strategy-panel';
 import { SystemHealthPanel } from './system-health-panel';
 import { ResearchJournalPanel } from './research-journal-panel';
 import { PortfolioStressLab } from './portfolio-stress-lab';
+import { OptionsLabPanel } from './options-lab-panel';
+import { ForwardPaperPanel } from './forward-paper-panel';
 import { ManifestPanel } from '@/components/screens/backtest/shared/manifest-panel';
 import { paperHealth } from '@/lib/strategy-studio/paper-health';
 import { buildShareCardInput } from '@/lib/strategy-studio/share-card';
 import { ShieldCheck } from '@/lib/icons';
 import { TabBar } from '@/components/ui/tab-bar';
 
-type StudioTab = 'build' | 'prove' | 'discover' | 'portfolio' | 'deploy';
+type StudioTab = 'build' | 'prove' | 'discover' | 'portfolio' | 'options' | 'deploy';
 
 const SAMPLE_PROMPT =
   'Buy BTC when the 50-day EMA crosses above the 200-day EMA, exit on the reverse cross, risk 1% per trade with a 2 ATR stop and a 3R target. Long only, daily bars, realistic fees.';
@@ -699,6 +702,7 @@ export function StrategyStudioScreen() {
           { id: 'prove', label: 'Prove & Edge', badge: edge ? <span className="ml-1 rounded bg-primary/20 px-1 text-[9px] text-primary">{edge.verdict.grade}</span> : undefined },
           { id: 'discover', label: 'Discover & Intel' },
           { id: 'portfolio', label: 'Portfolio & Stress' },
+          { id: 'options', label: 'Options Lab' },
           { id: 'deploy', label: 'Deploy & Live', badge: paperRuns.length > 0 ? <span className="ml-1 rounded bg-white/10 px-1 font-mono text-[9px]">{paperRuns.length}</span> : undefined },
         ]}
       />
@@ -744,7 +748,10 @@ export function StrategyStudioScreen() {
               />
 
               {result ? (
-                <ResultPanels result={result} grading={grading} onGrade={() => void gradeEdge()} />
+                <>
+                  <ResultPanels result={result} grading={grading} onGrade={() => void gradeEdge()} />
+                  <DiagnosisPanel experimentId={activeExperimentId} />
+                </>
               ) : (
                 <EmptyResults />
               )}
@@ -840,6 +847,10 @@ export function StrategyStudioScreen() {
               <PortfolioStressLab symbols={splitSymbols(symbol)} onError={setError} />
           </div>
 
+          <div className={studioTab === 'options' ? 'flex flex-col gap-4' : 'hidden'}>
+              <OptionsLabPanel onError={setError} />
+          </div>
+
           <div className={studioTab === 'deploy' ? 'flex flex-col gap-4' : 'hidden'}>
               <PaperPanel
                 hasSaved={Boolean(saved)}
@@ -859,6 +870,8 @@ export function StrategyStudioScreen() {
                 trackExperiments={paperExperiments}
                 expected={researchBaseline}
               />
+
+              <ForwardPaperPanel onError={setError} />
 
               <LiveStrategyPanel
                 strategyId={saved?.id}
