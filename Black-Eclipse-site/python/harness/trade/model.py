@@ -94,7 +94,7 @@ ALLOWED_CONFIG_KEYS: frozenset[str] = frozenset({
     "autoLaunchTerminal", "openTerminalOnTrade",
     # P1 demo-execution limits (all optional; 0/empty = off).
     "maxMargin", "maxVolume", "maxOpenPositions", "maxSpreadPoints",
-    "symbolAllowlist",
+    "maxOrdersPerDay", "symbolAllowlist",
     # Risk engine (all optional; 0 = off).
     "riskPerTradePct", "maxDailyLossPct", "maxSymbolNotional",
     # Account-fit, portfolio-supervisor and stop-management blocks. `trade/risk.py`
@@ -284,11 +284,11 @@ def validate_config(config: Optional[dict[str, Any]]) -> dict[str, Any]:
                 cleaned[name] = float(value)
             except (TypeError, ValueError) as exc:
                 raise BrokerConfigError(f"{name} must be a number") from exc
-        elif name == "maxOpenPositions":
+        elif name == "maxOpenPositions" or name == "maxOrdersPerDay":
             try:
                 cleaned[name] = int(value)
             except (TypeError, ValueError) as exc:
-                raise BrokerConfigError("maxOpenPositions must be an integer") from exc
+                raise BrokerConfigError(f"{name} must be an integer") from exc
         elif name == "price":
             try:
                 number = float(value)
@@ -317,6 +317,50 @@ def validate_config(config: Optional[dict[str, Any]]) -> dict[str, Any]:
         else:
             cleaned[name] = str(value)
     return cleaned
+
+
+def validate_connection_environment(kind_id: str, mode: Any, config: Optional[dict[str, Any]]) -> None:
+    """Cross-check a saved connection's declared environment against its config.
+
+    This is a structural guard, not a substitute for the adapter's observed
+    environment discriminator at order time. It refuses the obvious contradictions
+    (live mode pointed at a demo/paper/sandbox host or account id, or live mode on
+    a kind that declares no live execution) at create/update as well as submit.
+    """
+    resolved = normalise_mode(mode)
+    if resolved == ConnectionMode.UNKNOWN:
+        return
+    from .registry import get_kind  # noqa: PLC0415 - registry imports this module
+
+    try:
+        kind = get_kind(kind_id)
+    except KeyError:
+        return
+    if resolved == ConnectionMode.LIVE and kind.execution_modes \
+            and "live" not in kind.execution_modes:
+        raise BrokerConfigError(
+            f"{kind_id} declares no live execution; save this connection as demo "
+            "or use a live-capable venue"
+        )
+    data = config or {}
+    demo_hints = ("demo", "paper", "sandbox", "practice", "testnet", "sim")
+    for key in ("baseUrl", "bridgeUrl", "dataUrl", "host"):
+        value = str(data.get(key) or "").strip().lower()
+        if not value:
+            continue
+        if resolved == ConnectionMode.LIVE and any(hint in value for hint in demo_hints):
+            raise BrokerConfigError(
+                f"connection environment mismatch: mode is live but {key} looks "
+                f"like a demo/paper host ({value!r})"
+            )
+    account = str(data.get("accountId") or "").strip().lower()
+    if resolved == ConnectionMode.LIVE and account and any(
+        hint in account for hint in ("demo", "paper", "sandbox", "testnet")
+    ):
+        raise BrokerConfigError(
+            f"connection environment mismatch: mode is live but accountId looks "
+            f"like a demo/paper account ({account!r})"
+        )
 
 
 def normalise_mode(value: Any) -> ConnectionMode:
@@ -556,6 +600,10 @@ class BrokerKind:
     capabilities: tuple[str, ...] = ("account", "positions", "orders", "quote")
     execution: bool = False
     execution_modes: tuple[str, ...] = ()
+    #: The observed broker fact the adapter derives demo/live from (base URL host,
+    #: account-id pattern, broker trade-mode flag...). Empty means the adapter
+    #: cannot prove the environment, so live execution is hard-refused.
+    live_environment: str = ""
     notes: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -568,6 +616,7 @@ class BrokerKind:
             "capabilities": list(self.capabilities),
             "execution": bool(self.execution or self.execution_modes),
             "executionModes": list(self.execution_modes),
+            "liveEnvironment": self.live_environment or None,
             "notes": self.notes,
         }
 
@@ -621,4 +670,5 @@ __all__ = [
     "normalise_mode",
     "ticket_ref",
     "validate_config",
+    "validate_connection_environment",
 ]

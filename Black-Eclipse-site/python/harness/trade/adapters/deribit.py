@@ -85,6 +85,7 @@ def sign_request(secret: str, timestamp: str, nonce: str, query: str,
 
 
 class DeribitAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_DERIBIT
 
     @classmethod

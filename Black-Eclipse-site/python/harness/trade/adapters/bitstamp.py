@@ -97,6 +97,7 @@ def sign_request(secret: str, nonce: str, customer_id: str, api_key: str) -> str
 
 
 class BitstampAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_BITSTAMP
 
     @classmethod

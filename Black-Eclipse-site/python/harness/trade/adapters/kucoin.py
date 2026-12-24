@@ -71,6 +71,7 @@ def sign_message(secret: str, plain: str) -> str:
 
 
 class KucoinAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_KUCOIN
 
     @classmethod

@@ -86,6 +86,7 @@ def sign_request(secret: str, nonce: str, url: str) -> str:
 
 
 class CoincheckAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_COINCHECK
 
     @classmethod

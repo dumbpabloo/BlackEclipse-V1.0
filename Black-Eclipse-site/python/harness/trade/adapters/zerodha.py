@@ -73,6 +73,7 @@ def _tag(magic: int, digest: str) -> str:
 
 
 class ZerodhaAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_ZERODHA
 
     @classmethod

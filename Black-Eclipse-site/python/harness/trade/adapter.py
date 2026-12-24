@@ -103,7 +103,61 @@ class TradingAdapter(BrokerAdapter):
     Identifiers are `Ticket` values (`str` or `int`): MetaTrader uses integer
     tickets, REST venues use opaque ids. An adapter must accept the id it
     returned in `orders()`/`positions()` and act on exactly that object.
+
+    Structural paper/live separation: an adapter that wants live execution must
+    declare WHERE its observed environment comes from via
+    `ENVIRONMENT_DISCRIMINATOR` (for example a base-URL host, an account-id
+    pattern, or a broker-reported trade-mode flag). The default is `None`, which
+    makes every live preview/submit/arm hard-refuse with
+    `LIVE_ENVIRONMENT_UNVERIFIED`, regardless of the editable connection `mode`.
     """
+
+    #: Human/machine name of the observed broker fact used to derive environment.
+    #: `None` means this adapter cannot prove demo vs live, so live is refused.
+    ENVIRONMENT_DISCRIMINATOR: Optional[str] = None
+
+    def execution_environment(self, account: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+        """Return the environment observed from the broker, never from `mode` alone.
+
+        Uses the supplied account snapshot when present (no extra broker call);
+        otherwise reads `account()`. An adapter without a declared discriminator
+        returns `observed: False`, which the service treats as a hard refusal for
+        live execution.
+        """
+        discriminator = self.ENVIRONMENT_DISCRIMINATOR
+        if not discriminator:
+            return {
+                "environment": "unknown",
+                "observed": False,
+                "discriminator": None,
+                "reason": "this adapter has no observed live/demo environment discriminator",
+            }
+        snapshot = account
+        if snapshot is None:
+            try:
+                snapshot = self.account()
+            except AdapterUnavailable as exc:
+                return {
+                    "environment": "unknown",
+                    "observed": False,
+                    "discriminator": discriminator,
+                    "reason": exc.reason,
+                }
+        raw = str((snapshot or {}).get("mode") or "unknown").strip().lower()
+        environment = "demo" if raw == "demo" else "real" if raw in ("real", "live") else "unknown"
+        observed = environment in ("demo", "real")
+        evidence: dict[str, Any] = {}
+        for key in ("server", "armRef", "login"):
+            value = (snapshot or {}).get(key)
+            if value not in (None, "", 0, "0"):
+                evidence[key] = value
+        return {
+            "environment": environment,
+            "observed": observed,
+            "discriminator": discriminator,
+            "evidence": evidence,
+            **({} if observed else {"reason": f"broker reported mode {raw!r}"}),
+        }
 
     @abstractmethod
     def order_preview(self, intent: Any) -> dict[str, Any]:

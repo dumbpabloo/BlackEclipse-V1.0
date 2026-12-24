@@ -53,6 +53,7 @@ class SymbolAdapter(ReadOnlyAdapter):
 
 
 class ModifyAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "test-account-mode"
     kind = "fake-modify"
     ACCOUNT_MODE = "demo"
     CALLS: list[tuple] = []

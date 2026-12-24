@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from ..persistence import now_iso
@@ -263,7 +264,126 @@ class BrokerConnectionStore:
                 DROP TABLE BrokerPositionSnapshot_old;
                 """
             )
+        # Structural live safety: an atomic per-(connection, UTC day) order
+        # counter and a crash-safe pending-send marker written before the adapter
+        # call and reconciled on the next service start.
+        self._db.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS BrokerDailyCounter (
+              connectionId TEXT NOT NULL,
+              day          TEXT NOT NULL,
+              count        INTEGER NOT NULL DEFAULT 0,
+              updatedAt    TEXT NOT NULL,
+              PRIMARY KEY (connectionId, day)
+            );
+            CREATE TABLE IF NOT EXISTS BrokerPendingAction (
+              id           TEXT PRIMARY KEY,
+              connectionId TEXT NOT NULL,
+              orderId      TEXT NOT NULL,
+              digest       TEXT,
+              status       TEXT NOT NULL DEFAULT 'sending',
+              createdAt    TEXT NOT NULL,
+              resolvedAt   TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_pending_action_order
+              ON BrokerPendingAction(orderId);
+            """
+        )
         self._db.commit()
+
+    def daily_order_count(self, connection_id: str, day: Optional[str] = None) -> int:
+        day = day or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        row = self._db.execute(
+            "SELECT count FROM BrokerDailyCounter WHERE connectionId=? AND day=?",
+            (str(connection_id), day),
+        ).fetchone()
+        return int(row["count"]) if row else 0
+
+    def claim_daily_order(
+        self, connection_id: str, *, limit: int = 0, day: Optional[str] = None,
+    ) -> int:
+        """Atomically count one order for (connection, UTC day).
+
+        Returns the new count, or 0 when the optional `limit` was reached (the
+        row is left at the limit). The conditional UPDATE is the single atomic
+        step even under concurrent callers on the same SQLite connection.
+        """
+        day = day or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        now = now_iso()
+        self._db.execute(
+            "INSERT OR IGNORE INTO BrokerDailyCounter "
+            "(connectionId, day, count, updatedAt) VALUES (?, ?, 0, ?)",
+            (str(connection_id), day, now),
+        )
+        cursor = self._db.execute(
+            """UPDATE BrokerDailyCounter SET count=count+1, updatedAt=?
+               WHERE connectionId=? AND day=? AND (? <= 0 OR count < ?)""",
+            (now, str(connection_id), day, int(limit), int(limit)),
+        )
+        self._db.commit()
+        if cursor.rowcount != 1:
+            return 0
+        return self.daily_order_count(connection_id, day)
+
+    def begin_order_send(self, connection_id: str, order_id: str, digest: str = "") -> str:
+        marker_id = f"pnd_{uuid.uuid4().hex[:12]}"
+        self._db.execute(
+            """INSERT INTO BrokerPendingAction
+               (id, connectionId, orderId, digest, status, createdAt)
+               VALUES (?, ?, ?, ?, 'sending', ?)""",
+            (marker_id, str(connection_id), str(order_id), digest or None, now_iso()),
+        )
+        self._db.commit()
+        return marker_id
+
+    def finish_order_send(self, order_id: str, outcome: str = "sent") -> None:
+        self._db.execute(
+            """UPDATE BrokerPendingAction SET status=?, resolvedAt=?
+               WHERE orderId=? AND status='sending'""",
+            (str(outcome), now_iso(), str(order_id)),
+        )
+        self._db.commit()
+
+    def reconcile_pending_actions(self) -> list[dict[str, Any]]:
+        """Resolve markers left by a process that died mid-send."""
+        rows = self._db.execute(
+            "SELECT * FROM BrokerPendingAction WHERE status='sending'"
+        ).fetchall()
+        resolved: list[dict[str, Any]] = []
+        now = now_iso()
+        for row in rows:
+            order = self.get_order(row["orderId"])
+            if order is not None and order.get("status") not in (
+                "filled", "rejected", "cancelled",
+            ):
+                reason = (
+                    "the process restarted while this order was being sent; the "
+                    "broker outcome is unknown - verify in the terminal before retrying"
+                )
+                self._db.execute(
+                    """UPDATE BrokerOrder SET status='unknown', error=COALESCE(error, ?),
+                       updatedAt=? WHERE id=?""",
+                    (reason, now, row["orderId"]),
+                )
+                self._db.execute(
+                    """UPDATE BrokerPendingAction SET status='unknown', resolvedAt=?
+                       WHERE id=?""",
+                    (now, row["id"]),
+                )
+                self.record_event(
+                    row["connectionId"], "reconcile", "unknown",
+                    {"orderId": row["orderId"], "reason": "restart-mid-send"},
+                )
+            else:
+                self._db.execute(
+                    """UPDATE BrokerPendingAction SET status='completed', resolvedAt=?
+                       WHERE id=?""",
+                    (now, row["id"]),
+                )
+            resolved.append({"id": row["id"], "orderId": row["orderId"],
+                             "connectionId": row["connectionId"]})
+        self._db.commit()
+        return resolved
 
     # ── reads ───────────────────────────────────────────────────────────────
     def list(self) -> list[BrokerConnection]:

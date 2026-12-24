@@ -94,6 +94,7 @@ def option_parts(symbol: Any) -> tuple[bool, str]:
 
 
 class TradierAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_TRADIER
 
     @classmethod

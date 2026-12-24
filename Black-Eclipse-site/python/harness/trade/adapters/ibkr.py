@@ -106,6 +106,7 @@ def _messages(row: dict[str, Any]) -> list[str]:
 
 
 class IBKRAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "account-id-pattern"
     kind = KIND_IBKR
 
     def __init__(self, config: Optional[dict[str, Any]] = None) -> None:
