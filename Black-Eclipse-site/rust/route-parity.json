@@ -67,6 +67,8 @@
     { "prefix": "/api/jobs" },
     { "prefix": "/api/code" },
     { "prefix": "/api/portfolio" },
+    { "prefix": "/api/paper" },
+    { "prefix": "/api/options" },
     { "prefix": "/api/learning" },
     { "prefix": "/api/skills" },
     { "prefix": "/api/graphs" },
