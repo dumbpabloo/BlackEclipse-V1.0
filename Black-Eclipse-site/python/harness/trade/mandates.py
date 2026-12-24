@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS TradingMandate (
   maxOrders    INTEGER NOT NULL DEFAULT 20,
   maxMargin    REAL NOT NULL DEFAULT 0,
   ordersUsed   INTEGER NOT NULL DEFAULT 0,
+  maxOrderNotional REAL NOT NULL DEFAULT 0,
+  maxExposure  REAL NOT NULL DEFAULT 0,
+  maxOrdersPerDay INTEGER NOT NULL DEFAULT 0,
   expiresAt    TEXT NOT NULL,
   revokedAt    TEXT,
   createdBy    TEXT NOT NULL DEFAULT 'operator',
@@ -71,6 +74,17 @@ def _row(row: Any) -> dict[str, Any]:
         "maxMargin": row["maxMargin"],
         "ordersUsed": row["ordersUsed"],
         "remainingOrders": max(0, int(row["maxOrders"]) - int(row["ordersUsed"])),
+        "maxOrderNotional": row["maxOrderNotional"] if "maxOrderNotional" in row.keys() else 0,
+        "maxExposure": row["maxExposure"] if "maxExposure" in row.keys() else 0,
+        "maxOrdersPerDay": row["maxOrdersPerDay"] if "maxOrdersPerDay" in row.keys() else 0,
+        "notionalUsed": row["notionalUsed"] if "notionalUsed" in row.keys() else 0,
+        "dailyUsed": row["dailyUsed"] if "dailyUsed" in row.keys() else 0,
+        "dailyDate": row["dailyDate"] if "dailyDate" in row.keys() else None,
+        "exposureRemaining": max(
+            0.0,
+            float(row["maxExposure"] if "maxExposure" in row.keys() else 0)
+            - float(row["notionalUsed"] if "notionalUsed" in row.keys() else 0),
+        ) if float(row["maxExposure"] if "maxExposure" in row.keys() else 0) > 0 else None,
         "expiresAt": row["expiresAt"],
         "revokedAt": row["revokedAt"],
         "createdBy": row["createdBy"],
@@ -133,6 +147,17 @@ class TradingMandateStore:
             self._db.execute("ALTER TABLE TradingMandate ADD COLUMN botId TEXT")
         if "botVersion" not in columns:
             self._db.execute("ALTER TABLE TradingMandate ADD COLUMN botVersion INTEGER")
+        # Per-order / cumulative exposure / per-day caps (additive).
+        for name, ddl in (
+            ("maxOrderNotional", "REAL NOT NULL DEFAULT 0"),
+            ("maxExposure", "REAL NOT NULL DEFAULT 0"),
+            ("maxOrdersPerDay", "INTEGER NOT NULL DEFAULT 0"),
+            ("notionalUsed", "REAL NOT NULL DEFAULT 0"),
+            ("dailyUsed", "INTEGER NOT NULL DEFAULT 0"),
+            ("dailyDate", "TEXT"),
+        ):
+            if name not in columns:
+                self._db.execute(f"ALTER TABLE TradingMandate ADD COLUMN {name} {ddl}")
         self._db.commit()
 
     def create(
@@ -149,6 +174,9 @@ class TradingMandateStore:
         workflow_version: int | None = None,
         bot_id: str = "",
         bot_version: int | None = None,
+        max_order_notional: float = 0.0,
+        max_exposure: float = 0.0,
+        max_orders_per_day: int = 0,
     ) -> dict[str, Any]:
         if connection.mode not in (ConnectionMode.DEMO, ConnectionMode.LIVE):
             raise TradeRefused(
@@ -184,12 +212,16 @@ class TradingMandateStore:
         expires = (datetime.now(timezone.utc) + timedelta(seconds=ttl)).isoformat().replace(
             "+00:00", "Z"
         )
+        per_order = max(0.0, float(max_order_notional or 0))
+        exposure = max(0.0, float(max_exposure or 0))
+        per_day = max(0, min(int(max_orders_per_day or 0), MAX_ORDERS))
         self._db.execute(
             """INSERT INTO TradingMandate
                (id, connectionId, mode, symbols, maxOrders, maxMargin, ordersUsed,
+                maxOrderNotional, maxExposure, maxOrdersPerDay,
                 expiresAt, createdBy, note, createdAt, workflowId, workflowVersion,
                 botId, botVersion)
-               VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 mandate_id,
                 connection.id,
@@ -197,6 +229,9 @@ class TradingMandateStore:
                 json.dumps(cleaned),
                 orders,
                 margin,
+                per_order,
+                exposure,
+                per_day,
                 expires,
                 created_by,
                 str(note or "")[:400] or None,
@@ -278,6 +313,7 @@ class TradingMandateStore:
     def verify(
         self, mandate_id: str, *, connection_id: str, symbol: str, margin: float,
         mode: str = "", workflow_id: str = "", bot_id: str = "",
+        notional: float = 0.0,
     ) -> dict[str, Any]:
         row = self._db.execute(
             "SELECT * FROM TradingMandate WHERE id=?", (str(mandate_id or ""),)
@@ -341,24 +377,64 @@ class TradingMandateStore:
                 f"{float(data['maxMargin']):,.2f} cap",
                 status_code=403,
             )
+        order_notional = max(0.0, float(notional or 0))
+        per_order = float(data.get("maxOrderNotional") or 0)
+        if per_order > 0 and order_notional > per_order:
+            raise TradeRefused(
+                "MANDATE_ORDER_NOTIONAL_EXCEEDED",
+                f"the order notional {order_notional:,.2f} is above the mandate's "
+                f"{per_order:,.2f} single-order cap",
+                status_code=403,
+            )
+        exposure_cap = float(data.get("maxExposure") or 0)
+        used_notional = float(data.get("notionalUsed") or 0)
+        if exposure_cap > 0 and used_notional + order_notional > exposure_cap:
+            raise TradeRefused(
+                "MANDATE_EXPOSURE_EXCEEDED",
+                f"this order would take cumulative notional to "
+                f"{used_notional + order_notional:,.2f}, above the mandate's "
+                f"{exposure_cap:,.2f} cap",
+                status_code=403,
+            )
+        daily_cap = int(data.get("maxOrdersPerDay") or 0)
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        if daily_cap > 0 and str(data.get("dailyDate") or "") == today \
+                and int(data.get("dailyUsed") or 0) >= daily_cap:
+            raise TradeRefused(
+                "MANDATE_DAILY_LIMIT",
+                f"the mandate already used its {daily_cap} order(s) today",
+                status_code=409,
+            )
         return data
 
-    def consume(self, mandate_id: str) -> dict[str, Any]:
-        """Atomically count one order against the mandate."""
+    def consume(self, mandate_id: str, *, notional: float = 0.0) -> dict[str, Any]:
+        """Atomically count one order against the mandate and its caps."""
         now = now_iso()
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        order_notional = max(0.0, float(notional or 0))
         cursor = self._db.execute(
             """UPDATE TradingMandate
-               SET ordersUsed=ordersUsed+1, lastUsedAt=?
+               SET ordersUsed=ordersUsed+1,
+                   notionalUsed=notionalUsed+?,
+                   dailyUsed=CASE WHEN dailyDate=? THEN dailyUsed+1 ELSE 1 END,
+                   dailyDate=?,
+                   lastUsedAt=?
                WHERE id=? AND revokedAt IS NULL
                  AND ordersUsed < maxOrders
-                 AND expiresAt > ?""",
-            (now, str(mandate_id or ""), now),
+                 AND expiresAt > ?
+                 AND (maxOrderNotional <= 0 OR ? <= maxOrderNotional)
+                 AND (maxExposure <= 0 OR notionalUsed + ? <= maxExposure)
+                 AND (maxOrdersPerDay <= 0 OR dailyDate IS NULL OR dailyDate <> ?
+                      OR dailyUsed < maxOrdersPerDay)""",
+            (order_notional, today, today, now, str(mandate_id or ""), now,
+             order_notional, order_notional, today),
         )
         self._db.commit()
         if cursor.rowcount <= 0:
             raise TradeRefused(
                 "MANDATE_EXHAUSTED",
-                "the mandate expired, was revoked, or reached its order limit",
+                "the mandate expired, was revoked, or reached an order/exposure "
+                "cap",
                 status_code=409,
             )
         row = self.get(mandate_id)

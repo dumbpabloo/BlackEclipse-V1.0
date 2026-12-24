@@ -53,6 +53,7 @@ _MAX_RETRIES = 2
 
 
 class Trading212Adapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_TRADING212
 
     @classmethod

@@ -33,6 +33,7 @@ from .model import (
     normalise_mode,
     ticket_ref,
     validate_config,
+    validate_connection_environment,
 )
 from .policy import TradePolicy
 from .launch import adapter_config, adapter_preview
@@ -57,6 +58,12 @@ class BrokerService:
         self.approvals = approvals
         self.guardrails = guardrails
         self._reconciler_loop: Optional[ReconcilerLoop] = None
+        # Crash-safe send markers: anything left 'sending' by a previous process
+        # is reconciled to `unknown` before this service can send again.
+        try:
+            self.connections.reconcile_pending_actions()
+        except Exception:  # noqa: BLE001 - reconciliation must not block boot
+            pass
 
     # ── kinds ────────────────────────────────────────────────────────────────
     def kinds(self) -> list[dict[str, Any]]:
@@ -90,6 +97,7 @@ class BrokerService:
         # matches, so an Eclipse order is cancellable without touching anything
         # else on the account.
         config, _magic = with_ownership_magic(config, label)
+        validate_connection_environment(kind, mode, config)
         connection = self.connections.create(
             kind=kind, label=label, mode=mode, config=config
         )
@@ -103,6 +111,11 @@ class BrokerService:
         current = self.connections.get(connection_id)
         if current is None:
             raise KeyError(f"no broker connection {connection_id!r}")
+        validate_connection_environment(
+            current.kind,
+            patch.get("mode", current.mode.value),
+            patch.get("config", current.config),
+        )
         updated = self.connections.update(connection_id, patch or {})
         if updated is None:
             raise KeyError(f"no broker connection {connection_id!r}")
@@ -338,6 +351,9 @@ class BrokerService:
             ),
             bot_id=bot_id,
             bot_version=bot_version,
+            max_order_notional=float(payload.get("maxOrderNotional") or 0),
+            max_exposure=float(payload.get("maxExposure") or 0),
+            max_orders_per_day=int(payload.get("maxOrdersPerDay") or 0),
         )
         self.connections.record_event(
             connection.id, "mandate", "created",
@@ -456,6 +472,33 @@ class BrokerService:
         account = preview.get("account") or {}
         mode = str(account.get("mode") or "unknown")
         want = "demo" if expected == "demo" else "real"
+        if expected == "live":
+            environment = preview.get("environment") or {}
+            if not bool(environment.get("observed")):
+                raise TradeRefused(
+                    "LIVE_ENVIRONMENT_UNVERIFIED",
+                    "live execution refused: this adapter cannot prove the account "
+                    "environment from an observed broker fact"
+                    + (f" ({environment.get('reason')})" if environment.get("reason") else ""),
+                    status_code=403,
+                )
+            observed = str(environment.get("environment") or "unknown")
+            if observed != "real":
+                raise TradeRefused(
+                    "LIVE_ACCOUNT_REFUSED",
+                    f"the broker environment is {observed!r} "
+                    f"({environment.get('discriminator')}); this connection is live",
+                    status_code=403,
+                )
+        elif expected == "demo":
+            environment = preview.get("environment") or {}
+            if bool(environment.get("observed")) and environment.get("environment") != "demo":
+                raise TradeRefused(
+                    "DEMO_ACCOUNT_REQUIRED",
+                    f"the broker environment is {environment.get('environment')!r} "
+                    f"({environment.get('discriminator')}); this connection is demo",
+                    status_code=403,
+                )
         if mode != want:
             raise TradeRefused(
                 "DEMO_ACCOUNT_REQUIRED" if expected == "demo" else "LIVE_ACCOUNT_REFUSED",
@@ -542,6 +585,8 @@ class BrokerService:
         adapter = self._trading_adapter(connection)
         try:
             probe = adapter.probe()
+            account = (probe or {}).get("account") or {}
+            environment = adapter.execution_environment(account)
         except AdapterUnavailable as exc:
             raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
         finally:
@@ -549,7 +594,6 @@ class BrokerService:
                 adapter.close()
             except Exception:  # noqa: BLE001
                 pass
-        account = (probe or {}).get("account") or {}
         terminal = (probe or {}).get("terminal") or {}
         if not (probe or {}).get("available") or not account:
             raise TradeRefused(
@@ -569,7 +613,9 @@ class BrokerService:
                 ),
                 status_code=403,
             )
-        self._assert_account_mode({"account": account}, "live")
+        self._assert_account_mode(
+            {"account": account, "environment": environment}, "live",
+        )
         expected = f"ARM LIVE {account.get('armRef') or account.get('login')}"
         if str(confirmation or "").strip() != expected:
             raise TradeRefused(
@@ -655,7 +701,18 @@ class BrokerService:
         }
 
     def _adapter_preview(self, adapter: Any, intent: OrderIntent) -> dict[str, Any]:
-        return adapter_preview(adapter, intent)
+        preview = adapter_preview(adapter, intent)
+        if isinstance(preview, dict):
+            try:
+                preview["environment"] = adapter.execution_environment(
+                    preview.get("account") or {},
+                )
+            except Exception as exc:  # noqa: BLE001 - unknown environment refuses live
+                preview["environment"] = {
+                    "environment": "unknown", "observed": False,
+                    "discriminator": None, "reason": f"environment check failed: {exc}",
+                }
+        return preview
 
     def preview_order(
         self, connection_id: str, payload: dict[str, Any], *,
@@ -774,6 +831,7 @@ class BrokerService:
 
             mandate: Optional[dict[str, Any]] = None
             self._assert_daily_loss(connection, adapter, preview)
+            order_notional = _to_float(preview.get("notional"))
             if mandate_id:
                 mandate = self.mandates.verify(
                     mandate_id,
@@ -783,6 +841,7 @@ class BrokerService:
                     mode=execution_mode,
                     workflow_id=workflow_id,
                     bot_id=bot_id,
+                    notional=order_notional,
                 )
                 if bot_id and bot_version is not None:
                     pinned = mandate.get("botVersion")
@@ -882,12 +941,28 @@ class BrokerService:
                     "reasons": list(getattr(verdict, "reasons", []) or []),
                 }
 
+            daily_limit = max(0, int(connection.config.get("maxOrdersPerDay") or 0))
+            if daily_limit > 0 and \
+                    self.connections.daily_order_count(connection.id) >= daily_limit:
+                raise TradeRefused(
+                    "DAILY_ORDER_LIMIT",
+                    f"this connection already used its {daily_limit} order(s) for "
+                    "today (UTC)",
+                    status_code=409,
+                )
             if approval_id:
                 if execution_mode == "live":
                     self._assert_live_armed(connection)
                 consume_approval(self.approvals, approval_id, intent)
             else:
-                self.mandates.consume(mandate_id)
+                self.mandates.consume(mandate_id, notional=order_notional)
+            if self.connections.claim_daily_order(connection.id, limit=daily_limit) == 0:
+                raise TradeRefused(
+                    "DAILY_ORDER_LIMIT",
+                    f"this connection already used its {daily_limit} order(s) for "
+                    "today (UTC)",
+                    status_code=409,
+                )
             ledger = self.connections.create_order(
                 connection_id=connection.id,
                 intent=intent.to_dict(),
@@ -898,6 +973,9 @@ class BrokerService:
                 node_id=node_id,
                 automation_id=automation_id,
                 automation_version=automation_version,
+            )
+            self.connections.begin_order_send(
+                connection.id, ledger["id"], intent.digest,
             )
             self.connections.record_event(
                 connection.id, "submit", "sent",
@@ -916,6 +994,7 @@ class BrokerService:
                 self.connections.update_order(
                     ledger["id"], status="unknown", error=exc.reason
                 )
+                self.connections.finish_order_send(ledger["id"], "unknown")
                 return {
                     "available": True,
                     "sent": None,
@@ -933,6 +1012,7 @@ class BrokerService:
                 self.connections.update_order(
                     ledger["id"], status="unknown", error=str(exc)
                 )
+                self.connections.finish_order_send(ledger["id"], "unknown")
                 return {
                     "available": True,
                     "sent": None,
@@ -961,6 +1041,7 @@ class BrokerService:
                     "; ".join(result.get("reasons") or []) or None
                 ),
             )
+            self.connections.finish_order_send(ledger["id"], status)
             self.connections.record_event(
                 connection.id, "submit", status,
                 {"digest": intent.digest, "orderId": ledger["id"], "retcode": code},

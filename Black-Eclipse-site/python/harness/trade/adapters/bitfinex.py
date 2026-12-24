@@ -142,6 +142,7 @@ def _state_of(status: Any) -> str:
 
 
 class BitfinexAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_BITFINEX
 
     @classmethod

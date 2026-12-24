@@ -92,6 +92,7 @@ def sign_request(secret_b64: str, path: str, nonce: str, postdata: str) -> str:
 
 
 class KrakenAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_KRAKEN
 
     @classmethod

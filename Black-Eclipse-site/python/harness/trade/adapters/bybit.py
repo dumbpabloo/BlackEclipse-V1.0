@@ -88,6 +88,7 @@ def _refusal(ticket: Any, code: str, reason: str, **extra: Any) -> dict[str, Any
 
 
 class BybitAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_BYBIT
 
     @classmethod
