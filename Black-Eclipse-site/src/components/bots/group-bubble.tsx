@@ -12,6 +12,8 @@ import {
 } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
 import { GroupAvatar } from '@/components/bots/group-avatar';
+import { StanceBadge } from '@/components/bots/conviction-card';
+import { extractStanceTag } from '@/lib/bots/personality';
 import { Markdown } from '@/components/chat/markdown';
 import { ParallelAgentsPanel } from '@/components/chat/parallel-agents-panel';
 import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
@@ -165,24 +167,27 @@ export function GroupBubble({
     </div>
   ) : null;
   if (!isUser && !message.error) {
+    const parsed = extractStanceTag(message.content);
+    const displayContent = parsed.text || message.content;
     return (
       <div className="group flex gap-2.5">
         {avatar}
         <div className="min-w-0 flex-1">
-          <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+          <div className="mb-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
             <span>{message.authorName ?? groupName}</span>
             {message.scheduled && (
               <span className="rounded-full border border-border/40 px-1.5 py-px text-[10px] font-normal tracking-wide text-muted-foreground/70">
                 {t('bots.chat.autoRun')}
               </span>
             )}
+            {parsed.stance && <StanceBadge stance={parsed.stance} />}
           </div>
           {quote}
           {task}
           {message.delegations && message.delegations.length > 0 && (
             <ParallelAgentsPanel delegations={message.delegations} compact />
           )}
-          <Markdown content={message.content} compact className="w-full" />
+          <Markdown content={displayContent} compact className="w-full" />
           {timeRow}
         </div>
       </div>

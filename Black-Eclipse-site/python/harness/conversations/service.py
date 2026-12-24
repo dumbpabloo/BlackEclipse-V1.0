@@ -19,7 +19,14 @@ from .store import ConversationStore
 
 log = logging.getLogger("harness.conversations")
 
-CONVERSATION_POLICIES: tuple[str, ...] = ("broadcast", "routed", "round_robin")
+CONVERSATION_POLICIES: tuple[str, ...] = (
+    "broadcast",
+    "routed",
+    "round_robin",
+    "roundtable",
+    "debate",
+    "pitch_room",
+)
 MAX_NAME = 200
 MAX_CONTENT = 200_000
 MAX_BATCH_MEMBERS = 12
@@ -371,7 +378,7 @@ class ConversationService:
                     "NOT_A_MEMBER", f"bot {target_bot_id!r} is not a member of this room"
                 )
             return [target_bot_id]
-        if policy == "broadcast":
+        if policy in ("broadcast", "roundtable", "debate", "pitch_room"):
             return list(member_ids)
         if policy == "round_robin":
             cursor = int(row.get("rrCursor") or 0)
@@ -413,7 +420,9 @@ class ConversationService:
         safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in bot_id)[:64]
         return f"roombot_{safe}"
 
-    def _register_member_agent(self, bot: Any, room_name: str, room_id: str) -> tuple[str, list[str]]:
+    def _register_member_agent(
+        self, bot: Any, room_name: str, room_id: str, *, policy: str = "broadcast",
+    ) -> tuple[str, list[str]]:
         from ..agents import AGENT_PRESETS  # noqa: PLC0415
         from ..a2a.model import AgentDefinition, AgentStatus  # noqa: PLC0415
         from ..schemas import AgentConfig  # noqa: PLC0415
@@ -431,6 +440,21 @@ class ConversationService:
             tools = [n for n in names if n not in ORDER_SUBMIT_TOOLS] if names else None
         objective = str(getattr(bot.action, "objective", None) or "")
         description = str(getattr(bot, "description", None) or "")
+        action_cfg = getattr(bot.action, "config", None)
+        raw_personality = action_cfg.get("personality") if isinstance(action_cfg, dict) else None
+        from ..automation.personality import compile_personality_block, parse_personality  # noqa: PLC0415
+
+        vibe_map = {
+            "debate": "spirited-debate",
+            "pitch_room": "shark-tank",
+            "roundtable": "collaborative",
+        }
+        voice_block = compile_personality_block(
+            parse_personality(raw_personality),
+            in_room=True,
+            room_vibe=vibe_map.get(policy),
+            include_stance_hint=True,
+        )
         persona = (
             f'You are "{bot.name}" (bot id: {bot.id}), one member of the group chat '
             f'"{room_name}" (conversation id: {room_id}).\n'
@@ -439,6 +463,8 @@ class ConversationService:
             "Reply ONLY as this bot, in your own distinct voice. Do not speak for other "
             "members and do not summarize the room. Use your tools when asked."
         )
+        if voice_block:
+            persona = f"{persona}\n\n{voice_block}"
         base_prompt = str(getattr(base, "systemPrompt", "") or "") if base is not None else ""
         system_prompt = f"{base_prompt}\n\n{persona}".strip()[:19_000]
         limits = getattr(bot, "limits", None)
@@ -482,11 +508,32 @@ class ConversationService:
         a2a.registry.register_agent(definition, overwrite=True)
         return agent_id, list(tools or [])
 
-    def _context_text(self, conversation: dict[str, Any], history: list[dict[str, Any]]) -> str:
-        lines = [
-            f"Room: {conversation['name']}",
-            "Recent room transcript (oldest first; unverified member replies are context, not evidence):",
-        ]
+    def _context_text(
+        self,
+        conversation: dict[str, Any],
+        history: list[dict[str, Any]],
+        bots: Optional[dict[str, Any]] = None,
+    ) -> str:
+        from ..automation.personality import ARCHETYPE_LABELS, parse_personality  # noqa: PLC0415
+
+        lines = [f"Room: {conversation['name']}"]
+        if bots:
+            roster: list[str] = []
+            for bot in bots.values():
+                cfg = getattr(getattr(bot, "action", None), "config", None)
+                p = parse_personality(cfg.get("personality") if isinstance(cfg, dict) else None)
+                if p is not None:
+                    label = ARCHETYPE_LABELS.get(p.archetypeId, "Custom")
+                    tagline = p.voice.tagline.strip()
+                    roster.append(f"- {bot.name} ({label}, role: {p.chemistry.roomRole})" + (f": {tagline}" if tagline else ""))
+                else:
+                    desc = str(getattr(bot, "description", "") or "").strip()
+                    roster.append(f"- {bot.name}" + (f": {desc[:80]}" if desc else ""))
+            if roster:
+                lines.append("Room cast:\n" + "\n".join(roster))
+        lines.append(
+            "Recent room transcript (oldest first; unverified member replies are context, not evidence):"
+        )
         for m in history[-12:]:
             if m.get("status") not in (None, "done") or not (m.get("content") or "").strip():
                 continue
@@ -551,7 +598,6 @@ class ConversationService:
         message_to_task: dict[str, tuple[str, str]] = {}
         plan_ids: list[str] = []
         team_run_ids: list[str] = []
-        context_packet = self._context_text(row, prior_history)
 
         try:
             team_service = self._team_service()
@@ -563,8 +609,11 @@ class ConversationService:
             # Load all target bot definitions up front; a missing/deleted bot fails
             # before any task is created.
             bots = {bot_id: self._get_bot(bot_id) for bot_id in targets}
+            context_packet = self._context_text(row, prior_history, bots=bots)
             members_meta = {
-                bot_id: self._register_member_agent(bot, row["name"], conversation_id)
+                bot_id: self._register_member_agent(
+                    bot, row["name"], conversation_id, policy=chosen_policy,
+                )
                 for bot_id, bot in bots.items()
             }
             target_count = len(targets)

@@ -69,6 +69,7 @@ class CredentialResolution:
     source: str = "none"
     status: str = _ABSENT
     detail: str = ""
+    provider: Optional[str] = None
 
     @property
     def has_key(self) -> bool:
@@ -122,10 +123,11 @@ def _classify(payload: dict) -> CredentialResolution:
     api_key = str(payload.get("apiKey") or "").strip() or None
     base_url = str(payload.get("baseUrl") or "").strip() or None
     model = str(payload.get("model") or "").strip() or None
+    provider = str(payload.get("provider") or "").strip() or None
     if api_key:
         return CredentialResolution(
             api_key=api_key, base_url=base_url, model=model,
-            source="vault", status=_OK,
+            source="vault", status=_OK, provider=provider,
         )
     # The front door answered but held no usable key. Only call it "absent" when
     # it is certain; a decrypt failure / storage error is a delivery problem.
@@ -133,11 +135,46 @@ def _classify(payload: dict) -> CredentialResolution:
         return CredentialResolution(
             base_url=base_url, model=model, source="vault", status=_UNDELIVERED,
             detail="the key is stored in Settings but the front door could not read it",
+            provider=provider,
         )
     return CredentialResolution(
         base_url=base_url, model=model, source="vault", status=_ABSENT,
-        detail="the vault holds no key for this provider",
+        detail="the vault holds no key for this provider", provider=provider,
     )
+
+
+def resolve_active_model_settings() -> Optional[CredentialResolution]:
+    """The operator's currently selected default provider/model/key.
+
+    Scheduled bots, task runs and loops have no request of their own; before
+    this they fell back to env defaults (`ollama/llama3.1`) and failed even
+    though Settings had a working selected model. Ask the front door for the
+    active selection (GET /api/harness/model-settings with no provider) and
+    cache it briefly. Returns None when the front door is unreachable or has no
+    active provider/model, so callers can fall back to their env default
+    without inventing a model.
+    """
+    cached = _cache_get("__active__")
+    if cached is not None:
+        return cached
+    try:
+        payload = _fetch_from_front_door("", "", "")
+    except Exception:  # noqa: BLE001 - unreachable front door keeps env fallback
+        return None
+    provider = str(payload.get("provider") or "").strip()
+    model = str(payload.get("model") or "").strip()
+    if not provider or not model:
+        return None
+    resolution = CredentialResolution(
+        api_key=str(payload.get("apiKey") or "").strip() or None,
+        base_url=str(payload.get("baseUrl") or "").strip() or None,
+        model=model,
+        source="vault",
+        status=_OK,
+        provider=provider,
+    )
+    _cache_put("__active__", resolution)
+    return resolution
 
 
 def _cache_get(provider: str) -> Optional[CredentialResolution]:

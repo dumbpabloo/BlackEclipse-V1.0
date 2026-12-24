@@ -11,8 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
 import {
-  ArrowLeft, CalendarDays, Check, GitBranch, Loader2, MoreHorizontal,
-  Pause, Play, Plus, Settings, SquarePen, Trash2, Type, X,
+  ArrowLeft, CalendarDays, GitBranch, Loader2, MoreHorizontal,
+  Pause, Play, Plus, Settings, SquarePen, Trash2, X,
 } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/dialog';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { BotComposer } from '@/components/bots/bot-composer';
-import { BOTS_FONT_SCALE_OPTIONS, useBotsAppearanceStore } from '@/lib/bots/appearance';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -41,14 +40,24 @@ import { listAutomationHistory, type ExecutionView } from '@/lib/harness/clients
 import { BotAvatar } from '@/components/bots/bot-avatar';
 import { ChatBubble, SuggestionChip } from '@/components/bots/bot-chat-bubble';
 import { BotDetail } from '@/components/bots/bot-detail';
+import { BotFunModes, FUN_MODES, type FunModeId } from '@/components/bots/bot-fun-modes';
+import { BotQuipBubble } from '@/components/bots/bot-quip-bubble';
 import { BotsTextSizeMenu } from '@/components/bots/bots-text-size';
 import { BreakerPill, LifecyclePill } from '@/components/bots/status-pill';
+import {
+  DEFAULT_QUIPS,
+  archetypeById,
+  extractStanceTag,
+  personalityBadges,
+  pickQuip,
+  readBotPersonality,
+} from '@/lib/bots/personality';
 import {
   pauseAutomation, resumeAutomation, updateAutomation,
   type AutomationView,
 } from '@/lib/harness/clients/automation-browser';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
-import { moodFromEvent, type GhostMood } from '@/lib/bots/ghost-mood';
+import { moodFromEvent, moodFromStanceTag, type GhostMood } from '@/lib/bots/ghost-mood';
 import { useBotChatStore, useHydrateBotChat, MAIN_THREAD, threadKey, type BotMessage } from '@/lib/bots/chat-store';
 import { useBotQueueStore, useHydrateBotQueue, type QueuedTurn } from '@/lib/bots/queue-store';
 import { useBotsStore } from '@/lib/bots/bots-store';
@@ -99,8 +108,6 @@ export function BotChat({
   const updateIn = useBotChatStore((s) => s.updateIn);
   const clearMessages = useBotChatStore((s) => s.clear);
   const setMessages = useBotChatStore((s) => s.setMessages);
-  const fontScale = useBotsAppearanceStore((s) => s.appearance.fontScale);
-  const setFontScale = useBotsAppearanceStore((s) => s.setFontScale);
   const threads = useBotChatStore((s) => s.threadsByBot[bot.id] ?? NO_THREADS);
   const activeThreadId = useBotChatStore((s) => s.activeThreadByBot[bot.id] ?? MAIN_THREAD);
   const createThread = useBotChatStore((s) => s.createThread);
@@ -131,6 +138,32 @@ export function BotChat({
   const [sending, setSending] = useState(false);
   // The face the header avatar wears while a turn runs (idle at rest).
   const [mood, setMood] = useState<GhostMood>('idle');
+  const [funMode, setFunMode] = useState<FunModeId | null>(null);
+  const [quip, setQuip] = useState<string | null>(null);
+  const quipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastReactionNoteRef = useRef<string | undefined>(undefined);
+  const personality = useMemo(() => readBotPersonality(bot.action.config), [bot.action.config]);
+  const archetype = useMemo(
+    () => (personality ? archetypeById(personality.archetypeId) : undefined),
+    [personality],
+  );
+  const quipPool = personality?.voice.quips ?? DEFAULT_QUIPS;
+
+  const showQuip = useCallback((pool: readonly string[], tempMood?: GhostMood) => {
+    const next = pickQuip(pool, quip ?? undefined);
+    if (!next) return;
+    setQuip(next);
+    if (tempMood) setMood(tempMood);
+    if (quipTimerRef.current) clearTimeout(quipTimerRef.current);
+    quipTimerRef.current = setTimeout(() => {
+      setQuip(null);
+      if (tempMood) setMood('idle');
+    }, 2800);
+  }, [quip]);
+
+  useEffect(() => () => {
+    if (quipTimerRef.current) clearTimeout(quipTimerRef.current);
+  }, []);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [name, setName] = useState(bot.name);
@@ -164,6 +197,16 @@ export function BotChat({
 
   // Stop the in-flight run if the surface goes away so the stream is not orphaned.
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // Sidebar / other surfaces can ask this bot's chat to open its Settings drawer.
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ botId?: string }>).detail;
+      if (!detail?.botId || detail.botId === bot.id) setDetailsOpen(true);
+    };
+    window.addEventListener('be:open-bot-settings', onOpen);
+    return () => window.removeEventListener('be:open-bot-settings', onOpen);
+  }, [bot.id]);
 
   // Load the documents already attached to this bot's conversation.
   useEffect(() => {
@@ -448,12 +491,19 @@ export function BotChat({
       // ~4 min, dozens of tool calls) died as "Failed to fetch". Here the run
       // is observed live and survives its full duration. The persona/history and
       // the private `bot-<id>` memory scope live in the shared `runBotTurn`.
+      const activeFun = FUN_MODES.find((m) => m.id === funMode);
+      const reactionNote = lastReactionNoteRef.current;
+      lastReactionNoteRef.current = undefined;
+      if (funMode) setFunMode(null);
       const reply = await runBotTurn({
         bot,
         text,
         prior,
         threadId,
         signal: controller.signal,
+        modeDirective: activeFun?.directive,
+        includeStanceHint: activeFun?.includeStance ?? Boolean(personality),
+        reactionNote,
         onEvent: (event) => {
           applyDelegation(event);
           // A blocked turn must be actionable HERE, not only in main chat: a
@@ -479,15 +529,23 @@ export function BotChat({
           updateIn(bot.id, threadId, replyId, { content: streamed }, false);
         },
       });
-      const final = reply || streamed;
+      const rawFinal = reply || streamed;
+      const parsed = rawFinal ? extractStanceTag(rawFinal) : { text: '', stance: null };
+      const final = parsed.text || rawFinal;
       updateMessage(
         bot.id,
         replyId,
-        final
-          ? { content: final, pendingApproval: undefined, pendingClarification: undefined }
+        rawFinal
+          ? { content: rawFinal, pendingApproval: undefined, pendingClarification: undefined }
           : { content: 'The bot did not return a reply.', error: true, pendingApproval: undefined, pendingClarification: undefined },
       );
-      setMood(final ? 'happy' : 'sad');
+      const stanceMood = moodFromStanceTag(parsed.stance?.mood, parsed.stance?.stance);
+      setMood(rawFinal ? (stanceMood ?? 'happy') : 'sad');
+      if (rawFinal && stanceMood === 'skeptical' && quipPool.skeptical.length) {
+        showQuip(quipPool.skeptical);
+      } else if (final && stanceMood === 'celebrating' && quipPool.happy.length) {
+        showQuip(quipPool.happy);
+      }
     } catch (err) {
       if (controller.signal.aborted) {
         updateIn(bot.id, threadId, replyId, {
@@ -622,9 +680,17 @@ export function BotChat({
   const setFeedback = useCallback(
     (id: string, fb: 'up' | 'down') => {
       const current = (useBotChatStore.getState().byBot[bot.id] ?? []).find((m) => m.id === id);
-      updateMessage(bot.id, id, { feedback: current?.feedback === fb ? undefined : fb });
+      const next = current?.feedback === fb ? undefined : fb;
+      updateMessage(bot.id, id, { feedback: next });
+      if (next === 'up') {
+        lastReactionNoteRef.current = 'Note: The operator reacted positively (thumbs up) to your previous answer.';
+        showQuip(quipPool.happy.length ? quipPool.happy : DEFAULT_QUIPS.happy, 'celebrating');
+      } else if (next === 'down') {
+        lastReactionNoteRef.current = 'Note: The operator pushed back (thumbs down) on your previous answer — be sharper and verify every figure.';
+        showQuip(quipPool.skeptical.length ? quipPool.skeptical : DEFAULT_QUIPS.skeptical, 'skeptical');
+      }
     },
-    [bot.id, updateMessage],
+    [bot.id, updateMessage, showQuip, quipPool],
   );
 
   const lastRun = useMemo(() => bot.lastRunAt, [bot.lastRunAt]);
@@ -642,14 +708,18 @@ export function BotChat({
         >
           <ArrowLeft size={16} />
         </button>
-        <button
-          type="button"
-          onClick={() => setDetailsOpen(true)}
-          title={t('bots.customize')}
-          className="shrink-0 rounded-2xl transition-transform"
-        >
-          <BotAvatar botId={bot.id} spec={spec} size={36} title={bot.name} live interactive mood={mood} listening={input.length > 0} />
-        </button>
+        <div className="relative shrink-0">
+          <BotQuipBubble text={quip} accentColor={personality?.motion.accentColor} placement="right" />
+          <button
+            type="button"
+            onClick={() => showQuip(quipPool.poke.length ? quipPool.poke : DEFAULT_QUIPS.poke)}
+            onDoubleClick={() => showQuip(quipPool.emote.length ? quipPool.emote : DEFAULT_QUIPS.emote, 'smug')}
+            title="Click to poke · Double-click for signature emote"
+            className="shrink-0 rounded-2xl transition-transform"
+          >
+            <BotAvatar botId={bot.id} spec={spec} size={36} title={bot.name} live interactive mood={mood} listening={input.length > 0} />
+          </button>
+        </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -780,20 +850,6 @@ export function BotChat({
                     </DropdownMenuItem>
                   </>
                 )}
-                <DropdownMenuSeparator />
-                <div className="px-1.5 py-1 text-[10px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><Type size={11} /> {t('bots.textSize')}</span>
-                </div>
-                {BOTS_FONT_SCALE_OPTIONS.map((option) => {
-                  const activeScale = Math.abs(option.value - fontScale) < 0.001;
-                  return (
-                    <DropdownMenuItem key={option.label} onClick={() => setFontScale(option.value)}>
-                      <span className="flex-1">{option.label}</span>
-                      <span className="text-[10px] text-muted-foreground">{Math.round(option.value * 100)}%</span>
-                      <Check size={13} className={activeScale ? 'text-primary' : 'opacity-0'} />
-                    </DropdownMenuItem>
-                  );
-                })}
                 {messages.length > 0 && (
                   <>
                     <DropdownMenuSeparator />
@@ -813,15 +869,41 @@ export function BotChat({
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
         {messages.length === 0 && (
           <div className="mx-auto max-w-md py-8 text-center">
-            <BotAvatar botId={bot.id} spec={spec} size={64} className="mx-auto" live interactive mood={mood} listening={input.length > 0} />
-            <p className="mt-3 text-sm font-medium">{bot.name}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {instructions || t('bots.emptyBody')}
+            <div className="relative mx-auto inline-block">
+              <BotQuipBubble text={quip} accentColor={personality?.motion.accentColor} placement="top" />
+              <div
+                onClick={() => showQuip(quipPool.poke.length ? quipPool.poke : DEFAULT_QUIPS.poke)}
+                onDoubleClick={() => showQuip(quipPool.emote.length ? quipPool.emote : DEFAULT_QUIPS.emote, 'excited')}
+                className="cursor-pointer"
+                title="Poke me!"
+              >
+                <BotAvatar botId={bot.id} spec={spec} size={76} className="mx-auto" live interactive mood={mood} listening={input.length > 0} />
+              </div>
+            </div>
+            <p className="mt-3 text-sm font-semibold">{bot.name}</p>
+            {personality && (
+              <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+                {personalityBadges(personality).map((b) => (
+                  <span
+                    key={b}
+                    className="rounded-full border border-border/40 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+                  >
+                    {b}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              {personality?.voice.greetings[0] || instructions || t('bots.emptyBody')}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <SuggestionChip label="Summarize what you can do" onPick={setInput} />
-              <SuggestionChip label="Run your task now" onPick={setInput} />
-              <SuggestionChip label="Change your schedule" onPick={setInput} />
+              {(archetype?.icebreakers ?? [
+                'Summarize what you can do',
+                'Run your task now',
+                'Change your schedule',
+              ]).map((label) => (
+                <SuggestionChip key={label} label={label} onPick={setInput} />
+              ))}
             </div>
           </div>
         )}
@@ -933,6 +1015,9 @@ export function BotChat({
           </Button>
         </div>
       )}
+      <div className="px-3 pt-1">
+        <BotFunModes active={funMode} onSelect={setFunMode} />
+      </div>
       <BotComposer
         botId={bot.id}
         botName={bot.name}

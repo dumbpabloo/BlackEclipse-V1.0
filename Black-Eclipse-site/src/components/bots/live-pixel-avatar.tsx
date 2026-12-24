@@ -34,6 +34,9 @@ export interface LivePixelAvatarProps extends PixelAvatarProps {
   inViewOnly?: boolean;
   /** Render a single still frame instead of animating. */
   still?: boolean;
+  /** Optional callbacks fired when the user pokes or double-clicks the avatar. */
+  onPoke?: () => void;
+  onEmote?: (emote: PixelEmote) => void;
 }
 
 export const LivePixelAvatar = forwardRef<LivePixelAvatarHandle, LivePixelAvatarProps>(
@@ -50,6 +53,8 @@ export const LivePixelAvatar = forwardRef<LivePixelAvatarHandle, LivePixelAvatar
       hovered = false,
       listening = false,
       still = false,
+      onPoke,
+      onEmote,
     },
     ref,
   ) {
@@ -163,6 +168,7 @@ export const LivePixelAvatar = forwardRef<LivePixelAvatarHandle, LivePixelAvatar
             return;
           }
           handleRef.current?.poke();
+          onPoke?.();
         }
       : undefined;
 
@@ -170,6 +176,7 @@ export const LivePixelAvatar = forwardRef<LivePixelAvatarHandle, LivePixelAvatar
       ? (e: React.MouseEvent<HTMLCanvasElement>) => {
           e.preventDefault();
           handleRef.current?.emote('signature');
+          onEmote?.('signature');
         }
       : undefined;
 

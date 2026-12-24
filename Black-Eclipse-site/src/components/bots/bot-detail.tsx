@@ -22,6 +22,12 @@ import { BotAvatar } from '@/components/bots/bot-avatar';
 import { BotTradingSection } from '@/components/bots/bot-trading-section';
 import { GhostCustomizer } from '@/components/bots/ghost-customizer';
 import { PixelCustomizer } from '@/components/bots/pixel-customizer';
+import { PersonalityEditor } from '@/components/bots/personality-editor';
+import {
+  cloneArchetypePersonality,
+  readBotPersonality,
+  type BotPersonality,
+} from '@/lib/bots/personality';
 import { ScheduleEditor } from '@/components/bots/schedule-editor';
 import { RunBehaviourEditor } from '@/components/bots/run-behaviour-editor';
 import { downloadBot } from '@/lib/bots/transfer';
@@ -278,6 +284,10 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
             <InstructionsSection bot={bot} onChanged={onChanged} />
           </SectionBlock>
 
+          <SectionBlock icon={Sparkles} title="Personality & Voice">
+            <PersonalitySection bot={bot} onChanged={onChanged} />
+          </SectionBlock>
+
           <SectionBlock icon={CalendarDays} title={t('bots.detail.schedule')}>
             <ScheduleSection bot={bot} onChanged={onChanged} />
           </SectionBlock>
@@ -304,10 +314,59 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
             <AuditSection botId={bot.id} refreshKey={refreshKey} />
           </SectionBlock>
 
-          <SectionBlock icon={Settings} title={t('bots.detail.settings')}>
-            <SettingsSection bot={bot} />
+          <SectionBlock icon={Settings} title={t('bots.detail.settings')} defaultOpen>
+            <SettingsSection bot={bot} onChanged={onChanged} />
           </SectionBlock>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PersonalitySection({ bot, onChanged }: { bot: AutomationView; onChanged: () => void }) {
+  const avatars = useBotAvatarStore((s) => s.avatars);
+  const spec = avatarFor(avatars, bot.id);
+  const saved = readBotPersonality(bot.action.config);
+  const [draft, setDraft] = useState<BotPersonality>(() => saved ?? cloneArchetypePersonality('dry-contrarian'));
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft(readBotPersonality(bot.action.config) ?? cloneArchetypePersonality('dry-contrarian'));
+  }, [bot.id, bot.version, bot.action.config]);
+
+  const save = async () => {
+    setSaving(true);
+    setNote(null);
+    try {
+      await updateAutomation(bot.id, {
+        action: {
+          ...bot.action,
+          config: { ...(bot.action.config ?? {}), personality: draft },
+        },
+      });
+      setNote('Personality saved');
+      onChanged();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'Could not save personality');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 pb-3">
+      <PersonalityEditor
+        value={draft}
+        onChange={setDraft}
+        investorLikenessId={spec.likenessId}
+        compact
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-muted-foreground">{note ?? (saved ? 'Custom voice active' : 'No saved personality yet')}</span>
+        <Button type="button" size="sm" onClick={() => void save()} disabled={saving}>
+          {saving ? 'Saving…' : 'Save personality'}
+        </Button>
       </div>
     </div>
   );
@@ -934,12 +993,73 @@ function AuditSection({ botId, refreshKey }: { botId: string; refreshKey?: numbe
   );
 }
 
-function SettingsSection({ bot }: { bot: AutomationView }) {
+function SettingsSection({ bot, onChanged }: { bot: AutomationView; onChanged: () => void }) {
   const t = useT();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const limits = bot.limits;
   const anyLimit = limits.maxRuntimeS != null || limits.maxTokens != null || limits.maxCost != null || limits.maxToolCalls != null;
+  const setState = async (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label);
+    setError(null);
+    try {
+      await fn();
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'action failed');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const activate = () => {
+    if (bot.state === 'paused') return setState('active', () => resumeAutomation(bot.id));
+    return setState('active', () => enableAutomation(bot.id));
+  };
+  const toDraft = async () => {
+    if (bot.state === 'paused') {
+      await disableAutomation(bot.id);
+    }
+    await updateAutomation(bot.id, { state: 'draft' });
+  };
   return (
     <div className="space-y-4 text-sm">
+      <div>
+        <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">Bot status</div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Current state: <span className="text-foreground">{bot.state}</span>. Active runs on its schedule; paused keeps the schedule but stops firing; draft is inactive and not scheduled; disabled stops future runs.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Button
+            size="sm" variant={bot.state === 'active' ? 'default' : 'outline'}
+            disabled={busy !== null || bot.state === 'active' || bot.state === 'archived'}
+            onClick={() => void setState('active', activate)}
+          >
+            <Play size={13} /> Active
+          </Button>
+          <Button
+            size="sm" variant={bot.state === 'paused' ? 'default' : 'outline'}
+            disabled={busy !== null || bot.state !== 'active'}
+            onClick={() => void setState('paused', () => pauseAutomation(bot.id))}
+          >
+            <Pause size={13} /> Pause
+          </Button>
+          <Button
+            size="sm" variant={bot.state === 'draft' ? 'default' : 'outline'}
+            disabled={busy !== null || bot.state === 'draft' || bot.state === 'archived'}
+            onClick={() => void setState('draft', toDraft)}
+          >
+            Draft
+          </Button>
+          <Button
+            size="sm" variant={bot.state === 'disabled' ? 'default' : 'outline'}
+            disabled={busy !== null || (bot.state !== 'active' && bot.state !== 'paused' && bot.state !== 'validating')}
+            onClick={() => void setState('disabled', () => disableAutomation(bot.id))}
+          >
+            Disable
+          </Button>
+        </div>
+        {error && <p className="mt-1 text-xs text-rose-300">{error}</p>}
+      </div>
       <div>
         <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.budget')}</div>
         {anyLimit ? (

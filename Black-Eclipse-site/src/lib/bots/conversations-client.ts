@@ -4,7 +4,13 @@
 
 'use client';
 
-export type ConversationPolicy = 'broadcast' | 'routed' | 'round_robin';
+export type ConversationPolicy =
+  | 'broadcast'
+  | 'routed'
+  | 'round_robin'
+  | 'roundtable'
+  | 'debate'
+  | 'pitch_room';
 
 export interface ConversationBotRef {
   id: string;
