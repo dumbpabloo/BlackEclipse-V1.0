@@ -171,7 +171,7 @@ RATCHET_PY: dict[str, int] = {
     # 1775->1818 (2026-12-14): measured shared-tree growth from 5e7498db (the
     # long-tool liveness/quant-to_thread change on HEAD); unrelated to YOLO mode.
     "quant/live.py": 1226,  # 2026-12-15: re-pinned to measured tree (preflight_prepare split + current edits)
-    "quant/tools.py": 1842,  # re-pinned to measured tree 2026-12-24 (local datasets/diagnostics/python-sdk seams)
+    "quant/tools.py": 1843,  # re-pinned to measured tree 2026-12-24 (python-sdk strategy fixes + local datasets/diagnostics seams)
     "quant/store.py": 1236,  # re-pinned to measured tree 2026-12-24 (python-sdk strategy persistence)
     # committed strategy-recovery / edge-grading / optimizer-floor surface plus
     # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
@@ -601,7 +601,7 @@ RATCHET_PY: dict[str, int] = {
     # SPLIT CANDIDATE: the observe->act loop versus the verification/recovery
     # seams. Pinned to the measured size; may only shrink.
     "computer/core.py": 1303,
-    "ml/service.py": 1276,  # + measured 2026-12-20
+    "ml/service.py": 1280,  # +4 (2026-12-24) heavy-worker experiment job seam; measured 2026-12-20 baseline 1276
 }
 
 _HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "harness")
