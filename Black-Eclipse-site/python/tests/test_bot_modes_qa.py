@@ -253,6 +253,7 @@ def _restore_dataset_gateway(monkeypatch):
 
 
 class QAAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "test-account-mode"
     kind = "qa-trade"
     ACCOUNT_MODE = "demo"
     SUBMIT_CALLS = 0
@@ -1026,6 +1027,42 @@ async def test_live_signal_prefers_clean_broker_bars_over_dirty_gateway(monkeypa
         )
     assert exc.value.code == "DATA_QUALITY_BLOCKED"
     assert "gateway" in exc.value.detail and "broker" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_live_signal_prefers_fresh_broker_bars_over_stale_gateway_cache(monkeypatch):
+    """A clean but stale gateway series must not beat the broker's live bars."""
+    spec = S.parse_strategy(_styles()["hft_scalper"])
+    now = datetime.now(timezone.utc)
+    stale_rows = F.bull_market(
+        "EURUSD", n=120, interval_min=1,
+        start_time=now - timedelta(days=2, minutes=120),
+    )
+    fresh_rows = F.bull_market(
+        "EURUSD", n=120, interval_min=1,
+        start_time=now - timedelta(minutes=121),
+    )
+    stale = D.build_dataset({
+        "EURUSD": D.series_from_rows("EURUSD", "1m", stale_rows, source="cache"),
+    })
+    fresh = D.build_dataset({
+        "EURUSD": D.series_from_rows("EURUSD", "1m", fresh_rows, source="broker:mt5"),
+    })
+
+    async def fake_gateway(*_args, **_kwargs):
+        return stale
+
+    monkeypatch.setattr("harness.quant.live.dataset_from_strategy", fake_gateway)
+
+    class DummyLive:
+        def _broker_dataset(self, trial, target, strategy):
+            return fresh
+
+    resolved = await LiveStrategyService._resolve_dataset(
+        DummyLive(), {"connectionId": "brk"}, "EURUSD", spec, None,
+    )
+    assert resolved is fresh
+    assert resolved.series["EURUSD"].source == "broker:mt5"
 
 
 @pytest.mark.asyncio
