@@ -36,11 +36,11 @@ import { StreamingAppPreview } from './streaming-app-preview';
 
 const FENCE_TOKEN_CLASS: Record<Token['kind'], string> = {
   plain: '',
-  keyword: 'text-sky-300',
-  string: 'text-amber-200',
-  number: 'text-violet-300',
-  comment: 'text-muted-foreground/60 italic',
-  literal: 'text-emerald-300',
+  keyword: 'text-sky-700 dark:text-sky-300',
+  string: 'text-amber-700 dark:text-amber-200',
+  number: 'text-violet-700 dark:text-violet-300',
+  comment: 'text-muted-foreground/65 italic',
+  literal: 'text-emerald-700 dark:text-emerald-300',
 };
 
 const FENCE_LANGUAGE_MAP: Record<string, Language> = {
@@ -290,9 +290,9 @@ export function Markdown({ content, className, compact = false, streaming = fals
   return (
     <div
       className={cn(
-        'leading-relaxed break-words',
+        'break-words',
         muted ? 'text-muted-foreground/85' : 'text-foreground',
-        compact ? 'space-y-2 text-[13px]' : 'space-y-3 text-[14px] md:text-[15px]',
+        compact ? 'space-y-2.5 leading-relaxed chat-prose-size-compact' : 'space-y-3.5 leading-[1.72] chat-prose-size',
         className,
       )}
     >
@@ -308,11 +308,13 @@ const Block = memo(function Block({
   compact,
   streaming,
   onFollowup,
+  listDepth = 0,
 }: {
   block: BlockNode;
   compact: boolean;
   streaming: boolean;
   onFollowup?: (prompt: string) => void;
+  listDepth?: number;
 }) {
   switch (block.type) {
     case 'paragraph':
@@ -332,7 +334,7 @@ const Block = memo(function Block({
       return (
         <Tag
           className={cn(
-            'tracking-tight text-foreground',
+            'tracking-tight text-foreground first:pt-0',
             sourceSection
               ? 'text-[0.8em] font-medium tracking-normal text-muted-foreground/70'
               : headingSizeClass(block.level, compact),
@@ -439,7 +441,7 @@ const Block = memo(function Block({
 
     case 'blockquote':
       return (
-        <blockquote className="border-l-2 border-primary/40 pl-3 text-muted-foreground">
+        <blockquote className="space-y-2 rounded-r-lg border-l-2 border-primary/50 bg-accent/15 py-1.5 pl-3.5 pr-3 text-foreground/85">
           {block.children.map((child, i) => (
             <Block key={i} block={child} compact={compact} streaming={streaming} onFollowup={onFollowup} />
           ))}
@@ -481,7 +483,7 @@ const Block = memo(function Block({
               </thead>
               <tbody>
                 {block.rows.map((row, ri) => (
-                  <tr key={ri} className="border-b border-white/[0.06] last:border-0">
+                  <tr key={ri} className="border-b border-white/[0.06] transition-colors hover:bg-accent/15 last:border-0">
                     {row.map((cell, ci) => {
                       const text = inlineText(cell);
                       const numeric = isNumericText(text);
@@ -491,7 +493,7 @@ const Block = memo(function Block({
                           key={ci}
                           className={cn(
                             'px-3 py-2.5 align-top break-words',
-                            negative ? 'text-rose-400/90' : 'text-foreground/80',
+                            negative ? 'text-rose-500 dark:text-rose-400/90' : 'text-foreground/90',
                             numeric && 'tabular-nums',
                           )}
                           style={{ textAlign: columnAlign[ci] }}
@@ -525,6 +527,7 @@ const Block = memo(function Block({
           <List className="space-y-1.5 pl-0 list-none">
             {block.items.map((item, i) => {
               const links = allLinks[i];
+              const nested = block.sublists?.[i];
               return (
                 <li key={i} className="flex flex-col gap-0.5 border-l-2 border-border/40 pl-3">
                   {links.map((l, li) => {
@@ -545,24 +548,63 @@ const Block = memo(function Block({
                       </a>
                     );
                   })}
+                  {nested && nested.length > 0 && (
+                    <div className="mt-1 space-y-1">
+                      {nested.map((child, ci) => (
+                        <Block
+                          key={ci}
+                          block={child}
+                          compact={compact}
+                          streaming={streaming}
+                          onFollowup={onFollowup}
+                          listDepth={listDepth + 1}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </li>
               );
             })}
           </List>
         );
       }
+      const markerClass = block.ordered
+        ? 'list-decimal'
+        : listDepth === 0
+          ? 'list-disc'
+          : listDepth === 1
+            ? 'list-[circle]'
+            : 'list-[square]';
       return (
         <List
+          start={block.ordered && block.start && block.start > 1 ? block.start : undefined}
           className={cn(
-            'space-y-1 pl-5',
-            block.ordered ? 'list-decimal' : 'list-disc',
+            compact ? 'space-y-1.5 pl-5' : 'space-y-2 pl-5',
+            markerClass,
           )}
         >
-          {block.items.map((item, i) => (
-            <li key={i} className="pl-0.5">
-              {renderInline(item)}
-            </li>
-          ))}
+          {block.items.map((item, i) => {
+            const nested = block.sublists?.[i];
+            return (
+              <li key={i} className="pl-0.5">
+                {renderInline(item)}
+                {nested && nested.length > 0 && (
+                  <div className="mt-1.5 space-y-1.5">
+                    {nested.map((child, ci) => (
+                      <Block
+                        key={ci}
+                        block={child}
+                        compact={compact}
+                        streaming={streaming}
+                        onFollowup={onFollowup}
+                        listDepth={listDepth + 1}
+                      />
+                    ))}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </List>
       );
     }

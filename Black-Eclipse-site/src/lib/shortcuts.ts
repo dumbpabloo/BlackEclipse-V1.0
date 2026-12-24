@@ -73,6 +73,27 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcutDef[] = [
     context: 'Flips the app-wide colour scheme and remembers the choice.',
     group: 'essentials',
   },
+  {
+    id: 'chat-text-in',
+    label: 'Increase chat text size',
+    keys: 'Ctrl / Cmd + +',
+    context: 'Steps the chat transcript and composer text up (90–150%). Ctrl + wheel over a chat does the same.',
+    group: 'essentials',
+  },
+  {
+    id: 'chat-text-out',
+    label: 'Decrease chat text size',
+    keys: 'Ctrl / Cmd + -',
+    context: 'Steps the chat transcript and composer text down (90–150%).',
+    group: 'essentials',
+  },
+  {
+    id: 'chat-text-reset',
+    label: 'Reset chat text size',
+    keys: 'Ctrl / Cmd + 0',
+    context: 'Returns the chat transcript and composer text to 100%.',
+    group: 'essentials',
+  },
 
   // ── Navigation & panels ────────────────────────────────────────────────────
   {
