@@ -20,7 +20,6 @@ paths = [
   # Eval dataset: "key" is a memory identifier, not a credential.
   '''Black-Eclipse-site/python/harness/eclipse_memory/eval/dataset_v1\.json''',
   # A planning formula (`windowTokens >= thresholdPct/100`), not a token.
-  '''Black-Eclipse-site/docs/harness/roadmap/w3-tool-execution-plan\.md''',
   # Generated HyperFrames cache: "key" is a content hash.
   '''media/.*/\.hyperframes/.*''',
   # localStorage names, not credentials. The generic rule keys off the word
