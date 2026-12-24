@@ -538,6 +538,9 @@ pub(crate) async fn sync_journal_broker(
 ) -> Result<Value, String> {
     let lock = {
         let mut map = locks().lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() >= 512 {
+            map.clear();
+        }
         map.entry(format!("{profile_id}:{connection_id}"))
             .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
             .clone()

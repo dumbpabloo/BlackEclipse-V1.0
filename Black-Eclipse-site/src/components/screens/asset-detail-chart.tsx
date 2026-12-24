@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/chart/echarts';
 import type { EChartsOption } from 'echarts';
 import {
   X, TrendingUp, BarChart2, Layers,

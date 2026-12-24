@@ -604,10 +604,13 @@ async fn get_update_status(
                 "publishedAt": manifest.get("publishedAt").and_then(Value::as_str),
                 "error": null,
             });
-            status_cache()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(key, (now_ms(), status.clone()));
+            {
+                let mut guard = status_cache().lock().unwrap_or_else(|e| e.into_inner());
+                if guard.len() >= 32 && !guard.contains_key(&key) {
+                    guard.clear();
+                }
+                guard.insert(key, (now_ms(), status.clone()));
+            }
             status
         }
         Err(message) => {

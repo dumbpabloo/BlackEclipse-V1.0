@@ -495,7 +495,7 @@ mod tests {
         });
 
         let base = format!("http://{addr}");
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let files = client
             .get(format!("{base}/api/workspace/files"))

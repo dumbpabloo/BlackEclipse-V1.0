@@ -1896,7 +1896,7 @@ mod tests {
         std::env::set_var("HARNESS_AUTH", "off");
         let (db, path) = temp_db().await;
         let base = start(build_journal_router(db.clone())).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let profile: Value = client
             .get(format!("{base}/api/journal/profile"))
@@ -2005,7 +2005,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let resp = reqwest::Client::new()
+        let resp = crate::safe_http::shared_client()
             .get(format!("{base}/api/journal/export"))
             .send().await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK);

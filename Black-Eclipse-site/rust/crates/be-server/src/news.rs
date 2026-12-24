@@ -363,7 +363,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let initial: Value = client
             .get(format!("{base}/api/news/alerts/policy"))

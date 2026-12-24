@@ -631,7 +631,7 @@ pub(crate) async fn start_persisted_run(
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+        .unwrap_or_else(|_| crate::safe_http::shared_client());
     let url = format!("{}/graphs/runs", state.python_base.trim_end_matches('/'));
     let resp = client
         .post(&url)

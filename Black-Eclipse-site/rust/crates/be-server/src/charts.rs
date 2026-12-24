@@ -542,7 +542,7 @@ mod tests {
     async fn layout_and_templates_round_trip_with_normalization() {
         let (db, path) = temp_db().await;
         let base = start(build_charts_router(db.clone())).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let empty: Value = client
             .get(format!("{base}/api/charts/layout"))

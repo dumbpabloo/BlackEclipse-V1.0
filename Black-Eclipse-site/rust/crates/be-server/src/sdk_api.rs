@@ -1680,7 +1680,7 @@ mod tests {
     async fn theme_design_and_presets_round_trip() {
         let (db, path) = setup_db().await;
         let base = start(build_sdk_router(db.clone(), "http://127.0.0.1:1")).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
         let body: Value = client
             .get(format!("{base}/api/sdk/theme"))
             .send()
@@ -1780,7 +1780,7 @@ mod tests {
     async fn app_shell_state_nav_patch_and_navigation() {
         let (db, path) = setup_db().await;
         let base = start(build_sdk_router(db.clone(), "http://127.0.0.1:1")).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
         let body: Value = client
             .get(format!("{base}/api/sdk/app"))
             .send()
@@ -1852,7 +1852,7 @@ mod tests {
             );
         let py_base = start(py).await;
         let base = start(build_sdk_router(db.clone(), py_base)).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
         let body: Value = client
             .get(format!("{base}/api/sdk/dashboards/templates"))
             .send()

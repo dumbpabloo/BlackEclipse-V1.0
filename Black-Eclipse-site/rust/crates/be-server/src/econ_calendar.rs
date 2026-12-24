@@ -380,10 +380,11 @@ fn cache_get(key: &str) -> Option<Vec<Value>> {
 }
 
 fn cache_set(key: &str, events: Vec<Value>) {
-    official_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(key.to_string(), (now_ms(), events));
+    let mut guard = official_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() >= 128 && !guard.contains_key(key) {
+        guard.clear();
+    }
+    guard.insert(key.to_string(), (now_ms(), events));
 }
 
 async fn fetch_html(url: &str, timeout_ms: u64, max_bytes: usize) -> Result<String, String> {

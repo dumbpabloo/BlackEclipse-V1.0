@@ -275,7 +275,7 @@ async fn get_live_streams(Query(params): Query<HashMap<String, String>>) -> Resp
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+        .unwrap_or_else(|_| crate::safe_http::shared_client());
     let results = join_all(targets.into_iter().map(|(id, handle, channel_id)| {
         let client = client.clone();
         async move { (id, resolve_channel(client, handle, channel_id).await) }

@@ -1085,7 +1085,7 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
-        let body: Value = reqwest::Client::new()
+        let body: Value = crate::safe_http::shared_client()
             .get(format!("http://{addr}/api/journal/analytics"))
             .send()
             .await

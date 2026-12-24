@@ -6,7 +6,7 @@
 // through this so typography, tooltips, grid and axis styling stay uniform.
 
 import React from 'react';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/chart/echarts';
 import type { EChartsOption } from 'echarts';
 import { useEChart, baseChartOption } from '@/components/screens/portfolio/use-echart';
 import { getChartPalette } from '@/lib/chart-palette-store';

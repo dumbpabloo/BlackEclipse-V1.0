@@ -317,12 +317,25 @@ function StockChatContent() {
   useSidebarKeybinds(setActiveTab, activeTab);
 
   // Keep-alive tabs: a tab mounts on first visit and stays mounted (hidden
-  // with display:none) after that. Boot mounts ONLY the initial tab, so we
-  // keep the old boot behavior (one screen fetching, no mount-all race),
-  // while revisits are instant — no chunk reload, no refetch, no loader.
+  // with display:none) while it remains in a bounded LRU of recent tabs.
+  // Boot mounts ONLY the initial tab; revisits are instant while resident, and
+  // older non-chat tabs unmount to release DOM, charts, subscriptions and
+  // timers. Chat is always kept so an in-flight run never loses its pane.
+  const KEEP_ALIVE_MAX = 4;
   const [visited, setVisited] = useState<Set<AppTab>>(() => new Set([activeTab]));
+  const visitOrderRef = useRef<AppTab[]>([activeTab]);
   useEffect(() => {
-    setVisited(prev => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
+    const order = visitOrderRef.current;
+    if (order[order.length - 1] === activeTab) return;
+    const next = [...order.filter((tab) => tab !== activeTab), activeTab];
+    const others = next.filter((tab) => tab !== 'chat');
+    while (others.length > Math.max(1, KEEP_ALIVE_MAX - 1)) others.shift();
+    const kept = new Set<AppTab>(others);
+    if (next.includes('chat')) kept.add('chat');
+    kept.add(activeTab);
+    const bounded = next.filter((tab) => kept.has(tab));
+    visitOrderRef.current = bounded;
+    setVisited(new Set(bounded));
   }, [activeTab]);
 
   // Publish the current workspace view for the agent's per-run context: the
@@ -1350,7 +1363,7 @@ function StockChatContent() {
 
           {visited.has('investor-eye') && (
             <div className={cn('w-full h-full', activeTab === 'investor-eye' ? '' : 'hidden')}>
-              <InvestorEyeScreen />
+              <InvestorEyeScreen active={activeTab === 'investor-eye'} />
             </div>
           )}
 

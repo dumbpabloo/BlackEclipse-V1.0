@@ -753,6 +753,24 @@ fn series_cache() -> &'static Mutex<HashMap<String, SeriesCacheEntry>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Bounded macro-series insert: each payload is a full array of observations.
+/// Keep the hottest 64 entries and drop expired/oldest rows off the heap.
+fn cache_series(cache_key: impl AsRef<str>, entry: SeriesCacheEntry) {
+    let Ok(mut cache) = series_cache().lock() else {
+        return;
+    };
+    let now = now_ms();
+    cache.retain(|_, item| now - item.t <= CACHE_TTL_MS);
+    cache.insert(cache_key.as_ref().to_string(), entry);
+    while cache.len() > 64 {
+        let Some(oldest) = cache.iter().min_by_key(|(_, item)| item.t).map(|(k, _)| k.clone())
+        else {
+            break;
+        };
+        cache.remove(&oldest);
+    }
+}
+
 fn series_rebuilding() -> &'static Mutex<HashSet<String>> {
     static SET: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     SET.get_or_init(|| Mutex::new(HashSet::new()))
@@ -874,15 +892,14 @@ fn spawn_series_rebuild(
     tokio::spawn(async move {
         if let Ok((rows, as_of)) = fetch_fresh(&pool, &source_id, &params_vec).await {
             {
-                let mut cache = series_cache().lock().unwrap_or_else(|e| e.into_inner());
-                cache.insert(
-                    cache_key.clone(),
-                    SeriesCacheEntry {
-                        t: now_ms(),
-                        rows: rows.clone(),
-                        as_of,
-                    },
-                );
+                    cache_series(
+        &cache_key,
+        SeriesCacheEntry {
+            t: now_ms(),
+            rows: rows.clone(),
+            as_of,
+        },
+    );
             }
             store_series(&pool, &cache_key, &source_id, &series_key, &rows).await;
         }
@@ -952,15 +969,14 @@ async fn fetch_rows(
                 .unwrap_or(now);
             let as_of = last_date(&rows);
             {
-                let mut cache = series_cache().lock().unwrap_or_else(|e| e.into_inner());
-                cache.insert(
-                    cache_key.to_string(),
-                    SeriesCacheEntry {
-                        t: updated_at,
-                        rows: rows.clone(),
-                        as_of: as_of.clone(),
-                    },
-                );
+                    cache_series(
+        cache_key,
+        SeriesCacheEntry {
+            t: updated_at,
+            rows: rows.clone(),
+            as_of: as_of.clone(),
+        },
+    );
             }
             if now - updated_at > CACHE_TTL_MS {
                 spawn_series_rebuild(

@@ -525,7 +525,7 @@ mod tests {
         .await
         .unwrap();
         let base = start(build_alerts_router(db.clone())).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let history: Value = client
             .get(format!("{base}/api/alerts/history?kind=alert&range=all"))

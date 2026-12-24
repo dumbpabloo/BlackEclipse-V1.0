@@ -173,7 +173,7 @@ fn flights_cache() -> &'static Mutex<Option<(i64, Value)>> {
 }
 
 async fn load_flights() -> Value {
-    let client = reqwest::Client::new();
+    let client = crate::safe_http::shared_client();
     let resp = match client
         .get(OPENSKY_URL)
         .header("Accept", "application/json")
@@ -237,6 +237,29 @@ fn imagery_cache() -> &'static Mutex<HashMap<String, CachedImage>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Bounded imagery insert: entries hold 900x620 JPEG bytes, so an unbounded map
+/// grows the RSS for every pan/zoom bbox ever requested. Expired entries are
+/// dropped first, then the oldest entries until under both caps.
+fn cache_imagery(key: String, image: CachedImage) {
+    const MAX_ENTRIES: usize = 32;
+    const MAX_BYTES: usize = 24 * 1024 * 1024;
+    let Ok(mut guard) = imagery_cache().lock() else {
+        return;
+    };
+    let now = now_ms();
+    guard.retain(|_, entry| now - entry.at < 60 * 60 * 1000);
+    guard.insert(key, image);
+    while guard.len() > MAX_ENTRIES
+        || guard.values().map(|entry| entry.body.len()).sum::<usize>() > MAX_BYTES
+    {
+        let Some(oldest) = guard.iter().min_by_key(|(_, entry)| entry.at).map(|(k, _)| k.clone())
+        else {
+            break;
+        };
+        guard.remove(&oldest);
+    }
+}
+
 fn clamp(value: f64, min: f64, max: f64) -> f64 {
     value.max(min).min(max)
 }
@@ -298,7 +321,7 @@ async fn get_imagery(Query(params): Query<HashMap<String, String>>) -> Response 
             }
         }
     }
-    let client = reqwest::Client::new();
+    let client = crate::safe_http::shared_client();
     for imagery_date in [
         iso_date_days_ago(2),
         iso_date_days_ago(5),
@@ -346,9 +369,7 @@ async fn get_imagery(Query(params): Query<HashMap<String, String>>) -> Response 
         let actual_key = format!(
             "{GIBS_LAYER}:{imagery_date}:{west:.1}:{south:.1}:{east:.1}:{north:.1}"
         );
-        if let Ok(mut guard) = imagery_cache().lock() {
-            guard.insert(actual_key, image.clone());
-        }
+        cache_imagery(actual_key, image.clone());
         return image_response(&image, true);
     }
     (

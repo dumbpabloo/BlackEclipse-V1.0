@@ -194,7 +194,7 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
-        let body: Value = reqwest::Client::new()
+        let body: Value = crate::safe_http::shared_client()
             .get(format!("http://{addr}/api/harness/mcp/diagnostics"))
             .send()
             .await
@@ -252,7 +252,7 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
-        let resp = reqwest::Client::new()
+        let resp = crate::safe_http::shared_client()
             .get(format!("http://{addr}/api/harness/mcp/diagnostics"))
             .send()
             .await
@@ -271,7 +271,7 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(listener2, app2).await;
         });
-        let resp2 = reqwest::Client::new()
+        let resp2 = crate::safe_http::shared_client()
             .get(format!("http://{addr2}/api/harness/mcp/diagnostics"))
             .send()
             .await

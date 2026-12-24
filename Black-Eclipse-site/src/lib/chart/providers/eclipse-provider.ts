@@ -7,7 +7,7 @@
 // It implements the ChartProvider contract so the ChartWidget can swap it for
 // the terminal without changing anything else.
 
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/chart/echarts';
 import type { EChartsOption } from 'echarts';
 import { getChartPalette, subscribeChartPalette } from '@/lib/chart-palette-store';
 import { calculateIndicator } from '@/lib/chart/indicators/registry';

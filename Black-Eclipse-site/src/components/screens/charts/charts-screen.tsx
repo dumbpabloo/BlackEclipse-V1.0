@@ -342,6 +342,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   // (`/api/orderflow/stream`) when available; falls back to one snapshot request
   // when EventSource is unavailable. Other markets fall back to stored prints.
   useEffect(() => {
+    // Hidden keep-alive tab: don't hold an exchange SSE connection open.
+    if (!active) return;
     if (layout.market !== 'CRYPTO') {
       setLivePrints([]);
       setLiveDepth(null);
@@ -436,7 +438,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       source.removeEventListener('error', onReason);
       source.close();
     };
-  }, [layout.symbol, layout.market, orderflowVenue]);
+  }, [layout.symbol, layout.market, orderflowVenue, active]);
 
   const changeOrderflowVenue = useCallback((venue: string) => {
     const next = ['binance', 'bybit', 'okx', 'mexc', 'hyperliquid'].includes(venue) ? venue : 'binance';
@@ -520,6 +522,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   useEffect(() => {
     setLiquidations([]);
     setLiqError(null);
+    if (!active) return;
     if (layout.market !== 'CRYPTO') return;
     const ticker = binanceSymbol(layout.symbol);
     if (!ticker) return;
@@ -546,7 +549,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       closed = true;
       try { socket?.close(); } catch { /* already closed */ }
     };
-  }, [layout.symbol, layout.market]);
+  }, [layout.symbol, layout.market, active]);
 
   const patch = useCallback((next: Partial<ChartsLayout>) => {
     setLayout((prev) => ({ ...prev, ...next, templateId: next.templateId ?? null }));

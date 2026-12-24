@@ -14,7 +14,7 @@
 // and if that fetch fails the map stays on the flat projection and says so.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/chart/echarts';
 import { DotGrid } from '@/components/ui/ascii-loader';
 import {
   ensureWorldMapRegistered, iso2ForFeatureName, worldGlobeTexture,

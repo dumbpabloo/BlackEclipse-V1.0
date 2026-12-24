@@ -484,7 +484,7 @@ export function EclipseChart(props: EclipseChartProps) {
     let disposed = false;
     let observer: ResizeObserver | null = null;
 
-    void import('echarts').then((echarts) => {
+    void import('@/lib/chart/echarts').then((echarts) => {
       if (disposed || !containerRef.current) return;
       const instance = echarts.init(containerRef.current, undefined, { renderer: 'canvas' });
       chartRef.current = instance;

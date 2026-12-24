@@ -259,10 +259,13 @@ async fn fetch_psx_announcements(symbol: &str) -> Result<Vec<PsxAnnouncement>, S
     if items.is_empty() {
         return Err(format!("PSX returned no announcements for {ticker}"));
     }
-    psx_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(ticker, (now_ms(), items.clone()));
+    {
+        let mut guard = psx_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() >= 256 && !guard.contains_key(&ticker) {
+            guard.clear();
+        }
+        guard.insert(ticker, (now_ms(), items.clone()));
+    }
     Ok(items)
 }
 
@@ -688,6 +691,9 @@ async fn get_filings(
     }
     let lock = {
         let mut locks = key_locks().lock().unwrap_or_else(|e| e.into_inner());
+        if locks.len() >= 512 {
+            locks.clear();
+        }
         locks
             .entry(key.clone())
             .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
@@ -720,10 +726,13 @@ async fn get_filings(
     };
     match computed {
         Ok(payload) => {
-            cache()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(key, (now_ms(), payload.clone()));
+            {
+                let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());
+                if guard.len() >= 256 && !guard.contains_key(&key) {
+                    guard.clear();
+                }
+                guard.insert(key, (now_ms(), payload.clone()));
+            }
             Json(with_cached(payload, false)).into_response()
         }
         Err(_) => response_json(

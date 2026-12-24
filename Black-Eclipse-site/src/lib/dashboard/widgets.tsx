@@ -112,7 +112,14 @@ export function RealSparkline({ symbol, market = 'US', width = 96, height = 24, 
       .then(r => r.json())
       .then((d: { points?: number[] }) => {
         if (cancelled) return;
-        if (d.points && d.points.length) { sparkCache.set(key, d.points); setPoints(d.points); }
+        if (d.points && d.points.length) {
+          if (sparkCache.size >= 64 && !sparkCache.has(key)) {
+            const first = sparkCache.keys().next().value;
+            if (first !== undefined) sparkCache.delete(first);
+          }
+          sparkCache.set(key, d.points);
+          setPoints(d.points);
+        }
       })
       .catch(() => {});
     return () => { cancelled = true; };

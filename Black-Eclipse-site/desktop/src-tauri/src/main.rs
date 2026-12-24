@@ -1835,6 +1835,7 @@ fn perform_window_action(app: &AppHandle, action: &str) {
     match action {
         "minimize" => {
             let _ = win.minimize();
+            set_webview_memory_low(app, true);
         }
         "toggle-maximize" => toggle_maximize(app),
         "close" => {
@@ -2294,8 +2295,45 @@ fn show_window(app: &AppHandle) {
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();
+        set_webview_memory_low(app, false);
     }
 }
+
+/// Ask WebView2 to lower its memory target while the window is minimized or
+/// closed-to-tray, and restore normal usage when it is shown again. Best-effort:
+/// older WebView2 runtimes without `ICoreWebView2_19` simply ignore it.
+#[cfg(windows)]
+fn set_webview_memory_low(app: &AppHandle, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL,
+    };
+    use webview2_com::TrySuspendCompletedHandler;
+    use windows_core::Interface;
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = win.with_webview(move |platform| {
+        let controller = platform.controller();
+        let Ok(core) = (unsafe { controller.CoreWebView2() }) else {
+            return;
+        };
+        if let Ok(webview) = core.cast::<ICoreWebView2_19>() {
+            let level = COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL(if low { 1 } else { 0 });
+            let _ = unsafe { webview.SetMemoryUsageTargetLevel(level) };
+        }
+        if let Ok(webview3) = core.cast::<ICoreWebView2_3>() {
+            if low {
+                let handler = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
+                let _ = unsafe { webview3.TrySuspend(&handler) };
+            } else {
+                let _ = unsafe { webview3.Resume() };
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn set_webview_memory_low(_app: &AppHandle, _low: bool) {}
 
 /// Saved bounds can exceed the monitor's WORK AREA (a previous resize, a
 /// different taskbar size, a resolution change). Restoring them verbatim puts
@@ -2533,14 +2571,25 @@ fn main() {
     // this switch affects the consent UI only — the real microphone is used.
     #[cfg(windows)]
     {
-        const FLAG: &str = "--use-fake-ui-for-media-stream";
         let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
-        if !existing.contains(FLAG) {
-            let merged = if existing.trim().is_empty() {
-                FLAG.to_string()
-            } else {
-                format!("{} {}", existing.trim(), FLAG)
-            };
+        let mut merged = existing.trim().to_string();
+        // Voice input consent UI stays suppressed for our own loopback origin.
+        let flags: [(&str, &str); 2] = [
+            ("--use-fake-ui-for-media-stream", "--use-fake-ui-for-media-stream"),
+            (
+                "--js-flags",
+                "--js-flags=--max-old-space-size=512",
+            ),
+        ];
+        for (needle, flag) in flags {
+            if !existing.contains(needle) {
+                if !merged.is_empty() {
+                    merged.push(' ');
+                }
+                merged.push_str(flag);
+            }
+        }
+        if merged != existing {
             std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", merged);
         }
     }
@@ -2680,6 +2729,7 @@ fn main() {
             // the operator needs to see that it is running.
             if std::env::args().any(|arg| arg == "--background") {
                 let _ = win.minimize();
+                set_webview_memory_low(&handle, true);
                 log_line("[shell] started with --background (minimized)");
             }
 
@@ -2704,6 +2754,7 @@ fn main() {
                         api.prevent_close();
                         log_line("[shell] window minimized (keep-warm)");
                         let _ = win_for_events.minimize();
+                        set_webview_memory_low(&app_for_events, true);
                     } else {
                         log_line("[shell] window closed — quitting");
                         let _ = win_for_events.hide();
@@ -2716,7 +2767,10 @@ fn main() {
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
                     persist_bounds(&app_for_events);
                 }
-                WindowEvent::Focused(true) => on_window_focused(&app_for_events),
+                WindowEvent::Focused(true) => {
+                    set_webview_memory_low(&app_for_events, false);
+                    on_window_focused(&app_for_events);
+                }
                 _ => {}
             });
 

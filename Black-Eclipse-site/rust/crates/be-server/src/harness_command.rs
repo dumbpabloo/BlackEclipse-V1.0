@@ -495,7 +495,7 @@ fn python_get(state: &CommandState, path: &str) -> reqwest::RequestBuilder {
         .no_proxy()
         .timeout(Duration::from_secs(30))
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+        .unwrap_or_else(|_| crate::safe_http::shared_client());
     let mut req = client.get(format!("{}{path}", state.python_base.trim_end_matches('/')));
     if let Some(token) = guard::operator_token() {
         req = req.header("X-Harness-Operator", token);
@@ -1007,7 +1007,7 @@ mod tests {
     async fn route_validation_unknown_help_and_unknown_command() {
         let (state, path) = setup().await;
         let base = start(state).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
         let resp = client
             .post(format!("{base}/api/harness/command"))
             .header("origin", base.clone())
@@ -1097,7 +1097,7 @@ mod tests {
         });
         state.python_base = format!("http://{py_addr}");
         let base = start(state).await;
-        let resp = reqwest::Client::new()
+        let resp = crate::safe_http::shared_client()
             .post(format!("{base}/api/harness/command"))
             .header("origin", base)
             .json(&json!({"text": "/skills"}))

@@ -66,7 +66,7 @@ export const LSE_PRESET: ConnectorPreset = {
   docsUrl: "https://github.com/londonstrategicedge/lse-data/blob/main/docs/api.md",
   notes: [
     "60 calls/minute on the free plan, one download at a time.",
-    "History comes from `/v3/export` (CSV candles); cron/backtests use that. `/v3/preview` is only the one-click test connection and shows the newest 10 rows.",
+    "History comes from `/v3/export` (CSV candles); cron/backtests use that. `/v3/preview` is only the one-click test connection and shows the newest 10 rows — not a chart/backtest history feed.",
     "Intraday previews ask for a recent date window automatically.",
     "Bulk history uses the export endpoint (CSV/Parquet); live data is the WebSocket feed (wss://data-ws.londonstrategicedge.com).",
     "Free key is personal-use only; company/fund use requires an LSE licence.",

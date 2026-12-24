@@ -1059,6 +1059,9 @@ fn start_background_rebuild(db: JddsDb, root: PathBuf, market: String) {
         let pool = db.pool().clone();
         if let Ok(data) = build_components(&pool, &root, &market).await {
             let mut cache = component_cache().lock().unwrap_or_else(|e| e.into_inner());
+            if cache.len() >= 64 && !cache.contains_key(&market) {
+                cache.clear();
+            }
             cache.insert(
                 market.clone(),
                 CacheEntry {
@@ -1116,6 +1119,9 @@ async fn get_components(
     let data = build_components(pool, root, market).await?;
     {
         let mut cache = component_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if cache.len() >= 64 && !cache.contains_key(market) {
+            cache.clear();
+        }
         cache.insert(
             market.to_string(),
             CacheEntry {

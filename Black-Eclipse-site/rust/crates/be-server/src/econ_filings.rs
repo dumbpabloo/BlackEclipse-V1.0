@@ -515,6 +515,9 @@ async fn fetch_latest_filings(
         "cached": false,
     });
     if let Ok(mut guard) = feed_cache().lock() {
+        if guard.len() >= 64 && !guard.contains_key(&key) {
+            guard.clear();
+        }
         guard.insert(key, (now, result.clone()));
     }
     Ok(result)
@@ -601,6 +604,9 @@ async fn fetch_search(
         "cached": false,
     });
     if let Ok(mut guard) = search_cache().lock() {
+        if guard.len() >= 64 && !guard.contains_key(&key) {
+            guard.clear();
+        }
         guard.insert(key, (now, result.clone()));
     }
     Ok(result)
@@ -706,7 +712,7 @@ async fn get_filings(
         )
             .into_response();
     }
-    let client = reqwest::Client::new();
+    let client = crate::safe_http::shared_client();
     match fetch_latest_filings(&client, &form, limit, refresh).await {
         Ok(mut result) => {
             // Best-effort ticker enrichment; failure keeps the raw feed.
@@ -796,7 +802,7 @@ async fn search_filings(
         )
             .into_response();
     }
-    let client = reqwest::Client::new();
+    let client = crate::safe_http::shared_client();
     match fetch_search(&client, &query, &forms, &start, &end, limit, refresh).await {
         Ok(result) => Json(result).into_response(),
         Err(message) => {

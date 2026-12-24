@@ -511,10 +511,13 @@ pub(crate) async fn fetch_psx_index_quote(symbol: &str) -> Option<(f64, f64)> {
         }
         _ => None,
     };
-    psx_quote_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(ticker, (now_ms(), quote));
+    {
+        let mut guard = psx_quote_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() >= 256 && !guard.contains_key(&ticker) {
+            guard.clear();
+        }
+        guard.insert(ticker, (now_ms(), quote));
+    }
     quote
 }
 

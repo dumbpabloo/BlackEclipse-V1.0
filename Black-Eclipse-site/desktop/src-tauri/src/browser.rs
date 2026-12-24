@@ -202,16 +202,17 @@ fn handle_command(app: &AppHandle, value: Value) {
         return;
     };
     if action == "hide-all" {
-        // The main app page reloaded: hide every native view so a stale browser
-        // surface can never paint over the freshly loaded UI. Tabs reopen their
-        // own view by id when visited.
+        // The main app page reloaded: destroy every native view so no stale
+        // browser surface stays resident (each hidden child webview keeps its
+        // own renderer process alive). Tabs reopen their own view by id when
+        // visited, so this releases the memory without losing tab state.
         let state = app.state::<BrowserState>();
-        let webviews: Vec<Webview<Wry>> = match state.entries.lock() {
-            Ok(entries) => entries.values().map(|entry| entry.webview.clone()).collect(),
+        let entries: Vec<Entry> = match state.entries.lock() {
+            Ok(mut map) => map.drain().map(|(_, entry)| entry).collect(),
             Err(_) => Vec::new(),
         };
-        for webview in webviews {
-            let _ = webview.hide();
+        for entry in entries {
+            let _ = entry.webview.close();
         }
         return;
     }

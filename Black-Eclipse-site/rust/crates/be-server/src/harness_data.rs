@@ -925,7 +925,7 @@ mod tests {
     }
 
     async fn post_json(base: &str, body: Value, origin: &str) -> (StatusCode, Value) {
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
         let resp = client
             .post(format!("{base}/api/harness/data"))
             .header("origin", origin)

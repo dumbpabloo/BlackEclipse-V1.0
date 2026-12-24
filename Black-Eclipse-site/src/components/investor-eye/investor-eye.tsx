@@ -63,7 +63,7 @@ import { SavedViews } from './saved-views';
 import { usePageShortcuts } from '@/hooks/use-page-shortcuts';
 import { canHandleKeyboardEvent, matchesShortcut } from '@/lib/keyboard';
 
-export function InvestorEyeScreen() {
+export function InvestorEyeScreen({ active = true }: { active?: boolean } = {}) {
   const selectedCountry = useInvestorEyeStore((s) => s.selectedCountry);
   const selectedEvent = useInvestorEyeStore((s) => s.selectedEvent);
   const dossierOpen = useInvestorEyeStore((s) => s.dossierOpen);
@@ -130,11 +130,13 @@ export function InvestorEyeScreen() {
   const [clock, setClock] = useState('--:--:--');
 
   useEffect(() => {
+    // Hidden keep-alive tab: don't tick the clock every second while unseen.
+    if (!active) return;
     const tick = () => setClock(new Date().toISOString().slice(11, 19));
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [active]);
 
   // Phase 2 inputs — only fetched when their layer is enabled.
   const needEconomy = activeLayers.includes('economy');
@@ -163,10 +165,10 @@ export function InvestorEyeScreen() {
     || (rightRailOpen && railTab === 'space');
   const [orbitClock, setOrbitClock] = useState(() => Date.now());
   useEffect(() => {
-    if (!spaceActive) return;
+    if (!spaceActive || !active) return;
     const id = window.setInterval(() => setOrbitClock(Date.now()), 15_000);
     return () => window.clearInterval(id);
-  }, [spaceActive]);
+  }, [spaceActive, active]);
   const satellitePositions = useMemo<SatellitePosition[]>(
     () => (spaceActive && satellites?.status === 'ok'
       ? buildSatellitePositions(satellites.satellites, new Date(orbitClock))
