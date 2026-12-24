@@ -80,8 +80,8 @@ operational contract.
 | Conformance | **Shipped, 16 cases** | `evaluation/conformance/cases.py` + `docs/harness/conformance.json`; no W8 signal cases |
 | W1 gateway | **Shipped** | `model_runtime/gateway.py` emits `model.candidate_plan`, `model.attempt.completed/failed`, `model.retry`, `model.fallback`; `model_stream.py` emits `model.first_token` |
 | W2 context | **Shipped** | `context/usage_anchor.py`, `context/compression_ladder.py` emit `context.pruned`, `context.compressed`, `memory.history_compacted` |
-| W3 tool execution | **Planned** | no `tool_batches.py` / guardrails; event vocabulary fixed by `w3-tool-execution-plan.md` |
-| W4 autonomy | **Planned** | no `autonomy/goal_runtime.py`; `goal.verdict` vocabulary fixed by `w4-autonomy-plan.md` |
+| W3 tool execution | **Planned** | no `tool_batches.py` / guardrails; event vocabulary fixed by the W3 tool-execution implementation (`tool_disclosure.py`, `tool_guardrails.py`) |
+| W4 autonomy | **Planned** | no `autonomy/goal_runtime.py`; `goal.verdict` vocabulary fixed by the W4 autonomy implementation (`goals.py`) |
 | W5 learning loop | **Planned** | no `skills/execution_eval.py` / `curator.py` |
 | W6 run kernel | **Planned** | no lease module; effects exist (`run_effects.py`) with `unknown` as a first-class state, but no metric/event |
 | W7 delegation/files | **Planned** | no `code/checkpoints.py` |
@@ -280,7 +280,7 @@ This is the leading indicator; overflow is the lagging one.
 
 ### 4.6 W6 — run-kernel integrity (contract + existing seam)
 
-Names below are fixed by `w6-run-kernel-integrity-plan.md`; use them verbatim.
+Names below are fixed by the W6 run-kernel-integrity implementation; use them verbatim.
 
 | Signal | Source | Projection |
 |---|---|---|
@@ -296,7 +296,7 @@ signal. This is the smallest immediate W8 win.
 
 ### 4.7 W7 — delegation and file checkpoints (contract)
 
-Names below are fixed by `w7-delegation-and-file-safety-plan.md`.
+Names below are fixed by the W7 delegation/file-safety implementation.
 
 | Event | Required payload | Projection |
 |---|---|---|

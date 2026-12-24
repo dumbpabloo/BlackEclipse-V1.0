@@ -1,7 +1,7 @@
 ---
 title: Quant Engine — Trading, Backtesting & Research
 status: Current
-last-verified: 2026-12-12
+last-verified: 2026-12-23
 ---
 
 # Quant Engine — Trading, Backtesting & Research
@@ -97,13 +97,15 @@ market data → indicator context → signal (rules) → risk → order
 | The Quant Figure Kit's agent tool (`render_quant_figures`) | `quant/visual_tools.py` |
 | Sensitivity + robustness + overfitting safeguards | `quant/robustness.py` |
 | Shared research-result envelope | `quant/research.py` |
-| Strategy + experiment persistence, artifacts | `quant/store.py` |
+| Strategy + experiment persistence, artifacts | `quant/store.py` (incl. `runtimeKind`/`sourceCode` for Python SDK strategies) |
+| First-class local CSV/Parquet research datasets | `quant/local_datasets.py` (reuses `quant/dataset_store.py`) |
+| Deterministic experiment failure-mode diagnostics | `quant/diagnostics.py` (`diagnose_experiment`, `save_python_strategy`) |
 | Strategy identity, duplicate scoring, intent resolution, version normalisation | `quant/strategy_match.py` |
 | One-id-per-family archive backlog (read-only plan + apply) | `quant/registry_hygiene.py`, `python/scripts/quant_registry_hygiene.py` |
 | Golden synthetic datasets | `quant/fixtures.py` |
 | Background run runner (status/progress/cancel) | `quant/runner.py` |
 | Agent tools | `quant/tools.py` |
-| HTTP routes | `routers/quant.py` (engines), `routers/quant_reports.py` (the surfaces that judge a result) |
+| HTTP routes | `routers/quant.py` (engines), `routers/quant_studio.py` (experiments/diagnostics/Python SDK/local datasets), `routers/quant_reports.py` (the surfaces that judge a result) |
 | Boot wiring | `quant/bootstrap.py` |
 | UI tab | `src/components/screens/backtest/` + `src/lib/backtest/` |
 
@@ -234,7 +236,13 @@ converge on it, and it is the source of truth — never the graph.
   rejected with the expected path (`rules.entry.long`), never a silent empty
   rule. `quant/strategy_schema.py::MINIMAL_STRATEGY_EXAMPLE` is parsed and
   validated by a conformance test, so the documented example and the model
-  cannot drift apart.
+  cannot drift apart. Unknown keys on a condition, operand or stop spec are
+  **rejected** (Pydantic `extra="forbid"`) instead of silently dropped, so a
+  guessed `offset` cannot look like a valid rule; a previous-bar value is the
+  typed `lag` expression. `stop_loss`/`trailing_stop` of type `atr` (and
+  `position_sizing` of type `atr`) require a declared ATR indicator (or an
+  explicit `atr_indicator`) — validation returns `MISSING_ATR_INDICATOR`
+  rather than a position that never gets a protective leg.
 - **Staleness is a refusal, not a warning.** `quant/datasets.py` rejects a
   series whose newest bar is more than `HARNESS_QUANT_MAX_DATA_AGE_DAYS`
   (default 7) before the requested window end. The error is `DATA_STALE` and
@@ -425,6 +433,10 @@ Two follow-up failures were behavioural, not provisioning:
 - **Expression DSL** (`strategy.py` + `rules.py`): rule operands may be a
   constant, a reference, or a typed **expression** — arithmetic (`+ - * /`),
   `min`/`max`, unary `neg`/`abs`, and a causal `lag`/shift — evaluated per bar.
+  The tool schema publishes the shape:
+  `{"expr": {"op": "lag", "operand": {"ref": "high"}, "bars": 1}}` is the
+  previous bar's high. Unknown fields on a condition, operand or stop are
+  rejected at parse time (never silently ignored).
   Division by zero and missing operands yield no value (the condition is `False`,
   never `inf`/fabricated). Validation recurses into expressions (`UNKNOWN_REFERENCE`,
   `BAD_LAG`). The DSL is safe (no `eval`).
@@ -1039,10 +1051,27 @@ hash:
 | `a_share` | **T+1** | 100-share lots | ±10% main / ±20% ChiNext+STAR / ±30% Beijing | 5 bp sell stamp + 0.1 bp transfer | **banned** |
 | `hk_equity` | same-day sell | per instrument | none | 10 bp **both** sides | banned |
 | `crypto` | same-day sell | fractional (8 dp) | none | none | allowed |
+| `in_equity` (NSE/BSE) | **T+1** | 1 share | per-security band is instrument data | 10 bp STT both + 1.5 bp buy stamp + 0.31 bp exchange/SEBI | banned |
+| `kr_equity` (KRX) | **T+2** | 1 share | ±30% | 15 bp sell tax (2025 rate) | banned |
+| `tw_equity` (TWSE/TPEx) | **T+2** | 1000-share lots | ±10% | 30 bp sell tax (stocks; ETFs 10 bp is instrument-level) | banned |
+| `vn_equity` (HOSE) | **T+2** | 100-share lots | ±7% | 10 bp sell tax | banned |
+| `br_equity` (B3) | **T+2** | 1 share | circuit breakers, no fixed band | 6 bp trading+settlement both sides | allowed |
+| `ar_equity` (BYMA) | **T+1** (since 2024-05-27) | 1 share | none | none | banned |
+| `fx_spot` | same-day | fractional (6 dp) | none | none | allowed |
+| `china_futures` / `global_futures` | same-day | contract data | contract/exchange data | contract data | allowed |
+
+The India/Korea/Taiwan/Vietnam/Brazil/Argentina/futures rows are **declared
+defaults with effective-date provenance**, not broker quotes: verify rate
+changes before live use. `MarketRules` now carries separate buy-side stamp duty,
+both-sides transaction tax, exchange/SEBI fees and both-sides fees so these
+markets do not have to be approximated with the US/A-share fields.
+`market_for_symbol()` maps an explicit venue (`RELIANCE.NS`, `2330.TW`,
+`PETR4.SA`, `KRX:005930`) to a market id; bare tickers are still never guessed.
 
 Rules that depend on instrument state are never guessed: `band()` takes an
-explicit `board` and returns `None` for an unknown one; `round_size()` leaves
-size alone when the market has no fixed lot.
+explicit `board` and returns `None` for an unknown one on multi-board markets
+(A-shares); markets with one uniform band apply it without needing an A-share
+board. `round_size()` leaves size alone when the market has no fixed lot.
 
 Enforcement (wired into the event engine):
 
@@ -1177,6 +1206,12 @@ cap, order count, expiry, money guardrails, reconciliation and kill switch.
   `strategy:<id>:<version>`, so the existing mandate verification applies.
 - **Signal:** `copilot.calculate_signals` on the last closed bar. A signal is a
   condition, not an order.
+- **Data source precedence:** the gateway series is used only when it passes the
+  quality gate **and** is fresh for the primary timeframe (newest bar within 2.5
+  bars, ≤3h future skew). A clean-but-stale cache series falls through to the
+  broker's own bars, so a live bot signals on the connected broker feed rather
+  than returning `STALE_MARKET_DATA` on a day-old cache. Synthetic or pinned
+  `dataSource` series are respected and never replaced by the broker.
 - **Execution:** `run_once` submits one market order under the mandate when no
   position exists for the symbol; an exit signal closes the matching positions.
   A second run does not stack a position.

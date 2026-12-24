@@ -19,30 +19,10 @@ file, not here.
 
 ## Phase index
 
+Completed phases 0-21 were removed from the repo; their outcomes live in docs/harness/ docs, ADRs (docs/harness/decisions.md) and progress/ logs. The active phase remains:
+
 | Phase | File | Depends on | Unlocks | Maps to |
 |---|---|---|---|---|
-| 0 — Recon, policy decision, baseline freeze | [phase-00](./phase-00-policy-and-baseline.md) ✅ Done | — | 1,2,3 | — |
-| 1 — Repository navigator (read-only) | [phase-01](./phase-01-repository-navigator.md) ✅ Done | 0 | 2 | §15.3 **7A** |
-| 2 — Isolated worktree patch authoring | [phase-02](./phase-02-worktree-patching.md) ✅ Done | 1 | 3 | §15.3 **7B** |
-| 3 — Sandboxed command broker | [phase-03](./phase-03-command-broker.md) ✅ Done | 2 | 4 | §15.3 **7C** |
-| 4 — Verify-and-repair trust spine | [phase-04](./phase-04-verify-and-repair.md) ✅ Done | 3 | 5 | §15.3 **7D** |
-| 5 — Coding agent, autonomy profiles, approvals | [phase-05](./phase-05-coding-agent.md) ✅ Done | 4 | 6,7,8,9 | §15.3 **7E** |
-| 6 — Harness-owned jobs and triggers | [phase-06](./phase-06-jobs-and-triggers.md) ✅ Done | 5 | 11 | new |
-| 7 — Delegation and child runs | [phase-07](./phase-07-delegation.md) ✅ Done | 5 | 9,10 | new |
-| 8 — Analysis sandbox (quant code execution) | [phase-08](./phase-08-analysis-sandbox.md) ✅ Done | 5 | 9 | §16 |
-| 9 — Finance application scaffold kits | [phase-09](./phase-09-scaffold-kits.md) ✅ Done | 5,7,8 | 10 | §15 examples |
-| 10 — Self-improvement v2 (code + skills) | [phase-10](./phase-10-self-improvement.md) ✅ Done | 4,9 | 11 | new |
-| 11 — Surface and scale | [phase-11](./phase-11-surface-and-scale.md) ✅ Done | 6,10 | — | new |
-| 12 — Evaluation harness and standing gate | [phase-12](./phase-12-evaluation-gate.md) ✅ Done | all | — | §15.3 **7F** |
-| 13 — Source authority and freshness arbitration | [phase-13](./phase-13-source-authority.md) ✅ Done | 0, 2 | 16, 20 | new |
-| 14 — The code capability, reachable from chat | [phase-14](./phase-14-reachable-code-capability.md) ✅ Done | 5, 12 | 15, 18 | new |
-| 15 — Documents in, files out, landing a change | [phase-15](./phase-15-attachments-and-artifacts.md) ✅ Done (promotion + rollback ADR-H176; document extractors; artifact serving; inline `ArtifactView`) | 14 | 18, 20 | new |
-| 16 — Bounded bulk acquisition | [phase-16](./phase-16-bulk-acquisition.md) ✅ Done 2026-10-18 (ADR-H190; sources incl. the SEC filing index + operator datasets, across-call budget, runbook, live smoke, the chat manifest panel and `acquire.*` keys) | 13, 15 | 18, 20 | new |
-| 17 — Working on a cadence | [phase-17](./phase-17-working-on-a-cadence.md) ✅ Done 2026-10-13 (repo-mapped onto the Automation engine — ADR-H187) | 6, 14 | 20 | new |
-| 18 — Visual output | [phase-18](./phase-18-visual-output.md) ✅ Done 2026-10-18 (figure payload + 10 recipes + inline renderer; ADR-H192) | 15, 16 | 19, 20 | new |
-| 19 — Verifying what it produced | [phase-19](./phase-19-self-verification.md) ✅ Done 2026-10-13 (ADR-H191) | 14, 18 | 20 | new |
-| 20 — Measuring all of it | [phase-20](./phase-20-measuring-all-of-it.md) ✅ Done (every class graded; `test_capability_classes` asserts no unmeasured row; ADR-H193) | 13–19 | — | §15.3 **7F** extended |
-| 21 — Editable notebook cells in chat | [phase-21](./phase-21-notebook-cells.md) ✅ Done 2026-10-22 (cell document, sandbox run/restart, chart codegen, Monaco surface — ADR-H323) | 14, 18 | — | new |
 | 22 - Self-hosting: using Eclipse to build Eclipse | [phase-22](./phase-22-self-hosting.md) -> Active 2026-11-05 (S1-S6 shipped; S5 slice 2: per-file accept/reject + review notes) | 5, 10, 14, 15, 17, 19, 20 | - | new |
 
 **Round 3 (2026-10-20) — competitive as a coding harness, shippable as a

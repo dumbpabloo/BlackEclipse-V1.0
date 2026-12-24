@@ -816,7 +816,7 @@ controls.
 - Pane drag/reorder, compare/export/snapshot, hotkeys, accessibility; perf
   pass; documentation updates (`charting-and-orderflow.md`, `chart-engine.md` or
   a new chart-tools doc, NAVIGATION, CHANGELOG); ADR for layout v2 + tool SDK
-  (security/sandbox decision belongs in `skills/ARCHITECT.md` ADR series).
+  (security/sandbox decision belongs in `docs/DECISIONS.md` ADR series).
 
 ---
 

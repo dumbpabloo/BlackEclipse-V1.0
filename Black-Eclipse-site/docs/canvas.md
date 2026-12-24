@@ -1,7 +1,7 @@
 ---
 title: Eclipse Canvas
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-23
 ---
 
 # Eclipse Canvas
@@ -44,6 +44,22 @@ overlay) and is resizable.
   opens the editable artifact. Ephemeral views offer
   **Save to edit** / **Edit**, which registers an artifact and switches to the
   editor.
+- **Generated reports auto-open in the right dock.** When Eclipse's agent
+  creates a report artifact (for example `eclipse_report`, research/goal
+  reports), the newest unseen report for that run opens in this same right-hand
+  dock as a read-only **Report** card instead of requiring a trip to the
+  Artifact Center. `src/lib/artifacts/report-open.ts` is the ONE classifier and
+  watcher: it is triggered on `eclipse_report` tool completion and run
+  settlement in `src/lib/agent/run-manager.ts`, and by `ResearchBar` when a
+  research session's `reportArtifactId` first appears. The dock renders the
+  artifact through the shared `ArtifactPreviewBody`
+  (`src/components/artifacts/artifact-preview.tsx`) via
+  `ReportArtifactView` (`components/screens/canvas/report-artifact-view.tsx`) —
+  PDF raster + text viewer, sandboxed HTML, image/video/text/table, or the
+  honest no-preview + download fallback for unsupported Office formats.
+  `useCommandStore.reportView` + `openReport(artifactId, title)` open it with
+  `canvasInlineOpen`; each artifact auto-opens at most once per session, and
+  opening a report never replaces a chat message (`canvasSource` stays null).
 - **Move, not copy.** Opening a response in Canvas replaces that message's body on
   the chat page with one compact banner ("This response is open in Canvas Â· â€¦")
   plus `Edit` and `Show in chat`; the content itself renders only in the dock.
@@ -268,7 +284,7 @@ npx vitest run src/app/api/canvas/route.test.ts \
 
 - `docs/harness/artifact-center.md` â†’ Canvas, for how canvas entries sit in the
   catalog.
-- ADR-049 (in `skills/ARCHITECT.md` + `docs/DECISIONS.md`), ADR-043 (Interactive
+- ADR-049 (in `docs/DECISIONS.md`), ADR-043 (Interactive
   Response Engine) for the visual-envelope contract.
 
 ## Dock tabs (W15)

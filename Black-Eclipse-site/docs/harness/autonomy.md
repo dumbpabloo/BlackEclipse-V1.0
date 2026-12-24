@@ -11,8 +11,8 @@ Eclipse can carry an objective across turns without a human re-prompting it, and
 it can run a session-scoped cadence. The design rule is simple: **deterministic
 gates are authoritative; the judge is advisory; the user always wins.**
 
-This doc explains the system as built. The plan and slice history are in
-`docs/harness/roadmap/w4-autonomy-plan.md`.
+This doc explains the system as built; decisions and slice history are in
+`docs/harness/decisions.md`.
 
 ## Why it exists
 

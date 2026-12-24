@@ -12,8 +12,8 @@ checks recorded evidence, and the controller continues, waits or stops within
 explicit budgets. It is off by default and adds no second agent loop, queue,
 database, event log, artifact catalog or approval store.
 
-Plan and rationale: `docs/harness/autonomous-research-mode-plan.md`. Source
-REA: `docs/harness/openresearch-autonomous-scientists-rea.md`.
+Source REA: `docs/harness/openresearch-autonomous-scientists-rea.md`. Decisions:
+`docs/harness/decisions.md`.
 
 ## Enable and configure
 

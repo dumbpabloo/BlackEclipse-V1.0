@@ -13,9 +13,6 @@ last-verified: 2026-11-13
 > the settings toggle/intensity (P2 polish) and streaming Whisper (P3).
 > Current behaviour is documented in `docs/voice.md`.
 
-**Supersedes:** `docs/voice-ascii-wave-plan.md` (ASCII seismograph — not the
-intended look).
-
 **Who this is for:** whoever builds "tap the mic, the composer catches fire and
 the fire answers your voice".
 

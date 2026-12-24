@@ -108,7 +108,7 @@ user:  "pull the daily holdings for this fund and keep them"
 
 - `docs/harness/web-research-engine.md` — the read-only research engine and
   `web_scrape`.
-- `docs/harness/roadmap/phase-16-bulk-acquisition.md` — the bulk-acquisition
-  phase this lane sits next to (declared sources, not generated code).
+- `docs/harness/web-research-engine.md` — the web-research lane this scraper lane
+  sits next to.
 - `docs/harness/python-runtime.md` — the analysis sandbox itself.
 - ADR-051 — why the lane is shaped this way.

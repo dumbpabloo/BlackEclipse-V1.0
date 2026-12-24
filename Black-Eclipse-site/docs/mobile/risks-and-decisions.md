@@ -8,8 +8,7 @@ last-verified: 2026-11-12
 
 These are **proposed** decisions for review. They are not yet ADRs in
 `docs/DECISIONS.md`; if implementation is approved, the accepted ones move to
-`skills/ARCHITECT.md` first and mirror into `DECISIONS.md` with the next free
-`ADR-NNN`, per `AGENTS.md`.
+`docs/DECISIONS.md` with the next free `ADR-NNN`, per `AGENTS.md`.
 
 ## 1. Decision record
 

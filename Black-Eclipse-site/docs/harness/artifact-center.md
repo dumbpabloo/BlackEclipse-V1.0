@@ -1,7 +1,7 @@
 ---
 title: Artifact Center
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-23
 ---
 
 # Artifact Center
@@ -59,6 +59,9 @@ python/harness/routers/artifacts.py   the /artifacts/* route group (operator-gat
 src/app/api/artifacts/[[...path]]/route.ts   the thin proxy (streams downloads)
 src/lib/harness/artifacts-browser.ts         the client-safe UI client
 src/components/screens/artifacts/artifacts-screen.tsx  the Artifact Center screen
+src/components/artifacts/artifact-preview.tsx   shared preview body (Artifact Center + right report dock)
+src/lib/artifacts/report-open.ts                report-artifact classifier + auto-open watcher
+src/components/screens/canvas/report-artifact-view.tsx  right-dock report viewer
 ```
 
 ## Registration contract (how files get in)
@@ -232,7 +235,10 @@ is fetched on demand. It renders the raster plus absolutely positioned line span
 (bounded raster scale) and a "Quote in chat" action. The quote is a normal
 `MessageQuote` with `source` = `name · p. N`; the Artifacts screen passes it to
 the chat composer (`acceptQuote`) and switches to the chat tab, where the harness
-preamble names the document and page.
+preamble names the document and page. The shared preview renderer lives in
+`src/components/artifacts/artifact-preview.tsx`, so the right-side report dock
+(`docs/canvas.md` → generated reports auto-open) uses the same PDF/HTML/media
+preview instead of a second viewer.
 
 Tests: `python/tests/test_pdf_viewer.py` (metadata, text boxes, out-of-range,
 corrupt, render, API), `src/lib/artifacts/pdf-viewer.test.ts` (page/zoom/window/

@@ -178,7 +178,7 @@ not represented in `DeckSpec`, and the tool names what it dropped in `warnings`.
 - Animations, transitions, SmartArt and arbitrary positioning.
 - Lossless `.pptx` round-trip (the importer is an outline by design).
 
-The roadmap and the remaining phases are in `docs/presentations-plan.md`.
+The shipped DeckSpec contract is documented in this file and §ADR-085 (`docs/DECISIONS.md`).
 
 ## Tests
 

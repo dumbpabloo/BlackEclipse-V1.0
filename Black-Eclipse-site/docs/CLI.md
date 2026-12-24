@@ -1,7 +1,7 @@
 ---
 title: CLI - headless agent runs
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-23
 ---
 
 # CLI - headless agent runs
@@ -20,10 +20,30 @@ Eclipse has two headless paths, and they are deliberately different:
 |---|---|---|---|
 | `black run` (this doc) | Yes, the app's front door | The settings vault (same as the UI) | SSE, JSONL, documented exit codes |
 | `eclipse chat -z` (`scripts/eclipse.js chat`) | No; in-process `service.run` | `HARNESS_JOB_*` env (same as a scheduled job) | One final result, exit 0/1 |
+| `eclipse chat -i` (interactive) | No; in-process `service.run` | `HARNESS_JOB_*` env; `/model` changes it for the session | Same runtime result per turn |
 
 Use `black run` when you want the app's configured model, streaming and a CI
 contract. Use `eclipse chat` when you want a zero-server one-shot with explicit
-env settings.
+env settings, or `eclipse chat -i` for a small terminal REPL over the same
+one-shot path. With no question on a TTY it opens the REPL automatically.
+
+Interactive commands: `/help`, `/model [provider [model]]`, `/status`,
+`/history`, `/new`, `/paper`, `/options`, `/sessions`, `/quit` (`/exit`). Each
+question still runs as its own turn through `service.run` — no second agent
+loop, session store or tool registry is added; answers keep the same tool
+surface, approvals and `UNAVAILABLE` rules.
+
+Headless parity subcommands (no server, read the local ledgers/stores):
+
+```bash
+eclipse chat paper accounts --json      # forward paper ledger (simulation only)
+eclipse chat paper show <accountId> --json
+eclipse chat options strategies --json  # Options Lab saved strategies
+eclipse chat sessions --json            # recent chat sessions
+```
+
+They exit `0` on success, `1` on a bad query/error, and `--json` always prints
+one JSON object with `success`.
 
 ---
 

@@ -19,7 +19,7 @@ without breaking saved workflows.
 
 **What it is not:** a decision record. Anything marked **DECISION** needs your
 answer before the ticket is started; accepted decisions become an ADR in
-`skills/ARCHITECT.md` and a section in `docs/graph-studio.md`.
+`docs/DECISIONS.md` and a section in `docs/graph-studio.md`.
 
 ## 0. Progress
 
