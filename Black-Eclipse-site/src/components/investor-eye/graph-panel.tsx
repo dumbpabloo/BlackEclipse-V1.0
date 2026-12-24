@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/chart/echarts';
 import { Maximize2, Minimize2, X } from '@/lib/icons';
 import { useTopic } from '@/lib/workspace/data-hub';
 import { IE_GRAPH_TOPIC } from '@/lib/investor-eye/topics';

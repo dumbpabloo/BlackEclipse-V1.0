@@ -668,7 +668,7 @@ mod tests {
     async fn workflow_crud_and_versions_round_trip() {
         let (db, path) = temp_db().await;
         let base = start(build_workflows_router(db.clone())).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let (status, created) = call(
             &client,

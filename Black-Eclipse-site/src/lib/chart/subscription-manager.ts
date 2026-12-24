@@ -194,6 +194,18 @@ export class DataSubscriptionManager {
         };
       }
       this.bars.set(key, state);
+      // Bound the resident series cache: evict the oldest entry with no live
+      // listeners (never the series being opened) so long sessions cannot grow
+      // a full candle array for every symbol/timeframe ever visited.
+      while (this.bars.size > 16) {
+        const oldest = [...this.bars.keys()].find(
+          (candidate) => candidate !== key && (this.bars.get(candidate)?.listeners.size ?? 0) === 0,
+        );
+        if (!oldest) break;
+        const stale = this.bars.get(oldest);
+        if (stale?.timer) clearInterval(stale.timer);
+        this.bars.delete(oldest);
+      }
     }
     state.listeners.add(listener);
     if (state.entry.data) listener(state.entry);

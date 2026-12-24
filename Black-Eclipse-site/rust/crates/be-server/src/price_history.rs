@@ -89,10 +89,11 @@ fn cache_get(key: &str) -> Option<(i64, Value)> {
 }
 
 fn cache_set(key: &str, at: i64, payload: Value) {
-    history_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(key.to_string(), (at, payload));
+    let mut guard = history_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() >= 128 && !guard.contains_key(key) {
+        guard.clear();
+    }
+    guard.insert(key.to_string(), (at, payload));
 }
 
 async fn persist_history(pool: &SqlitePool, key: &str, payload: &Value) {

@@ -5,7 +5,7 @@
 // Loaded once and cached in-module so switching layers/tabs never refetches the
 // 175 KB asset. The dataset is NOT embedded in a component.
 
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/chart/echarts';
 import { WORLD_MAP_NAME } from './map-echarts';
 
 const GEO_URL = '/geo/world.geo.json';

@@ -605,7 +605,7 @@ mod tests {
     async fn tables_crud_and_rows_round_trip() {
         let (db, path) = temp_db().await;
         let base = start(build_tables_router(db.clone())).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let created: Value = client
             .post(format!("{base}/api/tables"))

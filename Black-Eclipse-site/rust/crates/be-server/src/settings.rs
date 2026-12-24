@@ -178,7 +178,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         // 1. Fresh DB reports incomplete + legacy vault present.
         let s1 = client

@@ -386,7 +386,7 @@ mod tests {
             let _ = axum::serve(listener, router).await;
         });
         let base = format!("http://{addr}");
-        let body: Value = reqwest::Client::new()
+        let body: Value = crate::safe_http::shared_client()
             .get(format!("{base}/api/harness/models"))
             .send()
             .await

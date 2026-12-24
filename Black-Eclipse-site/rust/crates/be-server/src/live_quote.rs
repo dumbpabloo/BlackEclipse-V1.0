@@ -85,6 +85,9 @@ pub(crate) async fn get_live_quote(symbol: &str, market: &str) -> Option<LiveQuo
     }
     let lock = {
         let mut map = locks().lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() >= 512 {
+            map.clear();
+        }
         map.entry(key.clone())
             .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
             .clone()
@@ -100,10 +103,12 @@ pub(crate) async fn get_live_quote(symbol: &str, market: &str) -> Option<LiveQuo
         }
     }
     let fetched = fetch_one(symbol, market).await;
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(key, (now_ms(), fetched.clone()));
+    let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() >= 256 && !guard.contains_key(&key) {
+        guard.clear();
+    }
+    guard.insert(key, (now_ms(), fetched.clone()));
+    drop(guard);
     fetched
 }
 

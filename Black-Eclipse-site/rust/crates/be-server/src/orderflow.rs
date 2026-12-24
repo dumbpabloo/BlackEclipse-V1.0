@@ -3057,7 +3057,7 @@ async fn stream_producer(
         (Ok(raw_trades), Ok(depth)) => {
             let fresh = push_trades(raw_trades, true);
             persist_stream_trades(&pool, &fresh, &symbol).await;
-            let _ = tx
+            if tx
                 .send((
                     "snapshot".into(),
                     json!({
@@ -3068,10 +3068,16 @@ async fn stream_producer(
                         "trades": fresh,
                     }),
                 ))
-                .await;
+                .await
+                .is_err()
+            {
+                return;
+            }
             last_depth = js_now_ms();
             persist_stream_depth(&pool, &depth, &symbol).await;
-            let _ = tx.send(("depth".into(), depth)).await;
+            if tx.send(("depth".into(), depth)).await.is_err() {
+                return;
+            }
         }
         (Err(err), _) | (_, Err(err)) => {
             let _ = tx
@@ -3090,7 +3096,7 @@ async fn stream_producer(
                 let fresh = push_trades(raw_trades, false);
                 persist_stream_trades(&pool, &fresh, &symbol).await;
                 if !fresh.is_empty() {
-                    let _ = tx
+                    if tx
                         .send((
                             "trades".into(),
                             json!({
@@ -3101,7 +3107,11 @@ async fn stream_producer(
                                 "trades": fresh,
                             }),
                         ))
-                        .await;
+                        .await
+                        .is_err()
+                    {
+                        return;
+                    }
                 }
                 failures = 0;
                 if js_now_ms() - last_depth >= 2_000 {
@@ -3109,7 +3119,9 @@ async fn stream_producer(
                     match fetch_venue_depth(venue, &ticker, 100).await {
                         Ok(depth) => {
                             persist_stream_depth(&pool, &depth, &symbol).await;
-                            let _ = tx.send(("depth".into(), depth)).await;
+                            if tx.send(("depth".into(), depth)).await.is_err() {
+                                return;
+                            }
                         }
                         Err(err) => {
                             failures += 1;
@@ -3250,7 +3262,7 @@ mod tests {
     async fn orderflow_ingest_and_studies_round_trip() {
         let (db, path) = temp_db().await;
         let base = start(build_orderflow_router(db.clone())).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
         let now = js_now_ms();
         let t1 = (now - now.rem_euclid(1_800_000)) + 5_000;
         let t2 = t1 + 10_000;
@@ -3428,7 +3440,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let resp = reqwest::Client::new()
+        let resp = crate::safe_http::shared_client()
             .get(format!("{base}/api/orderflow/stream?symbol=BTC&venue=nope"))
             .send().await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK);

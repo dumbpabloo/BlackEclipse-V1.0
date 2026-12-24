@@ -161,7 +161,7 @@ async fn get_satellites() -> Response {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(25))
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+        .unwrap_or_else(|_| crate::safe_http::shared_client());
     let results = join_all(
         SATELLITE_GROUPS
             .iter()
@@ -495,7 +495,7 @@ async fn fetch_earnings(vault: &SecretVault) -> Value {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+        .unwrap_or_else(|_| crate::safe_http::shared_client());
     if let Some(key) = key {
         let av = fetch_earnings_from_alpha_vantage(&client, key.trim()).await;
         if av.get("source").and_then(Value::as_str) == Some("alphavantage") {

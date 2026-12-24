@@ -271,7 +271,7 @@ mod tests {
 
         let service = ModelSettingsService::new(db.clone(), vault);
         let base = start(build_agent_router(db.clone(), service)).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let status: Value = client
             .get(format!("{base}/api/agent/status"))

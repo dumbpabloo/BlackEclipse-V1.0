@@ -196,13 +196,35 @@ async fn finish_response(
     })
 }
 
+/// Shared default client for route-local fetches (cheap Arc clone).
+pub(crate) fn shared_client() -> reqwest::Client {
+    use std::sync::OnceLock;
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(reqwest::Client::new).clone()
+}
+
 fn client_with_timeout(timeout_ms: u64) -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
+    use std::sync::{Mutex, OnceLock};
+    // TLS root stores and connection pools are expensive to build and leave
+    // allocator churn behind if rebuilt per request. Share one client per
+    // timeout profile (clients are Arc-backed, so clone is cheap).
+    static CLIENTS: OnceLock<Mutex<HashMap<u64, reqwest::Client>>> = OnceLock::new();
+    let clients = CLIENTS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = clients.lock() {
+        if let Some(client) = guard.get(&timeout_ms) {
+            return Ok(client.clone());
+        }
+    }
+    let client = reqwest::Client::builder()
         .user_agent("BlackEclipse/1.0")
         .timeout(Duration::from_millis(timeout_ms))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|_| "HTTP client unavailable".to_string())
+        .map_err(|_| "HTTP client unavailable".to_string())?;
+    if let Ok(mut guard) = clients.lock() {
+        guard.insert(timeout_ms, client.clone());
+    }
+    Ok(client)
 }
 
 pub(crate) async fn safe_get(

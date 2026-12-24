@@ -782,7 +782,7 @@ mod tests {
     async fn bot_state_messages_rooms_round_trip() {
         let (db, path) = temp_db().await;
         let base = start(build_bots_router(db.clone())).await;
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         // State: create, stale write 409, valid update revision increments.
         let (status, saved) = call(

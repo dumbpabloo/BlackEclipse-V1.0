@@ -6,7 +6,7 @@
 // be chart-safe (use cssVarToHex/toChartColor — zrender can't parse oklch).
 
 import { useEffect, useRef } from 'react';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/chart/echarts';
 import type { EChartsOption } from 'echarts';
 
 export function useEChart(getOption: () => EChartsOption | null, deps: unknown[]) {

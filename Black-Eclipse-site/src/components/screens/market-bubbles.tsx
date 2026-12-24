@@ -576,6 +576,9 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // Hidden keep-alive tab: cancel the RAF loop and skip the 60 fps physics
+    // pass; the effect restarts when the tab becomes active again.
+    if (!active) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -710,7 +713,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
       canvas.removeEventListener('wheel', handleWheelEvent);
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [gravityType, searchQuery, zoomScale, speedMultiplier]);
+  }, [gravityType, searchQuery, zoomScale, speedMultiplier, active]);
 
   // Pointer event listeners (Inverse-transformed for zoom)
   const getCanvasMousePos = (e: React.MouseEvent<HTMLCanvasElement>) => {
