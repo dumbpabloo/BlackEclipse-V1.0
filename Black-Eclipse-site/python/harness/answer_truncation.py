@@ -42,11 +42,22 @@ _DANGLING_WORDS = frozenset({
     "while", "will", "with", "would",
 })
 
+#: Finish reasons that explicitly mean the provider stopped normally.
+_COMPLETE_FINISH_REASONS = frozenset({
+    "stop",
+    "end_turn",
+    "completed",
+    "stop_sequence",
+})
+
 #: Characters that may legitimately close a finished answer (after whitespace).
 _TERMINAL_CHARS = frozenset({".", "!", "?", "…", "。", "！", "？", "`", ")", "]", "}",
-                             "\"", "'", "”", "’", "|"})
+                             "\"", "'", "”", "’", "|", "*", "_", "%"})
 
 _WORD_RE = re.compile(r"([A-Za-z][A-Za-z'-]*)\s*$")
+_ARTIFACTS_LINE_RE = re.compile(r"^\s*\*{0,2}artifacts\s*:\s*.+$", re.IGNORECASE)
+_LIST_LINE_RE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+.+$")
+_HR_LINE_RE = re.compile(r"^\s*(?:[-*_]\s*){3,}$")
 
 
 def _metadata(response: Any) -> dict[str, Any]:
@@ -83,12 +94,13 @@ def truncated_by_finish_reason(response: Any) -> bool:
     return bool(reason and reason in _TRUNCATED_FINISH_REASONS)
 
 
-def looks_truncated_text(text: str) -> bool:
+def looks_truncated_text(text: str, *, provider_stopped: bool = False) -> bool:
     """A conservative last-resort check for prose that stops mid-sentence.
 
-    Structured endings (a closed code fence, a table row, a list item ending in
-    a colon) are left alone. The check only speaks about prose; a provider
-    finish reason always wins when present.
+    Structured endings (a closed code fence, a table row, a list item, a bold
+    span, a horizontal rule, or the required `Artifacts:` line) are left alone.
+    When the provider explicitly reported a normal stop (`provider_stopped=True`),
+    only a genuine dangling word triggers truncation recovery.
     """
     answer = str(text or "").strip()
     if not answer:
@@ -101,14 +113,24 @@ def looks_truncated_text(text: str) -> bool:
     last_line = answer.splitlines()[-1].strip()
     if not last_line:
         return False
-    # A Markdown table row or heading/list label is structured, not prose.
+    # A Markdown table row, horizontal rule, or heading/list label is structured.
     if last_line.startswith("|") and last_line.endswith("|"):
         return False
+    if _HR_LINE_RE.match(last_line):
+        return False
     if last_line.startswith(("#", ">")) and last_line.endswith((":", "|")):
+        return False
+    # Eclipse's own quant contract ends with `Artifacts: <ids>` (no trailing '.').
+    if _ARTIFACTS_LINE_RE.match(last_line):
         return False
     match = _WORD_RE.search(answer)
     if len(answer) >= 20 and match and match.group(1).lower() in _DANGLING_WORDS:
         return True
+    # A short bullet/list line without a dangling word is a complete item.
+    if _LIST_LINE_RE.match(last_line):
+        return False
+    if provider_stopped:
+        return False
     if len(answer) < 40:
         return False
     # A long prose answer with no terminal punctuation was almost certainly cut.
@@ -119,8 +141,10 @@ def assess_truncation(response: Any, text: str) -> tuple[bool, str]:
     """`(truncated, reason)` for a final model response."""
     if truncated_by_finish_reason(response):
         return True, f"finish_reason:{finish_reason(response)}"
+    reason = finish_reason(response)
+    provider_stopped = bool(reason and reason in _COMPLETE_FINISH_REASONS)
     body = str(text or "").strip()
-    if looks_truncated_text(body):
+    if looks_truncated_text(body, provider_stopped=provider_stopped):
         return True, "unterminated_answer"
     return False, ""
 
