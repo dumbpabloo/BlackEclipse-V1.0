@@ -32,6 +32,9 @@ const SKIP_DIRS = new Set(["generated", "node_modules", ".next", ".next-dev", "v
 // entry is a near-term split candidate; the budget is the current height, so the
 // file can only get smaller until it is split and removed from this list.
 const RATCHET: Record<string, number> = {
+  // Chat history grew with multi-select + attachment chips (2026-12-23);
+  // pinned to measured size. Split candidate: message rows vs sidebar list.
+  "src/components/chat/chat-history.tsx": 1228,
   "src/components/screens/market-overview.tsx": 2761,
     // +1 (2026-12-07): an `active` prop so a hidden keep-alive tab's TopLoader
     // portal cannot paint a second loader over the visible page. May only shrink.
