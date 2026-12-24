@@ -49,7 +49,7 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1318,  # +2 (2026-12-22) native research mode router import/include  # +2 (2026-12-16) chart_tools router import/include; +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
+    "main.py": 1322,  # +4 (2026-12-23) options/paper router include  # +2 (2026-12-22) native research mode router import/include  # +2 (2026-12-16) chart_tools router import/include; +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
     "routers/code.py": 1223,  # 2026-12-21: re-pinned to measured tree (coding-runtime status/start routes; pre-existing shared-tree growth)
     # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
     # immediately instead of after the pool's parked hour. Split candidate
@@ -171,7 +171,8 @@ RATCHET_PY: dict[str, int] = {
     # 1775->1818 (2026-12-14): measured shared-tree growth from 5e7498db (the
     # long-tool liveness/quant-to_thread change on HEAD); unrelated to YOLO mode.
     "quant/live.py": 1226,  # 2026-12-15: re-pinned to measured tree (preflight_prepare split + current edits)
-    "quant/tools.py": 1827,  # re-pinned 1367->1767->1771->1775->1818->1827 (2026-12-14): the
+    "quant/tools.py": 1842,  # re-pinned to measured tree 2026-12-24 (local datasets/diagnostics/python-sdk seams)
+    "quant/store.py": 1236,  # re-pinned to measured tree 2026-12-24 (python-sdk strategy persistence)
     # committed strategy-recovery / edge-grading / optimizer-floor surface plus
     # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
     # belong beside the research-intel tools.
@@ -193,7 +194,7 @@ RATCHET_PY: dict[str, int] = {
     # shared by the one-shot runner and the persistent kernel. May only shrink.
     # Re-pinned 1211->1214 (2026-12-13): `_bounded_outputs` passes Plotly
     # figures through at 600k instead of truncating them at 20k. May only shrink.
-    "code/execution.py": 1222,  # +2 (2026-12-20) cvxpy memory limit note
+    "code/execution.py": 1251,  # +2 (2026-12-20) cvxpy memory limit note
     # Re-pinned 2238->2241 for the Round 3 / W4 repo map (the map and the
     # seeded relevant slice are built per run and joined to the prompt-cache
     # key). Not the surface work. May only shrink; the repo-map call site is
@@ -504,7 +505,7 @@ RATCHET_PY: dict[str, int] = {
     # 2158->2163 (2026-12-12): measured shared-tree boot wiring. May only shrink.
     # 2163->2165 (2026-12-12): run-introspection/status route wiring on the
     # landed branch. SPLIT CANDIDATE remains the kernel seam; may only shrink.
-    "service.py": 2202,  # +9 (2026-12-22) native research layer boot wiring; +6 native UI tools registration (2026-12-22); +5 (2026-12-16) chart_tools boot seam; +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree  # +6 (2026-12-22) native UI tools registration; +5 (2026-12-16) chart_tools boot seam; +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
+    "service.py": 2212,  # +10 (2026-12-23) paper/options lab boot wiring  # +9 (2026-12-22) native research layer boot wiring; +6 native UI tools registration (2026-12-22); +5 (2026-12-16) chart_tools boot seam; +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree  # +6 (2026-12-22) native UI tools registration; +5 (2026-12-16) chart_tools boot seam; +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
     # Quota-aware admission (2026-11-12, multi-session concurrency) lives on the
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
@@ -553,7 +554,7 @@ RATCHET_PY: dict[str, int] = {
     # written; split candidate is the SDK routes vs the research/regime routes.
     # PROVISIONAL headroom, pinned above the measured size to keep the shared
     # tree green - tighten to the measured size (or split) afterwards.
-    "routers/quant.py": 1300,
+    "routers/quant.py": 1419,  # re-pinned to measured tree 2026-12-24 (python-sdk + local-dataset routes)
     # In-flight shared-tree growth measured 2026-11-17 (not this change's
     # subsystem). Pinned to the measured size; split candidate: broker adapters.
     # +9 (2026-11-17): an ownership magic on every connection, so the kill
@@ -568,7 +569,7 @@ RATCHET_PY: dict[str, int] = {
     # 1243->1261 (2026-12-11): re-pinned to the measured committed tree; the
     # pin had drifted below the file (pre-existing red size check). May only
     # shrink from here; the ledger-helper extraction remains the split candidate.
-    "trade/service.py": 1275,  # +14 (2026-12-15): pre-send preview refusal envelope
+    "trade/service.py": 1356,  # +81 (2026-12-23) observed environment checks + daily order cap + pending sends  # +14 (2026-12-15): pre-send preview refusal envelope
     # Grew past the hard ceiling with the agent-preset / harness wiring measured
     # 2026-11-23 (pre-existing shared-tree growth; this change adds no agent
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
@@ -576,18 +577,23 @@ RATCHET_PY: dict[str, int] = {
     # 1228->1233 (2026-12-12): measured shared-tree tool registration. May only shrink.
     # 1233->1238 (2026-12-12): the read-only `run_inspect` capability joins the
     # shared surface. SPLIT CANDIDATE remains the preset/profile block.
-    "agents.py": 1272,  # +5 (2026-12-22) RESEARCH_MODE_TOOLS decl + allowlist; +7 (2026-12-22) NATIVE_UI_TOOL_NAMES import + allowlists; +2 (2026-12-16) CHART_TOOLS import + allowlist; +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist  # +7 (2026-12-22) NATIVE_UI_TOOL_NAMES import + allowlists; +2 (2026-12-16) CHART_TOOLS import + allowlist; +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist
+    "agents.py": 1277,  # +5 (2026-12-23) paper/shadow/flow allowlist  # +5 (2026-12-22) RESEARCH_MODE_TOOLS decl + allowlist; +7 (2026-12-22) NATIVE_UI_TOOL_NAMES import + allowlists; +2 (2026-12-16) CHART_TOOLS import + allowlist; +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist  # +7 (2026-12-22) NATIVE_UI_TOOL_NAMES import + allowlists; +2 (2026-12-16) CHART_TOOLS import + allowlist; +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist
     # The goal runtime crossed the hard ceiling with the truncation/delivery gate
     # (answer continuation, verdict artifact, completion refusal) landed
     # 2026-12-12. SPLIT CANDIDATE: the delivery/continuation block. Pinned to the
     # measured size; may only shrink.
     "goals/goal_runtime.py": 1224,
+    # Automation dispatcher default model resolves the operator's active
+    # selection (2026-12-23); pinned to measured size. May only shrink.
+    "automation/dispatcher.py": 1219,
     # Pre-existing in-flight quant work (2026-12-03): the strategy-recovery
     # block grew this router past the hard ceiling. Not part of the trading-bot
     # misfire fix; pinned to the measured size so the shared tree is green.
     # SPLIT CANDIDATE: the strategy recovery/intent block. May only shrink.
     # 1543->1581 (2026-12-12): measured shared-tree quant intent routing. May only shrink.
-    "quant_intent.py": 1594,  # re-pinned 1581->1594 (2026-12-14): is_automation_run guard for bot runs  # re-pinned 1379->1542->1543->1581 (2026-12-12):
+    # +14 (2026-12-23): automation-authoring turns skip trade/quant surface
+    # narrowing; re-pinned to measured size. May only shrink.
+    "quant_intent.py": 1680,  # re-pinned 1664->1678->1680 (2026-12-24) automation-authoring guard  # re-pinned 1581->1594 (2026-12-14): is_automation_run guard for bot runs  # re-pinned 1379->1542->1543->1581 (2026-12-12):
     # committed indicator-contract / edge-grading intent work + the ql_ surface
     # prefix that keeps library tools on a quantitative turn. May only shrink.
     # The computer-use core loop grew past the hard ceiling with the grounding

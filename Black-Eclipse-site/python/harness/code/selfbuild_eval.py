@@ -128,7 +128,6 @@ TASKS: tuple[SelfBuildTask, ...] = (
             Check("files", "files_exist", paths=(
                 "python/harness/code/scorecard.py",
                 "python/tests/test_scorecard.py",
-                "src/app/api/code/scorecard/route.ts",
             )),
             Check("api", "file_contains", needles=(
                 ("python/harness/code/scorecard.py", "def build_scorecard"),

@@ -8,7 +8,15 @@ push, open a review request or deploy.
 
 from __future__ import annotations
 
-from harness.agents import BROWSER_TOOLS, CHAT_CODE_TOOLS, CODE_AGENT_TOOLS, COMPUTER_TOOLS, ECLIPSE_AGENT, UI_TOOLS
+from harness.agents import (
+    BROWSER_TOOLS,
+    CHAT_CODE_TOOLS,
+    CODE_AGENT_TOOLS,
+    COMPUTER_TOOLS,
+    ECLIPSE_AGENT,
+    NATIVE_UI_TOOL_NAMES,
+    UI_TOOLS,
+)
 from harness.code.policy import EXTERNAL_ACTION_TOOLS, allowed_tools
 from harness.code.tools import register_code_tools
 from harness.graph import chat_code_allowlist
@@ -360,7 +368,7 @@ EXPECTED = (
     # UI Engineering: app-surface introspection must survive the code profile —
     # a QA turn phrased with "repository"/"tabs" is classified as code, and the
     # agent still needs `ui_get_application_map` to answer where something lives.
-) + tuple(BROWSER_TOOLS) + tuple(COMPUTER_TOOLS) + tuple(UI_TOOLS)
+) + tuple(BROWSER_TOOLS) + tuple(COMPUTER_TOOLS) + tuple(UI_TOOLS) + tuple(NATIVE_UI_TOOL_NAMES)
 
 
 def _registry() -> ToolRegistry:
