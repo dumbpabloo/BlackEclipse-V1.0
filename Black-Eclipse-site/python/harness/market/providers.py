@@ -19,7 +19,8 @@ from typing import Any, Optional
 CAPABILITIES: tuple[str, ...] = (
     "quote", "historical", "ohlcv", "volume", "orderbook", "trades",
     "market_cap", "supply", "funding", "open_interest", "options", "fx", "bonds",
-    "tvl", "onchain", "liquidations", "long_short",
+    "tvl", "onchain", "liquidations", "long_short", "flow", "fundamentals",
+    "announcements", "holdings", "nav",
 )
 
 
@@ -95,6 +96,9 @@ class ProviderDescriptor:
     # independent; an absent/None upstream means lineage is UNKNOWN (independence
     # is never assumed). Consumed by `market.verification`.
     upstream: Optional[str] = None
+    # Licence tier: open | personal | commercial. Personal-use sources stay
+    # off by default and are excluded from commercial presets.
+    license_tier: str = "open"
 
     def supports(self, capability: str, asset_type: Optional[str] = None) -> bool:
         if capability not in self.capabilities:
@@ -122,6 +126,7 @@ class ProviderDescriptor:
             "dataStatus": data_status(self)[0],
             "dataStatusReason": data_status(self)[1],
             "entitlement": self.entitlement,
+            "licenseTier": self.license_tier,
             "upstream": self.upstream,
         }
         if self.notes:
@@ -301,6 +306,77 @@ def default_providers() -> list[ProviderDescriptor]:
                   "endpoint (hardened `safePost`, no signing/trading). Funding is "
                   "hourly; annualized is derived and labelled. Quote/order book are "
                   "deliberately not served (would be a perp book as a spot fallback).",
+        ),
+        # China / Asia / niche dataset providers. Catalogued honestly with
+        # implemented=False until a native adapter lands; the flow tools gate
+        # them by licence tier and return typed UNAVAILABLE in the meantime.
+        ProviderDescriptor(
+            id="akshare", label="AKShare", capabilities=("historical", "ohlcv", "quote",
+            "fundamentals", "holdings", "nav"), asset_types=("equity", "etf", "fund",
+            "future", "index", "fx"), realtime=False, historical=True, streaming=False,
+            rate_limit=RateLimit(requests_per_minute=60, concurrency=2, cost_tier="free"),
+            implemented=False, timeliness="eod", entitlement="keyless",
+            upstream="akshare", license_tier="personal",
+            notes="A/HK/US/futures/macro/FX; personal-use tier, off by default.",
+        ),
+        ProviderDescriptor(
+            id="eastmoney", label="Eastmoney", capabilities=("quote", "historical", "flow"),
+            asset_types=("equity", "etf", "index", "fund"), realtime=True, historical=True,
+            rate_limit=RateLimit(requests_per_minute=60, concurrency=2, cost_tier="free"),
+            implemented=False, timeliness="delayed", entitlement="keyless",
+            upstream="eastmoney", license_tier="personal",
+            notes="A/HK/US quotes, bars, fund flow; personal-use tier, off by default.",
+        ),
+        ProviderDescriptor(
+            id="tencent", label="Tencent Finance", capabilities=("historical", "ohlcv",
+            "announcements"), asset_types=("equity", "index"), historical=True,
+            rate_limit=RateLimit(requests_per_minute=60, concurrency=2, cost_tier="free"),
+            implemented=False, timeliness="delayed", entitlement="keyless",
+            upstream="tencent", license_tier="personal",
+            notes="A/HK OHLCV and announcements; personal-use tier, off by default.",
+        ),
+        ProviderDescriptor(
+            id="tushare", label="Tushare Pro", capabilities=("historical", "ohlcv",
+            "fundamentals"), asset_types=("equity", "fund", "index"), historical=True,
+            credential_ref="TUSHARE_TOKEN",
+            rate_limit=RateLimit(requests_per_minute=30, concurrency=1, cost_tier="freemium"),
+            implemented=False, timeliness="eod", entitlement="token",
+            upstream="tushare", license_tier="personal",
+            notes="Token-gated A/HK/funds/indices with PIT fundamentals; off by default.",
+        ),
+        ProviderDescriptor(
+            id="baostock", label="BaoStock", capabilities=("historical", "ohlcv"),
+            asset_types=("equity", "index"), historical=True,
+            rate_limit=RateLimit(concurrency=1, cost_tier="free"),
+            implemented=False, timeliness="eod", entitlement="keyless",
+            upstream="baostock", license_tier="personal",
+            notes="Optional A-share daily bars; personal-use tier, off by default.",
+        ),
+        ProviderDescriptor(
+            id="pykrx", label="KRX (PyKRX)", capabilities=("historical", "ohlcv"),
+            asset_types=("equity", "index"), historical=True,
+            rate_limit=RateLimit(concurrency=1, cost_tier="free"),
+            implemented=False, timeliness="eod", entitlement="keyless",
+            upstream="krx", license_tier="personal",
+            notes="Korea daily bars; personal-use tier, off by default.",
+        ),
+        ProviderDescriptor(
+            id="b3_cotahist", label="B3 COTAHIST (local store)", capabilities=("historical",
+            "ohlcv"), asset_types=("equity", "option", "future"), historical=True,
+            rate_limit=RateLimit(concurrency=1, cost_tier="free"),
+            implemented=False, timeliness="eod", entitlement="keyless",
+            upstream="b3", license_tier="open",
+            notes="Reuses the existing br_data local store for .SA symbols.",
+        ),
+        ProviderDescriptor(
+            id="gildata", label="Gildata (explicit-source opt-in)",
+            capabilities=("fundamentals", "announcements", "flow"),
+            asset_types=("equity",), historical=True, credential_ref="GILDATA_API_TOKEN",
+            rate_limit=RateLimit(concurrency=1, cost_tier="paid"),
+            implemented=False, timeliness="delayed", entitlement="paid",
+            upstream="gildata", license_tier="commercial",
+            notes="Opt-in only: token + per-feature switches, all off by default, "
+                  "explicit-source only, never part of free fallback chains.",
         ),
     ]
 

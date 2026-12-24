@@ -35,6 +35,7 @@ def install_market_layer(service: Any) -> None:
         from .gateway import MarketDataGateway
         from .history_cache import HistoryCache
         from .series_store import SeriesStore, set_series_store
+        from .flow_tools import register_flow_tools
         from .research_tools import register_research_data_tools
         from .router import default_router
         from .store import MarketStore
@@ -82,6 +83,7 @@ def install_market_layer(service: Any) -> None:
         # The shared quantitative-research tool surface (verification, transforms,
         # versioned datasets) — routed through the same gateway + services.
         register_research_data_tools(service.registry)
+        register_flow_tools(service.registry)
     except Exception:  # noqa: BLE001 - market data must never block boot
         service.market_store = None
         service.market_gateway = None
