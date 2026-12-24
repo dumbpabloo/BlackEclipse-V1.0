@@ -59,6 +59,32 @@ def test_validation_unknown_reference():
     assert "UNKNOWN_REFERENCE" in codes
 
 
+def test_atr_stop_without_declared_atr_indicator_is_rejected():
+    spec = S.parse_strategy({
+        "id": "x", "name": "x", "universe": {"symbols": ["A"]},
+        "rules": {
+            "entry": {"long": {"conditions": [
+                {"left": {"ref": "close"}, "op": ">", "right": {"value": 0}}]}},
+            "exit": {"stop_loss": {"type": "atr", "value": 1.0}},
+        },
+    })
+    codes = {i.code for i in S.validate_strategy(spec)}
+    assert "MISSING_ATR_INDICATOR" in codes
+
+
+def test_atr_stop_with_declared_atr_indicator_passes():
+    spec = S.parse_strategy({
+        "id": "x", "name": "x", "universe": {"symbols": ["A"]},
+        "indicators": [{"type": "atr", "params": {"period": 14}}],
+        "rules": {
+            "entry": {"long": {"conditions": [
+                {"left": {"ref": "close"}, "op": ">", "right": {"value": 0}}]}},
+            "exit": {"stop_loss": {"type": "atr", "value": 1.0}},
+        },
+    })
+    assert not S.errors_only(S.validate_strategy(spec))
+
+
 def test_validation_no_entry_rules():
     spec = S.parse_strategy({"id": "x", "name": "x", "universe": {"symbols": ["A"]},
                              "rules": {"exit": {}}})

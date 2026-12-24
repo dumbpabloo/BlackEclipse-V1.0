@@ -223,6 +223,10 @@ CODE_FIRST_KEEP = frozenset({
 CODE_FIRST_KEEP_READS = frozenset({
     "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
     "update_strategy", "clone_strategy", "version_strategy", "archive_strategy",
+    "save_python_strategy", "diagnose_experiment", "grade_strategy_edge",
+    "render_quant_figures", "scan_market_structure",
+    "register_local_dataset", "list_local_datasets",
+    "research_search_papers", "research_extract_method",
     "list_strategy_nodes", "compile_strategy_graph", "validate_strategy_graph",
     "run_backtest", "run_python_strategy", "run_walk_forward",
     "run_robustness_analysis", "list_method_families", "recommend_methods",

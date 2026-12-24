@@ -65,7 +65,7 @@ Expr = Annotated[Union[BinaryExpr, UnaryExpr, LagExpr], Field(discriminator="op"
 class Operand(BaseModel):
     """A rule operand: a reference, a constant, or a typed expression."""
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
     ref: Optional[str] = None
     value: Optional[float] = None
     expr: Optional[Expr] = None
@@ -84,6 +84,7 @@ LagExpr.model_rebuild()
 
 
 class Condition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     type: Literal["condition"] = "condition"
     left: Operand
     op: CompareOp
@@ -103,17 +104,20 @@ Group.model_rebuild()
 # ── Exit / sizing / execution sub-models ─────────────────────────────────────
 
 class StopSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     type: Literal["atr", "percent", "fixed"] = "atr"
     value: float = 2.0
     atr_indicator: Optional[str] = None   # default: atr_14 if present
 
 
 class TakeProfitSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     type: Literal["risk_reward", "percent", "fixed"] = "risk_reward"
     value: float = 2.0
 
 
 class TrailingStopSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     type: Literal["atr", "percent", "fixed"] = "atr"
     value: float = 3.0
     atr_indicator: Optional[str] = None
@@ -486,7 +490,12 @@ def _flat_condition(node: Any) -> Any:
     op = _COMPARISON_ALIASES.get(str(comparison).strip().lower())
     if op is None:
         op = _COMPARISON_ALIASES.get(str(comparison).strip(), str(comparison))
-    return {"left": left, "op": op, "right": right}
+    result = {"left": left, "op": op, "right": right}
+    # Keep unknown keys so validation rejects them (e.g. a guessed `offset`).
+    for key, val in node.items():
+        if key not in {"indicator", "comparison", "left", "op", "right", "value"}:
+            result[key] = val
+    return result
 
 
 def _normalize_rule_side(node: Any) -> Any:
@@ -713,16 +722,27 @@ def validate_strategy(spec: StrategySpec) -> list[ValidationIssue]:
     if rules.exit.short is not None:
         _validate_group(rules.exit.short, "rules.exit.short", known_refs, issues)
 
+    def _has_atr_output() -> bool:
+        return any(ref == "atr" or ref.startswith("atr_") for ref in known_refs)
+
     for name, sl in (("stop_loss", rules.exit.stop_loss),
                      ("trailing_stop", rules.exit.trailing_stop)):
         if sl is not None:
             if sl.value <= 0:
                 issues.append(ValidationIssue("BAD_STOP_VALUE",
                                               f"{name}.value must be > 0", f"rules.exit.{name}"))
-            if sl.type == "atr" and sl.atr_indicator and sl.atr_indicator not in known_refs:
-                issues.append(ValidationIssue("UNKNOWN_ATR_INDICATOR",
-                                              f"{sl.atr_indicator!r} is not a declared indicator",
-                                              f"rules.exit.{name}.atr_indicator"))
+            if sl.type == "atr":
+                if sl.atr_indicator and sl.atr_indicator not in known_refs:
+                    issues.append(ValidationIssue("UNKNOWN_ATR_INDICATOR",
+                                                  f"{sl.atr_indicator!r} is not a declared indicator",
+                                                  f"rules.exit.{name}.atr_indicator"))
+                elif not sl.atr_indicator and not _has_atr_output():
+                    issues.append(ValidationIssue(
+                        "MISSING_ATR_INDICATOR",
+                        f"{name} uses type 'atr' but no atr indicator is declared; add an "
+                        "indicator {type: 'atr', params: {period: 14}} or set "
+                        f"rules.exit.{name}.atr_indicator — without one the stop is never placed",
+                        f"rules.exit.{name}.atr_indicator"))
     if rules.exit.take_profit is not None and rules.exit.take_profit.value <= 0:
         issues.append(ValidationIssue("BAD_TAKE_PROFIT",
                                       "take_profit.value must be > 0", "rules.exit.take_profit"))
@@ -742,10 +762,18 @@ def validate_strategy(spec: StrategySpec) -> list[ValidationIssue]:
                                       "percent_equity above 100 implies leverage; "
                                       "set risk.max_leverage explicitly", "position_sizing.value",
                                       severity="warning"))
-    if ps.type == "atr" and ps.atr_indicator and ps.atr_indicator not in known_refs:
-        issues.append(ValidationIssue("UNKNOWN_ATR_INDICATOR",
-                                      f"{ps.atr_indicator!r} is not a declared indicator",
-                                      "position_sizing.atr_indicator"))
+    if ps.type == "atr":
+        if ps.atr_indicator and ps.atr_indicator not in known_refs:
+            issues.append(ValidationIssue("UNKNOWN_ATR_INDICATOR",
+                                          f"{ps.atr_indicator!r} is not a declared indicator",
+                                          "position_sizing.atr_indicator"))
+        elif not ps.atr_indicator and not _has_atr_output():
+            issues.append(ValidationIssue(
+                "MISSING_ATR_INDICATOR",
+                "position_sizing uses type 'atr' but no atr indicator is declared; add an "
+                "indicator {type: 'atr', params: {period: 14}} or set "
+                "position_sizing.atr_indicator",
+                "position_sizing.atr_indicator"))
 
     # Risk coherence.
     r = spec.risk

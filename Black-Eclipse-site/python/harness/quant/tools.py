@@ -134,12 +134,15 @@ async def _dataset_for(
         data_source=source, bridge=getattr(ctx, "data_bridge", None),
         allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
         max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
+        session_id=getattr(ctx, "session_id", None),
+        store=getattr(getattr(ctx, "quant_store", None), "_store", getattr(ctx, "quant_store", None)),
     )
 
 
 def _stamp_source(result: Any, source: Optional[dict[str, Any]]) -> None:
-    """Record provenance for a run built on a declared source (see custom_source)."""
-    stamp_provenance(result, source)
+    """Record provenance for a run built on a declared source or local file."""
+    from .local_datasets import is_local_data_source, stamp_local_provenance  # noqa: PLC0415
+    (stamp_local_provenance if is_local_data_source(source) else stamp_provenance)(result, source)
 
 
 def _err(exc: Exception) -> tuple[str, Any]:
@@ -314,12 +317,16 @@ async def _run_one(
     # every other request), and bound it with a wall clock so a runaway is an
     # honest refusal rather than a hang.
     symbols = args.get("symbols")
-    return await asyncio.wait_for(
-        asyncio.to_thread(
-            lambda: run_backtest(strategy, dataset, cfg, symbols=symbols)
-        ),
-        timeout=_backtest_timeout_s(),
+    from ..heavy_worker import run_quant_backtest  # noqa: PLC0415
+
+    return await run_quant_backtest(
+        strategy, dataset, cfg, symbols, timeout=_backtest_timeout_s(),
+        fallback=lambda: run_backtest(strategy, dataset, cfg, symbols=symbols),
+        use_worker=run_backtest is _ORIGINAL_RUN_BACKTEST,
     )
+
+
+_ORIGINAL_RUN_BACKTEST = run_backtest
 
 
 def _backtest_timeout_s() -> float:
@@ -857,47 +864,45 @@ def _series_rows(dataset: Any) -> dict[str, list[dict[str, Any]]]:
 
 
 async def run_python_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
-    """Run a user Python `Strategy` (source) in the isolated SDK runtime."""
+    """Run a user Python `Strategy` (inline source or saved strategyId) in the isolated SDK runtime."""
     try:
+        from .diagnostics import resolve_python_run_inputs  # noqa: PLC0415
+
         store = _store(ctx)
-        code = args.get("strategyCode")
-        if not code or not str(code).strip():
-            return ("ERROR — `strategyCode` (a Strategy subclass) is required.",
-                    {"status": "ERROR", "error": {"code": "SDK_EMPTY_SOURCE",
-                                                  "message": "strategyCode is required"}})
-        symbols = [str(s).upper() for s in (args.get("symbols") or [])]
+        code, saved_record, symbols, interval, source, params = resolve_python_run_inputs(
+            store, args, normalize_data_source
+        )
+        if not code or not code.strip():
+            return ("ERROR — `strategyCode` or a saved Python `strategyId` is required.",
+                    {"status": "ERROR", "error": {"code": "SDK_EMPTY_SOURCE", "message": "strategyCode is required"}})
         if not symbols:
             return ("ERROR — `symbols` is required (the universe is code-defined).",
-                    {"status": "ERROR", "error": {"code": "SDK_NO_SYMBOLS",
-                                                  "message": "symbols required"}})
-        interval = str(args.get("interval") or "1d")
-        start, end = args.get("start"), args.get("end")
-        source = _data_source(None, args)
+                    {"status": "ERROR", "error": {"code": "SDK_NO_SYMBOLS", "message": "symbols required"}})
         dataset = await resolve_dataset(
-            _gateway(ctx), symbols, primary=interval, start=start, end=end,
-            data_source=source, bridge=getattr(ctx, "data_bridge", None))
-        rows = _series_rows(dataset)
-        timeout_s = min(300.0, float(args.get("timeoutSeconds") or 60.0))
+            _gateway(ctx), symbols, primary=interval, start=args.get("start"), end=args.get("end"),
+            data_source=source, bridge=getattr(ctx, "data_bridge", None),
+            session_id=getattr(ctx, "session_id", None), store=getattr(store, "_store", store))
         result, err = await asyncio.to_thread(
-            run_strategy_source,
-            str(code), rows,
+            run_strategy_source, code, _series_rows(dataset),
             symbols=symbols, interval=interval,
             initial_capital=float(args.get("initialCapital") or 100_000.0),
             risk_free_rate=float(args.get("riskFreeRate") or 0.0),
             random_seed=int(args.get("randomSeed") or 42),
-            params=args.get("params") or {}, class_name=args.get("className"),
-            strategy_id=args.get("strategyId"), timeout_s=timeout_s,
+            params=params, class_name=args.get("className"),
+            strategy_id=args.get("strategyId"),
+            timeout_s=min(300.0, float(args.get("timeoutSeconds") or 60.0)),
         )
         if err is not None:
-            return (f"ERROR — {err.get('code')}: {err.get('message')}",
-                    {"status": "ERROR", "error": err})
+            return (f"ERROR — {err.get('code')}: {err.get('message')}", {"status": "ERROR", "error": err})
         assert result is not None
         _stamp_source(result, source)
-        exp_id = None
-        if _flag(args, "save", True):
-            exp_id = store.save_experiment(
+        exp_id = (
+            store.save_experiment(
                 result, strategy_id=args.get("strategyId") or result.metadata.get("strategyId"),
-                strategy_version=result.metadata.get("strategyVersion"), kind="python_backtest")
+                strategy_version=(saved_record or {}).get("version") or result.metadata.get("strategyVersion"),
+                kind="python_backtest")
+            if _flag(args, "save", True) else None
+        )
         return (_render_result(result, exp_id), _result_data(result, exp_id))
     except Exception as exc:  # noqa: BLE001
         return _err(exc)
@@ -1028,7 +1033,10 @@ async def diff_strategy_versions(args: dict[str, Any], ctx: Any) -> tuple[str, A
 async def run_backtest_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         store = _store(ctx)
-        spec = store.get_strategy(str(args.get("strategyId")), args.get("version"))["spec"]
+        record = store.get_strategy(str(args.get("strategyId")), args.get("version"))
+        if record.get("runtimeKind") == "python" and record.get("sourceCode"):
+            return await run_python_strategy(args, ctx)
+        spec = record["spec"]
         strategy = StrategySpec.model_validate(spec)
         source = _data_source(strategy, args)
         gateway = _gateway(ctx)
@@ -1083,6 +1091,8 @@ async def run_portfolio_backtest_tool(args: dict[str, Any], ctx: Any) -> tuple[s
             _gateway(ctx), symbols, primary=primary, confirmation=confirmation,
             start=start, end=end, data_source=source,
             bridge=getattr(ctx, "data_bridge", None),
+            session_id=getattr(ctx, "session_id", None),
+            store=getattr(store, "_store", store),
         )
         cfg = BacktestConfig(
             initial_capital=float(args.get("initialCapital") or 100_000.0),
@@ -1610,15 +1620,16 @@ def register_quant_tools(registry: Any) -> list[str]:
              "strategyId": {"type": "string"}, "from": {"type": "string"},
              "to": {"type": "string"}}, "required": ["strategyId", "from", "to"]})
     _def("run_python_strategy",
-         "Run a user-authored Python `Strategy` (subclass of ~harness.quant.sdk.Strategy) in "
-         "the isolated SDK runtime over real historical data; returns a full backtest result. "
-         "The decision code runs in a separate, env-scrubbed, time-limited process; accounting "
-         "uses the ONE engine. This is the ESCAPE HATCH, not the default: a Python "
-         "strategy supplies its own per-bar decisions, so signal activation is not "
-         "traced (no dead-condition diagnosis) and the code-generation failure modes "
-         "the spec engine removes - API misuse, loops, timeouts - are back. Prefer "
-         "create_strategy unless the user explicitly needs code.",
+         "Run a Python `Strategy` subclass (`harness.quant.sdk.Strategy`) in the isolated, "
+         "env-scrubbed SDK runtime on the shared deterministic backtest engine. Pass either "
+         "`strategyCode` (inline source) or `strategyId` (loads a strategy saved via "
+         "`save_python_strategy`, inheriting its stored symbols/interval/params/dataSource). "
+         "Use `create_strategy` for simple indicator rules; use the Python SDK for intraday "
+         "session/ORB filters, market structure, custom indicators, stateful stops/partials, "
+         "pairs/spreads, cross-sectional rotation, or ML/factor features.",
          run_python_strategy, {"type": "object", "properties": {
+             "strategyId": {"type": "string", "description": "Optional saved Python SDK strategy id."},
+             "version": {"type": "string", "description": "Optional version when loading strategyId."},
              "strategyCode": {"type": "string", "description": "Python source defining a Strategy subclass."},
              "className": {"type": "string"},
              "symbols": {"type": "array", "items": {"type": "string"}},
@@ -1626,8 +1637,7 @@ def register_quant_tools(registry: Any) -> list[str]:
              "initialCapital": {"type": "number"}, "riskFreeRate": {"type": "number"},
              "randomSeed": {"type": "integer"}, "params": {"type": "object"},
              "timeoutSeconds": {"type": "number"}, "save": {"type": "boolean"},
-             "dataSource": _DATA_SOURCE_INPUT},
-             "required": ["strategyCode", "symbols"]}, 180_000, long_running=True)
+             "dataSource": _DATA_SOURCE_INPUT}}, 180_000, long_running=True)
     _def("run_backtest",
          "Run a deterministic event-driven backtest for a persisted strategy over real "
          "historical data, apply commission/slippage/spread/latency, and persist an experiment. "
@@ -1770,6 +1780,10 @@ def register_quant_tools(registry: Any) -> list[str]:
     from .research_intel.tools import register_research_tools
 
     register_research_tools(registry)
+    from .local_datasets import register_local_dataset_tools
+    from .diagnostics import register_diagnostic_tools
+    register_local_dataset_tools(registry)
+    register_diagnostic_tools(registry)
 
     _def("run_robustness_analysis",
          "Combine sensitivity, cost sensitivity, trade concentration, sample size and regime "
@@ -1821,6 +1835,8 @@ QUANT_TOOLS: tuple[str, ...] = (
     "quant_reproduce_method", "quant_validate_method", "quant_attach_implementation",
     "quant_register_method",
     "quant_build_dossier", "quant_list_dossiers",
+    "register_local_dataset", "list_local_datasets",
+    "diagnose_experiment", "save_python_strategy",
     )
 
 

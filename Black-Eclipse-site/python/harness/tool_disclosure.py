@@ -153,7 +153,11 @@ FOCUS_READ_TOOLS = frozenset({
     "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
     "list_method_families", "recommend_methods", "get_method_card",
     "synthesize_method_strategy", "combine_methods", "mine_methods",
-    "run_backtest", "run_walk_forward", "run_robustness_analysis",
+    "scan_market_structure",
+    "run_backtest", "run_python_strategy", "run_walk_forward",
+    "run_robustness_analysis", "diagnose_experiment", "grade_strategy_edge",
+    "render_quant_figures", "research_search_papers", "research_extract_method",
+    "list_local_datasets",
     "model_catalog",
     # Core financial modeling, portfolio, trading-team and bot/broker reads:
     # keep the primary investing + trading-bot workflows visible without a

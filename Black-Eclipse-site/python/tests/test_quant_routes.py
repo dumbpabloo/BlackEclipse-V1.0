@@ -12,9 +12,11 @@ def _paths() -> set[str]:
     from harness.routers.projects import router as projects_router
     from harness.routers.quant import router
     from harness.routers.quant_reports import router as reports_router
+    from harness.routers.quant_studio import router as studio_router
 
     return ({getattr(r, "path", "") for r in router.routes}
             | {getattr(r, "path", "") for r in reports_router.routes}
+            | {getattr(r, "path", "") for r in studio_router.routes}
             | {getattr(r, "path", "") for r in projects_router.routes})
 
 
