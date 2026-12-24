@@ -117,7 +117,7 @@ with both the sign-off and the CLA comment.
 2. Run the release gate: `npm run check:all`
 3. Update the README if your change affects usage
 4. Add tests for new logic where practical
-5. If your change alters architecture, a data shape/contract, or setup steps, update the owning doc in [`docs/`](docs/) — see [`skills/DOCS.md`](skills/DOCS.md). Append a dated `docs/CHANGELOG.md` entry (the `commit-msg` hook enforces this for non-doc changes).
+5. Update docs by change type — see the table in [`../AGENTS.md`](../AGENTS.md): update the owning doc in [`docs/`](docs/) when behavior, architecture, a data shape/contract, or setup changes, and append a dated `docs/CHANGELOG.md` entry for new features, user-facing fixes, breaking changes or architecture decisions. The `commit-msg` hook reminds you but does not block changes that need no changelog entry.
 6. **Merge with a merge commit, never squash or rebase.** `main` only accepts
    merge commits; a branch you keep using after a squash merge is no longer an
    ancestor of `main`, so its next PR stays `CONFLICTING` forever (ADR-088). The

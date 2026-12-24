@@ -177,9 +177,11 @@ favor or against you, in R. Used for behavioral analytics, not prediction.
 **ADR** â€” Architecture Decision Record. A short note on *why* a decision was
 made. See [`DECISIONS.md`](./DECISIONS.md).
 
-**Skill** â€” a persistent instruction file for AI agents. Two sets exist:
-`skills/*.md` (the human-readable engineering OS) and `.opencode/skills/*/SKILL.md`
-(the same knowledge registered so opencode auto-loads it on matching tasks).
+**Skill** — a reusable instruction/procedure for AI agents. Specialist
+references live in `skills/`; the portable review skill is
+`skills/black-eclipse-review/SKILL.md`, with a thin OpenCode discovery pointer at
+`.opencode/skills/black-eclipse-review/SKILL.md`. Product/runtime skills live
+under `python/harness/skills/library/`.
 
 **Guard / `api-guard`** â€” the module (`src/lib/api-guard.ts`) that decides
 whether a mutating request is allowed, plus per-IP rate limiting and the SSRF
