@@ -65,6 +65,43 @@ describe('parseMarkdown block parsing', () => {
     expect(ol).toMatchObject({ type: 'list', ordered: true });
   });
 
+  it('parses nested sub-lists, indented continuations, and non-1 ordered starts', () => {
+    const [ol] = parseMarkdown(
+      '1. First point\n   with continuation\n   - Sub A\n   - Sub B\n2. Second point',
+    );
+    expect(ol.type).toBe('list');
+    if (ol.type !== 'list') return;
+    expect(ol.ordered).toBe(true);
+    expect(ol.items).toHaveLength(2);
+    expect(inlineText(ol.items[0])).toBe('First point with continuation');
+    expect(ol.sublists?.[0]).toHaveLength(1);
+    expect(ol.sublists?.[0]?.[0]).toMatchObject({ type: 'list', ordered: false });
+
+    const loose = parseMarkdown('1. First\n\n2. Second');
+    expect(loose).toHaveLength(2);
+    expect(loose[0]).toMatchObject({ type: 'list', ordered: true });
+    expect(loose[1]).toMatchObject({ type: 'list', ordered: true, start: 2 });
+  });
+
+  it('keeps an indented flat list as siblings instead of nesting item 2 under item 1', () => {
+    const blocks = parseMarkdown('  - Item A\n  - Item B\n  - Item C');
+    expect(blocks).toHaveLength(1);
+    const [ul] = blocks;
+    expect(ul.type).toBe('list');
+    if (ul.type !== 'list') return;
+    expect(ul.items).toHaveLength(3);
+    expect(ul.sublists).toBeUndefined();
+    expect(ul.items.map(inlineText)).toEqual(['Item A', 'Item B', 'Item C']);
+
+    const nested = parseMarkdown('  - Item A\n    - Child 1\n  - Item B');
+    expect(nested).toHaveLength(1);
+    const [outer] = nested;
+    if (outer.type !== 'list') return;
+    expect(outer.items.map(inlineText)).toEqual(['Item A', 'Item B']);
+    expect(outer.sublists?.[0]?.[0]).toMatchObject({ type: 'list', ordered: false });
+    expect(outer.sublists?.[1]).toBeUndefined();
+  });
+
   it('parses blockquotes, including nested markdown', () => {
     const [block] = parseMarkdown('> **quoted**');
     expect(block.type).toBe('blockquote');

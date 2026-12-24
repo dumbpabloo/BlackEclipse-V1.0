@@ -666,15 +666,6 @@ export function ChatInput({
     }
   };
 
-  const modelWindow = modelState?.contextWindow ?? null;
-  const formatWindow = (tokens: number) => (
-    tokens >= 1_000_000
-      ? `${(tokens / 1_000_000).toFixed(tokens % 1_000_000 === 0 ? 0 : 1)}M`
-      : tokens >= 1_000
-        ? `${Math.round(tokens / 1_000)}K`
-        : String(tokens)
-  );
-
   // The `/` palette is PORTALED to <body> so its backdrop blur samples the real
   // page instead of a scoped backdrop root (the app shell's glass surfaces),
   // which would silently flatten the frost. Its box is tracked to the composer.
@@ -731,7 +722,7 @@ export function ChatInput({
   }, [query, setQuery, insertToken]);
 
   return (
-    <div className="w-full">
+    <div className="chat-text-scope w-full">
       <TradeApprovalBanner onCancel={onCancel} />
       {queued && queued.length > 0 && onQueueEdit && onQueueRemove && onQueueMove && onQueueRunNow && onQueueClear && (
         <MessageQueue
@@ -928,7 +919,7 @@ export function ChatInput({
             // Typed content returns to normal soft-wrapping (and auto-grow).
             wrap={query.length === 0 ? 'off' : 'soft'}
             className={cn(
-              'chat-composer-scroll w-full bg-transparent border-0 outline-none resize-none overflow-x-hidden overflow-y-hidden placeholder:text-muted-foreground text-foreground px-2 sm:px-2.5 pt-2 pb-1 text-sm leading-relaxed min-w-0 focus:outline-none focus:ring-0',
+              'chat-composer-scroll chat-composer-text w-full bg-transparent border-0 outline-none resize-none overflow-x-hidden overflow-y-hidden placeholder:text-muted-foreground text-foreground px-2 sm:px-2.5 pt-2 pb-1 leading-relaxed min-w-0 focus:outline-none focus:ring-0',
               voiceActive && 'pointer-events-none select-none opacity-0',
             )}
           />
@@ -1095,17 +1086,6 @@ export function ChatInput({
           </div>
         </div>
       </form>
-
-      {modelWindow && (
-        <div
-          className="mt-1.5 flex items-center justify-center text-[11px] text-muted-foreground/70"
-          title="The selected model's full context window in tokens. Attached files are used by agent tools and only a preview is inlined in the prompt."
-        >
-          <span className="tabular-nums font-medium text-muted-foreground/85">
-            Model context: {formatWindow(modelWindow)} tokens
-          </span>
-        </div>
-      )}
     </div>
   );
 }

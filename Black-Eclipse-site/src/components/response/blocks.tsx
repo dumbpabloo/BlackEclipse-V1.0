@@ -47,36 +47,36 @@ export function HeadingBlock({ text, level, compact }: { text: string; level: nu
 const CALLOUT_TONE = {
   info: {
     icon: Info,
-    chip: 'bg-sky-400/15 text-sky-300 ring-sky-400/30',
-    title: 'text-sky-100',
+    chip: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-sky-500/30',
+    title: 'text-sky-900 dark:text-sky-100',
     glow: 'bg-sky-500/30',
     wash: 'from-sky-500/[0.10]',
   },
   note: {
     icon: Lightbulb,
-    chip: 'bg-violet-400/15 text-violet-300 ring-violet-400/30',
-    title: 'text-violet-100',
+    chip: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 ring-violet-500/30',
+    title: 'text-violet-900 dark:text-violet-100',
     glow: 'bg-violet-500/30',
     wash: 'from-violet-500/[0.10]',
   },
   success: {
     icon: CheckCircle2,
-    chip: 'bg-emerald-400/15 text-emerald-300 ring-emerald-400/30',
-    title: 'text-emerald-100',
+    chip: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-emerald-500/30',
+    title: 'text-emerald-900 dark:text-emerald-100',
     glow: 'bg-emerald-500/30',
     wash: 'from-emerald-500/[0.10]',
   },
   warning: {
     icon: AlertTriangle,
-    chip: 'bg-amber-400/15 text-amber-300 ring-amber-400/30',
-    title: 'text-amber-100',
+    chip: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-amber-500/30',
+    title: 'text-amber-900 dark:text-amber-100',
     glow: 'bg-amber-500/30',
     wash: 'from-amber-500/[0.10]',
   },
   danger: {
     icon: AlertTriangle,
-    chip: 'bg-rose-400/15 text-rose-300 ring-rose-400/30',
-    title: 'text-rose-100',
+    chip: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 ring-rose-500/30',
+    title: 'text-rose-900 dark:text-rose-100',
     glow: 'bg-rose-500/30',
     wash: 'from-rose-500/[0.10]',
   },
@@ -151,7 +151,11 @@ export function CalloutBlock({
 }) {
   return (
     <NoticeCard tone={tone} title={title}>
-      <Markdown content={markdown} compact={compact} className={cn('text-[13px] text-foreground/85', title != null && 'mt-1')} />
+      <Markdown
+        content={markdown}
+        compact={compact}
+        className={cn(compact ? 'text-[13px]' : 'text-[14.5px]', 'text-foreground/90', title != null && 'mt-1')}
+      />
     </NoticeCard>
   );
 }
@@ -198,7 +202,7 @@ export function DetailsBlock({
         {summary}
       </summary>
       <div className="mt-2 pl-4">
-        <Markdown content={markdown} compact={compact} className="text-[13px]" />
+        <Markdown content={markdown} compact={compact} className={compact ? 'text-[13px]' : 'text-[14.5px]'} />
       </div>
     </details>
   );

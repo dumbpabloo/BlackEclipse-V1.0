@@ -7,15 +7,9 @@
 
 import { Download, X } from '@/lib/icons';
 import { FileViewer } from '@/components/files/file-viewer';
+import type { AttachmentPreviewState } from '@/lib/chat/attachment-preview';
 
-export interface AttachmentPreviewState {
-  name: string;
-  /** In-memory text for a pasted document. */
-  text?: string;
-  /** Direct inline URL for an uploaded/session file. */
-  url?: string;
-  bytes?: number | null;
-}
+export type { AttachmentPreviewState };
 
 export function AttachmentPreview({
   preview,

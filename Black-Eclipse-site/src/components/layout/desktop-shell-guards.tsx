@@ -20,6 +20,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy } from '@/lib/icons';
 import { isBrowserShortcutKey, isEditableTarget, isFileDrag } from '@/lib/desktop/shell-guards';
+import {
+  resolveChatZoomChord,
+  useChatTextScaleStore,
+  useHydrateChatTextScale,
+} from '@/lib/chat/text-scale';
 
 interface SelectionMenu {
   x: number;
@@ -34,11 +39,29 @@ const MENU_HEIGHT = 40;
  *  the component's own handler render its menu. */
 const OWN_CONTEXT_MENU = 'canvas, .workspace-canvas, .graph-canvas, [data-be-context-menu]';
 
+/** Surfaces that own their own Ctrl+wheel zoom; the chat text wheel gesture
+ *  must not resize the transcript while the cursor is over one of them. */
+const OWN_WHEEL_ZOOM = 'canvas, .workspace-canvas, .graph-canvas, .js-plotly-plot, .react-flow';
+/** Accumulated wheel delta needed for one chat text-size step. */
+const CHAT_WHEEL_THRESHOLD = 50;
+
 export function DesktopShellGuards() {
   const [menu, setMenu] = useState<SelectionMenu | null>(null);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<number | null>(null);
   const menuOpen = useRef(false);
+  const wheelDelta = useRef(0);
+
+  // Chat text size: hydrate once from storage and show a short readout when
+  // the Ctrl/Cmd +/-/0 chords or Ctrl+wheel change it.
+  useHydrateChatTextScale();
+  const chatNotice = useChatTextScaleStore((s) => s.notice);
+  const clearChatNotice = useChatTextScaleStore((s) => s.clearNotice);
+  useEffect(() => {
+    if (!chatNotice) return;
+    const timer = window.setTimeout(clearChatNotice, 1100);
+    return () => window.clearTimeout(timer);
+  }, [chatNotice, clearChatNotice]);
 
   const closeMenu = useCallback(() => {
     menuOpen.current = false;
@@ -118,12 +141,25 @@ export function DesktopShellGuards() {
       // WebView browser chrome (reload / print / save / view-source / zoom).
       if (!isBrowserShortcutKey(event)) return;
       event.preventDefault();
+      // The zoom chords are reclaimed as chat text size instead of page zoom.
+      const action = resolveChatZoomChord(event);
+      if (action) useChatTextScaleStore.getState().step(action);
     };
 
     const onWheel = (event: WheelEvent) => {
       // Ctrl+wheel is the WebView's page-zoom gesture. Chart zoom handlers
       // are untouched: they see the event, it just cannot zoom the app.
-      if (event.ctrlKey) event.preventDefault();
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      // Over a chat transcript/composer, Ctrl+wheel steps the chat text size.
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || !target.closest('.chat-text-scope')) return;
+      if (target.closest(OWN_WHEEL_ZOOM)) return;
+      wheelDelta.current += event.deltaY;
+      if (Math.abs(wheelDelta.current) < CHAT_WHEEL_THRESHOLD) return;
+      const dir = wheelDelta.current < 0 ? 'in' : 'out';
+      wheelDelta.current = 0;
+      useChatTextScaleStore.getState().step(dir);
     };
 
     // A file dropped outside a real upload zone would make the WebView
@@ -184,12 +220,20 @@ export function DesktopShellGuards() {
     };
   }, [closeMenu]);
 
-  if (!menu) return null;
-
   const modKey = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform) ? 'Cmd+C' : 'Ctrl+C';
 
   return (
-    <div
+    <>
+      {chatNotice && (
+        <div
+          aria-live="polite"
+          className="glass-card-strong pointer-events-none fixed bottom-6 left-1/2 z-[300] -translate-x-1/2 rounded-full border border-border/40 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-xl shadow-black/30"
+        >
+          Chat text {Math.round(chatNotice.scale * 100)}%
+        </div>
+      )}
+      {menu && (
+        <div
       data-be-shell-menu
       role="menu"
       aria-label="Selection actions"
@@ -208,6 +252,8 @@ export function DesktopShellGuards() {
         <span>{copied ? 'Copied' : 'Copy'}</span>
         <span className="ml-auto font-mono text-[10px] text-muted-foreground/60">{modKey}</span>
       </button>
-    </div>
+        </div>
+      )}
+    </>
   );
 }

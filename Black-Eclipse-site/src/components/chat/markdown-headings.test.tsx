@@ -85,6 +85,27 @@ describe('Markdown heading hierarchy', () => {
     const [cls] = headingTags(out, 'h2');
     expect(cls).toContain('text-muted-foreground/70');
   });
+
+  it('renders nested sub-lists and preserves ordered list start numbering', () => {
+    const out = renderToStaticMarkup(
+      <Markdown content={'1. First\n   - Detail A\n   - Detail B\n\n2. Second'} />,
+    );
+    expect(out).toContain('<ol');
+    expect(out).toContain('<ul');
+    expect(out).toContain('Detail A');
+    expect(out).toContain('start="2"');
+  });
+
+  it('preserves nested sub-lists inside a link-only source list', () => {
+    const out = renderToStaticMarkup(
+      <Markdown
+        content={'- [SEC Filing](https://www.sec.gov/edgar)\n  - Q3 10-Q note\n- [IR Page](https://ir.apple.com)'}
+      />,
+    );
+    expect(out).toContain('SEC Filing');
+    expect(out).toContain('Q3 10-Q note');
+    expect(out).toContain('IR Page');
+  });
 });
 
 describe('HeadingBlock hierarchy', () => {

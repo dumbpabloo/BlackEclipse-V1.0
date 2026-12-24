@@ -65,6 +65,15 @@ ANSWER_FIRST = (
     "prose, outside any block. A block carries the detail beside it."
 )
 
+#: Readability rule that rides with every mode so answers stay easy to scan and
+#: understand rather than reading like dense jargon or raw tool output.
+READABLE_PROSE = (
+    "Clarity: write in plain English with short paragraphs (2–3 sentences) and "
+    "scannable bullets with bold lead-ins. Group shared source/as-of notes once "
+    "instead of repeating them after every number, and never leak internal tool "
+    "names into the prose."
+)
+
 # The discipline that overrides every mode. A forced widget is a worse failure
 # than a plain answer, so this is stated as a checklist the model can apply even
 # when a mode is suggested.
@@ -355,6 +364,7 @@ def response_mode_prompt_block(plan: ResponsePlan) -> str:
         f"Mode: {plan.mode}. {body}",
         FIGURE_FIRST,
         ANSWER_FIRST,
+        READABLE_PROSE,
     ]
     if plan.suggested_blocks:
         lines.append("Suggested blocks: " + ", ".join(plan.suggested_blocks) + ".")

@@ -2387,6 +2387,55 @@ html:not(.dark) [data-aurora-glow] {
 .bots-text-scope :where(.text-\[15px\]) { font-size: calc(15px * var(--bots-font-scale, 1)); }
 .bots-text-scope :where(.text-\[17px\]) { font-size: calc(17px * var(--bots-font-scale, 1)); }
 
+/* ── Chat text size ─────────────────────────────────────────────────────────
+ * Conversation-scoped scaling for the chat transcript + composer. The
+ * Ctrl/Cmd + +/-/0 chords (and Ctrl+wheel over the transcript) set
+ * `--chat-font-scale` on <html>; the base sizes below are the 16px prose
+ * defaults, and the `.chat-text-scope` rules multiply the fixed sizes the
+ * chat surfaces use. Unlayered on purpose so they win over Tailwind's @layer
+ * utilities without !important. Scoped so no other screen is resized. */
+.chat-prose-size { font-size: calc(15px * var(--chat-font-scale, 1)); }
+@media (min-width: 768px) {
+  .chat-prose-size { font-size: calc(16px * var(--chat-font-scale, 1)); }
+}
+.chat-prose-size-compact { font-size: calc(14px * var(--chat-font-scale, 1)); }
+.chat-bubble-text { font-size: calc(15px * var(--chat-font-scale, 1)); }
+@media (min-width: 768px) {
+  .chat-bubble-text { font-size: calc(16px * var(--chat-font-scale, 1)); }
+}
+.chat-composer-text { font-size: calc(15px * var(--chat-font-scale, 1)); }
+
+.chat-text-scope { font-size: calc(1rem * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-xs) {
+  font-size: calc(0.75rem * var(--chat-font-scale, 1));
+  line-height: calc(1rem * var(--chat-font-scale, 1));
+}
+.chat-text-scope :where(.text-sm) {
+  font-size: calc(0.875rem * var(--chat-font-scale, 1));
+  line-height: calc(1.25rem * var(--chat-font-scale, 1));
+}
+.chat-text-scope :where(.text-base) {
+  font-size: calc(1rem * var(--chat-font-scale, 1));
+  line-height: calc(1.5rem * var(--chat-font-scale, 1));
+}
+.chat-text-scope :where(.text-lg) {
+  font-size: calc(1.125rem * var(--chat-font-scale, 1));
+  line-height: calc(1.75rem * var(--chat-font-scale, 1));
+}
+.chat-text-scope :where(.text-\[9px\]) { font-size: calc(9px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[9\.5px\]) { font-size: calc(9.5px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[10px\]) { font-size: calc(10px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[10\.5px\]) { font-size: calc(10.5px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[11px\]) { font-size: calc(11px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[11\.5px\]) { font-size: calc(11.5px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[12px\]) { font-size: calc(12px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[12\.5px\]) { font-size: calc(12.5px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[13px\]) { font-size: calc(13px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[14px\]) { font-size: calc(14px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[15px\]) { font-size: calc(15px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[16px\]) { font-size: calc(16px * var(--chat-font-scale, 1)); }
+.chat-text-scope :where(.text-\[17px\]) { font-size: calc(17px * var(--chat-font-scale, 1)); }
+
 /* Desktop shell chrome (WebView defaults that read as "a website in a window")
  * ---------------------------------------------------------------------------
  * Everything below removes a *WebView default* that reads as "a localhost

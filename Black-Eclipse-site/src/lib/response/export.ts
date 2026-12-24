@@ -138,7 +138,20 @@ export function markdownToPlainText(markdown: string): string {
       case 'blockquote':
         return block.children.map(blockText).join('\n');
       case 'list':
-        return block.items.map((item) => `- ${inlineText(item)}`).join('\n');
+        return block.items
+          .map((item, idx) => {
+            const prefix = block.ordered ? `${(block.start ?? 1) + idx}. ` : '- ';
+            const nested = block.sublists?.[idx];
+            if (!nested?.length) return `${prefix}${inlineText(item)}`;
+            const nestedText = nested
+              .map(blockText)
+              .join('\n')
+              .split('\n')
+              .map((line) => `  ${line}`)
+              .join('\n');
+            return `${prefix}${inlineText(item)}\n${nestedText}`;
+          })
+          .join('\n');
       case 'table':
         return [block.header, ...block.rows].map((cells) => cells.map(inlineText).join(' | ')).join('\n');
       case 'hr':
