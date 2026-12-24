@@ -20,12 +20,13 @@ from .eclipse_memory import EclipseMemoryService
 from .events import EventBus, RunEmitter
 from .finance_tools import register_finance_tools
 from .terminal.tools import register_terminal_tools
-from .graph import execute_run
+from .graph_seam import execute_run
 from .memory_tools import register_memory_tools
 from .model_runtime import get_runtime
 from .persistence import AgentMemoryStore, now_iso
 from .retrieval.cache import RetrievalCache
 from .retrieval_tools import register_retrieval_tools
+from .run_admission import build_run_slots, run_slots_for
 from .run_supervision import supervise_background_run
 from .schemas import HarnessError, RunRequest, RunResult
 from .skills import SkillRegistry
@@ -33,20 +34,8 @@ from .tools import DataBridge, ToolRegistry
 
 log = logging.getLogger("harness.service")
 
-# The MCP integration is an optional capability: when the `mcp` SDK is not
-# importable (a trimmed install), the runtime reports MCP UNAVAILABLE honestly
-# rather than failing to boot or pretending a fake agent exists.
-try:  # noqa: SIM105
-    from .mcp import MCPManager
-    from .mcp.approvals import ApprovalStore
-
-    MCP_AVAILABLE = True
-    MCP_IMPORT_ERROR: Optional[str] = None
-except Exception as _mcp_exc:  # noqa: BLE001 - a missing SDK is a supported state
-    MCPManager = None  # type: ignore[assignment]
-    ApprovalStore = None  # type: ignore[assignment]
-    MCP_AVAILABLE = False
-    MCP_IMPORT_ERROR = str(_mcp_exc)
+from .mcp.approvals import ApprovalStore
+from .mcp_lazy import MCP_AVAILABLE, MCP_IMPORT_ERROR, build_mcp_manager
 
 
 def _workflow_enabled() -> bool:
@@ -197,6 +186,16 @@ class AgenticService:
         from .ledger.bootstrap import install_ledger_layer  # noqa: PLC0415
 
         install_ledger_layer(self)
+        # Forward paper trading: a durable simulation-only ledger (orders, fills,
+        # marks, reconciliation, strategy binding) on the SAME agent-memory DB.
+        from .paper.bootstrap import install_paper_layer  # noqa: PLC0415
+
+        install_paper_layer(self)
+        # Options Lab: saved multi-leg strategies + deterministic payoff/IV
+        # analytics on the SAME agent-memory database.
+        from .options_lab.bootstrap import install_options_lab_layer  # noqa: PLC0415
+
+        install_options_lab_layer(self)
         # The Advisory Ledger: every Fiduciary Gate verdict becomes a durable
         # decision (+ basis + outcome). Boot wiring lives in `advisory/bootstrap.py`;
         # it reuses the ONE agent-memory connection and registers its read tools on
@@ -311,15 +310,10 @@ class AgenticService:
         # so SSE and cancel can see it. Before this, only background runs were
         # tracked and a foreground stream closed while the run was still going.
         self._active: dict[str, asyncio.Task[Any]] = {}
-        # Optional admission control. 0 (the default) keeps today's behaviour;
-        # a positive value bounds concurrent runs without changing any contract.
-        try:
-            _limit = int((os.environ.get("HARNESS_MAX_CONCURRENT_RUNS") or "0").strip() or "0")
-        except ValueError:
-            _limit = 0
-        self._run_slots: Optional[asyncio.Semaphore] = (
-            asyncio.Semaphore(_limit) if _limit > 0 else None
-        )
+        # Admission control: foreground runs use HARNESS_MAX_CONCURRENT_RUNS (0 =
+        # unlimited); background bot/task runs use HARNESS_MAX_BACKGROUND_RUNS
+        # (default 3) so they do not crowd out interactive chat.
+        self._run_slots, self._background_slots = build_run_slots()
         # ONE process-wide retrieval cache. It is safe to share: in-flight
         # deduplication is keyed per retrieval, so two runs asking for the same
         # dataset at the same moment share a single provider call (Milestone 2H),
@@ -534,7 +528,7 @@ class AgenticService:
         # MCP (Phase 5): configured local stdio servers. Construction only reads
         # config; nothing is launched until `start_mcp()`. Selected read-only MCP
         # tools register into THIS registry, so execution stays authoritative.
-        self.mcp = MCPManager() if MCP_AVAILABLE else None
+        self.mcp = build_mcp_manager() if MCP_AVAILABLE else None
         self.mcp_registered_tools: list[str] = []
         # Effectful-tool approvals (5G): persisted in the runtime's own DB and
         # consulted by every run's effect authorizer.
@@ -1114,7 +1108,9 @@ class AgenticService:
         diagnostic and does not block the runtime or other servers. When the MCP
         SDK is absent, this is a no-op and MCP reports UNAVAILABLE honestly.
         """
-        if self.mcp is None:
+        from .mcp_lazy import has_configured_mcp_servers  # noqa: PLC0415
+
+        if self.mcp is None or not has_configured_mcp_servers():
             return
         try:
             # A process-wide bridge is used only for secret resolution at spawn;
@@ -1656,7 +1652,7 @@ class AgenticService:
         # `is_active()` is true for the whole run. The done callback owns the
         # registry entry, so an HTTP disconnect cannot leave a stale entry.
         task = asyncio.create_task(
-            _with_run_slot(getattr(self, "_run_slots", None), _execute)
+            _with_run_slot(run_slots_for(self, request), _execute)
         )
         self._active[request.runId] = task
         task.add_done_callback(lambda _t: self._active.pop(request.runId, None))
@@ -2123,7 +2119,7 @@ class AgenticService:
                             })
                             return
                         result = await _with_run_slot(
-                            getattr(self, "_run_slots", None),
+                            run_slots_for(self, request),
                             lambda: execute_run(
                                 request, self.registry, bridge, self.store, self.bus,
                                 runtime_id=(lease.manager.runtime_id if lease.manager else None),

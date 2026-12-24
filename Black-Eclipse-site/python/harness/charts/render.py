@@ -901,15 +901,7 @@ def _render_figure(spec: ChartSpec, theme: ChartTheme, plt: Any) -> tuple[bytes,
             plt.close(figure)
 
 
-def render_chart_with_interaction(spec: ChartSpec) -> tuple[bytes, Optional[dict[str, Any]]]:
-    """Render the spec into PNG bytes, plus the map that makes it hoverable.
-
-    The bytes are a transparent-background PNG, ready to sit on a frosted
-    glass card without hiding the frost. The map describes where each category
-    sits on the picture and what each series' value is there, so the browser can
-    draw a crosshair and a tooltip over the picture (the picture itself cannot
-    be hovered).
-    """
+def _render_chart_with_interaction_inprocess(spec: ChartSpec) -> tuple[bytes, Optional[dict[str, Any]]]:
     plt = _pyplot()
     theme = get_theme(spec.theme)
     kind = spec.kind
@@ -920,6 +912,29 @@ def render_chart_with_interaction(spec: ChartSpec) -> tuple[bytes, Optional[dict
 
         interaction = build_interaction(spec, theme, axes)
     return png, interaction
+
+
+_ORIGINAL_PYPLOT = _pyplot
+
+
+def render_chart_with_interaction(spec: ChartSpec) -> tuple[bytes, Optional[dict[str, Any]]]:
+    """Render the spec into PNG bytes, plus the map that makes it hoverable.
+
+    Runs in the idle-timed chart worker when available so matplotlib/numpy stay
+    out of the agent interpreter; monkeypatched `_pyplot` (tests) runs inline.
+    """
+    from ..heavy_worker import WorkerJobError, run_job, worker_enabled  # noqa: PLC0415
+
+    if worker_enabled() and _pyplot is _ORIGINAL_PYPLOT:
+        try:
+            return run_job("charts", "render", spec)
+        except WorkerJobError as exc:
+            if exc.code and exc.reason:
+                raise ChartRenderError(exc.code, exc.reason) from exc
+            if exc.code:
+                raise ChartRenderError(exc.code, str(exc)) from exc
+            raise ChartRenderError(CHART_RENDER_FAILED, f"the chart could not be drawn: {exc}") from exc
+    return _render_chart_with_interaction_inprocess(spec)
 
 
 def render_chart(spec: ChartSpec) -> bytes:

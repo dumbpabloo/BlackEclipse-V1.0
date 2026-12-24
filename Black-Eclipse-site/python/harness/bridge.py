@@ -106,7 +106,7 @@ class HttpDataBridge(DataBridge):
     #: with an explicit `STALE` status is more useful than UNAVAILABLE, and the
     #: agent is told it is stale.
     _CACHE_CAPABILITIES = frozenset({"price_history"})
-    _CACHE_SIZE = 32
+    _CACHE_SIZE = 8
     _NETWORK_CAPABILITIES = frozenset({
         "web_search", "web_fetch", "web_collect", "academic_search", "news_search",
         "image_search", "video_search", "playlist_search", "video_metadata",

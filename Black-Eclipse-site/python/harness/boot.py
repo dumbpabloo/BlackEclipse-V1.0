@@ -73,6 +73,33 @@ def _warm_code_index(service: Any) -> None:
     threading.Thread(target=_run, name="eclipse-intel-warm", daemon=True).start()
 
 
+async def _deferred_warmers(service: Any) -> None:
+    """Run the expensive warm-up passes after boot, never during startup.
+
+    Code-index warm-up opens the default workspace index and starts its watcher;
+    the search warm-up builds the initial index. Both are useful but neither is
+    needed to answer a request, and doing them at boot competed with the first
+    chat turn. Delay (default 20 s, `HARNESS_WARM_DELAY_SECONDS`) and the
+    existing per-pass disable flags are honored.
+    """
+    try:
+        delay = max(0.0, min(300.0, float(os.environ.get("HARNESS_WARM_DELAY_SECONDS", "20"))))
+    except ValueError:
+        delay = 20.0
+    await asyncio.sleep(delay)
+    if os.environ.get("BLACK_ECLIPSE_CODE_INTEL_WARM", "1") != "0":
+        try:
+            _warm_code_index(service)
+        except Exception:  # noqa: BLE001 - warm-up is best-effort
+            log.warning("code-intel warm-up failed", exc_info=True)
+    search_layer = getattr(service, "search", None)
+    if search_layer is not None and os.environ.get("HARNESS_SEARCH_WARM_INDEX", "1") != "0":
+        try:
+            search_layer.schedule_warm_index()
+        except Exception:  # noqa: BLE001 - warm-up must never crash boot
+            log.warning("[harness-py] search warm index skipped", exc_info=True)
+
+
 async def _boot() -> None:
     """Start every subsystem exactly once. Never a boot blocker."""
     _t = time.monotonic()
@@ -145,8 +172,10 @@ async def _boot() -> None:
     # Code Intelligence & Understanding Engine (CIUE): warm the code index in the
     # background. Language servers start lazily on first use.
     service.start_code_intel()
-    _warm_code_index(service)
     _mark("code-intel")
+    # Defer code-index + search warm-up until after boot has settled (see
+    # `_deferred_warmers`); neither is required to serve the first request.
+    service._warmers_task = asyncio.create_task(_deferred_warmers(service))
     # Browser + Computer-Use runtimes: wire resolvers, start idle sweepers. No
     # browser/desktop is launched until a tool asks.
     service.start_browser()
@@ -341,15 +370,7 @@ async def _boot() -> None:
     install_fabric_layer(service)
     await start_fabric(service)
     _mark("fabric")
-    # Unified search: build the vector/FTS index from existing sources in the
-    # background (non-blocking). With no embedding provider this is an honest
-    # keyword-only index; disabled by HARNESS_SEARCH_WARM_INDEX=0.
-    search_layer = getattr(service, "search", None)
-    if search_layer is not None:
-        try:
-            search_layer.schedule_warm_index()
-        except Exception:  # noqa: BLE001 - warm-up must never block boot
-            log.warning("[harness-py] search warm index skipped", exc_info=True)
+    # Search warm-up is scheduled by `_deferred_warmers` after boot settles.
     # Observability platform: report readiness once every subsystem is live.
     try:
         from .observability.integration import start_observability
@@ -386,6 +407,9 @@ async def _boot() -> None:
 async def _shutdown() -> None:
     """Stop every subsystem on the last exit. Cancel queued work and terminate
     subprocesses cleanly so none leak across restarts. Never raises."""
+    warmers = getattr(service, "_warmers_task", None)
+    if warmers is not None:
+        warmers.cancel()
     # Stop channel pollers FIRST — they are pure inbound and must not fire a
     # dispatch into a half-torn-down runtime.
     from .channels.bootstrap import stop_channels

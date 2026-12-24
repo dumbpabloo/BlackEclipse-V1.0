@@ -481,14 +481,23 @@ class TaskScheduler:
         )
 
     async def _heartbeat(self, task_id: str, claim_token: str) -> None:
-        interval = max(5.0, self._lease_seconds / 3.0)
+        # Renew well inside the lease and never die on one transient store
+        # error: a dead heartbeat lets the lease expire while the run is still
+        # alive, which recovers the task and starts a duplicate taskrun.
+        interval = max(5.0, self._lease_seconds / 4.0)
         try:
             while True:
                 await asyncio.sleep(interval)
-                ok = self._manager._store.heartbeat_task(  # noqa: SLF001
-                    task_id, claim_token=claim_token, lease_seconds=self._lease_seconds,
-                    now=self._now().isoformat(),
-                )
+                try:
+                    ok = self._manager._store.heartbeat_task(  # noqa: SLF001
+                        task_id, claim_token=claim_token, lease_seconds=self._lease_seconds,
+                        now=self._now().isoformat(),
+                    )
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 - retry next tick, keep the lease
+                    log.warning("task %s lease heartbeat failed", task_id, exc_info=True)
+                    continue
                 if not ok:
                     return
         except asyncio.CancelledError:

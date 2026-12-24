@@ -15,6 +15,8 @@ tuple is spread into agent allowlists so the tools are reachable by agents.
 
 from __future__ import annotations
 
+import datetime as _dt
+import time
 from typing import Any, Optional
 
 from .errors import INVALID_REQUEST, MarketError
@@ -37,6 +39,30 @@ from .research_tools_ext import _series_store  # noqa: F401 - used by core handl
 from .verification import policy_names, resolve_policy, verify_series
 
 _SERIES_INTERVALS = ("1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "1mo")
+
+#: Short-lived memo for get_market_data. A tool_code backtest script loops
+#: over the same bars; without this, retrying the script with a changed
+#: parameter refetched all ~80k 1m bars again (~60-75 s each). Shared across
+#: runs (a bot running every 5 min re-asks for the same history) and keyed by
+#: the request, never by a run's mutable state. Closed windows live longer than
+#: windows that reach today.
+_MARKET_DATA_CACHE: dict[tuple[Any, ...], tuple[float, float, str, dict[str, Any]]] = {}
+_MARKET_DATA_TTL_S = 300.0
+_MARKET_DATA_CLOSED_TTL_S = 1800.0
+_MARKET_DATA_MAX = 16
+
+
+def _market_data_ttl(end: Any) -> float:
+    """Closed historical windows are immutable; live ones use the short TTL."""
+    text = str(end or "").strip()
+    if not text:
+        return _MARKET_DATA_TTL_S
+    try:
+        day = _dt.date.fromisoformat(text[:10])
+    except ValueError:
+        return _MARKET_DATA_TTL_S
+    today = _dt.datetime.now(_dt.timezone.utc).date()
+    return _MARKET_DATA_CLOSED_TTL_S if day < today else _MARKET_DATA_TTL_S
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -223,6 +249,15 @@ async def get_market_data(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     symbols = _parse_symbols(args)
     if not symbols:
         return _unavailable("at least one symbol is required", code="INVALID_REQUEST")
+    cache_key = (
+        tuple(symbols), str(args.get("interval") or "1d"),
+        args.get("start"), args.get("end"), bool(args.get("adjusted", True)),
+        args.get("provider"), int(args.get("max_bars") or 500),
+        args.get("verification_policy"), args.get("tolerance"),
+    )
+    cached = _MARKET_DATA_CACHE.get(cache_key)
+    if cached is not None and time.monotonic() - cached[0] < cached[1]:
+        return cached[2], cached[3]
     interval = str(args.get("interval") or "1d")
     if interval not in _SERIES_INTERVALS:
         return _unavailable(f"unsupported interval {interval!r}", code="INVALID_INTERVAL")
@@ -284,7 +319,7 @@ async def get_market_data(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
 
     text = _render_market_data(results, interval, start, end, spec.name)
     status = "OK" if any(r.get("status") == "OK" for r in results) else "UNAVAILABLE"
-    return text, {
+    payload = {
         "status": status,
         "policy": spec.name,
         "verifiedAny": verified_any,
@@ -293,6 +328,14 @@ async def get_market_data(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         "end": end,
         "results": results,
     }
+    if status == "OK":
+        if len(_MARKET_DATA_CACHE) >= _MARKET_DATA_MAX:
+            oldest = min(_MARKET_DATA_CACHE, key=lambda k: _MARKET_DATA_CACHE[k][0])
+            _MARKET_DATA_CACHE.pop(oldest, None)
+        _MARKET_DATA_CACHE[cache_key] = (
+            time.monotonic(), _market_data_ttl(end), text, payload,
+        )
+    return text, payload
 
 
 async def _verify_symbol(

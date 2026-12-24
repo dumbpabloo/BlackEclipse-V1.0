@@ -10,16 +10,78 @@ Nothing here is agentic logic: it is the transport/authorization seam.
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Optional
 
 from fastapi import HTTPException, Request
 
 from .service import AgenticService
 
-# The single, process-wide runtime service. Every route and router reaches the
-# same instance. Import-time construction means env vars (DB paths, MCP config)
-# must be set before importing this module — the same contract `main` had.
-service = AgenticService()
+
+class _LazyService:
+    """Construct the process-wide `AgenticService` on first use.
+
+    Importing `harness.main` must not boot every subsystem: the runtime builds
+    the instance on the first attribute access (or when `/health` is asked to
+    describe it). Env vars still apply because callers set them before import,
+    which is before first use.
+    """
+
+    __slots__ = ("_instance", "_lock")
+
+    def __init__(self) -> None:
+        object.__setattr__(self, "_instance", None)
+        object.__setattr__(self, "_lock", threading.Lock())
+
+    def _get(self) -> AgenticService:
+        instance = object.__getattribute__(self, "_instance")
+        if instance is None:
+            lock = object.__getattribute__(self, "_lock")
+            with lock:
+                instance = object.__getattribute__(self, "_instance")
+                if instance is None:
+                    instance = AgenticService()
+                    object.__setattr__(self, "_instance", instance)
+        return instance
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        return getattr(self._get(), name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in ("_instance", "_lock"):
+            object.__setattr__(self, name, value)
+        else:
+            setattr(self._get(), name, value)
+
+    def __delattr__(self, name: str) -> None:
+        if name in ("_instance", "_lock"):
+            object.__delattr__(self, name)
+        else:
+            delattr(self._get(), name)
+
+    def __dir__(self) -> list[str]:
+        return dir(self._get())
+
+    def __repr__(self) -> str:
+        instance = object.__getattribute__(self, "_instance")
+        return f"<LazyService {instance!r}>" if instance is not None else "<LazyService unbuilt>"
+
+    def __bool__(self) -> bool:
+        return True
+
+
+# The single, process-wide runtime service proxy. Construction is deferred to
+# first use (`peek_service()` returns the built instance without forcing it, so
+# `/health/live` stays constant-time). Env vars (DB paths, MCP config) still
+# apply because callers set them before import, before any first use.
+service = _LazyService()
+
+
+def peek_service() -> Optional[AgenticService]:
+    """The built service, or None if it has not been constructed yet."""
+    return object.__getattribute__(service, "_instance")
 
 _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 
@@ -393,5 +455,6 @@ __all__ = [
     "require_identity",
     "require_mcp_operator",
     "require_operator",
+    "peek_service",
     "service",
 ]

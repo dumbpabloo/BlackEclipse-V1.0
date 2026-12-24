@@ -318,3 +318,41 @@ def test_dataset_comparison_across_versions(ctx):
         {"dataset_id": "ds_demo", "version_a": "v1", "version_b": "v2"}, ctx))
     assert diff.ok
     assert diff.data["diff"]["sameContent"] is True  # same data, forced fork
+
+
+def test_get_market_data_cache_is_shared_across_runs(tmp_path):
+    # Two runs with separate gateways must share the successful memo: bots on a
+    # fixed interval re-ask for the same closed historical window.
+    import harness.market.research_tools as rt
+
+    class CountingBridge(FakeBridge):
+        historical_calls = 0
+
+        async def fetch(self, capability, params):  # noqa: ANN001
+            if capability == "market_data" and params.get("capability") == "historical":
+                type(self).historical_calls += 1
+            return await super().fetch(capability, params)
+
+    bridge = CountingBridge()
+    mem = AgentMemoryStore(path=str(tmp_path / "agent-memory.db"))
+    ctxs = []
+    for run_id in ("run_a", "run_b"):
+        gateway = MarketDataGateway(bridge, cache=MarketCache(), router=ProviderRouter())
+        ctxs.append(ToolContext(
+            run_id=run_id, log=lambda *a, **k: None, data_bridge=bridge,
+            market_gateway=gateway, market_store=MarketStore(mem),
+        ))
+    rt._MARKET_DATA_CACHE.clear()
+    try:
+        args = {"symbols": ["AAPL"], "interval": "1d", "start": "2025-01-01",
+                "end": "2025-12-31", "verification_policy": "fresh_preferred"}
+        first = _run(_registry().execute("get_market_data", "c1", args, ctxs[0]))
+        calls_after_first = CountingBridge.historical_calls
+        second = _run(_registry().execute("get_market_data", "c2", args, ctxs[1]))
+        assert first.ok and second.ok
+        assert calls_after_first >= 1
+        # The second run reuses the memo; its separate gateway never fetches.
+        assert CountingBridge.historical_calls == calls_after_first
+        assert second.data["results"][0]["barCount"] == 3
+    finally:
+        rt._MARKET_DATA_CACHE.clear()

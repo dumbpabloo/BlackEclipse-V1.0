@@ -223,6 +223,8 @@ class MarketDataGateway:
                 detail={"missingTerms": missing},
             )
         self._instrument_cache[cache_key] = (time.monotonic(), instrument)
+        while len(self._instrument_cache) > 512:
+            self._instrument_cache.pop(next(iter(self._instrument_cache)), None)
         return instrument, None
 
     # ── Core fetch + normalize seam ──────────────────────────────────────────
