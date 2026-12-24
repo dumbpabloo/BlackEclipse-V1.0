@@ -121,13 +121,22 @@ async def fetch_series(
     market: Optional[str] = None,
     allow_stale: bool = False,
     max_data_age_days: Optional[float] = None,
+    session_id: Optional[str] = None,
+    store: Any = None,
 ) -> BarSeries:
     symbol, explicit_market = split_symbol(symbol)
     market = market or explicit_market
-    # A named operator dataset is the ONLY source for this series. No gateway
-    # call, no cache lookup, no fallback: the caller asked for their own data.
+    # A named operator dataset or local file is the ONLY source for this series.
+    # No gateway call, no cache lookup, no fallback.
     if data_source:
         source = normalize_data_source(data_source)
+        from .local_datasets import is_local_data_source, load_local_series  # noqa: PLC0415
+
+        if is_local_data_source(source):
+            return load_local_series(
+                source, symbol, interval, start=start, end=end,
+                session_id=session_id, agent_memory_store=store,
+            )
         return await fetch_custom_series(
             bridge, source, symbol, interval, start=start, end=end
         )
@@ -136,6 +145,9 @@ async def fetch_series(
     # is kept on this machine, so a repeat run is served from it and the whole
     # stack (the backtest, the regimes, the Monte-Carlo and the trade-log
     # analysis) reads the SAME local bars.
+    # If cached bars are stale, fall through to the live gateway to refresh
+    # instead of aborting on our own cache.
+    stale_cache_error: Optional[StaleData] = None
     cache = getattr(gateway, "history_cache", None)
     if cache is not None and getattr(cache, "available", False):
         cached = cache.lookup(symbol, interval, adjusted=adjusted,
@@ -143,11 +155,14 @@ async def fetch_series(
         if cached:
             series = series_from_rows(symbol, interval, cached, source="cache")
             if series.length:
-                _assert_fresh(series, symbol=symbol, interval=interval,
-                              end=end, data_source=data_source,
-                              allow_stale=allow_stale,
-                              max_data_age_days=max_data_age_days)
-                return series
+                try:
+                    _assert_fresh(series, symbol=symbol, interval=interval,
+                                  end=end, data_source=data_source,
+                                  allow_stale=allow_stale,
+                                  max_data_age_days=max_data_age_days)
+                    return series
+                except StaleData as exc:
+                    stale_cache_error = exc
 
     result = await gateway.get_historical_prices(
         symbol, market, start=start, end=end, interval=interval, adjusted=adjusted
@@ -167,6 +182,8 @@ async def fetch_series(
             symbol, market, start=start, end=end, interval=interval, adjusted=adjusted
         )
     if isinstance(result, MarketError):
+        if stale_cache_error is not None:
+            raise stale_cache_error
         if result.code in ("DATA_NOT_AVAILABLE", "INVALID_REQUEST"):
             raise InvalidSymbol(
                 f"no {interval} data for {symbol}: {result.message}",
@@ -222,6 +239,8 @@ async def resolve_dataset(
     bridge: Any = None,
     allow_stale: bool = False,
     max_data_age_days: Optional[float] = None,
+    session_id: Optional[str] = None,
+    store: Any = None,
 ) -> MarketDataset:
     confirmation = confirmation or []
     for tf in confirmation:
@@ -237,6 +256,7 @@ async def resolve_dataset(
             gateway, symbol, interval=primary, start=start, end=end, adjusted=adjusted,
             data_source=data_source, bridge=bridge, market=market,
             allow_stale=allow_stale, max_data_age_days=max_data_age_days,
+            session_id=session_id, store=store,
         )
         for tf in confirmation:
             try:
@@ -244,6 +264,7 @@ async def resolve_dataset(
                     gateway, symbol, interval=tf, start=start, end=end, adjusted=adjusted,
                     data_source=data_source, bridge=bridge, market=market,
                     allow_stale=allow_stale, max_data_age_days=max_data_age_days,
+                    session_id=session_id, store=store,
                 )
             except (MissingData, InvalidSymbol):
                 # Confirmation data is optional; the engine warns when it is absent.
@@ -319,6 +340,8 @@ async def dataset_from_strategy(
     bridge: Any = None,
     allow_stale: bool = False,
     max_data_age_days: Optional[float] = None,
+    session_id: Optional[str] = None,
+    store: Any = None,
 ) -> MarketDataset:
     selected = [s.upper() for s in (symbols or strategy.universe.symbols)]
     # An explicit call argument wins; otherwise a strategy may PIN its source in
@@ -329,6 +352,7 @@ async def dataset_from_strategy(
         confirmation=strategy.timeframes.confirmation, start=start, end=end,
         adjusted=adjusted, data_source=source, bridge=bridge,
         allow_stale=allow_stale, max_data_age_days=max_data_age_days,
+        session_id=session_id, store=store,
     )
 
 
@@ -365,6 +389,8 @@ async def dataset_with_broker_fallback(
             symbols=args.get("symbols"), data_source=source, bridge=bridge,
             allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
             max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
+            session_id=getattr(ctx, "session_id", None),
+            store=getattr(store, "_store", store),
         )
         return dataset, False
     except (MissingData, InvalidSymbol) as market_error:

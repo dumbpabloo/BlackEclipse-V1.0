@@ -65,16 +65,36 @@ def normalize_data_source(raw: Any) -> Optional[dict[str, Any]]:
         name = raw.strip()
         if not name:
             return None
-        if name.lower().startswith("custom:"):
+        lowered = name.lower()
+        if lowered.startswith("custom:"):
             name = name.split(":", 1)[1].strip()
-        if not name:
-            raise InvalidDataSource("a data source name is required after 'custom:'")
+            if not name:
+                raise InvalidDataSource("a data source name is required after 'custom:'")
+            return {"dataset": name, "values": {}}
+        if lowered.startswith(("local:", "file:")):
+            name = name.split(":", 1)[1].strip()
+            if not name:
+                raise InvalidDataSource("a dataset id or filename is required after 'local:'")
+            return {"kind": "local", "dataset": name, "values": {}}
         return {"dataset": name, "values": {}}
     if not isinstance(raw, dict):
         raise InvalidDataSource(
             "dataSource must be a dataset name or {dataset, values} object",
             detail={"received": type(raw).__name__},
         )
+
+    kind = str(raw.get("kind") or "").strip().lower()
+    if kind in ("local", "file", "local_file") or raw.get("attachment") or raw.get("path"):
+        out_local: dict[str, Any] = {"kind": "local", "values": {}}
+        for key in ("dataset", "version", "attachment", "path"):
+            val = raw.get(key)
+            if isinstance(val, str) and val.strip():
+                out_local[key] = val.strip()
+        if not any(out_local.get(k) for k in ("dataset", "attachment", "path")):
+            raise InvalidDataSource(
+                "local dataSource requires `dataset`, `attachment`, or `path`"
+            )
+        return out_local
 
     raw_name = raw.get("dataset", raw.get("name", raw.get("dataSource")))
     if not isinstance(raw_name, str) or not raw_name.strip():
