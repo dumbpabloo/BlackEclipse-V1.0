@@ -80,6 +80,9 @@ from .trade.tools import BROKER_TOOLS
 # The ML Research Lab tools (`ml_*`). Registered by `ml/bootstrap.py` on the SAME
 # registry; imported as the ONE canonical list so the allowlist cannot drift.
 from .ml.tools import ML_TOOLS
+from .market.flow_tools import FLOW_TOOL_NAMES
+from .paper.tools import PAPER_TOOLS
+from .paper.shadow_tools import SHADOW_TOOLS
 
 # Native video generation: projects, draft/final renders, frame inspection and
 # job control via the Execution Fabric. Imported as the ONE canonical list so
@@ -274,14 +277,12 @@ WEB_RESEARCH_TOOLS = [
     "scraper_run",
     "research_plan",
     "research_query",
-    "research_start",
     "source_rank",
     "source_compare",
     "claim_verify",
     "citation_extract",
     "citation_validate",
     *FIRECRAWL_TOOLS,
-    "research_status",
     "research_graph",
     "research_cancel",
     "research_continue",
@@ -517,6 +518,8 @@ ECLIPSE_AGENT = AgentConfig(
         # Durable training runs go through the Execution Fabric. A name whose
         # layer failed to install is simply unregistered and never advertised.
         *ML_TOOLS,
+        # Forward paper ledger + shadow strategy (simulation only) and flow data.
+        *PAPER_TOOLS, *SHADOW_TOOLS, *FLOW_TOOL_NAMES,
         # Phase-1 JDdS tools (still available)
         "get_market_snapshot",
         "get_fundamentals",
@@ -628,7 +631,6 @@ ECLIPSE_AGENT = AgentConfig(
         # read-only; fetched content is wrapped as untrusted data.
         *WEB_RESEARCH_TOOLS,
         *EXPERIMENT_TOOLS,
-    *RESEARCH_MODE_TOOLS,
         *RESEARCH_MODE_TOOLS,
         # Unified Retrieval / Search Intelligence: semantic, keyword and hybrid
         # search over documents, research, memory, experiences and skills.
