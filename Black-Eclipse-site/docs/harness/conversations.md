@@ -19,7 +19,7 @@ Tables created idempotently by `python/harness/conversations/store.py`:
 
 | Table | Owns |
 |---|---|
-| `Conversation` | `id`, `name`, `owner` (default `operator`), nullable `projectId`, `turnPolicy` (`broadcast \| routed \| round_robin`), `rrCursor`, optional `image`, timestamps. |
+| `Conversation` | `id`, `name`, `owner` (default `operator`), nullable `projectId`, `turnPolicy` (`broadcast \| routed \| round_robin \| roundtable \| debate \| pitch_room`), `rrCursor`, optional `image`, timestamps. |
 | `ConversationMember` | `(conversationId, botId)` with `ordinal` and `joinedAt`; membership is explicit and ordered. |
 | `ConversationMessage` | `id`, `conversationId`, monotonically ordered `seq`, `role` (`operator` or `bot:<botId>`), `botId`, `content`, `createdAt`, `status`, `error`, `taskId`/`runId`/`teamRunId`, JSON `metadata`. |
 

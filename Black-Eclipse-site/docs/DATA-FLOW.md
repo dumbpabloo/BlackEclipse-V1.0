@@ -461,5 +461,5 @@ The product rule stands: **never present stale or simulated data as live.**
 3. Is there a row at all? → query `Asset` / `Price` for that `marketId`.
 4. Is it stale by design? → check `Price.source` and `Price.updatedAt`.
 5. Did the route fail? → check the DataHub `source`/`error`, then the API route.
-6. Is it a known gap? → see "Known Problems" in
-   [`../skills/REMEMBER.md`](../skills/REMEMBER.md).
+6. Is it a known gap? → check the owning subsystem doc mapped in
+   [`NAVIGATION.md`](./NAVIGATION.md) and its source/provenance tests.

@@ -712,8 +712,7 @@ When implemented:
 - `docs/NAVIGATION.md` — a row for "work on the trade learning loop".
 - `docs/self-improvement/SELF_MODIFICATION.md` — the trade Tier 1 boundary.
 - **ADR-069** (app): *Trade learning may tighten a pre-authorized playbook
-  envelope and propose, never widen or trade.* Mirror into `docs/DECISIONS.md`
-  and `skills/ARCHITECT.md`.
+  envelope and propose, never widen or trade.* Record in `docs/DECISIONS.md`.
 - `docs/CHANGELOG.md` — one entry per wave.
 
 **Status:** proposed, not implemented. No production behaviour changes with

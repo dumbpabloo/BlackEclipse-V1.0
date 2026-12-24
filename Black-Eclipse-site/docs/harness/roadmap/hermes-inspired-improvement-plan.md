@@ -316,7 +316,6 @@ stream and never send a token. Add a `FirstTokenWatchdog`:
 
 ## W2. Context economics (P0/P1, 3–4 engineer-weeks)
 
-> **Detailed plan:** `docs/harness/roadmap/w2-context-economics-plan.md` contains
 > the usage-anchor schema, budget gates, prune→summary→skeleton ladder,
 > prompt-cache tiers, any-step overflow recovery, slices W2.1–W2.7 and fault matrix.
 
@@ -518,7 +517,6 @@ allowing a long research run to recover.
 
 ## W3. Tool execution: parallel, guardrailed, discoverable (P1, 2–3 engineer-weeks)
 
-> **Detailed plan:** `docs/harness/roadmap/w3-tool-execution-plan.md` contains
 > the partition rules (contiguous batches only), per-call context cloning, the
 > success-signature guardrail contract, BM25/tier/catalogue design, the
 > concurrency audit, fault matrix, slices W3.0–W3.4 and exit criteria. This
@@ -692,8 +690,7 @@ Target:
 
 ## W4. Autonomy: goal, loop, heartbeat (P1, 4–5 engineer-weeks)
 
-> **Detailed plan:** `docs/harness/roadmap/w4-autonomy-plan.md` contains the
-> contract/migration DDL, the closed gate vocabulary, the judge schema, the
+> The implemented contract includes contract/migration DDL, the closed gate vocabulary, the judge schema, the
 > continuation/no-progress rules, the loop/heartbeat tick, the flag split
 > (`HARNESS_GOAL_LOOP` vs the existing `HARNESS_AUTONOMY` kill switch), slices
 > W4.0–W4.7, tests and rollout.
@@ -852,10 +849,7 @@ Continuation:
 
 ## W5. Learning loop quality (P0/P1, 4–5 engineer-weeks)
 
-> **Detailed companion:** `docs/harness/roadmap/w5-learning-loop-plan.md` — the
-> file-level plan: current-path evidence, execution-eval contract and case
-> kinds, curator tables/modes/hard rules, BM25 wiring and the labelled-eval
-> acceptance, slices, test matrix and rollout.
+> Implemented; decisions and slice history are in `docs/harness/decisions.md`.
 
 ### W5.1 Behavioural skill evaluation
 
@@ -972,8 +966,7 @@ Current `eclipse_memory/hybrid.py` is explicitly unwired. Finish it:
 
 ## W6. Run-kernel integrity and safety (P0, 3–4 engineer-weeks)
 
-> **Detailed plan:** `docs/harness/roadmap/w6-run-kernel-integrity-plan.md`
-> contains the grounded current-state audit, the fenced-write and atomic-boundary
+> the grounded current-state audit, the fenced-write and atomic-boundary
 > contracts, the pre-dispatch idempotency states, the durable event-sequence
 > migration, the lease-aware watchdog, the hardline/shell-sandbox design, slices
 > W6.1–W6.7, fault matrix, rollout and exit criteria.
@@ -1091,8 +1084,7 @@ silence. This prevents a second runtime from failing another owner's run.
 
 ## W7. Delegation v2 and file checkpoints (P1/P2, 3–4 engineer-weeks)
 
-> **Detailed plan:** `docs/harness/roadmap/w7-delegation-and-file-safety-plan.md`
-> contains the current-path evidence, the durable `HarnessDelegation`/steer
+> the current-path evidence, the durable `HarnessDelegation`/steer
 > tables, the Fabric-backed async lifecycle, the schema-repair contract, the
 > steering boundary, per-child worktrees, the shadow-git checkpoint store and
 > `/rollback` surface, slices W7.0–W7.6, the fault matrix, flags, rollout and
