@@ -1,7 +1,7 @@
 ---
 title: Task / Plan System
 status: Current
-last-verified: 2026-10-19
+last-verified: 2026-12-23
 ---
 
 # Task / Plan System
@@ -448,9 +448,12 @@ durable claim/lease/checkpoint and delivers exactly once.
 
 Environment overrides: `HARNESS_TASK_MAX_IN_FLIGHT`, `HARNESS_TASK_TICK_SECONDS`,
 `HARNESS_TASK_LEASE_SECONDS`, `HARNESS_TASK_RETENTION_DAYS` (default 90; 0
-disables), and the model defaults
+disables), `HARNESS_MAX_BACKGROUND_RUNS` (default 3; 0 disables the cap that
+keeps background `taskrun_*`/`autorun_*` runs from crowding out chat), and the model defaults
 `HARNESS_TASK_PROVIDER/MODEL/BASE_URL/API_KEY` (falling back to the jobs'
-`HARNESS_JOB_*`). The scheduler applies retention at most once an hour to aged
+`HARNESS_JOB_*`). The task lease heartbeat renews at a quarter of the lease and
+retries transient store errors, so a dead heartbeat cannot expire a live task
+and start a duplicate taskrun. The scheduler applies retention at most once an hour to aged
 checkpoints/executions/events only — never to plans, tasks, criteria or artifacts.
 
 **Model settings precedence** for a task run: the task's own

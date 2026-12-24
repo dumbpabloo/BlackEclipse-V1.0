@@ -161,7 +161,7 @@ the ones to open.
 | E3 | **No external task suite.** Grep for `swe.?bench` across the site returns **nothing**. | — |
 | E4 | **Four capability classes are unmeasured** — `price_authority`, `promotion`, `scraping_breadth`, `messaging_gateway` (the last: *"Not built yet"*). | `code/eval/capabilities.py:193-204` |
 | E5 | **`taskSuccessRate` is measured and printed but deliberately not gated.** | `code/eval/tasks.py:24` |
-| E6 | **The phase-20 doc's own counts are stale** — it says 17 classes / `measured=13`; the registry holds 18 / 14. | `phase-20-measuring-all-of-it.md:14,23` vs `code/eval/capabilities.py` |
+| E6 | **The earlier phase-20 counts are stale** — it says 17 classes / `measured=13`; the registry holds 18 / 14. | `code/eval/capabilities.py` (measured registry) |
 | E7 | **Latency/cost/tokens are measured per trial but not gated.** | `construction-first-audit.md:517-518` |
 
 ### 2.5 Operations and delivery
@@ -182,7 +182,7 @@ the ones to open.
 | # | Gap | Evidence |
 |---|---|---|
 | F1 | **The Quant Research Studio UI is not built**, and neither is per-workspace authorization/quotas/isolation. | `docs/quant-research/IMPLEMENTATION_STATUS.md` |
-| F2 | **The chat mock fallback** — "chat falls back to a keyword mock with no LLM" — is a known problem. | `skills/REMEMBER.md` → *Known Problems* |
+| F2 | **The chat mock fallback** — "chat falls back to a keyword mock with no LLM" — is a known problem. | `docs/model-connections.md` (provider connection behavior) |
 | F3 | **Phase 15 (attachments/artifacts), Phase 18 (figure payload + inline renderer) and Phase 20 (remaining fixtures) are still in progress.** | `roadmap/README.md` index rows |
 | F4 | **`messaging_gateway` is not built at all**, yet it is published as a capability class. | `code/eval/capabilities.py:202-204` |
 | F5 | **The JdDS vault is first for every price-shaped type and the first success wins** — the live provider is never consulted, and the vault's age is the snapshot write time with no market as-of. | `roadmap/README.md` §1.2 row 1; `retrieval/layer.py::_SINGLE_BEST` |
@@ -550,7 +550,7 @@ characters (`tools.py:67`).
 into +0.36 — the second largest prize in the plan, for **zero new mechanism**.
 Today: no tags, no releases, `0.1.0` private, ~90% one author, a dirty tree,
 361,990 lines across 57 subpackages with nothing enforcing a ceiling, seven
-duplicated ADR numbers, and a phase-20 doc whose own counts are stale.
+duplicated ADR numbers, and stale phase-20 counts.
 
 **Work items — 7a. Shrink the surface.** This is the structural fix for Ops
 5.0, and it is the *reason* Ops is 5.0.
@@ -591,7 +591,7 @@ duplicated ADR numbers, and a phase-20 doc whose own counts are stale.
 7. `scripts/check-adr-numbers.js` — new. Fails CI on a duplicate number, a
    gap in the sequence, or an ADR whose shape is not
    `## ADR-H<n> — Title` + `**Decision.**` / `**Why.**` / `**Consequences.**`.
-8. Fix the stale phase-20 counts (17 → 18; `measured=13` → 14) and add a
+8. Fix the stale capability counts (17 → 18; `measured=13` → 14) and add a
    `last-verified` ratchet: a doc whose front-matter predates the code it
    describes is flagged.
 9. `CODEOWNERS` + **at least two external reviewers** on the harness. 90% of

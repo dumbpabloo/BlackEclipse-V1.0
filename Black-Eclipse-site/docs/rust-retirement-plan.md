@@ -827,8 +827,8 @@ Target groups and requirements:
 - `docs/environments.md` (dev live loop, build artifacts, no `.next`),
 - `docs/desktop-app-plan.md`, `docs/DEPLOYMENT.md`, `docs/QUICKSTART.md`,
 - `rust/README.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`,
-- record the retirement decision in `docs/DECISIONS.md` / `skills/ARCHITECT.md`
-  if not already captured; keep any ADR numbering rules.
+- record the retirement decision in `docs/DECISIONS.md` if not already
+  captured; keep any ADR numbering rules.
 
 ### Final definition of done (all must hold)
 - [ ] `npm run rust:parity` reports **534/534 (100%)** route files covered (or

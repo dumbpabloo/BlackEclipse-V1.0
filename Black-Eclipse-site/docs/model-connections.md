@@ -243,6 +243,13 @@ judged by a call that failed `401 Invalid credential`, and the goal blocked.
 Env remains the fallback when the vault has no key or the front door is
 unreachable.
 
+**Fabric jobs** (conversation room bots and agent workers) use the same
+selected default: `fabric/builtin_workers._default_model_settings()` resolves
+`resolve_active_model_settings()` before the `HARNESS_FABRIC_*` /
+`HARNESS_JOB_*` env fallback. Previously it fell back to `ollama/llama3.1`, so
+group-chat bot replies failed with `PROVIDER_ERROR` while chat used the
+operator's model.
+
 ## UI
 
 `src/components/providers/provider-connect.tsx` is the one connect experience,

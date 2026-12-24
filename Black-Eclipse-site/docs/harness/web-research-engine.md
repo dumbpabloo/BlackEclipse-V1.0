@@ -151,7 +151,7 @@ incomplete round over hydrated evidence without refetching already-seen URLs;
 evidence without searching; both return the snapshot delta. `research_start` is
 exempt from the synchronous 20s tool-timeout budget clamp because it owns the
 background task's deadline. UI widgets cover rounds, scope/gaps, notes and the
-cited report; see `docs/harness/deep-research-gap-plan.md` for the gap register
+cited report; see `docs/harness/decisions.md` for the gap-closure decisions
 and rollout gates. Model policy fields (`maxModelCalls`, report mode) never
 persist credentials; model settings come from the transient `ToolContext` /
 explicit caller and fall back to deterministic output.

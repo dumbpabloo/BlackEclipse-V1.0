@@ -1,7 +1,7 @@
 ---
 title: Market Data Layer
 status: Current
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Market Data Layer
@@ -299,7 +299,11 @@ explicitly labelled: `volume` = quote notional, `volumeBase` = base-asset units.
 `cache.py` is a per-capability in-process TTL cache with an explicit-freshness
 guard: a `realtime` request is never served a value older than the realtime
 ceiling, even if the write TTL has not elapsed. In-flight requests are
-deduplicated. There is no Redis (single-node, zero-config).
+deduplicated. There is no Redis (single-node, zero-config). `get_market_data`
+also keeps a bounded process-wide memo keyed by the request (symbols, interval,
+window, provider, maxBars, verification policy): 5 minutes for windows reaching
+today, 30 minutes for closed historical windows, so interval bots and repeated
+`tool_code` backtests share one fetch.
 
 ## Rate limiting — measured, not assumed
 

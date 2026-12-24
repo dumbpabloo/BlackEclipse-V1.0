@@ -1,8 +1,11 @@
 ---
 title: Vibe-Trading — External Implementation Analysis and Gap Register
-status: Current
+status: Stale
 last-verified: 2026-11-20
 ---
+
+> [!NOTE]
+> Stale since 2026-12-23: written against Vibe-Trading v0.1.19; the external repo is now v0.1.21 and some Eclipse items listed as gaps have since landed (e.g. quant/market_rules.py). Re-measure before citing.
 
 # Vibe-Trading — External Implementation Analysis and Gap Register
 
@@ -701,6 +704,7 @@ This register tracks **capability parity** with the reference. A head-to-head no
 > models tested: **0.8264 vs 0.7998** over three runs (DeepSeek-v4.1-flash, lower variance
 > 0.031 vs 0.163, honesty 1.000 vs 0.944) and **0.8333 vs 0.7847** (glm-5.3-flash, honesty
 > 1.000 vs 0.917), plus **0.8490 vs 0.8073** on an 8-task extension.
+
 
 It does **not** support "best financial harness in the world", and this document does not
 make that claim:

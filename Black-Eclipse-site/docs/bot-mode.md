@@ -73,6 +73,19 @@ dialog owns Escape).
   preset does not secretly answer as `eclipse-agent`. An unpinned bot defaults to
   `eclipse-agent`, which is the full agent.
 - **Objective**: the standing instructions injected as the persona each turn.
+- **Personality & Voice**: optional structured `BotPersonality` stored at
+  `action.config.personality` (Python `python/harness/automation/personality.py`,
+  TS mirror `src/lib/bots/personality/`). Ten built-in archetypes, bindings for
+  all 30 famous investor presets (`investor-personas.ts`), 6 behavioral trait
+  sliders, reply format styles, room roles, greetings, and poke/dizzy/emote quips.
+  Compiled across 1-on-1 chat, group rooms, `@mentions`, and scheduled runs with
+  an immutable financial-honesty anchor (`UNAVAILABLE` is never fabricated).
+  Managed in Create Bot and Bot Detail via `src/components/bots/personality-editor.tsx`.
+  Supports 12 `GhostMood` states (`idle`, `thinking`, `working`, `speaking`,
+  `waiting`, `happy`, `sad`, `skeptical`, `excited`, `smug`, `annoyed`,
+  `celebrating`), floating `BotQuipBubble` reactions, composer `BotFunModes`
+  (Hot Take, Roast/Stress-Test, Conviction Check, Surprise Me), and inline
+  `StanceBadge` meters parsed from `[STANCE: ...]` footers.
 - **Schedule**: manual, once, daily, weekdays, weekly, monthly, interval (floor
   30s), cron, event, condition, webhook. A webhook bot gets a generated bearer
   token (`trigger.webhookSecret`) and is woken by

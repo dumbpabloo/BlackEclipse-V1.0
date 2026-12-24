@@ -497,9 +497,8 @@ offline-safe.
 - `docs/harness/self-evolution-roadmap.md` — the meta loop (W0–W15) and the
   invariants this program preserves; this program is its experimentation
   laboratory (L4/L5).
-- `docs/self-improvement/rsl-implementation-plan.md` — the native Recursive
-  Self-Improvement Loop (RSL) build plan (R0–R8, ADR-H217–H219 + H222–H224); the
-  conductor that closes the loop this audit's Phase 3/4 would feed.
+- `docs/self-improvement/rsl-v2-plan.md`, `rsl-v3-plan.md`, `rsl-v4-plan.md` —
+  the active Recursive Self-Improvement Loop plan family (ADR-H217-H219 + H222-H224).
 - `docs/harness/agent-evaluation.md` — the evaluator this program extends.
 - `docs/harness/memory-skills-evolution-plan.md` — skills/learning contracts.
 - `docs/harness/decisions.md` — ADR-H112 (self-change freeze/land) and the

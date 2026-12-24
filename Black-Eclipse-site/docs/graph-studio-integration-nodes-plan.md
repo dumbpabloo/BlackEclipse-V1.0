@@ -19,7 +19,7 @@ work breakdown.
 
 **What it is not:** a decision record. Items marked **DECISION** need an answer
 before the ticket starts. An accepted decision becomes an app-level ADR in
-`skills/ARCHITECT.md` (mirrored into `docs/DECISIONS.md`).
+`docs/DECISIONS.md`.
 
 ## 0. Implementation status (2026-11-01)
 
@@ -531,7 +531,7 @@ P0 is roughly **11-12 focused days**; P1 +3.5; P2 +3.
 - `docs/NAVIGATION.md`: add a row for this plan next to the logic-nodes row.
 - `docs/CHANGELOG.md`: one entry per shipped ticket (require).
 - ADR: if **D1 Arm** is accepted, add an app ADR (`ADR-NNN`) in
-  `skills/ARCHITECT.md` and mirror it in `docs/DECISIONS.md` (including the
+  `docs/DECISIONS.md` (including the
   "no widening by request" rule and the pinned-version/digest check).
 - Do **not** commit `jdds.db`; the migration is the change.
 

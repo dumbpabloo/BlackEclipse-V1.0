@@ -1,7 +1,7 @@
 ---
 title: Harness Architecture
 status: Current
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Harness Architecture
@@ -512,7 +512,7 @@ Skill `skill.*` events ride the same `RunEmitter`/bus/persistence as `tool.*`.
 `retrieval.retrieve_memories` behind `HARNESS_MEMORY_HYBRID`; the lexical
 relevance gate, scope/status/privacy filters and contradiction guard remain
 authoritative, and flag-off is the original ordering. See
-[`roadmap/w5-learning-loop-plan.md`](./roadmap/w5-learning-loop-plan.md).
+[`docs/harness/decisions.md`](./decisions.md) for the learning-loop decisions.
 
 Details: [`phase-3-architecture.md`](./phase-3-architecture.md).
 
@@ -1181,7 +1181,10 @@ foreground path) registers its task in `service._active` exactly like
 foreground run too; before this, the stream replayed and closed while the run was
 still executing and cancel was a no-op. `HARNESS_MAX_CONCURRENT_RUNS` (default
 0 = unbounded) adds an optional admission semaphore without changing any
-contract.
+contract. Background work (`autorun_*` bots, `taskrun_*` tasks/goals) is
+separately bounded by `HARNESS_MAX_BACKGROUND_RUNS` (default 3; 0 disables) in
+`python/harness/run_admission.py`, so interval bots and retried task runs cannot
+crowd out an interactive chat run.
 
 **Multiple conversations run at once.** The client owns runs per conversation
 (`src/lib/agent/run-manager.ts`): one live run per `chatId`, many chats

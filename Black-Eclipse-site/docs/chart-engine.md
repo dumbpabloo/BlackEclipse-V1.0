@@ -513,8 +513,7 @@ crosshair and zoom.
 | The live chart component | `src/components/charts/plotly-chart.tsx` |
 | Tests | `python/tests/test_charts.py`, `python/tests/test_chart_scene.py`, `python/tests/test_chart_figure.py`, `python/tests/test_plotly_catalog.py`, `src/lib/harness/charts.test.ts`, `src/lib/harness/runtime-config.test.ts`, `src/app/api/harness/charts/route.test.ts`, `src/lib/response/chart-spec.test.ts`, `src/lib/response/chart-catalog.test.ts` |
 
-The decision itself is **ADR-050** (`skills/ARCHITECT.md`, mirrored in
-`docs/DECISIONS.md`).
+The decision itself is **ADR-050** (in `docs/DECISIONS.md`).
 
 ## Chart annotations (W22)
 

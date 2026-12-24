@@ -198,7 +198,7 @@ Pick one, explicitly:
 **Option B — lower the bar honestly.** If 0.9 is the wrong target for this
 product, record **why** and what replaces it:
 - harness-level ADR-H in `docs/harness/decisions.md` for the threshold change,
-- app-level ADR in `skills/ARCHITECT.md` mirrored into `docs/DECISIONS.md` for
+- app-level ADR in `docs/DECISIONS.md` for
   the release policy,
 - `docs/harness/benchmarks.md` must still publish the measured number and the
   accepted floor — never hide the failure.

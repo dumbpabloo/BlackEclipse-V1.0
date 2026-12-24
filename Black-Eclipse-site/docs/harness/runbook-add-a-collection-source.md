@@ -90,6 +90,6 @@ MUST:
 
 ## Related
 
-- `docs/harness/roadmap/phase-16-bulk-acquisition.md` — the phase and its gates,
-  with the shipped status (ADR-H190) and the remaining slice.
+- `docs/harness/web-research-engine.md` — the bulk/scheduled acquisition design
+  and its status (ADR-H190).
 - `python/harness/acquire/` — registry, budget, adapters, writer, tools.

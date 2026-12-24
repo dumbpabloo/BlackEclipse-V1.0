@@ -241,6 +241,6 @@ destructive edit.
 | Tests | `python/tests/test_trading_team.py`, `python/tests/test_team_presets.py` |
 
 Read with: `docs/harness/bot-team-orchestration.md` (the team runtime),
-`docs/harness/desks-plan.md` (the desk object), `docs/trading-bots-plan.md`
+`docs/harness/desks-plan.md` (the desk object), `docs/bot-mode.md`
 (the trading runner and authority), `docs/strategy-studio.md` (immutable versions
 and the research gate).

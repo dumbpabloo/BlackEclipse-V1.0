@@ -15,7 +15,7 @@ swarm governance/board), `python/harness/research/web_lit.py` (systematic
 literature-review mode), tools/API and `test_experiments_openresearch.py`.
 Remote compute adapters, automatic A2A dispatch from swarm dispatch, optional
 milestone direction gates and a dedicated Experiments UI remain follow-ups.
-Native implementation plan: `docs/harness/autonomous-research-mode-plan.md`.
+Native implementation: `docs/harness/autonomous-research-mode.md`.
 The prior Eclipse coding-runtime work already adapted OpenResearch W0?W4 ? see
 `docs/harness/coding-runtime.md` and `docs/harness/experiments-and-swarms.md`.
 

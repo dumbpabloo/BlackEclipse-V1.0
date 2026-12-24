@@ -1215,3 +1215,31 @@ excluded) beside the existing UI-page note. It clips every value/list again and
 tells the model this is context, not a request, and never to invent values not
 returned by tools. Tests: `src/lib/ui-engineering/ui-focus.test.ts`,
 `python/tests/test_ui_focus.py`.
+
+## Chat text size & Ctrl/Cmd +/-/0 (implemented 2026-12-24)
+
+Chat prose now ships at **15px mobile / 16px desktop** (compact 14px), user
+bubbles and the pending-edit box at 15/16px, and both composers at 15px — up
+from 14/15px — so long answers read comfortably. Per the transcript-fills-pane
+rule in `components/chat/chat-layout.ts` there is deliberately **no width cap**.
+Shared classes in `globals.css`: `.chat-prose-size`, `.chat-prose-size-compact`,
+`.chat-bubble-text`, `.chat-composer-text`.
+
+Chat text size is a **conversation-scoped multiplier**, separate from the
+app-wide Customization `fontScale`: `src/lib/chat/text-scale.ts` (zustand +
+localStorage `be_chat_text_scale_v1`, default 100%, range 90–150%, 5% steps,
+`resolveChatZoomChord`, `stepChatTextScale`). `--chat-font-scale` lives on
+`<html>`; `.chat-text-scope` multiplies `.text-xs/sm/base/lg` and the fixed
+`text-[Npx]` utilities (9–17px) for anything inside the scope. The scope class
+is on `ChatHistory`, `ChatInput`, the `ChatDock` transcript/composer, so main
+chat, split panes, side-question, charts-chat and the dock all follow; Bots
+keep their own `--bots-font-scale` menu.
+
+Shortcuts: `DesktopShellGuards` already swallowed the WebView page-zoom chords;
+it now maps them to chat text size — Ctrl/Cmd + `=`/`+` (incl. numpad) up,
+`-` down, `0` reset — and Ctrl+wheel over a `.chat-text-scope` steps it
+(skipping `canvas`, `.workspace-canvas`, `.graph-canvas`, `.js-plotly-plot`,
+`.react-flow` so chart zoom still works). A brief "Chat text N%" pill shows
+the new value. The three chords are listed in `GLOBAL_SHORTCUTS`
+(`src/lib/shortcuts.ts`). Tests: `src/lib/chat/text-scale.test.ts`,
+`src/lib/shortcuts.test.ts`, `src/lib/desktop/shell-guards.test.ts`.

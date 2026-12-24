@@ -1494,3 +1494,28 @@ submit, magic-scoped kill switch, close side, missing-SDK refusal).
 
 Tests: `python/tests/test_paper_brokers_w20.py` (preview, market fill + persistence,
 resting limit, magic-scoped kill switch, close, order status, JSON book).
+
+---
+
+## Paper/live separation, order caps and forward paper ledger (2026-12-23)
+
+- **Observed environment discriminator.** `TradingAdapter.ENVIRONMENT_DISCRIMINATOR`
+  declares which account-snapshot field proves the venue environment. A live
+  connection/order is hard-refused (`LIVE_ENVIRONMENT_UNVERIFIED`,
+  `LIVE_ACCOUNT_REFUSED`) when the adapter has no discriminator or the snapshot
+  reports a demo account. `BrokerKind.live_environment` mirrors capability into
+  the broker-kind surface and connection create/update rejects live mode on
+  non-live kinds or obvious demo host/account configs.
+- **Order-cap safety rails.** Per-connection per-UTC-day counters
+  (`BrokerDailyCounter`) increment unconditionally and enforce
+  `maxOrdersPerDay` (`DAILY_ORDER_LIMIT`). Pending-send crash markers
+  (`BrokerPendingAction`) are reconciled to `unknown` on boot instead of assuming
+  an order failed. Workflow mandates enforce single-order notional
+  (`MANDATE_ORDER_NOTIONAL_EXCEEDED`), exposure (`MANDATE_EXPOSURE_EXCEEDED`) and
+  daily count (`MANDATE_DAILY_LIMIT`); approvals remain single-use atomic via
+  `claim_guarded`.
+- **Forward paper trading (simulation only).** The ONE ledger is
+  `python/harness/paper/` on `agent-memory.db` (`PAPER_DB_PATH` override); Graph
+  Studio's legacy `PaperAccountStore` writes through it and old Graph rows are
+  migrated once. Orders never reach a broker, missing prices stay pending, and
+  marks refuse to value unpriced positions. See `docs/paper-trading.md`.

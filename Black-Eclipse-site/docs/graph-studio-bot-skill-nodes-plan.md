@@ -16,7 +16,7 @@ node contracts, the three bot-selectable surfaces, the skill execution sequence,
 work breakdown, compatibility notes.
 
 **What it is not:** a decision record. Items marked **DECISION** need an answer
-before a ticket starts; accepted answers become an ADR in `skills/ARCHITECT.md`
+before a ticket starts; accepted answers become an ADR in `docs/DECISIONS.md`
 plus a section in `docs/graph-studio.md`.
 
 ## 0. Progress

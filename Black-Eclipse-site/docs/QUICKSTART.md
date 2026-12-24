@@ -215,8 +215,7 @@ in [`../README.md`](../README.md) is authoritative; in short:
 - `HARNESS_RSL_MODE` — the Recursive Self-Improvement Loop is **off** by
   default. Set `observe`, `propose`, `verify` or `auto` and restart to enable
   it. `auto` proposes and verifies; it still never lands a change. Follow the
-  rollout and operator runbook in
-  [`self-improvement/rsl-implementation-plan.md`](self-improvement/rsl-implementation-plan.md) §5.1.
+  rollout and operator runbook in the self-improvement docs.
   Test it without touching your data with `npm run rsl:smoke`. Compare a
   baseline, a surface snapshot and surface+lessons with
   `npm run rsl:bench -- --surface-snapshot <file>`; the report is written under
@@ -290,8 +289,8 @@ market yet, or the scraper has not run. Check the scheduler logs, or set
 
 **"The app uses a lot of memory or freezes."** This is a known constraint of the
 target machine (7.9 GB RAM). The code is deliberately split to keep individual
-files small. See the constraints in
-[`../skills/REMEMBER.md`](../skills/REMEMBER.md).
+files small. See [`AGENTS.md`](../../AGENTS.md) and
+[`ARCHITECTURE.md`](./ARCHITECTURE.md#architectural-rules-short-list).
 
 **"Which page am I editing?"** Find it in [`NAVIGATION.md`](./NAVIGATION.md).
 
@@ -313,8 +312,7 @@ wipe target); pass `--no-backup` to skip it. `.env` is not deleted unless you
 pass `--include-env` or tick the box.
 
 Dry run: `black reset --list` (or `npm run reset:list`) prints every path a
-factory reset would touch. See §13 of
-[`onboarding-plan.md`](./onboarding-plan.md) for the full contract.
+factory reset would touch. See [`docs/data-and-privacy.md`](./data-and-privacy.md) for the safety rules.
 
 ## Next
 

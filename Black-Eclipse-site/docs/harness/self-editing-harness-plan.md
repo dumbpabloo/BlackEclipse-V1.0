@@ -64,4 +64,4 @@ tests; nothing is "planned" unless it says so.
 - `docs/harness/construction-first-audit.md` — round 3 ground truth.
 - `docs/harness/architecture.md` — the authorizer chain, the extension layer, the
   self-hosting gate.
-- `docs/portfolio-accounting.md`, `docs/harness/roadmap/phase-15-attachments-and-artifacts.md`.
+- `docs/portfolio-accounting.md`, `docs/harness/artifact-center.md`.

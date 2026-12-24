@@ -1,7 +1,7 @@
 ---
 title: Architecture
 status: Current
-last-verified: 2026-12-21
+last-verified: 2026-12-23
 ---
 
 # Architecture
@@ -13,9 +13,9 @@ This is the *map*. For "why", read [`DECISIONS.md`](./DECISIONS.md). For
 "where is the file", read [`NAVIGATION.md`](./NAVIGATION.md). For the data path,
 read [`DATA-FLOW.md`](./DATA-FLOW.md).
 
-> The authoritative, more detailed engineering brain lives in
-> [`../skills/ARCHITECT.md`](../skills/ARCHITECT.md). Where the two overlap, that
-> file is the deeper reference and this one is the readable summary.
+> This file is the authoritative description of the system architecture. For
+> decisions and rationale, read [`DECISIONS.md`](./DECISIONS.md); for file
+> locations, read [`NAVIGATION.md`](./NAVIGATION.md).
 
 ## Layer 0 — The shell
 
@@ -25,7 +25,10 @@ whole routing story for the app: **one page**.
 `src/components/screens/stock-chat.tsx` is the SPA shell and owns:
 
 - the `activeTab` state machine,
-- keep-alive tabs (mount on first visit, then `display:none`),
+- bounded keep-alive tabs (mount on first visit, then `display:none`; an LRU of
+  at most 4 screens keeps chat plus the 3 most recent tabs mounted and unmounts
+  older ones so their DOM, charts, subscriptions and timers are released —
+  `src/components/screens/stock-chat.tsx`),
 - the **desktop tab + split store** (`src/lib/desktop/tab-store.ts`, pure rules
   in `tabs.ts` / `split-layout.ts`): the strip and the pane host read one tab
   list, one active id and one layout. A **tab is a document, a pane is a
@@ -269,9 +272,13 @@ src/components/
   graph-studio/   the visual workflow editor (React Flow over the Workflow IR)
 ```
 
-Conventions: `'use client'` at the top of client files, **named exports**, and
-the `cn()` helper from `src/lib/utils.ts`. UI primitives come from
-`src/components/ui/`; do not hand-roll a new one.
+Conventions: `'use client'` at the top of client files, **named exports** (Aurora
+is the one default export), the `cn()` helper from `src/lib/utils.ts`, and barrel
+`index.ts` exports in component folders. UI primitives come from
+`src/components/ui/`; do not hand-roll a new one. Portal-based `@base-ui/react`
+components (Tooltip, Dialog) are mounted-gated — render `null` until client
+`mounted` state is true. Skeletons mirror the real element they replace
+(`skills/IMPRINT.md`).
 
 ## Layer 2 — Client data layer
 
