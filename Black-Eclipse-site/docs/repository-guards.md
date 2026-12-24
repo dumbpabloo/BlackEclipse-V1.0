@@ -80,7 +80,7 @@ Re-import after every edit so the live settings match git.
 | Hook | Blocks | Bypass (deliberate) |
 |---|---|---|
 | `pre-commit` | a commit authored by an email not linked to the GitHub account; a staged secret (`.env`, keys, `*.db`, provider tokens) | `GIT_COMMIT_ALLOWED_EMAIL` / `SKIP_SECRET_SCAN=1` |
-| `commit-msg` | a non-doc change committed without a `docs/CHANGELOG.md` entry | `SKIP_CHANGELOG_CHECK=1` |
+| `commit-msg` | advisory only: reminds you to add a `docs/CHANGELOG.md` entry when the change-based table calls for one; does not block | `SKIP_CHANGELOG_CHECK=1` (silence) |
 | `pre-push` | **deleting** or **rewriting** (non-fast-forward) `main` | `SKIP_PUSH_GUARD=1` |
 
 `pre-push` reads the ref-update lines git feeds it, so it sees the real remote

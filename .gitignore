@@ -36,9 +36,7 @@ node_modules/
 /security/audit/
 
 # Local-only work products kept on this machine, never published:
-# reverse-engineering notes, design scratch files, the local component studio,
-# and local OpenCode skills.
+# reverse-engineering notes, design scratch files, the local component studio.
 /REA tools/
 /design-preview/
 /eclipse-component-studio/
-/.opencode/skills/

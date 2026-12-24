@@ -6,8 +6,9 @@ last-verified: 2026-12-21
 
 # Harness Decisions
 
-Decisions for the harness. Deep architecture ADRs are mirrored in
-`docs/DECISIONS.md` (ADR-018) and originate in `skills/ARCHITECT.md`.
+Decisions for the harness. App-level `ADR-NNN` decisions live in
+`docs/DECISIONS.md`; this file is the home for harness/runtime `ADR-HNN`
+decisions.
 
 ## ADR-H1 — The agentic runtime is Python (LangChain + LangGraph)
 

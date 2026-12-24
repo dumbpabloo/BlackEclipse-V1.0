@@ -1,7 +1,7 @@
 ---
 title: Documentation Home
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-24
 ---
 
 # BlackEclipse Documentation
@@ -25,13 +25,15 @@ wants to understand the system — not for the compiler.
 | 5 | [NAVIGATION.md](./NAVIGATION.md) | Which file do I open to change X? |
 | 6 | [DECISIONS.md](./DECISIONS.md) | Why is it built this way? (ADRs) |
 | 7 | [GLOSSARY.md](./GLOSSARY.md) | What does this word mean here? |
-| 8 | [CHANGELOG.md](./CHANGELOG.md) | What changed recently, and were the docs updated? |
+| 8 | [CHANGELOG.md](./CHANGELOG.md) | What changed recently (material changes)? |
 | 9 | [OPEN-SOURCE-READINESS.md](./OPEN-SOURCE-READINESS.md) | Is the repository safe to make public? (readiness, not an intro) |
 | 10 | [public-readme.md](./public-readme.md) | What does the public README claim, and what evidence backs each claim? |
 
-Related, outside this folder: [`../README.md`](../README.md) (project intro),
-[`../CONTRIBUTING.md`](../CONTRIBUTING.md) (dev setup), and
-[`../skills/`](../skills/) (the engineering operating system for AI agents).
+Related: root [`AGENTS.md`](../../AGENTS.md) (always-on coding-agent rules),
+[`../README.md`](../README.md) (project intro),
+[`../CONTRIBUTING.md`](../CONTRIBUTING.md) (dev setup), the review skill at
+[`../skills/black-eclipse-review/SKILL.md`](../skills/black-eclipse-review/SKILL.md),
+and specialist references in `../skills/` (design system + workspace patterns).
 
 ### Task-specific
 
@@ -42,40 +44,21 @@ Related, outside this folder: [`../README.md`](../README.md) (project intro),
 
 ---
 
-## The documentation method
+## Documentation rules
 
-Documentation dies for one reason: **nobody knows which doc their change
-touches.** This folder exists to make that question cheap to answer, not to
-promise that docs are always perfect.
-
-### One rule
-
-> **Document what the code cannot tell you — intent, "why", invariants, and how
-> to navigate. Do not re-document what you can read from the source.**
-
-That is why there is no per-file reference manual here. If you can learn it by
-opening a file, the docs stay out of the way and point you at the file instead.
-
-### The rules of maintenance
-
-1. **Proportional obligation.** A doc update is required when a change alters
-   **architecture, a data shape, a contract, or setup steps**. It is *not*
-   required for every commit. A bug fix, a style change, or a new test usually
-   needs no doc edit.
-2. **Say so explicitly.** Every task report states either *"docs updated"* or
-   *"no doc change — <reason>"*. Silence is not acceptable.
-3. **Stale is not deleted — stale is marked.** Set `status: Stale` and leave the
-   content. A wrong doc that admits it is stale is useful; a deleted doc loses
-   the history.
-4. **Facts get dated.** `last-verified` is bumped only when a human or agent
-   actually re-reads the doc against the code. Do not bump it as a side effect
-   of an unrelated edit.
-5. **`NAVIGATION.md` is the trigger table.** If you add or move a top-level
-   folder or a major module, update it there in the same change.
-6. **Every change is recorded in `CHANGELOG.md`.** Even changes that needed no
-   doc update. The entry states the change and whether docs were updated. This is
-   what makes the obligation verifiable instead of aspirational.
-7. **`DECISIONS.md` accumulates dated ADRs.** An ADR is a permanent "why".
+- **Change-based obligations and changelog policy live in the root
+  [`AGENTS.md`](../../AGENTS.md).** This file does not duplicate that table.
+- Document what the code cannot tell you — intent, "why", invariants, and how to
+  navigate. Do not re-document source code.
+- **Stale is not deleted — stale is marked.** Set `status: Stale` and leave the
+  content with a note on what changed.
+- Bump `last-verified` only when you actually re-read the doc against the code.
+- **`NAVIGATION.md` is the update trigger table.** Update it when adding or
+  moving a top-level folder or major module.
+- **`DECISIONS.md` is the authoritative ADR log** (`ADR-NNN`); harness/runtime
+  `ADR-HNN` decisions live in [`harness/decisions.md`](./harness/decisions.md).
+- Material changes are recorded in `CHANGELOG.md`; older entries rotate into
+  `docs/changelog/YYYY-MM.md`.
 
 ### Front-matter contract
 
@@ -92,15 +75,6 @@ last-verified: YYYY-MM-DD
 - `status: Draft` — written from intent, not yet confirmed against the code.
 - `status: Current` — re-read against the code on `last-verified`.
 - `status: Stale` — known to be behind reality; the body says where.
-
-### When this method should grow
-
-The flat set is deliberately small. **Add structure only when the pain is
-real** — roughly when this folder passes ~20 documents or when one doc exceeds
-a comfortable read. Until then, numbered folders, generated indices, and CI
-link-checkers are scaffolding for a problem that does not exist yet. The
-enforcement that matters today is the Documentation section of
-[`../skills/REVIEW.md`](../skills/REVIEW.md).
 
 ## Public docs site (W23)
 

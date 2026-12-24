@@ -1,136 +1,96 @@
-# AGENTS.md — Always-On Rules for BlackEclipse
+# AGENTS.md — BlackEclipse engineering rules
 
-These rules apply to **every task in this repository**, regardless of size or
-topic. They are loaded on every session. Read them before you start, and satisfy
-them before you report a task complete.
+Read before working. This is the only always-on instruction file; load linked
+docs and specialist references when relevant.
 
----
+## Non-negotiable rules
 
-## Documentation obligation (applies to every change)
+- **Never fabricate financial data.** Missing data renders `UNAVAILABLE`;
+  simulated/stale data is labelled. JDdS (`jdds.db`) is the default native vault
+  but one source, not universal or always fresh. MCP tools are called directly
+  for user-directed workflows, never routed through JDdS/the verifier and never
+  labelled Eclipse-verified. Native retrieval picks sources by fit, freshness
+  and provenance.
+- **Python is the agent runtime.** Agents, tools, models, events and run
+  persistence live in `Black-Eclipse-site/python/harness/` (FastAPI + LangChain
+  + LangGraph). Do not rebuild the loop, tool registry or model adapters in
+  TypeScript; the desktop front door validates input, resolves config, serves
+  the read-only JDdS bridge and proxies.
+- **Desktop only.** The native app is the front door; browser/server lanes are
+  deleted (`BE_ALLOW_WEB` gone). Do not add a website server, proxy, TLS/hosts
+  tooling or browser launcher without an explicit product decision. `bin/black.js`
+  is desktop-first; updates run through `scripts/update.js` →
+  `scripts/desktop-refresh.js`.
+- **Zero-config must keep working.** `npm install` + `npm run desktop:refresh`
+  (or the installed app) must need no manual setup. `postinstall` installs
+  Python; `doctor.js` repairs it. If Python is unavailable, fail honestly
+  (503 "runtime unavailable") — never fake an agent.
+- **Never commit, push or open a PR unless asked.** When asked, inspect
+  `git status`/`git diff`, stage only intended files, never secrets/runtime data.
+- **`main` takes merge commits only (ADR-088).** Never squash/rebase-merge a
+  reused branch; keep `npm run check:branch-sync`.
+- **Never commit `jdds.db`.** It is untracked runtime data (`*.db` gitignored);
+  fresh clones/installers seed generated data instead.
+- **Reuse before rebuild; stay simple, fast, light.** Prefer existing
+  components/hooks/services; justify new dependencies; filter/paginate
+  server-side; avoid N+1 calls, leaks and heavy payloads.
+- **A UI change is not done until the WINDOW serves it.** Iterate with
+  `npm run desktop:live`; finish with `npm run desktop:refresh` (or
+  `desktop:dev`). Python changes are live on next runtime start. See
+  `Black-Eclipse-site/docs/environments.md`.
+- **Keep files small; follow existing UI conventions.** Memory is tight; split
+  large files. UI uses frosted glass (`skills/IMPRINT.md`), not raw blur/flat
+  fills; customizable pages use the workspace kernel (`skills/CUSTOMIZE.md`).
+- **Verify in proportion to the change.** Run targeted tests for touched code
+  and `npx tsc --noEmit` for TypeScript. Full `npm run test` + typecheck before
+  push/PR/release/shared-contract changes; doc-only/style edits need no test run.
+  Never claim a check you did not run.
+- **On breakage, stop and recover safely.** Identify what changed, take the
+  smallest safe recovery, preserve unrelated work, verify before continuing.
 
-The canonical system documentation lives in
-`Black-Eclipse-site/docs/`. The rule that governs it:
+## Documentation and changelog (change-based)
 
 > **Document what the code cannot tell you — intent, "why", invariants, and how
 > to navigate. Do not re-document what you can read from the source.**
 
-### Before you finish ANY task, do this
+| Change | Documentation |
+|---|---|
+| Minor styling or typo | None |
+| Internal refactor | Only if behavior or architecture changes |
+| Bug fix | Relevant tests; changelog if user-facing |
+| New feature | Relevant feature docs and changelog |
+| Architectural decision | ADR and affected architecture docs |
+| Breaking change | Changelog and migration guidance |
 
-0. **Record the change in `Black-Eclipse-site/docs/CHANGELOG.md`.** This is
-   required for **every** change — including ones that need no doc edit. Append
-   an entry under today's date: a terse bullet describing what changed and why,
-   ending with either the doc files updated or `no doc change — <reason>`. Append
-   only; never rewrite past entries.
+- **Architecture:** `Black-Eclipse-site/docs/ARCHITECTURE.md` is authoritative.
+- **Decisions:** `Black-Eclipse-site/docs/DECISIONS.md` is the sole authoritative
+  `ADR-NNN` log; harness/runtime `ADR-HNN` decisions live only in
+  `docs/harness/decisions.md`.
+- **Finding docs:** use `docs/NAVIGATION.md`; update it only when a top-level
+  folder or major module is added or moved.
+- **Changelog:** append to `docs/CHANGELOG.md` only when the table calls for it;
+  never rewrite history. Older months rotate to `docs/changelog/YYYY-MM.md` via
+  `npm run rotate:changelog`. Do not add boilerplate `no doc change` entries.
+- Mark stale docs `status: Stale` (never delete); bump `last-verified` only when
+  re-reading a doc against the code. If docs and code disagree, code wins — then
+  fix the doc.
 
-1. **Decide whether this change also affects documentation.** A doc update is
-   **required** when the change alters:
-   - architecture (a layer, module, worker, engine, or a retired subsystem),
-   - a data shape or contract (API response, JDDS model, topic vocabulary,
-     widget/ops signature),
-   - setup or operations (prereqs, npm scripts, env vars, boot sequence),
-   - a top-level folder or major module, or
-   - an architectural decision.
+## References (load on demand)
 
-   It is **NOT** required for bug fixes, internal refactors that keep contracts
-   intact, style/copy changes, or test-only changes.
-
-2. **Find the owning doc** using the trigger table in
-   `Black-Eclipse-site/docs/NAVIGATION.md`, then update it.
-
-3. **Bump `last-verified`** only on docs you actually re-read against the code.
-   Never as a side effect of an unrelated edit.
-
-4. **Mark stale, never delete.** If a doc is now wrong, set `status: Stale` and
-   note what changed. A doc that admits it is stale is useful; a deleted one
-   loses history.
-
-5. **State it in your final report** — one of:
-   - `docs updated: <file(s)>`, or
-   - `no doc change — <reason>`.
-
-   Silence is not acceptable.
-
-### Authority hierarchy (do not create competing copies)
-
-- `Black-Eclipse-site/docs/` — **canonical**: how the system works.
-- `Black-Eclipse-site/skills/ARCHITECT.md` — authoritative for ADRs and deep
-  architecture. **Two ADR series exist:** app-level `ADR-NNN` lives here first,
-  then mirrors into `docs/DECISIONS.md`; harness-level `ADR-HNN` lives only in
-  `docs/harness/decisions.md` (harness/runtime decisions, not mirrored). Keep
-  the app series identical in both files when you add one.
-- `Black-Eclipse-site/skills/DOCS.md` and
-  `.opencode/skills/black-eclipse-docs/SKILL.md` — the method itself.
-- `README.md` / `CONTRIBUTING.md` — point into `docs/`; do not restate it.
-
-If docs and code disagree, **the code wins** — then fix the doc.
-
----
-
-## Standing engineering rules
-
-- **Run the checks after every change:** `npm run test` **and**
-  `npx tsc --noEmit` (from `Black-Eclipse-site/`). Both must pass.
-- **Never fabricate financial data.** Unavailable data renders an `UNAVAILABLE`
-  state; simulated/stale data is always labeled. JDdS (`jdds.db`) is the app's
-  own market-data vault and the default source for native tools, but it is **one
-  source, not a universal authority** — it can be stale or incomplete. MCP is a
-  user-directed extension surface: a user may connect external MCP servers and
-  use their tools for any finance workflow, and those results are explicitly
-  **not** routed through JDdS or the native research verifier and are never
-  labeled Eclipse-verified. Native retrieval selects among configured sources
-  (JDdS, providers, official/web, selected MCP tools) by fit, freshness and
-  provenance; MCP tools are called directly, not forced through JDdS.
-- **The agentic runtime is Python.** Agents, tools, model providers, harness
-  events and run persistence live in `Black-Eclipse-site/python/harness/`
-  (FastAPI + LangChain + LangGraph). Next.js is the front door: it validates
-  input, resolves LLM config from the settings vault, serves the read-only JDdS
-  data bridge, and proxies. Do not rebuild an agent loop, tool registry, or
-  model adapter in TypeScript.
-- **Desktop only.** The native desktop app is the front door and the browser
-  lane has been **deleted** — no website server, reverse proxy, TLS/hosts tooling
-  or browser launcher exists in the tree, and `BE_ALLOW_WEB` is gone. Do not add
-  one back without an explicit product decision. Release updates re-pin and
-  restart the desktop (`scripts/update.js` → `scripts/desktop-refresh.js`).
-  `bin/black.js` is desktop-first: `black` opens the app, and `black eclipse` /
-  `start` / `proxy` explain where that functionality went and exit 1.
-- **Zero-config must keep working.** `npm install` then
-  `npm run desktop:refresh` (or launching the installed app) must never require
-  manual setup. `postinstall` installs the Python agent stack automatically;
-  `doctor.js` repairs it on boot. If Python is genuinely unavailable, agent runs
-  must fail honestly (503 "runtime unavailable") — never silently fall back to a
-  fake agent.
-- **Never commit, push, or open a PR unless the user explicitly asks.** When
-  asked, inspect `git status`/`git diff` first and never commit secrets.
-- **`main` takes merge commits only (ADR-088).** Never squash- or rebase-merge a
-  branch that will be reused; if one is ever squashed, reset the branch onto
-  `main` before the next commit. The required `merge-base guard` check
-  (`scripts/check-branch-sync.js`, `npm run check:branch-sync`) exists because a
-  squash merge on 2026-12-07 left 49 pushed commits invisible on `main` and the
-  next PR permanently `CONFLICTING`. Do not remove it or re-enable squash/rebase
-  merging.
-- **Never commit `jdds.db`.** It is untracked runtime data for every channel
-  (git ignores `*.db`); real broker trades and the personal vault must never ship.
-  Fresh clones and installers stay populated through generated seeding instead
-  (schema via `prisma db push`, demo journal via `src/lib/journal/demo.ts`,
-  installer seed via `scripts/lib/seed-db.js`). See
-  `.opencode/skills/black-eclipse-db/SKILL.md`.
-- **Reuse before rebuild.** Prefer existing components, hooks, and services.
-- **A UI change is not done until the WINDOW serves it.** The desktop window
-  reads an immutable pinned build, so editing `src/` does not change the running
-  app until it rebuilds. While iterating, run `npm run desktop:live` (hot reload,
-  own `.next-live-*` dir); before reporting a UI change complete, run
-  `npm run desktop:refresh` (or `desktop:dev`). Python changes are live from
-  `python/` source on the next runtime start. See `docs/environments.md`.
-- **Keep files small.** Memory is the top constraint on this machine; do not
-  re-bloat large files.
-- **Do not add dependencies without justification**; prefer the lighter option.
-- **UI surfaces use the frosted-glass system**
-  (`.opencode/skills/black-eclipse-ui/SKILL.md`), not raw blur or flat fills.
-
----
+- **Core docs:** `Black-Eclipse-site/docs/` — `ARCHITECTURE.md`, `DECISIONS.md`,
+  `DATA-FLOW.md`, `OVERVIEW.md`, `NAVIGATION.md`, `README.md`, `harness/`.
+- **Review skill:** `Black-Eclipse-site/skills/black-eclipse-review/SKILL.md` —
+  run before reporting completion (depth proportional to task). OpenCode
+  auto-discovers the thin pointer at `.opencode/skills/black-eclipse-review/SKILL.md`;
+  other agents read the canonical file directly.
+- **Specialist references:** `skills/IMPRINT.md` (UI/design) and
+  `skills/CUSTOMIZE.md` (workspace patterns).
+- **Feature plans:** active plans under `docs/` and `docs/harness/roadmap/` are
+  feature-specific; load only when touching that feature.
 
 ## Repository layout
 
-The app lives in `Black-Eclipse-site/` (Next.js + TypeScript + SQLite via
-Prisma). Project skills live in `.opencode/skills/`. Documentation lives in
-`Black-Eclipse-site/docs/`. Full navigation: `Black-Eclipse-site/docs/NAVIGATION.md`.
+`Black-Eclipse-site/` holds the native desktop shell + Rust `be-server` +
+Vite/React SPA, Python agent harness, and Prisma/SQLite. Canonical docs are in
+`docs/`; specialist agent references in `skills/`; OpenCode skills in
+`.opencode/skills/`. Full file map: `docs/NAVIGATION.md`.

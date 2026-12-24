@@ -136,7 +136,8 @@ follow the reading order in [`docs/README.md`](docs/README.md):
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | What does this word mean? |
 
 Documentation rules and maintenance obligations are in
-[`skills/DOCS.md`](skills/DOCS.md).
+[`../AGENTS.md`](../AGENTS.md); the documentation index is
+[`docs/README.md`](docs/README.md).
 
 ## Contributing
 
