@@ -1,68 +1,56 @@
-"""MCP integration (Phase 5A–5C, hardened through Phase 6).
+"""MCP integration — lazy package facade.
 
-A user-directed extension surface: a user may connect local stdio MCP servers
-and remote Streamable-HTTP/SSE servers, and use their tools for any finance
-workflow. MCP tools are adapted into the existing `ToolRegistry`, so validation,
-agent allowlists, read-only permission checks, timeouts, cancellation,
-persistence and tool events remain authoritative. MCP results are attributed to
-their server/tool and are never labelled Eclipse-verified.
-
-Implemented: the typed server/effect/trust contract and threat boundary
-(`config.py`), `${VAR}` resolution (`interpolation.py`), static entry screening
-(`screening.py`), collision-resistant namespacing and schema validation
-(`naming.py`), the stdio/http/sse client (`client.py`), lifecycle resilience —
-retry/reconnect, keepalive, recycle, lazy schema cache and orphan reaping
-(`lifecycle.py`, `schema_cache.py`, `orphan_supervisor.py`), OAuth/device flow
-(`oauth.py`), redirect/origin policy (`redirect_guard.py`), resources/prompts and
-sampling/elicitation (`interactions.py`), MCP-aware source planning
-(`mcp_retrieval.py`), Eclipse-as-read-only-MCP-server (`server_exposure.py`), and
-the registry adapter + lifecycle (`manager.py`). **Subscriptions are a documented
-non-goal.** Status, remainder and limitations: `docs/harness/mcp-phase-6-progress.md`.
+Heavy modules (`client`, `manager`) import the optional MCP SDK (and its
+OpenTelemetry dependency). Importing this package or a lightweight submodule
+(`config`, `install_tools`, `approvals`) must not pull the SDK until a manager
+or client is actually constructed; build the real objects through
+`harness.mcp_lazy`, which calls back into these names on first use.
 """
 
-from .client import (
-    MCPCallError,
-    MCPCallOutcome,
-    MCPClosedError,
-    MCPConnection,
-    MCPDiscoveredTool,
-    MCPError,
-    MCPProtocolError,
-    MCPSessionError,
-    MCPStartupError,
-    MCPTimeoutError,
-)
-from .config import (
-    EffectClass,
-    MCPConfigError,
-    MCPServerConfig,
-    config_path,
-    load_mcp_configs,
-    redact_secrets,
-)
-from .lifecycle import RetryBudget
-from .manager import MCPManager
-from .naming import namespace_tool, normalize_input_schema
+from __future__ import annotations
 
-__all__ = [
-    "MCPManager",
-    "MCPConnection",
-    "MCPServerConfig",
-    "MCPConfigError",
-    "MCPError",
-    "MCPStartupError",
-    "MCPTimeoutError",
-    "MCPCallError",
-    "MCPProtocolError",
-    "MCPClosedError",
-    "MCPSessionError",
-    "MCPDiscoveredTool",
-    "MCPCallOutcome",
-    "RetryBudget",
-    "EffectClass",
-    "config_path",
-    "load_mcp_configs",
-    "namespace_tool",
-    "normalize_input_schema",
-    "redact_secrets",
-]
+import importlib
+from typing import Any
+
+_EXPORTS: dict[str, str] = {
+    "MCPCallError": ".client",
+    "MCPCallOutcome": ".client",
+    "MCPClosedError": ".client",
+    "MCPConnection": ".client",
+    "MCPDiscoveredTool": ".client",
+    "MCPError": ".client",
+    "MCPProtocolError": ".client",
+    "MCPSessionError": ".client",
+    "MCPStartupError": ".client",
+    "MCPTimeoutError": ".client",
+    "EffectClass": ".config",
+    "MCPConfigError": ".config",
+    "MCPServerConfig": ".config",
+    "config_path": ".config",
+    "load_mcp_configs": ".config",
+    "redact_secrets": ".config",
+    "RetryBudget": ".lifecycle",
+    "MCPManager": ".manager",
+    "namespace_tool": ".naming",
+    "normalize_input_schema": ".naming",
+}
+
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name: str) -> Any:
+    module_name = _EXPORTS.get(name)
+    if module_name is not None:
+        module = importlib.import_module(module_name, __name__)
+        value = getattr(module, name)
+        globals()[name] = value
+        return value
+    # Permit `from harness.mcp import <submodule>` without importing the SDK.
+    try:
+        return importlib.import_module(f".{name}", __name__)
+    except ImportError as exc:
+        raise AttributeError(name) from exc
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

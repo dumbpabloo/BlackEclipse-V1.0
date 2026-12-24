@@ -143,7 +143,7 @@ class VisionConfig:
     # Cache.
     cache_enabled: bool = True
     cache_ttl_seconds: int = 86_400
-    cache_max_entries: int = 512
+    cache_max_entries: int = 128
     # URL fetching / SSRF.
     allow_url_fetch: bool = True
     allowed_schemes: list[str] = field(default_factory=lambda: ["https", "http"])
@@ -266,7 +266,7 @@ def load_vision_config() -> VisionConfig:
             low=0, high=30 * 86_400,
         ),
         cache_max_entries=_int(
-            os.environ.get("HARNESS_VISION_CACHE_MAX"), int(nested("cache", "max_entries", 512)),
+            os.environ.get("HARNESS_VISION_CACHE_MAX"), int(nested("cache", "max_entries", 128)),
             low=1, high=10_000,
         ),
         allow_url_fetch=_truthy(os.environ.get("HARNESS_VISION_URL_FETCH"), bool(nested("url", "allow_fetch", True))),

@@ -79,14 +79,25 @@ def spec_digest(spec: ChartSpec) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def build_chart_figure(spec: ChartSpec) -> Optional[dict[str, Any]]:
-    """The spec → a live Plotly figure. None when plotly is unavailable."""
+def _build_chart_figure_inprocess(spec: ChartSpec) -> Optional[dict[str, Any]]:
     try:
         from .plotly_figure import build_figure  # noqa: PLC0415
 
         return build_figure(spec, get_theme(spec.theme))
     except Exception:  # noqa: BLE001 - the PNG is still a valid fallback
         return None
+
+
+def build_chart_figure(spec: ChartSpec) -> Optional[dict[str, Any]]:
+    """The spec → a live Plotly figure (in the idle-timed chart worker)."""
+    from ..heavy_worker import WorkerJobError, run_job, worker_enabled  # noqa: PLC0415
+
+    if worker_enabled():
+        try:
+            return run_job("charts", "figure", spec)
+        except WorkerJobError:
+            return None
+    return _build_chart_figure_inprocess(spec)
 
 
 def render_spec(spec: ChartSpec) -> RenderedChart:

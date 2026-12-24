@@ -101,7 +101,9 @@ if (extra.length === 0 && !process.argv.includes("--serial")) {
   // ~2 GB of free RAM per worker, capped at 4. `BE_TEST_WORKERS=N` overrides
   // (including 1); `--serial` forces the single-process path below.
   const freeGb = os.freemem() / 1024 ** 3;
-  const auto = Math.max(1, Math.min(4, Math.floor(freeGb / 2)));
+  // Automatic fan-out stops at 2 so a dev machine with the desktop app
+  // resident keeps headroom; BE_TEST_WORKERS=N still overrides.
+  const auto = Math.max(1, Math.min(2, Math.floor(freeGb / 2)));
   const workers = Number.isFinite(requested) && requested >= 1 ? Math.floor(requested) : auto;
   console.log(
     `[test] python: ${freeGb.toFixed(1)} GB free -> ${workers} worker${workers === 1 ? "" : "s"} ` +

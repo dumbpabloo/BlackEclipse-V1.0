@@ -8,6 +8,7 @@ uses. Behavior is unchanged.
 from __future__ import annotations
 
 import asyncio
+import copy
 import os
 import time
 from typing import Any
@@ -254,17 +255,44 @@ async def close_iterator_bounded(iterator: Any, timeout_s: float = 1.0) -> None:
         pass
 
 
+def _without_usage_metadata(chunk: Any) -> Any:
+    """Return a chunk with usage_metadata cleared.
+
+    LangChain's chunk `+` sums usage_metadata. Providers that repeat cumulative
+    usage on every stream chunk therefore inflated input/output counts (observed
+    66M input tokens on one request). The final chunk's usage is carried forward
+    by `preserve_chunk_metadata` instead of summed.
+    """
+    if chunk is None or getattr(chunk, "usage_metadata", None) is None:
+        return chunk
+    try:
+        return chunk.model_copy(update={"usage_metadata": None})
+    except Exception:  # noqa: BLE001 - non-pydantic chunk
+        try:
+            clone = copy.copy(chunk)
+            clone.usage_metadata = None
+            return clone
+        except Exception:  # noqa: BLE001
+            return chunk
+
+
 def merge_chunks(a: Any, b: Any) -> Any:
     """Merge two stream chunks, tolerating providers that yield full messages.
 
-    LangChain's `AIMessageChunk + AIMessageChunk` is correct; a full `AIMessage`
-    addition is not (it drops tool_calls and can raise). Fall back to keeping the
-    richer object so a non-conforming provider cannot crash the run.
+    LangChain's `AIMessageChunk + AIMessageChunk` is correct for content and
+    tool calls; a full `AIMessage` addition is not (it drops tool_calls and can
+    raise). Usage metadata is stripped before merging because addition sums it
+    across chunks; the last chunk's usage is adopted once by the caller.
     """
+    left = _without_usage_metadata(a)
+    right = _without_usage_metadata(b)
     try:
-        return a + b
+        merged = left + right
     except Exception:  # noqa: BLE001
-        return b if getattr(b, "content", None) or getattr(b, "tool_calls", None) else a
+        merged = b if getattr(b, "content", None) or getattr(b, "tool_calls", None) else a
+    if getattr(merged, "usage_metadata", None) is not None:
+        merged = _without_usage_metadata(merged)
+    return merged
 
 
 def message_text(message: Any) -> str:

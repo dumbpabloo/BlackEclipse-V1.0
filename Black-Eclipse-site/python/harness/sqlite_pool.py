@@ -6,13 +6,21 @@ must not hand one `sqlite3.Connection` to several threads at once: concurrent
 without exception set` or interleave transactions, even with
 `check_same_thread=False`.
 
-`ThreadLocalConnections` gives each thread its **own** connection in autocommit
-mode (`isolation_level=None`). SQLite WAL (set in the schema) lets many readers
-run alongside one writer, and autocommit + `busy_timeout` make a second writer
-wait for the write lock instead of failing on a deferred read-to-write upgrade
-(the classic `database is locked`). Connections are tracked so `close()` can
-release them at shutdown; per-connection pragmas (foreign keys, busy timeout) are
-re-applied on every connection.
+`ThreadLocalConnections` gives each live thread its **own** connection in
+autocommit mode (`isolation_level=None`). SQLite WAL (set in the schema) lets
+many readers run alongside one writer, and autocommit + `busy_timeout` make a
+second writer wait for the write lock instead of failing on a deferred
+read-to-write upgrade (the classic `database is locked`).
+
+Memory contract: a connection's page cache is retained for the lifetime of the
+connection, and a long-lived harness spawns many short-lived worker threads
+(graph runs, `asyncio.to_thread`, watchers, scans). Many stores cache the raw
+connection returned by `AgenticService.store._db`, so a dead thread's connection
+is NOT closed behind their back; the per-connection cache is bounded instead
+(default 2 MB, `HARNESS_SQLITE_CACHE_KB`) and `temp_store = FILE` keeps large
+temp sorts/CTEs off the process heap. `close()` increments a generation so any
+thread that touches the pool after a lifespan restart reconnects cleanly. The
+live connection registry is closed in bulk at shutdown.
 """
 
 from __future__ import annotations
@@ -25,6 +33,8 @@ import time
 from typing import Iterator
 
 BUSY_TIMEOUT_MS = max(1000, int(os.environ.get("HARNESS_SQLITE_BUSY_TIMEOUT_MS", "15000")))
+# Negative = KiB of page cache per connection (SQLite PRAGMA cache_size form).
+CACHE_KB = max(512, int(os.environ.get("HARNESS_SQLITE_CACHE_KB", "2000")))
 WRITE_RETRY_ATTEMPTS = 5
 WRITE_RETRY_BASE_S = 0.025
 
@@ -35,14 +45,17 @@ def _is_locked_error(exc: sqlite3.OperationalError) -> bool:
 
 
 class ThreadLocalConnections:
-    """A pool of one SQLite connection per thread for a single database file."""
+    """A pool of one SQLite connection per live thread for a single database file."""
 
     def __init__(self, path: str) -> None:
         self.path = path
         self._local = threading.local()
-        self._connections: set[sqlite3.Connection] = set()
+        # ident -> connection. Strong refs are held only for LIVE threads; dead
+        # threads' connections are reaped by `_sweep_dead`.
+        self._connections: dict[int, sqlite3.Connection] = {}
         self._lock = threading.Lock()
         self._write_lock = threading.RLock()
+        self._generation = 0
 
     def _connect(self) -> sqlite3.Connection:
         # `isolation_level=None` = autocommit; `timeout` is the busy timeout for
@@ -54,24 +67,34 @@ class ThreadLocalConnections:
         db.row_factory = sqlite3.Row
         db.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         db.execute("PRAGMA foreign_keys = ON")
-        db.execute("PRAGMA temp_store = MEMORY")
-        db.execute("PRAGMA cache_size = -16000")
+        db.execute("PRAGMA temp_store = FILE")
+        db.execute(f"PRAGMA cache_size = -{CACHE_KB}")
         if self.path != ":memory:":
             try:
                 db.execute("PRAGMA journal_mode = WAL")
                 db.execute("PRAGMA synchronous = NORMAL")
             except sqlite3.OperationalError:
                 pass
+        ident = threading.get_ident()
         with self._lock:
-            self._connections.add(db)
+            previous = self._connections.get(ident)
+            self._connections[ident] = db
+        # A reused OS thread ident can only appear here after the previous
+        # thread exited; close its stale connection before dropping the ref.
+        if previous is not None and previous is not db:
+            try:
+                previous.close()
+            except Exception:  # noqa: BLE001
+                pass
         return db
 
     @property
     def db(self) -> sqlite3.Connection:
-        db = getattr(self._local, "db", None)
+        cached = getattr(self._local, "entry", None)
+        db = cached[1] if cached is not None and cached[0] == self._generation else None
         if db is None:
             db = self._connect()
-            self._local.db = db
+            self._local.entry = (self._generation, db)
         return db
 
     @contextmanager
@@ -107,8 +130,9 @@ class ThreadLocalConnections:
     def close(self) -> None:
         """Close every tracked connection (idempotent; safe at shutdown)."""
         with self._lock:
-            connections = list(self._connections)
+            connections = list(self._connections.values())
             self._connections.clear()
+            self._generation += 1
         for db in connections:
             try:
                 db.close()
@@ -117,4 +141,4 @@ class ThreadLocalConnections:
         self._local = threading.local()
 
 
-__all__ = ["ThreadLocalConnections", "BUSY_TIMEOUT_MS"]
+__all__ = ["ThreadLocalConnections", "BUSY_TIMEOUT_MS", "CACHE_KB"]

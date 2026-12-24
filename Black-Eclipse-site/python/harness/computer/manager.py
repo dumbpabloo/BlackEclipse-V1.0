@@ -56,10 +56,9 @@ class ComputerManager:
         )
         self.driver = build_driver(self.config.driver_backend)
         self.ax = None
-        # `ocr_enabled=false` disables OCR entirely; otherwise the backend choice
-        # (auto/tesseract/none) decides. This makes the previously-dead
-        # `ocr_enabled` config field authoritative.
-        self.ocr = build_ocr_engine("none" if not self.config.ocr_enabled else self.config.ocr_backend)
+        # Built on first use: constructing the OCR engine probes winsdk (~100
+        # modules), which should not cost boot time for users who never OCR.
+        self._ocr: Any = None
         # The vision router is built lazily at start (it needs model settings); a
         # provided router wins, otherwise an honest unavailable router is used.
         self.vision = vision
@@ -83,6 +82,19 @@ class ComputerManager:
         self.branch_runner: Any = None
         self._lock = asyncio.Lock()
         self._sweep_task: Optional[asyncio.Task[Any]] = None
+
+    @property
+    def ocr(self) -> Any:
+        """The configured OCR engine, constructed (and winsdk probed) lazily."""
+        if self._ocr is None:
+            self._ocr = build_ocr_engine(
+                "none" if not self.config.ocr_enabled else self.config.ocr_backend
+            )
+        return self._ocr
+
+    @ocr.setter
+    def ocr(self, value: Any) -> None:
+        self._ocr = value
 
     # ── lifecycle ────────────────────────────────────────────────────────────
 
