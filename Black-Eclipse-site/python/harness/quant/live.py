@@ -28,7 +28,7 @@ from typing import Any, Optional
 
 from .errors import InvalidSymbol, MissingData, QuantError
 from .copilot import calculate_signals
-from .data import MarketDataset, series_from_rows
+from .data import INTERVAL_SECONDS, MarketDataset, series_from_rows
 from .data_quality import inspect_dataset
 from .datasets import dataset_from_strategy
 from .live_runner import LiveRunner
@@ -40,13 +40,9 @@ from .store import QuantStore
 from .strategy import parse_strategy
 
 
-class LiveGateError(QuantError):
-    """A named gate refusal; the code is stable for the UI and the tests."""
-
-    def __init__(self, code: str, message: str,
-                 detail: dict[str, Any] | None = None) -> None:
-        super().__init__(message, detail=detail)
-        self.code = code
+from .live_helpers import (  # noqa: F401
+    LiveGateError, _future, _json, _loads, _now, _series_is_fresh_for_live,
+)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS QuantLiveTrial (
@@ -79,36 +75,6 @@ CREATE TABLE IF NOT EXISTS QuantLiveTrial (
 CREATE INDEX IF NOT EXISTS idx_qlive_strategy ON QuantLiveTrial(strategyId);
 CREATE INDEX IF NOT EXISTS idx_qlive_status ON QuantLiveTrial(status);
 """
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _json(value: Any) -> str:
-    return json.dumps(value or {}, sort_keys=True, ensure_ascii=False, default=str)
-
-
-def _loads(value: Any, default: Any) -> Any:
-    if value in (None, ""):
-        return default
-    try:
-        return json.loads(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _future(value: Any) -> bool:
-    text = str(value or "").strip()
-    if not text:
-        return False
-    try:
-        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
-        if when.tzinfo is None:
-            when = when.replace(tzinfo=timezone.utc)
-        return when > datetime.now(timezone.utc)
-    except ValueError:
-        return False
 
 
 class LiveStrategyService:
@@ -590,6 +556,7 @@ class LiveStrategyService:
         gateway_error: Exception | None = None
         gateway_dataset: MarketDataset | None = None
         gateway_quality: dict[str, Any] | None = None
+        gateway_fresh = False
         try:
             gateway_dataset = await dataset_from_strategy(
                 gateway, spec, symbols=[target],
@@ -601,7 +568,19 @@ class LiveStrategyService:
                 gateway_dataset, symbols=[target], interval=spec.timeframes.primary,
                 asset_class=spec.asset_class,
             )
-            if gateway_quality["gate"]["allowed"]:
+            gateway_series = gateway_dataset.series.get(target)
+            gateway_source = str(getattr(gateway_series, "source", "") or "").lower()
+            gateway_fresh = _series_is_fresh_for_live(
+                gateway_series, spec.timeframes.primary,
+            )
+            # Synthetic/pinned data is an explicit source (tests, custom datasets);
+            # never override it with the broker. A market-provider cache that is
+            # clean but stale MUST fall through to the broker's own live bars.
+            pinned_gateway = (
+                bool(spec.metadata.get("dataSource"))
+                or gateway_source.startswith("synthetic")
+            )
+            if gateway_quality["gate"]["allowed"] and (gateway_fresh or pinned_gateway):
                 return gateway_dataset
         try:
             # MT5 IPC is blocking; never stall the harness event loop for it.
@@ -628,14 +607,19 @@ class LiveStrategyService:
             )
         except (MissingData, InvalidSymbol) as broker_error:
             if gateway_dataset is not None:
-                # The gateway bars are dirty and the broker bars are missing.
-                # Name both facts instead of letting the dirty gateway series
-                # masquerade as the only source.
+                gateway_ok = bool(gateway_quality and gateway_quality["gate"]["allowed"])
+                # A clean-but-stale gateway series must not masquerade as a
+                # healthy source when the broker is unavailable.
+                reason = (
+                    "gateway bars are stale and broker bars are unavailable"
+                    if gateway_ok else
+                    "gateway bars failed the quality gate and broker bars are unavailable"
+                )
                 raise LiveGateError(
                     "DATA_QUALITY_BLOCKED",
-                    f"gateway {target} bars failed the quality gate and broker "
-                    f"bars are unavailable ({broker_error})",
-                    detail={"quality": gateway_quality, "broker": str(broker_error)},
+                    f"{reason} ({broker_error})",
+                    detail={"quality": gateway_quality, "fresh": gateway_fresh,
+                            "broker": str(broker_error)},
                 ) from broker_error
             raise MissingData(
                 f"no bars for {target} from the gateway or the broker "
@@ -650,12 +634,17 @@ class LiveStrategyService:
         )
         if broker_quality["gate"]["allowed"] or gateway_dataset is None:
             return broker_dataset
-        # Neither source is clean: fail with both reports, never silently pick
-        # the dirty series and blame it on only one provider.
+        gateway_ok = bool(gateway_quality and gateway_quality["gate"]["allowed"])
+        reason = (
+            "gateway bars are stale and broker bars failed the quality gate"
+            if gateway_ok else
+            "both gateway and broker bars failed the quality gate"
+        )
         raise LiveGateError(
             "DATA_QUALITY_BLOCKED",
-            "both gateway and broker bars failed the data quality gate",
-            detail={"gateway": gateway_quality, "broker": broker_quality},
+            reason,
+            detail={"gateway": gateway_quality, "broker": broker_quality,
+                    "fresh": gateway_fresh},
         )
 
     async def signal(self, trial_id: str, *, gateway: Any = None,
