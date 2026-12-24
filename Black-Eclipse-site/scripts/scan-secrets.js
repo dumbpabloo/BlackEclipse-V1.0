@@ -76,6 +76,9 @@ const FORBIDDEN_PATH = [
 function forbiddenPath(file) {
   const base = file.split("/").pop();
   if (ALLOWED_ENV_TEMPLATES.has(base)) return null;
+  // The thin OpenCode discovery pointer is tracked so any checkout finds the
+  // canonical review skill; other `.opencode/skills/` work products stay local.
+  if (file === ".opencode/skills/black-eclipse-review/SKILL.md") return null;
   for (const rule of FORBIDDEN_PATH) {
     if (rule.re.test(file)) return rule.name;
   }

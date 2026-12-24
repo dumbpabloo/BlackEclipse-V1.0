@@ -92,7 +92,7 @@ describe("line-ending normalization", () => {
   it("resolves LF for tracked text files (no phantom CRLF churn)", () => {
     for (const p of [
       "Black-Eclipse-site/docs/DECISIONS.md",
-      "Black-Eclipse-site/skills/ARCHITECT.md",
+      "Black-Eclipse-site/skills/black-eclipse-review/SKILL.md",
       "Black-Eclipse-site/src/lib/api-guard.ts",
       "Black-Eclipse-site/python/harness/main.py",
       "AGENTS.md",
