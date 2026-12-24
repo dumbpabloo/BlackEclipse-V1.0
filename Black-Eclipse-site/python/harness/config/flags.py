@@ -256,7 +256,7 @@ FLAG_SPECS: dict[str, FlagSpec] = {
         "HARNESS_LOOP_MAX_TICKS", "int", "50", minimum=1, maximum=1_000,
         owner="W4", description="Default maximum ticks for a loop",
     ),
-    # Research Mode (native autonomous research loop, docs/harness/autonomous-research-mode-plan.md).
+    # Research Mode (native autonomous research loop; docs/harness/autonomous-research-mode.md).
     "HARNESS_RESEARCH_LOOP": _spec(
         "HARNESS_RESEARCH_LOOP", "enum", "off",
         values=("off", "shadow", "on"), owner="research-mode",
