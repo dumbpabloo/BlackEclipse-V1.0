@@ -319,6 +319,16 @@ _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     # need this admission seam or every call is refused as advertised-but-dead.
     "trading_team_create_candidate",
     "trading_team_apply_candidate",
+    # Simulation-only forward paper/shadow writes: local DB writes with no broker
+    # contact; handlers enforce the bound paper account and record audit rows.
+    "paper_account",
+    "paper_order",
+    "paper_settle",
+    "shadow_learn",
+    # Local CSV/Parquet research dataset registration writes into the local
+    # quant datasets root; the handler validates the path/attachment.
+    "register_local_dataset",
+    "save_python_strategy",
 })
 
 
