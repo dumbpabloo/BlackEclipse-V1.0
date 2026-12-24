@@ -328,9 +328,19 @@ async fn build_run_payload(
     {
         payload.insert("workspaceRootId".into(), json!(ws));
     }
-    if body.get("yoloMode").and_then(Value::as_str) == Some("on") {
-        payload.insert("approvalMode".into(), json!("yolo"));
-    }
+    // Chat is an interactive streaming surface: always pause on approval
+    // cards so Approve can resume the run. YOLO only auto-approves within
+    // that pause path; omitting approvalMode entirely made bot_create return
+    // a non-blocking card whose approval was never consumed.
+    let mode = body
+        .get("approvalMode")
+        .and_then(Value::as_str)
+        .filter(|m| *m == "ask" || *m == "yolo")
+        .or_else(|| {
+            (body.get("yoloMode").and_then(Value::as_str) == Some("on")).then_some("yolo")
+        })
+        .unwrap_or("ask");
+    payload.insert("approvalMode".into(), json!(mode));
     payload.insert("callbackBaseUrl".into(), json!(callback_base(headers)));
     if let Some(token) = guard::operator_token() {
         payload.insert("callbackToken".into(), json!(token));
@@ -727,7 +737,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         let resp = client
             .post(format!("{base}/api/harness/chat"))
@@ -843,7 +853,7 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let resp = reqwest::Client::new()
+        let resp = crate::safe_http::shared_client()
             .post(format!("{base}/api/harness/chat"))
             .header("origin", base)
             .json(&json!({"query": "hello", "history": [{"role":"user","content":"earlier"}]}))
@@ -927,7 +937,7 @@ id: 4\nevent: stream.end\ndata: {}\n\n";
             let _ = axum::serve(listener, app).await;
         });
         let base = format!("http://{addr}");
-        let resp = reqwest::Client::new()
+        let resp = crate::safe_http::shared_client()
             .post(format!("{base}/api/harness/chat/stream"))
             .header("origin", base)
             .json(&json!({"query": "hello", "chatId": "chat_test"}))

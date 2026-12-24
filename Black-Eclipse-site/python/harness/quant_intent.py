@@ -831,20 +831,14 @@ def quant_intent_block(
 
     if intent.kind in ("strategy", "discovery") and has_attachments:
         lines.append(
-            "ATTACHED DATA IS AVAILABLE: the user's files are readable in full "
-            "inside `tool_code` / `analysis_run` via `attachments[\"<filename>\"]` "
-            "(e.g. `import pandas as pd; df = pd.read_csv(attachments[\"data.csv\"])`). "
-            "When the user asks to backtest a strategy over an attached CSV/OHLCV "
-            "file, DO NOT stop because the strategy engine cannot read an "
-            "attachment and DO NOT spend the turn searching for a dataset-import "
-            "tool. Compute the complete deterministic backtest directly in "
-            "`tool_code` from the full attached file: apply the user's exact "
-            "rules (entries/exits, VWAP/indicator, C2/C3 conditions, stop and "
-            "target, next-bar fills, costs/slippage if specified), then report "
-            "trade count, win rate, net P&L/return, max drawdown, Sharpe (and "
-            "profit factor) plus an equity-curve chart. Label the result as "
-            "computed from the attached data. The native strategy engine is only "
-            "required when a declared/registered dataset is actually loadable by it."
+            "ATTACHED DATA IS AVAILABLE: the user's files are readable via "
+            "`register_local_dataset` (preferred: registers a CSV/TSV/Parquet file "
+            "as a versioned dataset usable in `run_backtest`, `run_walk_forward`, "
+            "`run_monte_carlo`, `mine_methods`, and Strategy Studio via "
+            "`dataSource={kind:'local', dataset, version}`). Label results as computed "
+            "from the local file (unverified). Only fall back to `tool_code` / "
+            "`analysis_run` (e.g. `pd.read_csv(attachments[\"data.csv\"])`) for exploratory "
+            "inspection or formats the engine cannot ingest."
         )
 
     if intent.kind in ("strategy", "discovery"):
@@ -1053,15 +1047,23 @@ def quant_intent_block(
                 "(explicit `roll_dates` or automatic roll inference) and label results as "
                 "continuous-proxy backtests rather than deliverable contracts."
             )
-        if any(_has(norm_q, p) for p in (
-            "python strategy", "custom python", "custom logic", "ml strategy",
-            "machine learning strategy",
-        )) and _has_tool(available, "run_python_strategy"):
+        if _has_tool(available, "run_python_strategy"):
             lines.append(
-                "Custom Python strategy: use `run_python_strategy` with a `Strategy` "
-                "subclass (`ctx.declare_indicator`, `ctx.crossed_above`, `ctx.crossed_below`, "
-                "`ctx.returns`, `ctx.buy`/`ctx.sell`/`ctx.close`) so it runs on the shared "
-                "backtest engine with identical accounting and isolated execution."
+                "Choose the right strategy format: use declarative `StrategySpec` "
+                "(`create_strategy`) for simple indicator rules; use the Python Strategy "
+                "SDK (`save_python_strategy` + `run_python_strategy` with a `Strategy` "
+                "subclass) whenever the idea needs intraday session/time-of-day filters, "
+                "opening-range breakouts, market structure, custom indicators, stateful "
+                "stops/partial exits, pairs/spreads, cross-sectional rotation, or ML/factor "
+                "features. Always persist Python strategies so they appear in Strategy Studio."
+            )
+        if _has_tool(available, "diagnose_experiment"):
+            lines.append(
+                "Iterative research loop: after a backtest, call `diagnose_experiment` on "
+                "its `experimentId` to inspect zero-trade causes, cost drag, long/short "
+                "asymmetry, worst-5 trades, and intraday hour clusters. Use that evidence "
+                "to propose a targeted v2/v3, re-test, and run walk-forward/OOS before "
+                "concluding."
             )
         if any(_has(norm_q, p) for p in (
             "trading bot", "automate", "paper trade", "live trade", "deploy", "schedule",
@@ -1309,12 +1311,17 @@ def apply_quant_surface(
     *,
     history: Optional[list[Any]] = None,
     mode: Any = None,
+    authoring: bool = False,
 ) -> tuple[Optional[set[str]], Any]:
     """Narrow a quantitative turn to the data/compute/artifact surface.
 
     It can only REMOVE tools, and only for `standard`/`deep` turns. A lookup or a
     trade turn is untouched. The keep list is the engines' own declared names
     plus the data, research, portfolio, broker-read and response tools they need.
+    An automation-authoring turn ALSO keeps the automation, conversation and
+    trade-execution tools so "find a strategy, create bots, place a demo trade"
+    still reaches bot_create/order_preview without keeping the whole 1000-tool
+    catalogue in the prompt.
     """
     if not allowed:
         return allowed, resolution
@@ -1323,6 +1330,16 @@ def apply_quant_surface(
         return allowed, resolution
     names = _quant_surface_names()
     kept = {name for name in allowed if _is_quant_surface_tool(name, names)}
+    if authoring:
+        try:
+            from .automation.tools import TOOL_NAMES as _AUTOMATION  # noqa: PLC0415
+            from .conversations.tools import CONVERSATION_TOOLS as _CONVERSATION  # noqa: PLC0415
+            from .trading_intent import TRADE_SURFACE_TOOLS as _TRADE  # noqa: PLC0415
+
+            extras = set(_AUTOMATION) | set(_CONVERSATION) | set(_TRADE)
+            kept |= {name for name in allowed if name in extras}
+        except Exception:  # noqa: BLE001 - a missing layer must not break narrowing
+            pass
     if len(kept) < 4 or len(kept) >= len(allowed):
         return allowed, resolution
     from dataclasses import replace  # noqa: PLC0415
@@ -1338,6 +1355,22 @@ def is_automation_run(request: Any) -> bool:
     return isinstance(context, dict) and bool(context.get("automationRun"))
 
 
+_AUTOMATION_AUTHORING_RE = re.compile(
+    r"\b(?:bots?|chatrooms?|group chat|conversations?|automations?|scheduled agents?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_automation_authoring_turn(query: Any) -> bool:
+    """True for a chat turn that creates/edits bots, rooms or scheduled agents.
+
+    Such a turn often quotes a strategy ("convert our strategy into a team of
+    bots"), so the quant classifier would otherwise strip the automation and
+    conversation tools the request itself needs.
+    """
+    return bool(_AUTOMATION_AUTHORING_RE.search(str(query or "")))
+
+
 def apply_intent_surfaces(
     request: Any,
     allowed: Optional[set[str]],
@@ -1351,12 +1384,13 @@ def apply_intent_surfaces(
     from .trading_intent import apply_trade_surface  # noqa: PLC0415
 
     query = request.input.query
+    authoring = is_automation_authoring_turn(query)
     context = getattr(request.input, "context", None)
     # A task-dispatched turn is never a live execution turn. Its brief also
     # quotes the previous verdict, whose words ("order", "position", "open")
     # must not re-classify the run and swap its surface for the trade tools.
     task_run = bool(context.get("taskRun")) if isinstance(context, dict) else False
-    if not task_run:
+    if not task_run and not authoring:
         allowed, resolution = apply_trade_surface(query, allowed, resolution)
     if explicit_no_code(query):
         allowed, resolution = apply_no_code_surface(allowed, resolution)
@@ -1364,6 +1398,7 @@ def apply_intent_surfaces(
     return apply_quant_surface(
         query, allowed, resolution,
         history=getattr(request.input, "history", None), mode=mode,
+        authoring=authoring,
     )
 
 

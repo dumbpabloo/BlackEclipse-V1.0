@@ -89,6 +89,20 @@ class DispatchResult:
 
 
 def _default_model_settings() -> ModelSettings:
+    """The operator's selected default model, not a hard-coded ollama fallback."""
+    try:
+        from ..model_credentials import resolve_active_model_settings  # noqa: PLC0415
+
+        active = resolve_active_model_settings()
+        if active is not None and active.provider and active.model:
+            return ModelSettings(
+                provider=active.provider,
+                model=active.model,
+                base_url=active.base_url,
+                api_key=active.api_key,
+            )
+    except Exception:  # noqa: BLE001 - fall back to env below
+        pass
     return ModelSettings(
         provider=os.environ.get("HARNESS_JOB_PROVIDER", "ollama"),
         model=os.environ.get("HARNESS_JOB_MODEL", "llama3.1"),
@@ -332,7 +346,13 @@ class Dispatcher:
         model_settings: Optional[ModelSettings] = None,
     ) -> RunRequest:
         action = definition.action
+        config = action.config if isinstance(action.config, dict) else {}
         query = (objective or definition.name)[:4000]
+        from .personality import compile_personality_block, parse_personality  # noqa: PLC0415
+
+        voice_block = compile_personality_block(parse_personality(config.get("personality")))
+        if voice_block:
+            query = f"{voice_block}\n\n{query}"
         findings = self._runtime_findings(definition)
         if findings:
             from .preflight import format_findings  # noqa: PLC0415

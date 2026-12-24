@@ -62,6 +62,7 @@ describe('pixel-physics 90Hz Visi-grade springs', () => {
     expect(rig.glintStart).toBe(rig.clock);
     expect(Object.keys(PIXEL_MOOD_TARGETS)).toEqual([
       'idle', 'thinking', 'working', 'speaking', 'waiting', 'happy', 'sad',
+      'skeptical', 'excited', 'smug', 'annoyed', 'celebrating',
     ]);
   });
 

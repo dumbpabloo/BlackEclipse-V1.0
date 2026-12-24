@@ -17,6 +17,11 @@ import type { HarnessUiEvent } from '@/lib/agent/events';
 import type { AutomationView } from '@/lib/harness/clients/automation-client';
 import type { BotGroup } from '@/lib/bots/groups-store';
 import { botModelPin } from '@/lib/bots/state';
+import {
+  compilePersonalityBlock,
+  readBotPersonality,
+  type RoomVibe,
+} from '@/lib/bots/personality';
 import { visualTeachingPrompt, type StrategyVisual } from '@/lib/bots/trading';
 import { referenceImages, tradingChatContext } from '@/lib/bots/trading/chat-context';
 import { getGraphRun, isTerminal, startWorkflowRun } from '@/lib/graph-studio/execution-client';
@@ -59,12 +64,17 @@ export function botWorkspaceRootId(botId: string): string {
 }
 
 /** The standing identity/instructions line for a bot answering as itself. */
-export function botPersona(bot: AutomationView): string {
+export function botPersona(bot: AutomationView, opts?: { includeStanceHint?: boolean }): string {
   const instructions = bot.action.objective ?? bot.description ?? '';
+  const personality = readBotPersonality(bot.action.config);
+  const voiceBlock = compilePersonalityBlock(personality, {
+    includeStanceHint: opts?.includeStanceHint,
+  });
   return (
     `You are the persistent bot "${bot.name}" (id: ${bot.id}). ` +
     `Purpose: ${bot.description || '—'}. Standing instructions: ${instructions || '—'}. ` +
     `Answer as this bot, and use your tools to act when the user asks.` +
+    (voiceBlock ? `\n\n${voiceBlock}` : '') +
     tradingPersonaContext(bot)
   );
 }
@@ -98,12 +108,23 @@ export function tradingPersonaContext(bot: AutomationView): string {
 }
 
 /** The standing identity/instructions line for one member inside a group room. */
-export function groupMemberPersona(group: BotGroup, bot: AutomationView): string {
+export function groupMemberPersona(
+  group: BotGroup,
+  bot: AutomationView,
+  opts?: { roomVibe?: RoomVibe; includeStanceHint?: boolean },
+): string {
+  const personality = readBotPersonality(bot.action.config);
+  const voiceBlock = compilePersonalityBlock(personality, {
+    inRoom: true,
+    roomVibe: opts?.roomVibe,
+    includeStanceHint: opts?.includeStanceHint ?? true,
+  });
   return (
     `You are "${bot.name}", one member of the group chat "${group.name}". ` +
     `Your role: ${bot.description || '—'}. Your standing instructions: ${bot.action.objective || '—'}. ` +
     `Reply ONLY as ${bot.name}, in your own distinct voice. Do not speak for other ` +
     `members and do not summarize the room. Use your tools when asked.` +
+    (voiceBlock ? `\n\n${voiceBlock}` : '') +
     tradingPersonaContext(bot)
   );
 }
@@ -163,6 +184,12 @@ export interface RunBotTurnArgs {
   onEvent?: (event: HarnessUiEvent) => void;
   /** `main` or a side-thread id; side threads get their own conversation. */
   threadId?: string;
+  /** Optional transient directive for fun modes (Hot Take, Roast, Conviction Check). */
+  modeDirective?: string;
+  /** Optional note about recent operator emoji reactions on the bot's messages. */
+  reactionNote?: string;
+  /** Ask the model to append an optional `[STANCE: ...]` badge line. */
+  includeStanceHint?: boolean;
 }
 
 /**
@@ -233,7 +260,10 @@ export async function runWorkflowTurn(args: {
 }
 
 export async function runBotTurn(args: RunBotTurnArgs): Promise<string> {
-  const { bot, text, prior, model, signal, onDelta, onEvent, threadId } = args;
+  const {
+    bot, text, prior, model, signal, onDelta, onEvent, threadId,
+    modeDirective, reactionNote, includeStanceHint,
+  } = args;
   if (bot.action.type === 'execute_workflow') {
     return runWorkflowTurn({ bot, text, signal, onDelta, extra: { context: bot.action.workflowInput ?? {} } });
   }
@@ -247,6 +277,15 @@ export async function runBotTurn(args: RunBotTurnArgs): Promise<string> {
   const images = referenceImages(bot);
   const learning = await tradingChatContext(bot);
   const messages = buildBotMessages(bot, text, prior);
+  if (includeStanceHint || readBotPersonality(bot.action.config)) {
+    messages[0] = { role: 'user', content: botPersona(bot, { includeStanceHint }) };
+  }
+  if (modeDirective) {
+    messages.splice(messages.length - 1, 0, { role: 'system', content: modeDirective });
+  }
+  if (reactionNote) {
+    messages.splice(1, 0, { role: 'system', content: reactionNote });
+  }
   if (learning) messages.splice(1, 0, { role: 'system', content: learning });
   return getAgentProvider().chat(messages, undefined, {
     agentId: bot.action.agentId || 'eclipse-agent',

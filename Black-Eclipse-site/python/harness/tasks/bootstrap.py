@@ -44,10 +44,23 @@ log = logging.getLogger("harness.tasks.bootstrap")
 def _default_model_settings() -> ModelSettings:
     """A conservative default model for a scheduled task run.
 
-    Mirrors the job scheduler: the front door resolves model settings from the
-    vault per chat; a scheduled task has no request, so an env-configured default
-    is used. A provider that is not configured fails the run honestly.
+    Ask the front door for the operator's selected default model first; only
+    fall back to env when the selection cannot be read. A provider that is not
+    configured fails the run honestly.
     """
+    try:
+        from ..model_credentials import resolve_active_model_settings  # noqa: PLC0415
+
+        active = resolve_active_model_settings()
+        if active is not None and active.provider and active.model:
+            return ModelSettings(
+                provider=active.provider,
+                model=active.model,
+                base_url=active.base_url,
+                api_key=active.api_key,
+            )
+    except Exception:  # noqa: BLE001 - fall back to env below
+        pass
     return ModelSettings(
         provider=(os.environ.get("HARNESS_TASK_PROVIDER")
                   or os.environ.get("HARNESS_JOB_PROVIDER", "ollama")),
@@ -467,6 +480,9 @@ def build_task_executor(service: Any, manager: TaskManager):
                 # goal that asks for a real backtest could only narrate without
                 # this. The sandbox is bounded and read-only.
                 analysisEnabled=True,
+                # Background task runs pause on operator approval cards like
+                # chat instead of looping on "needs your go-ahead" refusals.
+                approvalMode="ask",
                 maxSteps=max_steps,
                 callbackBaseUrl=os.environ.get("HARNESS_CALLBACK_URL", "http://127.0.0.1"),
                 callbackToken=os.environ.get("HARNESS_CALLBACK_TOKEN") or None,

@@ -187,6 +187,106 @@ export const PIXEL_MOOD_TARGETS: Record<GhostMood, PixelMoodTarget> = {
     rim: 'rgba(147, 197, 253, 0.42)',
     fx: 'sad',
   },
+  skeptical: {
+    yaw: 0.16,
+    pitch: -0.04,
+    roll: 0.11,
+    lift: 0.0,
+    lean: -0.01,
+    browL: -2.4,
+    browR: 1.0,
+    lidOpen: 0.78,
+    eyeScale: 0.96,
+    gazeX: 0.22,
+    gazeY: -0.08,
+    bounce: 0,
+    dart: 0.15,
+    tremble: 0,
+    popImpulse: 0.35,
+    aura: 'rgba(245, 158, 11, 0.28)',
+    rim: 'rgba(251, 191, 36, 0.55)',
+    fx: 'thinking',
+  },
+  excited: {
+    yaw: 0,
+    pitch: -0.1,
+    roll: -0.05,
+    lift: 0.05,
+    lean: 0.09,
+    browL: -2.0,
+    browR: -2.0,
+    lidOpen: 1.14,
+    eyeScale: 1.18,
+    gazeX: 0,
+    gazeY: -0.04,
+    bounce: 1.15,
+    dart: 0.25,
+    tremble: 0,
+    popImpulse: 1.1,
+    aura: 'rgba(192, 132, 252, 0.34)',
+    rim: 'rgba(216, 180, 254, 0.68)',
+    fx: 'sparkle',
+  },
+  smug: {
+    yaw: -0.18,
+    pitch: -0.08,
+    roll: -0.07,
+    lift: 0.02,
+    lean: -0.02,
+    browL: -1.1,
+    browR: 0.3,
+    lidOpen: 0.74,
+    eyeScale: 0.95,
+    gazeX: 0.12,
+    gazeY: 0.04,
+    bounce: 0.1,
+    dart: 0,
+    tremble: 0,
+    popImpulse: 0.45,
+    aura: 'rgba(34, 211, 238, 0.26)',
+    rim: 'rgba(103, 232, 249, 0.55)',
+    fx: 'sparkle',
+  },
+  annoyed: {
+    yaw: 0.06,
+    pitch: 0.12,
+    roll: -0.04,
+    lift: -0.02,
+    lean: 0.02,
+    browL: 1.9,
+    browR: 1.9,
+    lidOpen: 0.66,
+    eyeScale: 0.9,
+    gazeX: -0.08,
+    gazeY: 0.08,
+    bounce: 0,
+    dart: 0,
+    tremble: 0.45,
+    popImpulse: -0.5,
+    aura: 'rgba(248, 113, 113, 0.30)',
+    rim: 'rgba(252, 165, 165, 0.58)',
+    fx: 'dizzy',
+  },
+  celebrating: {
+    yaw: 0,
+    pitch: -0.16,
+    roll: 0.07,
+    lift: 0.06,
+    lean: 0.1,
+    browL: -1.9,
+    browR: -1.9,
+    lidOpen: 0.62,
+    eyeScale: 1.15,
+    gazeX: 0,
+    gazeY: -0.1,
+    bounce: 1.35,
+    dart: 0,
+    tremble: 0,
+    popImpulse: 1.25,
+    aura: 'rgba(74, 222, 128, 0.40)',
+    rim: 'rgba(253, 224, 71, 0.72)',
+    fx: 'happy',
+  },
 };
 
 export interface MotionMultipliers {
@@ -234,6 +334,20 @@ export function signatureEmoteForLikeness(likenessId?: string): SignatureEmoteSp
     case 'christine-lagarde':
     case 'janet-yellen':
       return { label: 'Diplomatic Nod', accent: '#2dd4bf', browSkew: -0.6, glint: false, nod: 1.1, wink: false, pop: 5.0, fx: 'sparkle' };
+    case 'ray-dalio':
+      return { label: 'Cycle Check', accent: '#3b82f6', browSkew: -1.4, glint: false, nod: 0.9, wink: false, pop: 5.5, fx: 'thinking' };
+    case 'george-soros':
+      return { label: 'Reflexive Glance', accent: '#94a3b8', browSkew: -2.2, glint: true, nod: 0.3, wink: false, pop: 6.0, fx: 'sparkle' };
+    case 'jamie-dimon':
+      return { label: 'Fortress Nod', accent: '#ef4444', browSkew: 0.8, glint: false, nod: 1.3, wink: false, pop: 6.5, fx: 'working' };
+    case 'stanley-druckenmiller':
+      return { label: 'Liquidity Flash', accent: '#2563eb', browSkew: -1.2, glint: false, nod: 0.7, wink: true, pop: 8.0, fx: 'working' };
+    case 'peter-lynch':
+    case 'jack-bogle':
+      return { label: 'Warm Chuckle', accent: '#60a5fa', browSkew: -0.5, glint: false, nod: 1.0, wink: true, pop: 7.2, fx: 'happy' };
+    case 'bill-ackman':
+    case 'chamath-palihapitiya':
+      return { label: 'Bold Smirk', accent: '#38bdf8', browSkew: -2.0, glint: true, nod: 0.5, wink: true, pop: 8.2, fx: 'sparkle' };
     default:
       return { label: 'Cheerful Wink', accent: '#facc15', browSkew: -1.2, glint: true, nod: 0.7, wink: true, pop: 7.5, fx: 'happy' };
   }

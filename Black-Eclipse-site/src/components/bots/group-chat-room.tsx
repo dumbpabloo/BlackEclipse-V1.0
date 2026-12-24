@@ -35,6 +35,7 @@ import { isDesk } from '@/lib/bots/desk';
 import { forgetGroupMemory } from '@/lib/bots/purge';
 import { BotAvatar } from '@/components/bots/bot-avatar';
 import { GroupAvatar } from '@/components/bots/group-avatar';
+import { extractStanceTag } from '@/lib/bots/personality';
 import { moodFromEvent, type GhostMood } from '@/lib/bots/ghost-mood';
 import { GroupSettingsDialog } from '@/components/bots/group-settings-dialog';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
@@ -533,6 +534,20 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
     updateMessage(group.id, id, { feedback: cur?.feedback === fb ? undefined : fb });
   }, [group.id, updateMessage]);
 
+  const consensusCounts = useMemo(() => {
+    const latestByAuthor = new Map<string, string>();
+    for (const m of messages) {
+      if (m.role !== 'assistant' || !m.authorId || m.error) continue;
+      const { stance } = extractStanceTag(m.content);
+      if (stance?.stance) latestByAuthor.set(m.authorId, stance.stance);
+    }
+    const counts: Record<string, number> = {};
+    for (const st of latestByAuthor.values()) {
+      counts[st] = (counts[st] ?? 0) + 1;
+    }
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }, [messages]);
+
   return (
     <div className="glass-card flex h-full min-h-0 flex-col rounded-2xl">
       {/* Header â€” group identity + members */}
@@ -664,6 +679,20 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
           )}
         </div>
       </div>
+
+      {consensusCounts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border/10 bg-white/[0.02] px-4 py-1.5 text-[10px]">
+          <span className="font-medium text-muted-foreground">Room consensus:</span>
+          {consensusCounts.map(([stance, count]) => (
+            <span
+              key={stance}
+              className="rounded-full border border-border/40 bg-white/[0.05] px-2 py-0.5 font-semibold text-foreground/90"
+            >
+              {count} {stance}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Thread */}
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">

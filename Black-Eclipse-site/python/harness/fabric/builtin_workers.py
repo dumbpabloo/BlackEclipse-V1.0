@@ -63,8 +63,22 @@ def _query(payload: dict[str, Any]) -> str:
 
 
 def _default_model_settings() -> Any:
+    """The operator's selected default model, not a hard-coded ollama fallback."""
     from ..schemas import ModelSettings
 
+    try:
+        from ..model_credentials import resolve_active_model_settings  # noqa: PLC0415
+
+        active = resolve_active_model_settings()
+        if active is not None and active.provider and active.model:
+            return ModelSettings(
+                provider=active.provider,
+                model=active.model,
+                base_url=active.base_url,
+                api_key=active.api_key,
+            )
+    except Exception:  # noqa: BLE001 - fall back to env below
+        pass
     return ModelSettings(
         provider=(os.environ.get("HARNESS_FABRIC_PROVIDER")
                   or os.environ.get("HARNESS_JOB_PROVIDER", "ollama")),

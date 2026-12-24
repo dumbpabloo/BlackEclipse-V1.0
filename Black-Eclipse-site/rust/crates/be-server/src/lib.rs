@@ -707,6 +707,23 @@ async fn maybe_inject_model_settings(
         if let Some(token) = callback_secret() {
             payload.insert("callbackToken".into(), json!(token));
         }
+        // Forward the optional RunRequest controls the SPA sends on the
+        // flattened body. Dropping approvalMode here turned every operator
+        // approval card into a non-blocking "ask again later" card whose
+        // approve button could never resume the run (bot_create looped).
+        for key in [
+            "sessionId", "profileId", "projectId", "conversationId", "workflowId",
+            "workspaceRootId", "workspace", "autonomy", "permission",
+            "analysisEnabled", "command", "approvalMode", "direct", "allowedTools",
+            "maxSteps", "runTimeoutMs", "bundleId", "parentRunId", "resumeFrom",
+            "liveSurface", "settingsRevision",
+        ] {
+            if let Some(value) = obj.get(key) {
+                if !value.is_null() {
+                    payload.insert(key.to_string(), value.clone());
+                }
+            }
+        }
         if background {
             let path = parts.uri.path().to_string();
             if let Ok(uri) = format!("{path}?background=true").parse() {
@@ -913,7 +930,7 @@ mod tests {
         });
 
         let base = format!("http://{addr}");
-        let client = reqwest::Client::new();
+        let client = crate::safe_http::shared_client();
 
         // 1. /health reports Rust + Python status.
         let health = client
@@ -1068,7 +1085,7 @@ mod tests {
             .header("host", "127.0.0.1:3100")
             .header("content-type", "application/json")
             .body(Body::from(
-                r#"{"query":"analyze AAPL","ticker":"AAPL","agentId":"journal-agent","background":true}"#,
+                r#"{"query":"analyze AAPL","ticker":"AAPL","agentId":"journal-agent","approvalMode":"ask","sessionId":"sess_1","background":true}"#,
             ))
             .unwrap();
         let out = maybe_inject_model_settings(req, Some(&service)).await;
@@ -1078,6 +1095,8 @@ mod tests {
         assert_eq!(body["input"]["query"], "analyze AAPL");
         assert_eq!(body["input"]["ticker"], "AAPL");
         assert_eq!(body["agentId"], "journal-agent");
+        assert_eq!(body["approvalMode"], "ask");
+        assert_eq!(body["sessionId"], "sess_1");
         assert_eq!(body["modelSettings"]["provider"], "opencode-go");
         assert!(body["runId"].as_str().unwrap().starts_with("run_"));
         assert_eq!(body["callbackBaseUrl"], "http://127.0.0.1:3100");

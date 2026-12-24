@@ -196,6 +196,26 @@ def test_automation_runs_keep_their_full_surface_not_the_chat_quant_subset():
     assert bot_kept == allowed
 
 
+def test_automation_authoring_chat_keeps_bot_and_conversation_tools():
+    from harness.quant_intent import apply_intent_surfaces
+    from harness.surface import SurfaceResolution
+
+    query = (
+        "Please convert our strategy into a team of bots in eclipse to execute "
+        "the strategy and add them in a group chat"
+    )
+    allowed = {"bot_create", "bot_list", "conversation_create", "conversation_set_members",
+               "run_backtest", "list_strategies", "order_preview"}
+    resolution = SurfaceResolution(
+        agentId="eclipse-agent", autonomy=None, surfaceId="base",
+        allowed=frozenset(allowed), base=frozenset(allowed), surface=frozenset(allowed),
+    )
+    request = _bot_request(query)
+    request.input.context = None
+    kept, _ = apply_intent_surfaces(request, set(allowed), resolution)
+    assert kept == allowed
+
+
 @pytest.mark.asyncio
 async def test_automation_runs_skip_the_chat_quant_protocol_context():
     from harness.quant_intent import apply_quant_context
@@ -292,3 +312,33 @@ async def test_limits_max_runtime_s_times_out_the_dispatch(tmp_path):
         ams.close()
     assert execution["state"] == "timed_out"
     assert execution["errorClass"] == "PROVIDER_TIMEOUT"
+
+def test_scheduled_bots_use_the_selected_default_model_not_ollama(monkeypatch):
+    from harness import model_credentials
+    from harness.automation import dispatcher as dispatcher_mod
+
+    model_credentials.reset_cache()
+    monkeypatch.setattr(
+        model_credentials, "_fetch_from_front_door",
+        lambda provider, model, base_url: {
+            "provider": "opencode-go", "model": "deepseek-v4.1-flash",
+            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+            "apiKey": "sk-test", "vaultConfigured": True, "vaultError": False,
+        },
+    )
+    active = model_credentials.resolve_active_model_settings()
+    assert active is not None
+    assert (active.provider, active.model) == ("opencode-go", "deepseek-v4.1-flash")
+    settings = dispatcher_mod._default_model_settings()
+    assert settings.provider == "opencode-go"
+    assert settings.model == "deepseek-v4.1-flash"
+    assert settings.api_key == "sk-test"
+    # Fabric jobs (group-chat room bots, agent workers) must use the SAME
+    # selected default, not the old ollama/llama3.1 fallback.
+    from harness.fabric import builtin_workers
+
+    fabric_settings = builtin_workers._default_model_settings()
+    assert fabric_settings.provider == "opencode-go"
+    assert fabric_settings.model == "deepseek-v4.1-flash"
+    assert fabric_settings.api_key == "sk-test"
+    model_credentials.reset_cache()

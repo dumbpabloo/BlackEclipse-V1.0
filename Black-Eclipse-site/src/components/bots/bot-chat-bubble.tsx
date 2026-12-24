@@ -14,6 +14,8 @@ import { Markdown } from '@/components/chat/markdown';
 import { TtsButton } from '@/components/chat/tts-button';
 import { ParallelAgentsPanel } from '@/components/chat/parallel-agents-panel';
 import { BotAvatar } from '@/components/bots/bot-avatar';
+import { StanceBadge } from '@/components/bots/conviction-card';
+import { extractStanceTag } from '@/lib/bots/personality';
 import { formatDateTime } from '@/lib/bots/state';
 import type { BotMessage } from '@/lib/bots/chat-store';
 
@@ -66,22 +68,25 @@ export function ChatBubble({
   // with no glass surface. Only the user's own turns (and honest error turns)
   // are framed as bubbles.
   if (!isUser && !message.error) {
+    const parsed = extractStanceTag(message.content);
+    const displayContent = parsed.text || message.content;
     return (
       <div className="group flex gap-2.5">
         <BotAvatar botId={botId} spec={spec} size={28} className="mt-0.5 shrink-0" live interactive />
         <div className="min-w-0 flex-1">
-          <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+          <div className="mb-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
             <span>{botName}</span>
             {message.scheduled && <ScheduledTag />}
+            {parsed.stance && <StanceBadge stance={parsed.stance} />}
           </div>
           {message.delegations && message.delegations.length > 0 && (
             <ParallelAgentsPanel delegations={message.delegations} compact />
           )}
-          <Markdown content={message.content} compact className="w-full" />
+          <Markdown content={displayContent} compact className="w-full" />
           <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
             <span>{formatDateTime(message.at)}</span>
             <MessageActions
-              content={message.content}
+              content={displayContent}
               isUser={false}
               feedback={message.feedback}
               onFeedback={onFeedback ? (fb) => onFeedback(message.id, fb) : undefined}
