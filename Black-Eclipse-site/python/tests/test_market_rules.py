@@ -153,3 +153,113 @@ def test_a_share_without_shorting_validates_cleanly():
 def test_market_survives_the_serialized_spec():
     spec = _spec(market="a_share", universe={"symbols": ["600519"]})
     assert spec.to_dict()["market"] == "a_share"
+
+
+# -- venue expansion (Vibe-Trading parity) ----------------------------------
+
+def test_new_markets_are_registered():
+    for market in (
+        "in_equity", "kr_equity", "tw_equity", "vn_equity",
+        "br_equity", "ar_equity", "fx_spot", "china_futures", "global_futures",
+    ):
+        assert mr.is_known(market)
+        assert mr.rules_for(market).id == market
+
+
+@pytest.mark.parametrize("market,days", [
+    ("in_equity", 1), ("kr_equity", 2), ("tw_equity", 2),
+    ("vn_equity", 2), ("br_equity", 2), ("ar_equity", 1),
+])
+def test_settlement_holds_by_market(market, days):
+    rules = mr.rules_for(market)
+    assert rules.settle_buy_days == days
+    ok, reason = rules.can_sell(bought_today=True)
+    assert ok is False and f"T+{days}" in reason
+
+
+@pytest.mark.parametrize("market,lot", [
+    ("in_equity", 1.0), ("kr_equity", 1.0), ("tw_equity", 1000.0),
+    ("vn_equity", 100.0), ("br_equity", 1.0), ("ar_equity", 1.0),
+])
+def test_new_market_lot_rounding(market, lot):
+    rules = mr.rules_for(market)
+    assert rules.lot_size == lot
+    raw = lot * 3 + lot * 0.5
+    assert rules.round_size(raw) == lot * 3
+    assert rules.round_size(0) == 0.0
+
+
+def test_uniform_band_markets_do_not_need_a_share_boards():
+    assert mr.rules_for("kr_equity").band(100.0, None) == pytest.approx((70.0, 130.0))
+    assert mr.rules_for("tw_equity").band(100.0, "unknown") == pytest.approx((90.0, 110.0))
+    assert mr.rules_for("vn_equity").band(100.0, "main") == pytest.approx((93.0, 107.0))
+    # A-share still refuses an unknown board (multi-board market).
+    assert mr.rules_for("a_share").band(100.0, "unknown") is None
+
+
+def test_india_tax_stack_charges_both_sides_and_buy_stamp():
+    rules = mr.rules_for("in_equity")
+    # 0.1% STT both + 0.031% exchange/SEBI = 10.31 bps each side.
+    assert rules.sell_tax(100_000) == pytest.approx(103.1)
+    # Buy adds 0.015% stamp duty = 11.81 bps.
+    assert rules.buy_tax(100_000) == pytest.approx(118.1)
+    assert rules.can_short()[0] is False
+
+
+def test_korea_taiwan_vietnam_sell_taxes_and_shorts():
+    assert mr.rules_for("kr_equity").sell_tax(100_000) == pytest.approx(150.0)
+    assert mr.rules_for("kr_equity").buy_tax(100_000) == 0.0
+    assert mr.rules_for("tw_equity").sell_tax(100_000) == pytest.approx(300.0)
+    assert mr.rules_for("tw_equity").commission_min == 20.0
+    assert mr.rules_for("vn_equity").sell_tax(100_000) == pytest.approx(100.0)
+    for market in ("kr_equity", "tw_equity", "vn_equity", "ar_equity"):
+        assert mr.rules_for(market).can_short()[0] is False
+
+
+def test_brazil_allows_short_and_charges_both_sides():
+    rules = mr.rules_for("br_equity")
+    assert rules.can_short()[0] is True
+    assert rules.sell_tax(100_000) == pytest.approx(60.0)
+    assert rules.buy_tax(100_000) == pytest.approx(60.0)
+
+
+def test_fx_and_futures_allow_shorts_and_fractional_fx():
+    assert mr.rules_for("fx_spot").round_size(0.1234567) == pytest.approx(0.123457)
+    assert mr.rules_for("fx_spot").can_short()[0] is True
+    assert mr.rules_for("china_futures").can_short()[0] is True
+    assert mr.rules_for("global_futures").can_short()[0] is True
+
+
+def test_describe_includes_new_tax_fields():
+    payload = mr.rules_for("in_equity").describe()
+    assert payload["transactionTaxBpsBoth"] == 10.0
+    assert payload["stampDutyBpsBuy"] == 1.5
+    assert payload["exchangeFeeBps"] == 0.31
+
+
+@pytest.mark.parametrize("symbol,market", [
+    ("AAPL.US", "us_equity"),
+    ("600519.SH", "a_share"),
+    ("000001.SZ", "a_share"),
+    ("600519", "a_share"),
+    ("0700.HK", "hk_equity"),
+    ("RELIANCE.NS", "in_equity"),
+    ("500325.BO", "in_equity"),
+    ("005930.KS", "kr_equity"),
+    ("2330.TW", "tw_equity"),
+    ("VNM.VN", "vn_equity"),
+    ("PETR4.SA", "br_equity"),
+    ("YPF.BA", "ar_equity"),
+    ("NSE:INFY", "in_equity"),
+    ("KRX:005930", "kr_equity"),
+    ("HOSE:VNM", "vn_equity"),
+    ("B3:PETR4", "br_equity"),
+])
+def test_market_for_symbol_uses_explicit_venue(symbol, market):
+    assert mr.market_for_symbol(symbol) == market
+
+
+def test_market_for_symbol_does_not_guess_bare_tickers():
+    assert mr.market_for_symbol("AAPL") is None
+    assert mr.market_for_symbol("BTC-USD") is None
+    assert mr.market_for_symbol("WEIRD:THING") is None

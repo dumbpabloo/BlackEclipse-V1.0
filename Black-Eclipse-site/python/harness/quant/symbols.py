@@ -22,12 +22,26 @@ _PREFIX_MARKETS = {
     "LSE": "L", "LON": "L",
     "TSX": "TO", "TSE": "TO",
     "HKEX": "HK", "SEHK": "HK",
+    "SH": "CN", "SS": "CN", "SZ": "CN", "BJ": "CN",
+    "NSE": "IN", "BSE": "IN",
+    "KRX": "KR",
+    "TWSE": "TW", "TPEX": "TW",
+    "HOSE": "VN",
+    "B3": "BR", "BYMA": "AR",
     "ASX": "AU",
 }
 
-#: Suffix -> market hint.
+#: Suffix -> market hint. Mirrors `market/instruments.SUFFIX_TO_MARKET` for
+#: the venues the quant engine can execute on.
 _SUFFIX_MARKETS = (
     (".US", "US"), (".L", "L"), (".TO", "TO"), (".HK", "HK"), (".AX", "AU"),
+    (".SH", "CN"), (".SS", "CN"), (".SZ", "CN"), (".BJ", "CN"),
+    (".NS", "IN"), (".BO", "IN"),
+    (".KS", "KR"), (".KQ", "KR"),
+    (".TW", "TW"), (".TWO", "TW"),
+    (".VN", "VN"),
+    (".SA", "BR"),
+    (".BA", "AR"),
 )
 
 
