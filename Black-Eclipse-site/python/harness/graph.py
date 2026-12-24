@@ -144,6 +144,12 @@ class GraphState(TypedDict, total=False):
     # Bounded answer-SHAPE recovery: a generic preamble is rewritten once so the
     # first sentence answers the request (see `answer_shape.py`).
     answer_shape_fixes: int
+    # Bounded answer-TRUNCATION continuation: the cut-off prefix and the
+    # continuation counter must be declared here or LangGraph drops them between
+    # steps, resetting the counter to 0 and looping forever (see `final_answer.py`).
+    answer_prefix: Optional[str]
+    answer_prefix_pending: bool
+    answer_truncation_continuations: int
     recovery_pending: bool
     tools_used: list[str]
     unavailable_tools: list[str]

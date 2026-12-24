@@ -135,6 +135,16 @@ def test_a_complete_answer_is_accepted():
     assert "error" not in result
 
 
+def test_continuation_state_survives_the_graph_loop():
+    """LangGraph drops keys missing from GraphState, which reset this counter."""
+    from harness.graph import GraphState
+
+    result, _events = _finish(_CUT)
+    for key in ("answer_prefix", "answer_prefix_pending", "answer_truncation_continuations"):
+        assert key in GraphState.__annotations__, key
+        assert key in result
+
+
 def test_terminal_failure_codes_validate_on_the_wire():
     """Reporting a truncated/budget/guardrail failure must not fail validation.
 
@@ -150,3 +160,19 @@ def test_terminal_failure_codes_validate_on_the_wire():
     ):
         err = HarnessError(code=code, message="terminal failure")
         assert err.code == code
+
+
+def test_long_structured_strategy_endings_are_not_false_truncations():
+    body = "Strategy evaluation complete. " * 20
+    # Quant contract closing line (explicitly has no trailing period).
+    assert looks_truncated_text(body + "\n\nArtifacts: py_orb_v1, exp_abc123") is False
+    assert looks_truncated_text(body + "\n\n**Artifacts:** none — no edge found") is False
+    # Closing bullet / bold / percentage / horizontal rule.
+    assert looks_truncated_text(body + "\n\n- Sharpe: 0.72") is False
+    assert looks_truncated_text(body + "\n\n**Return:** +12.4%") is False
+    assert looks_truncated_text(body + "\n\n---") is False
+    # Provider explicitly reported normal stop.
+    stopped = SimpleNamespace(response_metadata={"finish_reason": "stop"})
+    assert assess_truncation(stopped, body + "\n\nNext check: run walk-forward") == (False, "")
+    # A real dangling word is still flagged even if finish_reason is stop.
+    assert assess_truncation(stopped, body + " tested on") == (True, "unterminated_answer")
