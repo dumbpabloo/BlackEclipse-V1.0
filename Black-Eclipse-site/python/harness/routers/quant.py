@@ -263,7 +263,8 @@ async def run_paper_shadow(deployment_id: str, body: PaperRunBody,
         record = store.get_strategy(deployment["strategyId"], deployment["version"])
         spec = StrategySpec.model_validate(record["spec"])
         dataset = await dataset_from_strategy(
-            _market_gateway(), spec, start=body.start, end=body.end, symbols=body.symbols)
+            _market_gateway(), spec, start=body.start, end=body.end, symbols=body.symbols,
+            store=getattr(store, "_store", store))
         result = run_backtest(spec, dataset, BacktestConfig(
             initial_capital=body.initialCapital, start=body.start, end=body.end,
             risk_free_rate=body.riskFreeRate, random_seed=body.randomSeed,
@@ -483,7 +484,8 @@ async def signals_route(body: BacktestBody, _: bool = Depends(require_operator))
             raise HTTPException(status_code=400, detail={"code": "INVALID_REQUEST",
                                                          "message": "strategyId required"})
         dataset = await dataset_from_strategy(
-            _market_gateway(), strategy, start=body.start, end=body.end, symbols=body.symbols)
+            _market_gateway(), strategy, start=body.start, end=body.end, symbols=body.symbols,
+            store=getattr(store, "_store", store))
         quality = inspect_dataset(
             dataset, symbols=body.symbols or strategy.universe.symbols,
             interval=strategy.timeframes.primary, asset_class=strategy.asset_class,
@@ -519,15 +521,12 @@ class PythonRunBody(BaseModel):
     background: bool = False
 
 
-def _dataset_rows(dataset: Any) -> dict[str, list[dict[str, Any]]]:
-    return {
-        symbol: [
-            {"timestamp": s.timestamps[i], "open": float(s.open[i]), "high": float(s.high[i]),
-             "low": float(s.low[i]), "close": float(s.close[i]), "volume": float(s.volume[i])}
-            for i in range(s.length)
-        ]
-        for symbol, s in dataset.series.items()
-    }
+from .quant_studio import (
+    dataset_rows as _dataset_rows,
+    router as _studio_router,
+    run_saved_python_backtest as _run_saved_python_backtest,
+    stamp_any_source as _stamp_any_source,
+)
 
 
 @router.post("/quant/python/run")
@@ -539,7 +538,8 @@ async def python_run_route(body: PythonRunBody, _: bool = Depends(require_operat
             raise HTTPException(status_code=400, detail={
                 "code": "SDK_NO_SYMBOLS", "message": "symbols required"})
         dataset = await resolve_dataset(
-            _market_gateway(), symbols, primary=body.interval, start=body.start, end=body.end)
+            _market_gateway(), symbols, primary=body.interval, start=body.start, end=body.end,
+            store=getattr(store, "_store", store))
         rows = _dataset_rows(dataset)
         timeout_s = min(300.0, max(1.0, body.timeoutSeconds))
 
@@ -576,13 +576,17 @@ async def python_run_route(body: PythonRunBody, _: bool = Depends(require_operat
 # ── Backtests ────────────────────────────────────────────────────────────────
 
 class DataSourceBody(BaseModel):
-    """A dataset the operator declared in Settings -> Data Sources.
+    """A dataset the operator declared in Settings -> Data Sources, or a local file/dataset.
 
     Naming one makes it the run's ONLY data origin: the market gateway is not
-    consulted and there is no fallback (see `quant/custom_source.py`).
+    consulted and there is no fallback (see `quant/custom_source.py` and `quant/local_datasets.py`).
     """
-    dataset: str
+    dataset: Optional[str] = None
     values: Optional[dict[str, Any]] = None
+    kind: Optional[str] = None
+    version: Optional[str] = None
+    attachment: Optional[str] = None
+    path: Optional[str] = None
 
 
 class BacktestBody(BaseModel):
@@ -607,7 +611,13 @@ async def run_backtest_route(body: BacktestBody, _: bool = Depends(require_opera
     try:
         store = _store()
         if body.strategyId:
-            strategy = StrategySpec.model_validate(store.get_strategy(body.strategyId, body.version)["spec"])
+            record = store.get_strategy(body.strategyId, body.version)
+            if record.get("runtimeKind") == "python" and record.get("sourceCode"):
+                return await _maybe_background(
+                    body, "python_backtest",
+                    lambda progress: _run_saved_python_backtest(store, record, body),
+                )
+            strategy = StrategySpec.model_validate(record["spec"])
         elif body.strategy is not None:
             strategy = parse_strategy(body.strategy)
         elif body.strategyYaml:
@@ -648,7 +658,7 @@ async def run_backtest_route(body: BacktestBody, _: bool = Depends(require_opera
             ))
             if used_broker:
                 mark_broker_source(result)
-            stamp_provenance(result, source)
+            _stamp_any_source(result, source)
             exp_id = None
             if body.save:
                 exp_id = store.save_experiment(
@@ -703,12 +713,13 @@ async def portfolio_backtest_route(body: PortfolioBacktestBody,
                 _market_gateway(), symbols, primary=next(iter(primaries)),
                 confirmation=confirmation, start=body.start, end=body.end,
                 data_source=source, bridge=_data_bridge(),
+                store=getattr(store, "_store", store),
             )
             result = run_portfolio_backtest(strategies, dataset, BacktestConfig(
                 initial_capital=body.initialCapital, start=body.start, end=body.end,
                 risk_free_rate=body.riskFreeRate, random_seed=body.randomSeed,
             ))
-            stamp_provenance(result, source)
+            _stamp_any_source(result, source)
             exp_id = None
             if body.save:
                 exp_id = store.save_experiment(
@@ -755,8 +766,10 @@ def _load_strategy(store: Any, strategy_id: str, version: Optional[str]) -> Stra
 
 
 async def _dataset_for(strategy: StrategySpec, body: ResearchBody) -> Any:
+    store = _store()
     return await dataset_from_strategy(
-        _market_gateway(), strategy, start=body.start, end=body.end, symbols=body.symbols)
+        _market_gateway(), strategy, start=body.start, end=body.end, symbols=body.symbols,
+        store=getattr(store, "_store", store))
 
 
 def _save(store: Any, result: Any, strategy: StrategySpec, kind: str, save: bool) -> Optional[str]:
@@ -1223,55 +1236,7 @@ async def cancel_run(run_id: str, _: bool = Depends(require_operator)) -> dict:
     return {"cancelled": get_runner().cancel(run_id), "runId": run_id}
 
 
-# ── Experiments ──────────────────────────────────────────────────────────────
-
-@router.get("/quant/experiments")
-async def list_experiments(strategyId: Optional[str] = None, limit: int = 50,
-                           _: bool = Depends(require_operator)) -> dict:
-    return {"experiments": _store().list_experiments(strategy_id=strategyId, limit=limit)}
-
-
-@router.get("/quant/experiments/{experiment_id}")
-async def get_experiment(experiment_id: str, artifact: bool = False,
-                         _: bool = Depends(require_operator)) -> dict:
-    try:
-        return _store().get_experiment(experiment_id, with_artifact=artifact)
-    except Exception as exc:  # noqa: BLE001
-        raise _http(exc) from exc
-
-
-@router.get("/quant/experiments/{experiment_id}/artifact")
-async def get_artifact(experiment_id: str, _: bool = Depends(require_operator)) -> dict:
-    try:
-        return _store().read_artifact(experiment_id)
-    except Exception as exc:  # noqa: BLE001
-        raise _http(exc) from exc
-
-
-@router.delete("/quant/experiments/{experiment_id}")
-async def delete_experiment(experiment_id: str, _: bool = Depends(require_operator)) -> dict:
-    try:
-        _store().delete_experiment(experiment_id)
-        return {"deleted": True, "experimentId": experiment_id}
-    except Exception as exc:  # noqa: BLE001
-        raise _http(exc) from exc
-
-
-class CompareBody(BaseModel):
-    experimentIds: list[str] = Field(default_factory=list)
-
-
-@router.post("/quant/compare")
-async def compare(body: CompareBody, _: bool = Depends(require_operator)) -> dict:
-    try:
-        from ..quant.advanced_tools import _comparability_warnings
-
-        comparison = _store().compare_experiments(body.experimentIds)
-        comparison["comparability"] = _comparability_warnings(comparison["experiments"])
-        return comparison
-    except Exception as exc:  # noqa: BLE001
-        raise _http(exc) from exc
-
+router.include_router(_studio_router)
 
 # The Statistical Analysis Engine router owns its own `/stats/v1` prefix; it is
 # mounted here so `main.py` stays under its non-ratcheted hard ceiling.

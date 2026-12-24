@@ -214,6 +214,9 @@ class QuantStore:
         # Additive columns for immutability/provenance (idempotent upgrade path).
         self._ensure_column("QuantStrategyVersion", "contentHash", "TEXT")
         self._ensure_column("QuantStrategyVersion", "schemaVersion", "TEXT")
+        # Additive columns for first-class Python SDK strategies.
+        self._ensure_column("QuantStrategyVersion", "runtimeKind", "TEXT")
+        self._ensure_column("QuantStrategyVersion", "sourceCode", "TEXT")
         # Additive research-output slots: walk-forward windows and their OOS
         # coverage are persisted beside the metric row, never folded into it.
         self._ensure_column("QuantExperiment", "windowsJson", "TEXT")
@@ -286,16 +289,102 @@ class QuantStore:
         self._db.commit()
         return self.get_strategy(spec.id, spec.version)  # type: ignore[return-value]
 
+    def save_python_strategy(
+        self,
+        *,
+        strategy_id: str,
+        name: str,
+        source_code: str,
+        version: str = "1.0.0",
+        description: Optional[str] = None,
+        asset_class: str = "equity",
+        symbols: Optional[list[str]] = None,
+        interval: str = "1d",
+        params: Optional[dict[str, Any]] = None,
+        data_source: Optional[dict[str, Any]] = None,
+        force: bool = False,
+    ) -> dict:
+        """Persist a Python SDK strategy version alongside declarative specs."""
+        import hashlib  # noqa: PLC0415
+
+        now = _iso_now()
+        ver = normalize_version(version)
+        code = str(source_code or "")
+        if not code.strip():
+            raise QuantError("sourceCode is required for a Python SDK strategy")
+        meta_spec: dict[str, Any] = {
+            "strategy": {"id": strategy_id, "name": name, "version": ver},
+            "runtimeKind": "python",
+            "asset_class": asset_class,
+            "universe": {"symbols": list(symbols or [])},
+            "timeframes": {"primary": interval},
+            "params": dict(params or {}),
+        }
+        if data_source is not None:
+            meta_spec["metadata"] = {"dataSource": data_source}
+        spec_json = json.dumps(meta_spec, sort_keys=True)
+        digest = hashlib.sha256((spec_json + "\n" + code).encode("utf-8")).hexdigest()
+        version_id = f"{strategy_id}@{ver}"
+
+        prior = self._db.execute(
+            "SELECT contentHash FROM QuantStrategyVersion WHERE id=?", (version_id,)
+        ).fetchone()
+        if prior is not None and not force and prior["contentHash"] and prior["contentHash"] != digest:
+            referenced = self._db.execute(
+                "SELECT 1 FROM QuantExperiment WHERE strategyId=? AND strategyVersion=? LIMIT 1",
+                (strategy_id, ver),
+            ).fetchone()
+            if referenced is not None:
+                raise StrategyVersionImmutable(
+                    f"strategy {strategy_id!r} version {ver!r} is immutable: bump the version to change it",
+                    detail={"strategyId": strategy_id, "version": ver},
+                )
+
+        existing = self._db.execute(
+            "SELECT id FROM QuantStrategy WHERE id = ?", (strategy_id,)
+        ).fetchone()
+        if existing is None:
+            self._db.execute(
+                "INSERT INTO QuantStrategy (id,name,description,assetClass,latestVersion,"
+                "archived,createdAt,updatedAt) VALUES (?,?,?,?,?,0,?,?)",
+                (strategy_id, name, description or name, asset_class, ver, now, now),
+            )
+        else:
+            self._db.execute(
+                "UPDATE QuantStrategy SET name=?, description=?, assetClass=?, latestVersion=?, "
+                "archived=0, updatedAt=? WHERE id=?",
+                (name, description or name, asset_class, ver, now, strategy_id),
+            )
+        self._db.execute(
+            "INSERT INTO QuantStrategyVersion "
+            "(id,strategyId,version,specJson,contentHash,schemaVersion,runtimeKind,sourceCode,createdAt) "
+            "VALUES (?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET specJson=excluded.specJson, "
+            "contentHash=excluded.contentHash, schemaVersion=excluded.schemaVersion, "
+            "runtimeKind=excluded.runtimeKind, sourceCode=excluded.sourceCode",
+            (version_id, strategy_id, ver, spec_json, digest,
+             STRATEGY_SCHEMA_VERSION, "python", code, now),
+        )
+        self._db.commit()
+        return self.get_strategy(strategy_id, ver)  # type: ignore[return-value]
+
     def _row_to_spec(self, row) -> dict:
         spec = json.loads(row["specJson"])
         content_hash = row["contentHash"] or spec_content_hash(spec)
-        return {
+        keys = row.keys() if hasattr(row, "keys") else ()
+        runtime_kind = (row["runtimeKind"] if "runtimeKind" in keys else None) or spec.get("runtimeKind") or "spec"
+        source_code = row["sourceCode"] if "sourceCode" in keys else None
+        out = {
             "spec": spec,
             "version": row["version"],
             "contentHash": content_hash,
             "schemaVersion": row["schemaVersion"] or STRATEGY_SCHEMA_VERSION,
+            "runtimeKind": runtime_kind,
             "createdAt": row["createdAt"],
         }
+        if source_code is not None:
+            out["sourceCode"] = source_code
+        return out
 
     def get_strategy(self, strategy_id: str, version: Optional[str] = None) -> Optional[dict]:
         head = self._db.execute(

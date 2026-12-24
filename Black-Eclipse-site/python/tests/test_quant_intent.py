@@ -287,7 +287,7 @@ def test_attached_backtest_turn_is_directed_to_compute_in_tool_code() -> None:
     assert "ATTACHED DATA IS AVAILABLE" in block
     assert "attachments[" in block
     assert "pd.read_csv" in block
-    assert "DO NOT stop because the strategy engine cannot read an attachment" in block
+    assert "register_local_dataset" in block
     allowed = {"tool_code", "analysis_run", "create_strategy", "run_backtest"}
     assert strategy_recovery_instruction(
         "backtest my strategy from the attached file", allowed, ["tool_code"],

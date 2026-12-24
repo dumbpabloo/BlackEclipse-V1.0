@@ -194,8 +194,15 @@ async def test_vectorized_tool_refuses_and_runs(env):
     assert r.data["experimentId"]
 
     # A stop-loss strategy must be refused, not silently approximated.
-    stopped = _spec({"rules.exit.stop_loss": {"type": "atr", "value": 2},
-                     "version": "2.0.0"})
+    stopped = _spec({
+        "indicators": [
+            {"id": "ema_fast", "type": "ema", "params": {"period": 5}},
+            {"id": "ema_slow", "type": "ema", "params": {"period": 20}},
+            {"id": "atr", "type": "atr", "params": {"period": 14}},
+        ],
+        "rules.exit.stop_loss": {"type": "atr", "value": 2},
+        "version": "2.0.0",
+    })
     await _call(registry, ctx, "create_strategy", {"strategy": stopped.to_dict()})
     r = await _call(registry, ctx, "run_vectorized_backtest", {"strategyId": "vec_cross",
                                                                "version": stopped.version})
