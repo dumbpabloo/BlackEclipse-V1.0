@@ -33,7 +33,7 @@ function installWindow() {
 
 describe('commandShortcut', () => {
   it('returns the bound shortcut for a tab', () => {
-    expect(commandShortcut('journal', cfg)).toBe('F8');
+    expect(commandShortcut('journal', cfg)).toBe('F9');
   });
 
   it('ignores disabled sections and returns undefined when unbound', () => {
@@ -75,8 +75,9 @@ describe('paramCommandFor', () => {
     expect(cmd?.title).toBe('Set price alert for AAPL (±3%)');
     expect(cmd?.target).toBe('AAPL');
     expect(cmd?.destination?.tab).toBe('alerts');
-    // With Accounting retired, Alerts moves into the twelfth terminal slot.
-    expect(cmd?.shortcut).toBe('F12');
+    // Strategy Studio now occupies the early terminal slot; the first twelve
+    // menu items fill F1..F12, so Alerts (13th) has no bound shortcut.
+    expect(cmd?.shortcut).toBeUndefined();
   });
 
   it('builds a chart command with the symbol param', () => {
