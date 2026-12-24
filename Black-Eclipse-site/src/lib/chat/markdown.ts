@@ -32,7 +32,13 @@ export type BlockNode =
   | { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; children: InlineNode[] }
   | { type: 'code'; language: string | null; value: string }
   | { type: 'blockquote'; children: BlockNode[] }
-  | { type: 'list'; ordered: boolean; items: InlineNode[][] }
+  | {
+      type: 'list';
+      ordered: boolean;
+      start?: number;
+      items: InlineNode[][];
+      sublists?: (BlockNode[] | undefined)[];
+    }
   | { type: 'table'; align: TableAlign[]; header: InlineNode[][]; rows: InlineNode[][][] }
   | { type: 'hr' };
 
@@ -77,7 +83,46 @@ function leadingBoldHeading(text: string): { label: string; rest: string } | nul
   return { label, rest: match[3] };
 }
 const UL_RE = /^ {0,3}[-*+][ \t]+(.*)$/;
-const OL_RE = /^ {0,3}\d{1,9}[.)][ \t]+(.*)$/;
+const OL_RE = /^ {0,3}(\d{1,9})[.)][ \t]+(.*)$/;
+const INDENTED_LIST_RE = /^(?: {2,}|\t)(?:[-*+]|\d{1,9}[.)])[ \t]+/;
+const INDENTED_CONT_RE = /^(?: {2,}|\t)(\S.*)$/;
+
+function leadingIndentWidth(line: string): number {
+  let width = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    if (line[i] === ' ') width += 1;
+    else if (line[i] === '\t') width += 2;
+    else break;
+  }
+  return width;
+}
+
+function dedentLines(lines: string[]): string {
+  let minIndent = Infinity;
+  for (const l of lines) {
+    if (!l.trim()) continue;
+    minIndent = Math.min(minIndent, leadingIndentWidth(l));
+  }
+  if (!Number.isFinite(minIndent) || minIndent <= 0) return lines.join('\n');
+  return lines
+    .map((l) => {
+      let remaining = minIndent;
+      let idx = 0;
+      while (idx < l.length && remaining > 0) {
+        if (l[idx] === ' ') {
+          remaining -= 1;
+          idx += 1;
+        } else if (l[idx] === '\t') {
+          remaining -= 2;
+          idx += 1;
+        } else {
+          break;
+        }
+      }
+      return l.slice(idx);
+    })
+    .join('\n');
+}
 const BLOCKQUOTE_RE = /^ {0,3}>[ \t]?(.*)$/;
 const TABLE_DELIM_CELL_RE = /^:?-{1,}:?$/;
 // Display mathematics opens a block even when the previous line was prose with
@@ -549,18 +594,70 @@ export function parseMarkdown(src: string, promoteBoldHeadings = true): BlockNod
       continue;
     }
 
-    const isUl = UL_RE.test(line);
-    const isOl = OL_RE.test(line);
-    if (isUl || isOl) {
-      const ordered = isOl;
+    const ulFirst = line.match(UL_RE);
+    const olFirst = line.match(OL_RE);
+    if (ulFirst || olFirst) {
+      const ordered = Boolean(olFirst);
+      const baseIndent = leadingIndentWidth(line);
+      const firstStart = olFirst ? Number(olFirst[1]) : 1;
       const items: InlineNode[][] = [];
+      const sublists: (BlockNode[] | undefined)[] = [];
+      let hasSublists = false;
+
       while (i < lines.length) {
+        if (leadingIndentWidth(lines[i]) !== baseIndent) break;
         const m = ordered ? lines[i].match(OL_RE) : lines[i].match(UL_RE);
         if (!m) break;
-        items.push(parseInline(m[1]));
+        let itemText = ordered ? m[2] : m[1];
         i += 1;
+
+        const nestedLines: string[] = [];
+        while (i < lines.length && lines[i].trim()) {
+          const lineIndent = leadingIndentWidth(lines[i]);
+          if (lineIndent <= baseIndent) break;
+          if (nestedLines.length > 0) {
+            if (INDENTED_CONT_RE.test(lines[i])) {
+              nestedLines.push(lines[i]);
+              i += 1;
+              continue;
+            }
+            break;
+          }
+          if (INDENTED_LIST_RE.test(lines[i])) {
+            nestedLines.push(lines[i]);
+            i += 1;
+            continue;
+          }
+          const cont = lines[i].match(INDENTED_CONT_RE);
+          if (cont && !isBlockStart(lines[i], false)) {
+            itemText = `${itemText} ${cont[1]}`;
+            i += 1;
+            continue;
+          }
+          break;
+        }
+
+        items.push(parseInline(itemText));
+        if (nestedLines.length > 0) {
+          hasSublists = true;
+          sublists.push(parseMarkdown(dedentLines(nestedLines), false));
+        } else {
+          sublists.push(undefined);
+        }
       }
-      blocks.push({ type: 'list', ordered, items });
+
+      const listBlock: Extract<BlockNode, { type: 'list' }> = {
+        type: 'list',
+        ordered,
+        items,
+      };
+      if (ordered && Number.isFinite(firstStart) && firstStart > 1) {
+        listBlock.start = firstStart;
+      }
+      if (hasSublists) {
+        listBlock.sublists = sublists;
+      }
+      blocks.push(listBlock);
       continue;
     }
 
@@ -848,11 +945,28 @@ export function headingTypeClass(level: number, compact: boolean): string {
 /** Heading type scale plus vertical rhythm for Markdown documents. */
 export function headingSizeClass(level: number, compact: boolean): string {
   if (compact) {
-    const mt = level === 1 ? 'mt-3' : level === 2 ? 'mt-2.5' : level === 3 ? 'mt-2' : 'mt-1.5';
-    return `${headingTypeClass(level, compact)} ${mt}`;
+    const spacing =
+      level === 1
+        ? 'mt-3 pt-1.5'
+        : level === 2
+          ? 'mt-2.5 pt-1'
+          : level === 3
+            ? 'mt-2 pt-0.5'
+            : 'mt-1.5';
+    return `${headingTypeClass(level, compact)} ${spacing}`;
   }
-  const mt = level === 1 ? 'mt-3' : level === 2 ? 'mt-2' : 'mt-1.5';
-  return `${headingTypeClass(level, compact)} ${mt}`;
+  // Top padding creates real visual separation above a heading even inside a
+  // `space-y-*` container (whose `margin-top` would otherwise flatten `mt-2`),
+  // so headings group visually with the section they introduce.
+  const spacing =
+    level === 1
+      ? 'mt-3 pt-3'
+      : level === 2
+        ? 'mt-2 pt-2.5'
+        : level === 3
+          ? 'mt-1.5 pt-1.5'
+          : 'mt-1.5 pt-1';
+  return `${headingTypeClass(level, compact)} ${spacing}`;
 }
 
 /** The display host of a URL, e.g. `https://www.sec.gov/x` → `sec.gov`. */

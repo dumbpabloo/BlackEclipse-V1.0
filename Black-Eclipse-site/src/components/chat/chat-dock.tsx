@@ -848,7 +848,7 @@ export function ChatDock({
           <div
             role="dialog"
             aria-label={title}
-            className="flex max-h-[min(45vh,360px)] flex-col overflow-hidden rounded-[1.75rem] border border-white/12 dark:border-white/8 glass-card shadow-2xl shadow-black/50 animate-fade-in"
+            className="chat-text-scope flex max-h-[min(45vh,360px)] flex-col overflow-hidden rounded-[1.75rem] border border-white/12 dark:border-white/8 glass-card shadow-2xl shadow-black/50 animate-fade-in"
           >
             <div className="flex shrink-0 items-center gap-2 border-b border-border/10 px-4 py-2.5">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/15 text-primary">
@@ -932,7 +932,7 @@ export function ChatDock({
         <div
           ref={setComposerEl}
           data-voice={voiceActive ? 'active' : undefined}
-          className="rounded-[1.75rem] border border-white/12 dark:border-white/8 glass-card p-2 shadow-2xl shadow-black/50"
+          className="chat-text-scope rounded-[1.75rem] border border-white/12 dark:border-white/8 glass-card p-2 shadow-2xl shadow-black/50"
         >
           <div className={cn('relative', voiceActive && 'h-[84px]')}>
             {editorContext && (
@@ -982,7 +982,7 @@ export function ChatDock({
               placeholder={placeholder}
               aria-label={title}
               className={cn(
-                'max-h-[200px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-sm leading-relaxed text-foreground outline-none scrollbar-hide placeholder:text-muted-foreground/70',
+                'chat-composer-text max-h-[200px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 leading-relaxed text-foreground outline-none scrollbar-hide placeholder:text-muted-foreground/70',
                 voiceActive && 'pointer-events-none select-none opacity-0',
               )}
             />

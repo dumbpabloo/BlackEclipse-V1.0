@@ -93,7 +93,7 @@ export interface SessionController {
    */
   openAttachment: (name: string) => void;
   /** The attached file being previewed (paste or uploaded file), or null. */
-  preview: import('@/components/chat/attachment-preview').AttachmentPreviewState | null;
+  preview: import('@/lib/chat/attachment-preview').AttachmentPreviewState | null;
   closePreview: () => void;
   /**
    * Claim the pasted documents added since the last send. They STAY attachments
@@ -159,7 +159,7 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
   // round-trip. `claimed` records which pastes already belong to a user turn.
   const pastedTextsRef = useRef(new Map<string, string>());
   const claimedPastesRef = useRef(new Set<string>());
-  const [preview, setPreview] = useState<import('@/components/chat/attachment-preview').AttachmentPreviewState | null>(null);
+  const [preview, setPreview] = useState<import('@/lib/chat/attachment-preview').AttachmentPreviewState | null>(null);
   const chatIdRef = useRef(chatId);
   chatIdRef.current = chatId;
   // A paste belongs to the conversation it was attached in. Switching chats

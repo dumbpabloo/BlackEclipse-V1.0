@@ -174,7 +174,7 @@ export function DataTableBlock({
       )}
 
       <div className="glass-card-subtle w-full overflow-x-auto rounded-xl">
-        <table className="w-full border-collapse text-left text-[13px]">
+        <table className={cn('w-full border-collapse text-left', compact ? 'text-[12.5px]' : 'text-[14px]')}>
           <thead>
             <tr>
               {columns.map((col) => {
@@ -185,8 +185,8 @@ export function DataTableBlock({
                     scope="col"
                     title={col.hint}
                     className={cn(
-                      'border-b border-border/40 bg-accent/20 px-3 py-2.5 text-[12.5px] font-semibold tracking-tight transition-colors',
-                      active ? 'text-primary' : 'text-foreground/75',
+                      'border-b border-border/40 bg-accent/20 px-3 py-2.5 text-[13px] font-semibold tracking-tight transition-colors',
+                      active ? 'text-primary' : 'text-foreground/85',
                       sortable && 'group/th cursor-pointer select-none hover:bg-accent/40 hover:text-foreground',
                     )}
                     style={{ textAlign: alignments[col.key] }}
@@ -226,7 +226,7 @@ export function DataTableBlock({
           </thead>
           <tbody>
             {visible.map((row, ri) => (
-              <tr key={ri} className="border-b border-border/30 last:border-0">
+              <tr key={ri} className="border-b border-border/30 transition-colors hover:bg-accent/15 last:border-0">
                 {columns.map((col) => (
                   <td key={col.key} className={cn('px-3 align-top break-words', compact ? 'py-1.5' : 'py-2.5')} style={{ textAlign: alignments[col.key] }}>
                     {renderCell(row[col.key] ?? null)}

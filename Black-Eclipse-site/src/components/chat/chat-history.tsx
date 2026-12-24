@@ -681,7 +681,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
   return (
     <div
       ref={rootRef}
-      className="relative flex-1 min-h-0 w-full"
+      className="chat-text-scope relative flex-1 min-h-0 w-full"
       style={{ fontFamily: 'var(--chat-font, var(--font-sans))' }}
     >
       <div
@@ -1036,7 +1036,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                     }}
                     autoFocus
                     rows={Math.min(8, Math.max(2, draft.split('\n').length))}
-                    className="w-full resize-none rounded-2xl border border-primary/40 bg-card px-4 py-3 text-[14px] md:text-[15px] leading-relaxed text-foreground outline-none focus:ring-1 focus:ring-primary"
+                    className="chat-bubble-text w-full resize-none rounded-2xl border border-primary/40 bg-card px-4 py-3 leading-relaxed text-foreground outline-none focus:ring-1 focus:ring-primary"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -1068,7 +1068,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                     'chat-bubble chat-bubble-graphite leading-relaxed break-words whitespace-pre-wrap text-foreground',
                     compact
                       ? 'px-2.5 py-1 max-w-[88%] text-[12px] rounded-2xl'
-                      : 'w-fit max-w-[88%] md:max-w-[78%] px-3.5 py-2 md:px-4 md:py-2.5 text-[14px] md:text-[15px] rounded-2xl',
+                      : 'chat-bubble-text w-fit max-w-[88%] md:max-w-[78%] px-3.5 py-2 md:px-4 md:py-2.5 rounded-2xl',
                   )}>
                     {msg.quote && (
                       <QuoteCard quote={msg.quote} onJump={jumpToMessage} compact={compact} />

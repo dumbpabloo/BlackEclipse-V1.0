@@ -21,8 +21,10 @@ from harness.response_mode import response_mode_prompt_block, classify_response_
 def test_prompt_stays_an_answer_brief():
     # 22k since the compact-fence/chart-contract guidance (2026-12-12); every
     # earlier raise needs the same justification, not silent drift.
-    assert len(PROMPT) <= 22_000, f"base prompt grew to {len(PROMPT)} chars"
-    assert len(PROMPT.split()) <= 3_500, "base prompt grew past its word budget"
+    # 2026-12-23: raised to 23k / 3,700 words for the progress-line rule and the
+    # attachment/trading guidance already in the prompt.
+    assert len(PROMPT) <= 23_000, f"base prompt grew to {len(PROMPT)} chars"
+    assert len(PROMPT.split()) <= 3_700, "base prompt grew past its word budget"
 
 
 def test_prompt_opens_with_triage_answer_first_and_shapes():
@@ -30,6 +32,7 @@ def test_prompt_opens_with_triage_answer_first_and_shapes():
         "# Request triage",
         "# Answer first",
         "# Worked shapes",
+        "## Clarity and readability",
         "A question never becomes a research task",
         "The FIRST sentence answers the request",
         "Stop when the shape is satisfied",
@@ -99,5 +102,6 @@ def test_the_response_plan_keeps_the_verdict_in_prose():
     block = response_mode_prompt_block(classify_response_mode("compare BTC and ETH"))
     assert "Answer first" in block
     assert "outside any block" in block
+    assert "Clarity:" in block
     # The existing figure bias is preserved for data answers.
     assert "Figures first" in block
