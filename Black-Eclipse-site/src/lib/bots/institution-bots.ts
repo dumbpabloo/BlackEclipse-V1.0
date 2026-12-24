@@ -17,6 +17,17 @@ import { getInstitutionPreset } from '@/lib/harness/clients/team-client';
 import { useBotsStore } from '@/lib/bots/bots-store';
 import { useBotGroupsStore } from '@/lib/bots/groups-store';
 import { localTimezone } from '@/lib/bots/state';
+import { cloneArchetypePersonality, type PersonalityArchetypeId } from '@/lib/bots/personality';
+
+const STAGE_ARCHETYPE: Record<string, PersonalityArchetypeId> = {
+  analyst: 'forensic-auditor',
+  bull: 'visionary-optimist',
+  bear: 'dry-contrarian',
+  trader: 'floor-trader',
+  risk: 'ruthless-risk',
+  pm: 'macro-strategist',
+  chair: 'deadpan-minimalist',
+};
 
 /** The chat room that holds the committee (groups cap at 6 members). */
 export const INSTITUTION_GROUP_NAME = 'Investment Committee';
@@ -64,6 +75,9 @@ export async function seedInstitutionPack(
         type: 'run_agent',
         objective: spec.objective,
         agentId: spec.agentId,
+        config: {
+          personality: cloneArchetypePersonality(STAGE_ARCHETYPE[spec.stage] ?? 'macro-strategist'),
+        },
       },
       tags: spec.tags,
     });

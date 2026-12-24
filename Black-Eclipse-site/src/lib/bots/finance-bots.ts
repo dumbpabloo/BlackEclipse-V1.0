@@ -16,6 +16,7 @@ import {
 import { useBotsStore } from '@/lib/bots/bots-store';
 import { useBotGroupsStore } from '@/lib/bots/groups-store';
 import { localTimezone } from '@/lib/bots/state';
+import { cloneArchetypePersonality, type PersonalityArchetypeId } from '@/lib/bots/personality';
 
 /** The single room that holds the whole pack (group max is 6 members). */
 export const FINANCE_GROUP_NAME = 'Markets Desk';
@@ -26,6 +27,7 @@ export interface FinanceBotSpec {
   description: string;
   objective: string;
   agentId: string;
+  archetypeId: PersonalityArchetypeId;
   trigger: CreateAutomationInput['trigger'];
 }
 
@@ -47,6 +49,7 @@ export function financeBotPack(): FinanceBotSpec[] {
         'macro drivers. Flag the top movers with a one-line reason each and note any ' +
         'scheduled events (earnings, policy decisions) for the session. ' + COMMON_RULES,
       agentId: 'eclipse-agent',
+      archetypeId: 'floor-trader',
       trigger: { type: 'cron', cron: '0 8 * * 1-5', timezone },
     },
     {
@@ -58,6 +61,7 @@ export function financeBotPack(): FinanceBotSpec[] {
         'with a cited source, and whether it is news-driven or technical. Stay silent ' +
         'when nothing material changed. ' + COMMON_RULES,
       agentId: 'eclipse-agent',
+      archetypeId: 'hyper-quant',
       trigger: { type: 'interval', intervalSeconds: 3600, timezone },
     },
     {
@@ -69,6 +73,7 @@ export function financeBotPack(): FinanceBotSpec[] {
         'positions share and one concrete, evidence-based watch item for the week. ' +
         COMMON_RULES,
       agentId: 'eclipse-agent',
+      archetypeId: 'ruthless-risk',
       trigger: { type: 'cron', cron: '0 17 * * 5', timezone },
     },
     {
@@ -80,6 +85,7 @@ export function financeBotPack(): FinanceBotSpec[] {
         'expected and the source; mark uncertain dates as UNAVAILABLE rather than ' +
         'guessing. ' + COMMON_RULES,
       agentId: 'eclipse-agent',
+      archetypeId: 'deadpan-minimalist',
       trigger: { type: 'cron', cron: '30 7 * * 1-5', timezone },
     },
     {
@@ -91,6 +97,7 @@ export function financeBotPack(): FinanceBotSpec[] {
         '(gold, crude). Give the latest value, the change, and the source for each. ' +
         COMMON_RULES,
       agentId: 'eclipse-agent',
+      archetypeId: 'macro-strategist',
       trigger: { type: 'cron', cron: '0 9 * * *', timezone },
     },
     {
@@ -102,6 +109,7 @@ export function financeBotPack(): FinanceBotSpec[] {
         'series, how stale it is, and the likely cause where known. If everything is ' +
         'fresh, say so plainly. ' + COMMON_RULES,
       agentId: 'eclipse-agent',
+      archetypeId: 'forensic-auditor',
       trigger: { type: 'cron', cron: '0 6 * * *', timezone },
     },
   ];
@@ -136,7 +144,12 @@ export async function seedFinancePack(existing: AutomationView[]): Promise<SeedR
       description: spec.description,
       state: 'active',
       trigger: spec.trigger,
-      action: { type: 'run_agent', objective: spec.objective, agentId: spec.agentId },
+      action: {
+        type: 'run_agent',
+        objective: spec.objective,
+        agentId: spec.agentId,
+        config: { personality: cloneArchetypePersonality(spec.archetypeId) },
+      },
       tags: ['bot', 'finance'],
     });
     members.push(bot);

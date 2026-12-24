@@ -41,6 +41,12 @@ import {
   DEFAULT_PIXEL_SPEC, createRng, randomPixelSpec, type PixelSpec,
 } from '@/lib/bots/pixel';
 import { PixelCustomizer } from '@/components/bots/pixel-customizer';
+import { PersonalityEditor } from '@/components/bots/personality-editor';
+import {
+  cloneArchetypePersonality,
+  readBotPersonality,
+  type BotPersonality,
+} from '@/lib/bots/personality';
 import {
   buildModelConfig, buildPolicies, buildTrigger, detectSchedule, draftFromBot, emptyBotDraft,
   validateDraft, type BotDraft, type DraftIssue,
@@ -76,6 +82,7 @@ export function CreateBotDialog({
   const [spec, setSpec] = useState<PixelSpec>(() => randomPixelSpec(createRng()));
   const [ghostSpec, setGhostSpec] = useState<GhostSpec>(() => randomGhostSpec(createRng()));
   const [image, setImage] = useState<string | null>(null);
+  const [personality, setPersonality] = useState<BotPersonality>(() => cloneArchetypePersonality('dry-contrarian'));
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -128,6 +135,7 @@ export function CreateBotDialog({
     setSpec(randomPixelSpec(createRng(nextSeed)));
     setGhostSpec(randomGhostSpec(createRng(nextSeed + 17)));
     setImage(null);
+    setPersonality(cloneArchetypePersonality('dry-contrarian'));
     setName('');
     setTitle('');
     setDescription('');
@@ -235,6 +243,8 @@ export function CreateBotDialog({
     if (ghost) setGhostSpec(ghost);
     setTab(avatarState.modes[id] === 'pixel' ? 'character' : 'ghost');
     setImage(avatarState.images[id] ?? null);
+    const copiedPersonality = readBotPersonality(source.action.config);
+    if (copiedPersonality) setPersonality(copiedPersonality);
   };
 
   const onUpload = async (file: File | undefined) => {
@@ -357,6 +367,7 @@ export function CreateBotDialog({
                 type: 'run_agent', objective: nextDraft.objective, agentId: nextDraft.agentId,
                 config: {
                   ...buildModelConfig(nextDraft),
+                  personality,
                   // A trading agent carries its mode and reference images into
                   // every chat/scheduled turn (the persona reads them).
                   ...(nextDraft.trading.enabled
@@ -612,6 +623,16 @@ export function CreateBotDialog({
               </p>
             )}
           </Field>
+        </div>
+
+        {/* Personality & Voice */}
+        <div className="space-y-2">
+          <div className="text-[11px] font-medium text-muted-foreground">Personality & voice</div>
+          <PersonalityEditor
+            value={personality}
+            onChange={setPersonality}
+            investorLikenessId={tab === 'character' ? spec.likenessId : undefined}
+          />
         </div>
 
         {/* Brain — the existing agent loop, a saved workflow graph, or a strategy. */}

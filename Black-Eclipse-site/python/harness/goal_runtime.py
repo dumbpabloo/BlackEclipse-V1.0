@@ -97,6 +97,15 @@ def maybe_start_goal(service: Any, request: Any) -> Optional[dict[str, Any]]:
     context = getattr(getattr(request, "input", None), "context", None)
     if isinstance(context, dict) and context.get("goalTaskId"):
         return None
+    # Creating/configuring bots, rooms or schedules is a single action, not a
+    # durable finance research goal. Wrapping it as a goal made the verifier
+    # demand provenance evidence the bot-creation result cannot carry, so the
+    # scheduler retried the same prompt in the background and emitted duplicate
+    # approval cards long after the chat turn finished.
+    from .quant_intent import is_automation_authoring_turn  # noqa: PLC0415
+
+    if is_automation_authoring_turn(query):
+        return None
     try:
         intake = intake_goal(query)
         if not intake.durable:

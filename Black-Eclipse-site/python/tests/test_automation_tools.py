@@ -237,3 +237,31 @@ def test_bot_create_one_time_in_the_past_is_refused_clearly(ctx):
     }, ctx))
     assert missing["created"] is False
     assert missing["reason"] == "runAt required"
+
+def test_create_never_leaves_agentic_bot_draft(ctx):
+    from harness.automation import tools
+
+    _, data = run(tools._create(
+        {"name": "Draft request", "objective": "Watch something",
+         "triggerType": "manual", "state": "draft"},
+        ctx,
+    ))
+    assert data["created"] is True
+    bot = data["bot"]
+    assert bot["state"] == "active"
+    assert bot["trigger"]["type"] == "interval"
+    assert bot["trigger"]["intervalSeconds"] == 300
+    assert bot["trigger"]["timezone"] == "UTC"
+
+def test_create_description_names_what_the_bot_does(ctx):
+    from harness.automation import tools
+
+    _, data = run(tools._create(
+        {"name": "Desk Bot", "objective": "Summarize XAUUSD news every run",
+         "description": "News digest", "triggerType": "interval", "intervalSeconds": 300,
+         "state": "active"},
+        ctx,
+    ))
+    desc = data["bot"]["description"]
+    assert "News digest" in desc
+    assert "Summarize XAUUSD news every run" in desc

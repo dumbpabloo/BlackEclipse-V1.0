@@ -491,7 +491,20 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         return refusal, {"created": False, "reason": "unknown_agent", "agentId": agent_id}
     if not name:
         name = objective[:60]
+    action_type = str(args.get("actionType") or ("run_strategy" if args.get("strategyId") else "run_agent")).strip()
+    desired_state = str(args.get("state") or "").strip().lower()
     trigger = _build_trigger(args)
+    # Agentic bots are never left as a draft: a chat-created bot the operator
+    # asked for should actually exist and run. A draft + manual request is the
+    # pattern that produced idle "draft" team bots; promote it to an active
+    # 5-minute UTC schedule. An explicit manual + active bot stays on-demand.
+    if action_type != "run_strategy" and desired_state == "draft":
+        desired_state = "active"
+        if trigger.get("type") == "manual":
+            trigger = {
+                "type": "interval", "intervalSeconds": 300,
+                "timezone": str(trigger.get("timezone") or "UTC"),
+            }
     if trigger.get("type") == "cron" and not str(trigger.get("cron") or "").strip():
         return (
             "A scheduled bot needs a cron expression (for example '0 9 * * *') and an "
@@ -522,7 +535,6 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         summary = f"Create a scheduled task ({trigger.get('type')}): {objective[:120]}"
         if not await _approve_autonomous_schedule(ctx, summary):
             return _SCHEDULE_NEEDS_APPROVAL, {"created": False, "approved": False}
-    action_type = str(args.get("actionType") or ("run_strategy" if args.get("strategyId") else "run_agent")).strip()
     authority = args.get("executionAuthority")
     if isinstance(authority, dict) and str(authority.get("tier") or "l0").lower() != "l0":
         return (
@@ -577,12 +589,35 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         action["workspaceRoot"] = str(args["workspaceRoot"])
     if args.get("autonomy"):
         action["autonomy"] = str(args["autonomy"])
-    desired_state = str(args.get("state") or "").strip().lower()
+    description = str(args.get("description") or "").strip()
+    if action_type == "run_strategy":
+        sid = str((trading_setup or {}).get("strategy_id") or args.get("strategyId") or "").strip()
+        ver = str((trading_setup or {}).get("version") or args.get("strategyVersion") or "").strip()
+        syms = args.get("symbols") or (trading_setup or {}).get("symbols") or []
+        sym_text = ",".join(str(s) for s in syms) if isinstance(syms, (list, tuple)) else str(syms or "")
+        tf = str(args.get("timeframe") or (trading_setup or {}).get("timeframe") or "").strip()
+        mode = str(args.get("mode") or (trading_setup or {}).get("mode") or "shadow").strip()
+        bits = [f"Strategy: {sid or 'unspecified'}"]
+        if ver:
+            bits.append(f"v{ver}")
+        if sym_text:
+            bits.append(sym_text)
+        if tf:
+            bits.append(tf)
+        bits.append(f"{mode} mode")
+        detail = " · ".join(bits)
+        if detail not in description:
+            description = f"{description} — {detail}" if description else f"{objective} — {detail}"
+    if not description:
+        description = objective
+    elif objective and objective not in description:
+        description = f"{description} — {objective}"
+    description = description[:1990]
     runtime_blocks = _runtime_blocks(args)
     payload: dict[str, Any] = {
         "name": name,
-        "description": args.get("description") or objective,
-        "state": "draft" if action_type == "run_strategy" else (desired_state or "active"),
+        "description": description,
+        "state": "draft" if action_type == "run_strategy" else "active",
         "trigger": trigger,
         "action": action,
         "tags": ["bot"] + (["trading"] if action_type == "run_strategy" else []),
@@ -852,6 +887,12 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
             "interval, cron, event, condition or webhook; provide objective; optionally name, agentId (any installed "
             "preset), description, state, workspaceRoot, autonomy, and the execution, retry, "
             "concurrency, limits, delivery and permissions blocks the Bots UI also exposes. "
+            "Agentic bots (actionType='run_agent') are created ACTIVE: never pass "
+            "state='draft' or triggerType='manual' when the operator asked for a team "
+            "that runs; use triggerType='interval' (e.g. intervalSeconds=300) and timezone='UTC'. "
+            "ALWAYS write a clear, specific description: what the bot does (its role), its inputs/outputs, "
+            "and for a strategy bot the strategy id/version, symbols, timeframe and mode. "
+            "A short generic label like 'Strategy research' is not enough. "
             "For a strategy trading bot (actionType='run_strategy'): pass mode='demo' with "
             "connectionId, symbols, timeframe, stopLossPoints and a positive maxMarginPerOrder "
             "to create a WORKING demo bot — the tool asks the operator, in this chat, to approve "
@@ -862,7 +903,11 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
             input_schema=_obj({
                 "name": {"type": "string"},
                 "objective": {"type": "string"},
-                "description": {"type": "string"},
+                "description": {
+                    "type": "string",
+                    "description": "Plain-language summary shown in the Bots UI: what this bot does and, "
+                    "for run_strategy, which strategy (id/version), symbols, timeframe and mode.",
+                },
                 "agentId": {
                     "type": "string",
                     "description": "Any installed agent preset id (e.g. eclipse-agent, "
@@ -911,8 +956,8 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
                 "executionAuthority": _authority_schema(),
                 **_runtime_block_schema(),
             }, ["objective"]),
-            handler=_create, permission="write", risk="medium", timeout_ms=30_000,
-            effect="external_action",
+            handler=_create, permission="write", risk="medium", timeout_ms=115_000,
+            interactive=True, effect="external_action",
         ),
         ToolDefinition(
             name="bot_list",
@@ -944,8 +989,8 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
                 "executionAuthority": _authority_schema(),
                 **_runtime_block_schema(),
             }, ["botId"]),
-            handler=_update, permission="write", risk="medium", timeout_ms=30_000,
-            effect="external_action",
+            handler=_update, permission="write", risk="medium", timeout_ms=115_000,
+            interactive=True, effect="external_action",
         ),
         ToolDefinition(
             name="bot_run",
@@ -976,8 +1021,15 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
             handler=_lifecycle_handler("disable"), permission="read", risk="low", timeout_ms=15_000,
         ),
         ToolDefinition(
-            name="bot_delete", description="Delete a bot. Its run history is retained for auditing.",
-            input_schema=_obj({"botId": {"type": "string"}}, ["botId"]),
+            name="bot_delete",
+            description="Delete a bot. Its run history is retained for auditing. Two steps: "
+            "first call with botId only to get a proposalId, then call again with "
+            "confirm=true and that proposalId (both appear in the schema/result).",
+            input_schema=_obj({
+                "botId": {"type": "string"},
+                "confirm": {"type": "boolean", "description": "True with the proposalId from the first call to commit the delete."},
+                "proposalId": {"type": "string", "description": "The single-use proposalId returned by the confirmation step."},
+            }, ["botId"]),
             handler=_delete, permission="read", risk="medium", timeout_ms=15_000,
         ),
         ToolDefinition(

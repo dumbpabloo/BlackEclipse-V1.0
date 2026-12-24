@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
-import { Archive, CalendarDays, Check, Copy, Download, MoreHorizontal, Pencil, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Type, Upload, Users } from '@/lib/icons';
+import { Archive, CalendarDays, Check, Copy, Download, MoreHorizontal, Pause, Pencil, Pin, PinOff, Play, Plus, RefreshCw, Search, Settings, Trash2, Type, Upload, Users } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
 import { GroupAvatar } from '@/components/bots/group-avatar';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,7 @@ import { duplicateBot } from '@/lib/bots/duplicate';
 import { importBotInput, downloadBot } from '@/lib/bots/transfer';
 import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
 import { botMatchesSearch, executionLabel, isTerminalExecution } from '@/lib/bots/state';
-import { archiveAutomation, createAutomation, deleteAutomation, updateAutomation } from '@/lib/harness/clients/automation-browser';
+import { archiveAutomation, createAutomation, deleteAutomation, pauseAutomation, resumeAutomation, updateAutomation } from '@/lib/harness/clients/automation-browser';
 import type { AutomationStatusSummaryView, AutomationView } from '@/lib/harness/clients/automation-browser';
 
 /** Most-recent activity for a bot: its last chat message, else its last run,
@@ -228,6 +228,27 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
       open(created.id);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'duplicate failed');
+    }
+  };
+
+  const openSettings = (bot: AutomationView) => {
+    select(bot.id);
+    onActivate();
+    // Let the bot pane mount, then ask it to open its Settings drawer.
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('be:open-bot-settings', { detail: { botId: bot.id } }));
+    }, 60);
+  };
+
+  const setLifecycle = async (bot: AutomationView, action: 'pause' | 'resume') => {
+    setActionError(null);
+    try {
+      if (action === 'pause') await pauseAutomation(bot.id);
+      else await resumeAutomation(bot.id);
+      await hydrate();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'action failed');
+      await hydrate();
     }
   };
 
@@ -556,7 +577,20 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                   >
                     <MoreHorizontal size={14} />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" alignOffset={6} sideOffset={6} className="w-48">
+                  <DropdownMenuContent align="end" alignOffset={6} sideOffset={6} className="w-52">
+                    <DropdownMenuItem onClick={() => openSettings(bot)}>
+                      <Settings size={14} /> {t('bots.detail.settings')}
+                    </DropdownMenuItem>
+                    {bot.state === 'active' ? (
+                      <DropdownMenuItem onClick={() => void setLifecycle(bot, 'pause')}>
+                        <Pause size={14} /> {t('bots.pause')}
+                      </DropdownMenuItem>
+                    ) : bot.state === 'paused' ? (
+                      <DropdownMenuItem onClick={() => void setLifecycle(bot, 'resume')}>
+                        <Play size={14} /> {t('bots.resume')}
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => togglePin(bot.id)}>
                       {pinned ? <PinOff size={14} /> : <Pin size={14} />}
                       {pinned ? t('sidebar.unpin') : t('sidebar.pin')}
