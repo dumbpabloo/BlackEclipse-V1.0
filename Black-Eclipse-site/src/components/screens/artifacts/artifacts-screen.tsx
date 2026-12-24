@@ -6,7 +6,7 @@
 // visible action (download, preview, rename, favorite, archive, restore, delete,
 // bulk) calls the artifact API. No mock cards, no local-only state.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmDialog, promptDialog } from '@/lib/ui/confirm-dialog';
 import { createPortal } from 'react-dom';
 import {
@@ -22,16 +22,15 @@ import type { TranslateFn } from '@/lib/i18n/translate';
 import type { TranslationKey } from '@/lib/i18n/types';
 import {
   archiveArtifact, bulkAction, deleteArtifact, downloadUrl,
-  getPreview, inlineUrl, listArtifacts, listTags, listVersions, restoreArtifact,
+  getPreview, listArtifacts, listTags, listVersions, restoreArtifact,
   thumbnailUrl, updateArtifact,
   type Artifact, type ArtifactCategory, type ArtifactPreview,
   type ArtifactVersion, type ListParams,
 } from '@/lib/harness/clients/artifacts-browser';
 import { downloadFromUrlInShell } from '@/lib/desktop/download';
-import { PdfViewer } from '@/components/artifacts/pdf-viewer';
+import { ArtifactPreviewBody } from '@/components/artifacts/artifact-preview';
 import { SharePanel } from './share-panel';
 import type { MessageQuote } from '@/types/chat';
-import { VideoPlayer } from '@/components/media/video-player';
 
 type ViewMode = 'grid' | 'list';
 
@@ -220,113 +219,6 @@ function ArtifactRow({
   );
 }
 
-// ── Preview rendering ─────────────────────────────────────────────────────────
-
-function CsvPreview({ text }: { text: string }) {
-  const rows = useMemo(() => {
-    const lines = text.split(/\r?\n/).filter((l) => l.length > 0).slice(0, 51);
-    return lines.map((line) => line.split(','));
-  }, [text]);
-  if (rows.length === 0) return null;
-  const [header, ...body] = rows;
-  return (
-    <div className="overflow-auto max-h-72 rounded-lg glass-card-subtle">
-      <table className="w-full text-[11px]">
-        <thead className="sticky top-0 bg-black/40">
-          <tr>{header.map((h, i) => <th key={i} className="px-2 py-1 text-left text-muted-foreground">{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {body.map((row, i) => (
-            <tr key={i} className="border-t border-white/5">
-              {row.map((cell, j) => <td key={j} className="px-2 py-1 text-foreground/80">{cell}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function PreviewBody({ artifact, preview, onQuote, onPageChange }: { artifact: Artifact; preview: ArtifactPreview | null; onQuote?: (quote: MessageQuote) => void; onPageChange?: (page: number) => void }) {
-  if (!preview) return <div className="text-sm text-muted-foreground/60">Loading…</div>;
-  if (artifact.status === 'MISSING') {
-    return <PreviewUnavailable />;
-  }
-  if (!preview.hasDownload) {
-    return <PreviewUnavailable />;
-  }
-  switch (preview.kind) {
-    case 'image':
-      // eslint-disable-next-line @next/next/no-img-element
-      return <img src={downloadUrl(artifact.id)} alt={artifact.name} className="max-h-80 rounded-lg" />;
-    case 'video':
-      // One shared player (custom controls, poster, honest error + retry). The
-      // download route serves `inline=1` and honors byte ranges, so seeking
-      // works; if the codec cannot play here the player says so and offers the
-      // file instead of a dead black box.
-      return (
-        <VideoPlayer
-          src={inlineUrl(artifact.id)}
-          poster={artifact.thumbnailKey ? thumbnailUrl(artifact.id) : undefined}
-          downloadHref={downloadUrl(artifact.id)}
-          fileName={artifact.name}
-          onDownload={(event) =>
-            downloadFromUrlInShell(event, downloadUrl(artifact.id), artifact.name)
-          }
-          label={`Video: ${artifact.name}`}
-        />
-      );
-    case 'pdf':
-      // The real viewer: one page at a time (raster + text layer), page rail,
-      // zoom, selection, and a quote that carries the page number.
-      return (
-        <PdfViewer
-          artifactId={artifact.id}
-          name={artifact.name}
-          onQuote={onQuote}
-          onPageChange={onPageChange}
-          className="h-[26rem]"
-        />
-      );
-    case 'html':
-      // A self-contained report: rendered in an isolated context. `sandbox=""`
-      // grants no scripts and an opaque origin, and the download route also sends
-      // a `sandbox` CSP header for the inline response.
-      return (
-        <iframe
-          src={inlineUrl(artifact.id)}
-          title={artifact.name}
-          sandbox=""
-          className="w-full h-80 rounded-lg glass-card-subtle"
-        />
-      );
-    case 'table':
-      return preview.text
-        ? <CsvPreview text={preview.text} />
-        : <PreviewUnavailable />;
-    case 'json':
-    case 'code':
-    case 'text':
-    case 'markdown':
-      return (
-        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg glass-card-subtle p-3 text-[11px] leading-relaxed text-foreground/85">
-          {preview.text ?? ''}
-        </pre>
-      );
-    default:
-      return <PreviewUnavailable />;
-  }
-}
-
-function PreviewUnavailable() {
-  return (
-    <div className="glass-card-subtle rounded-lg p-4 text-sm text-muted-foreground/70 flex items-center gap-2">
-      <AlertTriangle className="h-4 w-4 shrink-0" />
-      No preview is available — you can still download the file.
-    </div>
-  );
-}
-
 // ── Detail drawer ─────────────────────────────────────────────────────────────
 
 function DetailDrawer({
@@ -404,7 +296,7 @@ function DetailDrawer({
           <div className="glass-card-subtle rounded-lg border border-rose-500/30 p-2 text-xs text-rose-300">{error}</div>
         ) : null}
 
-        <PreviewBody artifact={detail} preview={preview} onQuote={onQuote} onPageChange={setPreviewPage} />
+        <ArtifactPreviewBody artifact={detail} preview={preview} onQuote={onQuote} onPageChange={setPreviewPage} />
 
         <div className="flex flex-wrap gap-2">
           <a href={downloadUrl(detail.id)} onClick={(event) => downloadFromUrlInShell(event, downloadUrl(detail.id), detail.name)} className="glass-card-subtle rounded-lg px-3 py-1.5 text-xs text-foreground flex items-center gap-1.5 hover:bg-white/5">

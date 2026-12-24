@@ -21,6 +21,7 @@ import {
   type DockTab,
 } from '@/lib/canvas/dock-tabs';
 import { CanvasViewer } from './canvas-viewer';
+import { ReportArtifactView } from './report-artifact-view';
 import { FilesPanel, RunsPanel, StatusPanel } from './dock-panels';
 import { BrowserPanel } from './browser-panel';
 
@@ -107,6 +108,7 @@ export function CanvasHeaderCard({
 
 export function CanvasDock() {
   const content = useCommandStore((s) => s.canvasView);
+  const reportView = useCommandStore((s) => s.reportView);
   const artifactId = useCommandStore((s) => s.pendingCanvasArtifactId);
   const close = useCommandStore((s) => s.closeCanvas);
 
@@ -189,6 +191,18 @@ export function CanvasDock() {
         className="absolute inset-y-0 left-0 z-10 hidden w-1.5 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors hover:bg-primary/30 md:block"
       />
       <section className="glass-card flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl">
+        {reportView ? (
+          <>
+            <CanvasHeaderCard
+              content={{ id: `report-${reportView.artifactId}`, kind: 'report', title: reportView.title, editable: false }}
+              onClose={close}
+            />
+            <div className="min-h-0 flex-1 overflow-hidden p-3">
+              <ReportArtifactView artifactId={reportView.artifactId} fallbackName={reportView.title} />
+            </div>
+          </>
+        ) : (
+        <>
         <CanvasHeaderCard
           content={content}
           saving={saving}
@@ -263,6 +277,8 @@ export function CanvasDock() {
             <StatusPanel />
           )}
         </div>
+        </>
+        )}
       </section>
     </aside>
   );

@@ -6,10 +6,11 @@
 // a bounded work/review timeline, report link, grant scope and Pause/Resume/Stop.
 // Server state is authoritative; every action calls the front door.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ResearchReview, ResearchTurn } from '@/lib/harness/clients/research-browser';
 import { useResearchWatch } from '@/lib/harness/use-research-watch';
+import { openReportArtifact } from '@/lib/artifacts/report-open';
 import { cn } from '@/lib/utils';
 
 interface ResearchBarProps {
@@ -49,6 +50,25 @@ export function ResearchBar({ sessionId, className, defaultOpen = false }: Resea
   const [maxMinutes, setMaxMinutes] = useState('120');
   const [workspaceId, setWorkspaceId] = useState('');
   const [reviewerModel, setReviewerModel] = useState('');
+  // A Research Mode report is generated when the session finishes: when its
+  // reportArtifactId appears while this chat is open, open it in the right dock.
+  // The first polled state is only a baseline (never reopens an old report).
+  const seenReportRef = useRef<{ sessionId: string | null | undefined; id: string | null | undefined }>({
+    sessionId: undefined,
+    id: undefined,
+  });
+  const reportId = state?.session?.reportArtifactId ?? null;
+  useEffect(() => {
+    if (!state) return;
+    if (seenReportRef.current.sessionId !== sessionId || seenReportRef.current.id === undefined) {
+      seenReportRef.current = { sessionId, id: reportId };
+      return;
+    }
+    if (reportId && reportId !== seenReportRef.current.id) {
+      openReportArtifact(reportId, 'Research report');
+    }
+    seenReportRef.current = { sessionId, id: reportId };
+  }, [reportId, sessionId, state]);
 
   if (!sessionId) return null;
   const session = state?.session ?? null;
