@@ -14,7 +14,7 @@
 // keep working); `?tab=ui-builder&sub=studio.<section>` opens a section.
 
 import { useCallback, useState } from 'react';
-import { Blocks, Globe, LayoutGrid, Plug, Sparkles } from '@/lib/icons';
+import { Blocks, Cpu, Globe, LayoutGrid, Plug } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import { useSubroute } from '@/hooks/use-subroute';
@@ -41,7 +41,7 @@ const SECTION_ICON = {
   pages: LayoutGrid,
   plugins: Plug,
   skills: Blocks,
-  generated: Sparkles,
+  generated: Cpu,
   integrations: Globe,
 } as const;
 

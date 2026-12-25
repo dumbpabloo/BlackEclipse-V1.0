@@ -10,7 +10,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ECharts, EChartsOption } from 'echarts';
-import { RotateCcw, Sparkles } from '@/lib/icons';
+import { Bot, RotateCcw } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useChartPalette } from '@/lib/chart-palette-store';
 import { useThemeStore } from '@/lib/theme/store';
@@ -586,7 +586,7 @@ export function EclipseChart(props: EclipseChartProps) {
                 onClick={() => onApplyControls(values)}
                 className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
               >
-                <Sparkles size={11} />
+                <Bot size={11} />
                 <span>Apply to Agent</span>
               </button>
             )}

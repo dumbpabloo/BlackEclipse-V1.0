@@ -20,8 +20,8 @@ import { useEffect, useRef, useState } from "react";
 import { saveBlob } from "@/lib/desktop/download";
 import {
   Accessibility, Languages, RotateCcw, Palette, Image as ImageIcon,
-  Type, SlidersHorizontal, Sparkles, Check, Sun, AlertTriangle,
-  Wand2, Activity, Layers, Square, Plus, Trash2, Pencil, Download, Upload,
+  Type, SlidersHorizontal, Check, Sun, AlertTriangle, Brush,
+  Activity, Layers, Square, Plus, Trash2, Pencil, Download, Upload,
   Eye, EyeOff, Save, PanelLeft, MessageSquareText,
 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
@@ -507,7 +507,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
     ...(generalTab ? [{ id: "general" as CustomTab, label: "General", icon: SlidersHorizontal }] : []),
     { id: "theme", label: "Theme & Presets", icon: Palette },
     { id: "glass", label: "Glass & Surfaces", icon: Layers },
-    { id: "aurora", label: "Aurora", icon: Sparkles },
+    { id: "aurora", label: "Aurora", icon: Sun },
     { id: "charts", label: "Charts", icon: Activity },
     { id: "chatbot", label: "Eclipse Agent Page", icon: MessageSquareText },
     { id: "access", label: "Language & Access", icon: Accessibility },
@@ -1012,7 +1012,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
           </SubSection>
 
           {/* Brand color generator */}
-          <Card icon={Wand2} title="Build Theme From Brand Color">
+          <Card icon={Brush} title="Build Theme From Brand Color">
             <p className="text-[10px] text-muted-foreground -mt-2">
               Pick your organisation&apos;s brand color and Eclipse derives a coordinated
               palette â€” primary, accent and market colors â€” around it.
@@ -1047,7 +1047,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
                 className="rounded-xl cursor-pointer"
                 onClick={() => generateFromBrand(normalizeHex(brandColor) ?? draft.colors.primary)}
               >
-                <Wand2 className="w-3.5 h-3.5 mr-1" /> Generate theme
+                <Brush className="w-3.5 h-3.5 mr-1" /> Generate theme
               </Button>
               <span
                 className="h-5 w-32 shrink-0 rounded-md border border-white/15"
@@ -1065,7 +1065,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
           >
 
           {/* Branding */}
-          <Card icon={Sparkles} title="Branding">
+          <Card icon={Palette} title="Branding">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label className="text-xs text-muted-foreground font-medium">App / workspace name</Label>
@@ -1226,7 +1226,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
           </Card>
 
           {/* Motion */}
-          <Card icon={Sparkles} title="Effects & Motion">
+          <Card icon={Activity} title="Effects & Motion">
             <Row
               label="Ambient glow"
               hint="The Aurora glow behind the app shell."

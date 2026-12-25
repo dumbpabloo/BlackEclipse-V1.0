@@ -7,7 +7,7 @@
 // `ToolbarMenu` so their frost samples the page (not the toolbar).
 
 import React, { useState } from 'react';
-import { ChevronRight, RotateCcw, SlidersHorizontal, Sparkles } from '@/lib/icons';
+import { ChevronRight, MessageSquareText, RotateCcw, SlidersHorizontal } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { SymbolSelector } from '@/components/chart/symbol-selector';
 import { ToolbarMenu } from '@/components/chart/toolbar-menu';
@@ -346,7 +346,7 @@ export function ChartsHeader({
                 : 'border-white/10 bg-white/[0.04] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
             )}
           >
-            <Sparkles size={12} />
+            <MessageSquareText size={12} />
             AI
           </button>
         ) : null}

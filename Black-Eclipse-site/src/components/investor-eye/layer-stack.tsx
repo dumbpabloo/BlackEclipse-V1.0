@@ -11,7 +11,7 @@
 // reads, so there is no second source of layer state.
 
 import { useMemo, useState } from 'react';
-import { Flame, Search, Settings2, Sparkles, Type, X } from '@/lib/icons';
+import { Flame, Search, Settings2, Star, Type, X } from '@/lib/icons';
 import {
   ALL_LAYER_IDS, LAYER_META, groupedLayerIds,
   type LayerId,
@@ -274,7 +274,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
               showStars ? 'border-primary/35 bg-primary/10 text-primary' : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
             )}
           >
-            <Sparkles size={9} /> Field
+            <Star size={9} /> Field
           </button>
         </div>
         {economyOn && (

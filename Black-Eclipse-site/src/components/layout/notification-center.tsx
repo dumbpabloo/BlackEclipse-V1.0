@@ -22,7 +22,6 @@ import {
   ExternalLink,
   ListChecks,
   ShieldAlert,
-  Sparkles,
   X,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -65,7 +64,7 @@ const KIND_META: Record<
   agent: {
     label: 'Agent',
     plural: 'Agent',
-    icon: Sparkles,
+    icon: Bot,
     accent: 'text-violet-300',
     tint: 'border-violet-400/25 bg-violet-400/10',
   },

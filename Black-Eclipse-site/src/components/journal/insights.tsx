@@ -6,7 +6,7 @@
 // fabricated.
 
 import React, { useMemo } from 'react';
-import { Sparkles, TrendingUp, TrendingDown, AlertTriangle, Lightbulb } from '@/lib/icons';
+import { Award, TrendingUp, TrendingDown, AlertTriangle, Lightbulb } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import type { JournalAnalytics } from '@/lib/journal/types';
 import { fmtR, fmtMoney } from '@/lib/journal/format';
@@ -69,7 +69,7 @@ export function JournalInsights({ analytics }: InsightsProps) {
     // Discipline.
     if (p.totalTrades > 0) {
       const d = analytics.discipline.total;
-      if (d >= 80) out.push({ kind: 'positive', icon: Sparkles, title: 'Strong discipline', body: `Your Eclipse Discipline Score is ${d}/100. You are following your rules well.` });
+      if (d >= 80) out.push({ kind: 'positive', icon: Award, title: 'Strong discipline', body: `Your Eclipse Discipline Score is ${d}/100. You are following your rules well.` });
       else if (d < 50) out.push({ kind: 'negative', icon: AlertTriangle, title: 'Discipline needs work', body: `Your Eclipse Discipline Score is ${d}/100. Focus on risk and stop compliance.` });
     }
 
@@ -89,7 +89,7 @@ export function JournalInsights({ analytics }: InsightsProps) {
   if (!analytics || analytics.performance.totalTrades === 0) {
     return (
       <div className="rounded-2xl glass-card p-12 text-center">
-        <Sparkles className="mx-auto text-primary" size={28} />
+        <Lightbulb className="mx-auto text-primary" size={28} />
         <h3 className="mt-3 text-base text-foreground">No insights yet</h3>
         <p className="mt-1 text-xs text-muted-foreground">Add trades and BlackEclipse will surface behavioral patterns.</p>
       </div>

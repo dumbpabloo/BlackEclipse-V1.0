@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { saveBlob } from '@/lib/desktop/download';
 import { cn } from '@/lib/utils';
 import { DesktopOnlyNotice } from '@/components/ui/desktop-only-notice';
-import { Plus, Trash2, ArrowUp, ArrowDown, Sparkles, Search, Layers, History } from '@/lib/icons';
+import { Plus, Trash2, ArrowUp, ArrowDown, ScanSearch, Search, Layers, History } from '@/lib/icons';
 import { getWidgetDefinition, renderDashboardWidget } from '@/lib/dashboard/registry';
 import { syncCoreCatalog } from '@/lib/harness/ui-sync';
 import { setUiFocus } from '@/lib/ui-engineering/ui-focus';
@@ -438,7 +438,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
             <div className="mt-2 flex items-center gap-2">
               <button type="button" onClick={() => void handleClassify()} disabled={busy || !aiText.trim()}
                 className="glass-button rounded-lg px-3 py-1.5 text-xs text-foreground disabled:opacity-50 inline-flex items-center gap-1.5">
-                <Sparkles size={13} /> Classify
+                <ScanSearch size={13} /> Classify
               </button>
               {aiResult?.matchedComponents[0] && aiResult.mode === 'compose' && (
                 <button type="button" onClick={handleApplyAi} disabled={busy}

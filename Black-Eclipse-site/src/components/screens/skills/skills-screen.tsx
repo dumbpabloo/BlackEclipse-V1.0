@@ -7,7 +7,7 @@
 // the front door; every mutating action is re-checked server-side.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Boxes, FlaskConical, FolderGit2, GitBranch, GraduationCap, Library, Lightbulb, Sparkles, Wrench, type LucideIcon } from "@/lib/icons";
+import { Activity, Boxes, FlaskConical, FolderGit2, GitBranch, GraduationCap, Library, Lightbulb, Rocket, Wrench, type LucideIcon } from "@/lib/icons";
 import {
   SKILLS_GROUPS, SKILLS_TABS, screenGroupForTab, screenTab, visibleGroupTabs,
   type SkillsTabId,
@@ -45,7 +45,7 @@ type Tab = SkillsTabId;
 // agent's surface map reads); only the icons/badges are screen-local
 // presentation.
 const TAB_ICONS: Record<Tab, LucideIcon> = {
-  library: Library, start: Sparkles, project: FolderGit2, bundles: Boxes,
+  library: Library, start: Rocket, project: FolderGit2, bundles: Boxes,
   learn: GraduationCap, learning: Lightbulb, journey: GitBranch, maintenance: Wrench,
   evaluation: FlaskConical, activity: Activity, experiments: FlaskConical,
 };

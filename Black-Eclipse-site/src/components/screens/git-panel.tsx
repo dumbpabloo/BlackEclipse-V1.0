@@ -20,7 +20,7 @@ import {
   GitCommitHorizontal,
   Loader2,
   RefreshCw,
-  Sparkles,
+  PencilLine,
   Upload,
 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
@@ -214,7 +214,7 @@ export function GitPanel() {
             className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-muted-foreground transition-colors hover:text-primary disabled:opacity-30 cursor-pointer"
             title="Draft a message from the staged diff"
           >
-            {busy === "draft" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+            {busy === "draft" ? <Loader2 className="h-3 w-3 animate-spin" /> : <PencilLine className="h-3 w-3" />}
             Draft
           </button>
         </div>

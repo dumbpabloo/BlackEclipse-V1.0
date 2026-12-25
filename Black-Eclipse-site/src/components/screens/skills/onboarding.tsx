@@ -6,7 +6,7 @@
 // starter content carries visible `bundled` provenance and is removable.
 
 import { useEffect, useState } from "react";
-import { GraduationCap, Sparkles, X } from "@/lib/icons";
+import { Blocks, GraduationCap, X } from "@/lib/icons";
 import { getOnboarding } from "@/lib/harness/clients/skills-browser";
 import type { OnboardingContent } from "@/lib/harness/skills-types";
 import { LoadingState, PanelHeader } from "./skill-ui";
@@ -65,7 +65,7 @@ export function OnboardingPanel({ onClose }: { onClose?: () => void }) {
           <div className="mt-2 space-y-1">
             {content.starterSkills.map((s) => (
               <div key={s.id} className="flex items-start gap-2 text-[11px]">
-                <Sparkles size={11} className="mt-0.5 text-primary shrink-0" />
+                <Blocks size={11} className="mt-0.5 text-primary shrink-0" />
                 <span className="text-foreground">{s.name}</span>
                 <span className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 text-[10px] text-muted-foreground">{s.provenance}</span>
                 <span className="text-muted-foreground line-clamp-1">{s.description}</span>

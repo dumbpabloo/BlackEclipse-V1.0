@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import {
-  FileText, Lightbulb, Loader2, RefreshCcw, ThumbsDown, WandSparkles,
+  FileText, Lightbulb, Loader2, PencilLine, RefreshCcw, ThumbsDown,
 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { PaginationFooter, usePagination } from "@/components/ui/pagination";
@@ -137,7 +137,7 @@ export function LearningQueue({
                   disabled={!isOperator || busy === candidate.id || candidate.status === "rejected"}
                   onClick={() => act(candidate.id, onGenerateDraft)}
                 >
-                  {busy === candidate.id ? <Loader2 size={13} className="mr-1 animate-spin" /> : <WandSparkles size={13} className="mr-1" />}
+                  {busy === candidate.id ? <Loader2 size={13} className="mr-1 animate-spin" /> : <PencilLine size={13} className="mr-1" />}
                   Generate draft
                 </Button>
                 <Button

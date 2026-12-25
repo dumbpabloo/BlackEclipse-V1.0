@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUp, Check, History, Loader2, Pause, Play, Plus, Sparkles, Square, WarningCircle, X,
+  ArrowUp, Check, History, Loader2, MessageSquareText, Pause, Play, Plus, Square, WarningCircle, X,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useGraphAssistant } from '@/lib/graph-studio/assistant-store';
@@ -138,7 +138,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/10 px-3">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-normal text-muted-foreground">
-          <Sparkles size={12} className="text-primary" /> Assistant
+          <MessageSquareText size={12} className="text-primary" /> Assistant
           {busy && (
             <span
               className={cn(

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Newspaper, Sparkles, Search, X, SlidersHorizontal, TrendingUp, TrendingDown, RefreshCw, Bookmark, Star, AlertTriangle, Bell } from '@/lib/icons';
+import { Newspaper, MessageSquareText, Search, X, SlidersHorizontal, TrendingUp, TrendingDown, RefreshCw, Bookmark, Star, AlertTriangle, Bell } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { TabBar } from '@/components/ui/tab-bar';
 import { TopLoader } from '@/components/ui/top-loader';
@@ -1238,7 +1238,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                       onClick={(e) => { e.stopPropagation(); handleDiscuss(item); }}
                       className="text-[11px] h-8 rounded-lg px-4 inline-flex items-center justify-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                     >
-                      <Sparkles size={11} /> Discuss with AI
+                      <MessageSquareText size={11} /> Discuss with AI
                      </Button>
                    </div>
                  )}

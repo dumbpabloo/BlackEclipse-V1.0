@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Loader2, Sparkles, ExternalLink, RefreshCw } from '@/lib/icons';
+import { Brain, Loader2, ScanSearch, ExternalLink, RefreshCw } from '@/lib/icons';
 
 interface CalendarEvent {
   id: string;
@@ -306,7 +306,7 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
                           disabled={researchLoading && analyzedId === e.id}
                           className="h-7 px-2.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40"
                         >
-                          {researchLoading && analyzedId === e.id ? <Loader2 size={10} className="animate-spin" /> : <Sparkles size={10} />} Analyze
+                          {researchLoading && analyzedId === e.id ? <Loader2 size={10} className="animate-spin" /> : <ScanSearch size={10} />} Analyze
                         </button>
                       </td>
                     </tr>
@@ -326,7 +326,7 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
       {research && (
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <Sparkles size={13} className="text-primary" />
+            <Brain size={13} className="text-primary" />
             <span className="text-[11px] font-medium text-primary tracking-normal">Event Analysis</span>
             {research.verdict && (
               <span className="text-[10px] font-medium font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>

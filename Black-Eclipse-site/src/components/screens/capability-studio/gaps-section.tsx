@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Check, RefreshCw, Sparkles } from '@/lib/icons';
+import { AlertTriangle, Check, RefreshCw, Target } from '@/lib/icons';
 import {
   acceptGap,
   declineGap,
@@ -74,7 +74,7 @@ export function GapsSection() {
     <div className="glass-card rounded-xl p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
-          <Sparkles size={12} /> Gaps &amp; offers
+          <Target size={12} /> Gaps &amp; offers
         </h2>
         <button
           type="button"

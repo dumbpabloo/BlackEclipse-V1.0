@@ -6,7 +6,7 @@
 // actions.
 
 import { useCallback, useEffect, useState } from "react";
-import { Brain, Database, Loader2, Sparkles, Trash2 } from "@/lib/icons";
+import { Brain, Database, Lightbulb, Loader2, ScanSearch, Trash2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { PaginationFooter, usePagination } from "@/components/ui/pagination";
 import {
@@ -141,7 +141,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
             Refresh
           </Button>
           <Button size="sm" className="cursor-pointer rounded-xl" onClick={() => void scan()} disabled={!isOperator || busy}>
-            {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+            {busy ? <Loader2 size={13} className="animate-spin" /> : <ScanSearch size={13} />}
             Scan evidence
           </Button>
         </div>
@@ -150,7 +150,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
       {toast && <p className="mb-3 text-[11px] text-primary">{toast}</p>}
 
       <div className="mb-3">
-        <Section title="Learning controls" icon={Sparkles}>
+        <Section title="Learning controls" icon={Brain}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Mode</span>
             {([
@@ -200,7 +200,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <Section title={`Pending inferences (${pending.length})`} icon={Sparkles}>
+        <Section title={`Pending inferences (${pending.length})`} icon={Lightbulb}>
           {pending.length === 0 ? (
             <EmptyBox
               title="Nothing to confirm"

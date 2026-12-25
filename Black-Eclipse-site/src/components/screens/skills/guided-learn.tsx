@@ -8,7 +8,7 @@
 // promotion.
 
 import { useState } from "react";
-import { GraduationCap, Loader2, ShieldAlert, WandSparkles } from "@/lib/icons";
+import { GraduationCap, Loader2, PencilLine, ShieldAlert } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -99,7 +99,7 @@ export function GuidedLearn({
 
       <div className="mt-4 flex items-center gap-2">
         <Button size="sm" className="rounded-xl cursor-pointer" disabled={!isOperator || busy} onClick={submit}>
-          {busy ? <Loader2 size={13} className="mr-1 animate-spin" /> : <WandSparkles size={13} className="mr-1" />}
+          {busy ? <Loader2 size={13} className="mr-1 animate-spin" /> : <PencilLine size={13} className="mr-1" />}
           Generate inert draft
         </Button>
       </div>
