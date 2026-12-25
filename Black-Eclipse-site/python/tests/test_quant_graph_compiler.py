@@ -233,3 +233,73 @@ async def test_tool_compile_and_list(env):
     assert r2.ok and any(n["type"] == "indicator.ema" for n in r2.data["nodes"])
     r3 = await _call(registry, ctx, "validate_strategy_graph", {"graph": _graph()})
     assert r3.data["ok"] is True
+
+
+def test_logic_lag_enables_donchian_breakout():
+    g = {
+        "schemaVersion": "1.0.0",
+        "strategy": {"id": "brk_lag", "name": "Breakout Lag", "version": "1.0.0"},
+        "nodes": [
+            {"id": "u", "type": "data.universe",
+             "config": {"symbols": ["TESTUSDT"], "primary": "1d"}},
+            {"id": "close", "type": "data.price", "config": {"field": "close"}},
+            {"id": "hh", "type": "indicator.highest",
+             "config": {"period": 10, "id": "hh_10"}},
+            {"id": "prev_hh", "type": "logic.lag", "config": {"bars": 1}},
+            {"id": "cmp", "type": "logic.compare", "config": {"op": ">"}},
+            {"id": "entry", "type": "trade.entry", "config": {"side": "long"}},
+            {"id": "sl", "type": "stop.loss", "config": {"type": "percent", "value": 5}},
+            {"id": "ts", "type": "stop.time", "config": {"bars": 10}},
+            {"id": "sz", "type": "sizing.position", "config": {"type": "percent_equity", "value": 90}},
+        ],
+        "edges": [
+            {"from": "hh", "to": "prev_hh", "toPort": "in"},
+            {"from": "close", "to": "cmp", "toPort": "left"},
+            {"from": "prev_hh", "to": "cmp", "toPort": "right"},
+            {"from": "cmp", "to": "entry", "toPort": "in"},
+        ],
+    }
+    assert "logic.lag" in REGISTRY.types()
+    result = compile_graph(g)
+    assert result.ok, [d.to_dict() for d in result.diagnostics]
+
+    rows = F.bull_market("TESTUSDT", n=200)
+    ds = D.build_dataset({"TESTUSDT": D.series_from_rows("TESTUSDT", "1d", rows, source="synthetic")})
+    res = E.run_backtest(result.spec, ds, E.BacktestConfig(initial_capital=100_000))
+    assert res.status.upper() == "OK"
+    assert res.signal_diagnostics["entryFired"] > 0
+    assert res.metrics["trade_count"] > 0
+
+
+def test_logic_lag_rejects_invalid_bars_and_missing_input():
+    bad_bars = {
+        "schemaVersion": "1.0.0",
+        "strategy": {"id": "bad_lag", "name": "Bad Lag", "version": "1.0.0"},
+        "nodes": [
+            {"id": "u", "type": "data.universe", "config": {"symbols": ["TESTUSDT"]}},
+            {"id": "close", "type": "data.price", "config": {"field": "close"}},
+            {"id": "lag", "type": "logic.lag", "config": {"bars": 0}},
+            {"id": "cmp", "type": "logic.compare", "config": {"op": ">"}},
+            {"id": "entry", "type": "trade.entry", "config": {"side": "long"}},
+        ],
+        "edges": [
+            {"from": "close", "to": "lag", "toPort": "in"},
+            {"from": "close", "to": "cmp", "toPort": "left"},
+            {"from": "lag", "to": "cmp", "toPort": "right"},
+            {"from": "cmp", "to": "entry", "toPort": "in"},
+        ],
+    }
+    r1 = compile_graph(bad_bars)
+    assert not r1.ok and any(d.code == "BAD_LAG" for d in r1.diagnostics)
+
+    missing_in = {
+        "schemaVersion": "1.0.0",
+        "strategy": {"id": "no_in", "name": "No In", "version": "1.0.0"},
+        "nodes": [
+            {"id": "u", "type": "data.universe", "config": {"symbols": ["TESTUSDT"]}},
+            {"id": "lag", "type": "logic.lag", "config": {"bars": 1}},
+        ],
+        "edges": [],
+    }
+    r2 = compile_graph(missing_in)
+    assert not r2.ok and any(d.code == "MISSING_INPUT" for d in r2.diagnostics)

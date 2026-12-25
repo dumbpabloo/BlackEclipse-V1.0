@@ -585,6 +585,7 @@ class MarketDataGateway:
         currency: Optional[str] = None, freshness: str = "slow",
         provider: Optional[str] = None,
     ) -> Any:
+        interval = str(interval or "1d").strip().lower()
         instrument, err = await self.resolve_instrument(symbol, market)
         if err:
             return err

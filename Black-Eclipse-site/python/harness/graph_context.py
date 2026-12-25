@@ -37,6 +37,9 @@ async def _memory_context(
     memory_service: Optional[Any],
     emitter: RunEmitter,
     agent: Optional[AgentConfig] = None,
+    *,
+    discovery_mode: bool = False,
+    reuse_requested: bool = False,
 ) -> str:
     """Build the recalled-memory block for this turn (or "" when none).
 
@@ -91,6 +94,7 @@ async def _memory_context(
     selected_ids = [m.get("id") for m in (result.memories or [])]
     excluded = diagnostics.get("excluded") or []
     selection_reasons = diagnostics.get("selectionReasons") or []
+    discovery_guard = bool(discovery_mode and not reuse_requested)
     await emitter.emit(
         "memory.retrieved",
         {
@@ -102,9 +106,19 @@ async def _memory_context(
             "selectionReasons": list(selection_reasons)[:20],
             "excludedCount": len(excluded),
             "excluded": [dict(e) for e in excluded[:20]],
+            "discoveryGuard": discovery_guard,
         },
     )
-    return result.context
+    ctx_text = result.context
+    if discovery_guard and ctx_text:
+        ctx_text = (
+            "[PRIOR HISTORY ONLY — DO NOT RECYCLE AS A NEW STRATEGY]\n"
+            "The user is asking to FIND / DISCOVER a fresh strategy. Use these past notes ONLY\n"
+            "to respect user preferences and avoid repeating previously failed ideas. Do NOT\n"
+            "re-present a remembered strategy as a newly discovered result.\n\n"
+            + ctx_text
+        )
+    return ctx_text
 
 
 async def _profile_context(

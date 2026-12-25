@@ -142,7 +142,16 @@ def inspect_bars(
                 missing = max(0, int(round(delta / step)) - 1)
                 previous, current = timestamps[i - 1], timestamps[i]
                 if interval in ("1d", "1w"):
-                    weekend = previous.weekday() == 4 and current.weekday() == 0
+                    # FX/metals daily bars often carry a UTC rollover offset (e.g.
+                    # Friday's bar stamped Thu 22:00 UTC and Monday's Sun 23:00 UTC).
+                    weekend = (
+                        (previous.weekday() == 4 and current.weekday() == 0)
+                        or (
+                            previous.weekday() == 3
+                            and current.weekday() == 6
+                            and 2 <= (current - previous).days <= 3
+                        )
+                    )
                 else:
                     # Intraday FX/equity bars stop at the weekend. A gap that
                     # spans a Saturday/Sunday is a market closure, not missing

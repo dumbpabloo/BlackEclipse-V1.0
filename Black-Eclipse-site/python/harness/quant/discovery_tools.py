@@ -26,7 +26,34 @@ DISCOVERY_TOOLS: tuple[str, ...] = (
     "generate_trading_playbook",
     "save_discovered_method", "list_discovered_methods",
     "promote_discovered_method",
+    "ideate_quant_hypotheses", "run_quant_research_session",
 )
+
+
+def _llm_caller(ctx: Any):
+    """Resolve an async `(system, user) -> str` caller from the runtime, or None."""
+    injected = getattr(ctx, "quant_llm_caller", None)
+    if callable(injected):
+        return injected
+    model_settings = getattr(ctx, "model_settings", None)
+    if model_settings is None:
+        return None
+    try:
+        from ..models import build_chat_model  # noqa: PLC0415
+        from langchain_core.messages import HumanMessage, SystemMessage  # noqa: PLC0415
+
+        model = build_chat_model(model_settings)
+
+        async def _call(system: str, user: str) -> str:
+            resp = await model.ainvoke([SystemMessage(content=system), HumanMessage(content=user)])
+            content = getattr(resp, "content", resp)
+            if isinstance(content, list):
+                return "".join(str(p.get("text", p)) if isinstance(p, dict) else str(p) for p in content)
+            return str(content)
+
+        return _call
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _store(ctx: Any):
@@ -67,10 +94,11 @@ async def _load_rows(ctx: Any, symbol: str, interval: str,
     from .datasets import dataset_from_strategy  # noqa: PLC0415
     from .strategy import parse_strategy  # noqa: PLC0415
 
+    norm_interval = str(interval or "1d").strip().lower()
     spec = parse_strategy({
         "strategy": {"id": "discovery_probe", "name": "Discovery probe", "version": "1.0.0"},
         "universe": {"symbols": [symbol]},
-        "timeframes": {"primary": interval},
+        "timeframes": {"primary": norm_interval},
     })
     dataset = await dataset_from_strategy(
         _gateway(ctx), spec, start=start, end=end, symbols=[symbol]
@@ -622,7 +650,90 @@ def register_discovery_tools(registry: Any) -> list[str]:
          promote_discovered_method_tool, {"type": "object", "properties": {
              "methodId": {"type": "string"}, "status": {"type": "string"},
              "strategyId": {"type": "string"}}, "required": ["methodId", "status"]})
-    return list(DISCOVERY_TOOLS)
+    _def("ideate_quant_hypotheses",
+         "Use the configured LLM plus market-structure diagnostics and optional web "
+         "literature search to propose genuinely new, falsifiable trading hypotheses "
+         "without repeating previously tested ideas.",
+         ideate_quant_hypotheses_tool, {"type": "object", "properties": {
+             "symbol": {"type": "string"}, "interval": {"type": "string"},
+             "goal": {"type": "string"}, "useLiterature": {"type": "boolean"},
+             "count": {"type": "integer"}, "start": {"type": "string"},
+             "end": {"type": "string"}}, "required": ["symbol"]}, 120_000)
+    _def("run_quant_research_session",
+         "Run an iterative LLM-driven quant research loop: diagnose market structure, "
+         "search literature, ideate novel hypotheses, synthesize full StrategySpecs "
+         "with auto-repair, backtest IS/OOS + 2x cost stress, count every trial in DSR, "
+         "and critique/pivot across rounds.",
+         run_quant_research_session_tool, {"type": "object", "properties": {
+             "symbol": {"type": "string"}, "interval": {"type": "string"},
+             "goal": {"type": "string"}, "useLiterature": {"type": "boolean"},
+             "maxRounds": {"type": "integer"}, "candidatesPerRound": {"type": "integer"},
+             "oosFraction": {"type": "number"}, "start": {"type": "string"},
+             "end": {"type": "string"}}, "required": ["symbol"]}, 300_000)
+    from .research_engine_tools import register_research_engine_tools  # noqa: PLC0415
+
+    extra = register_research_engine_tools(registry)
+    return [*list(DISCOVERY_TOOLS), *extra]
+
+
+async def ideate_quant_hypotheses_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    try:
+        from .discovery.llm_ideation import fetch_literature_context, ideate_hypotheses_llm  # noqa: PLC0415
+
+        symbol = str(args["symbol"])
+        interval = str(args.get("interval") or "1d")
+        goal = str(args.get("goal") or "")
+        rows, _ = await _load_rows(ctx, symbol, interval, args.get("start"), args.get("end"))
+        diagnostics = analyze_structure(rows, interval=interval)
+        literature = (
+            await fetch_literature_context(symbol, goal, ctx=ctx)
+            if args.get("useLiterature", True)
+            else {"status": "SKIPPED", "citations": []}
+        )
+        result = await ideate_hypotheses_llm(
+            symbol=symbol, interval=interval, goal=goal,
+            diagnostics=diagnostics, llm_call=_llm_caller(ctx),
+            literature=literature, count=int(args.get("count") or 3),
+        )
+        if result.get("status") != "OK":
+            return f"{result.get('status')}: {result.get('error')}", result
+        text = f"Proposed {len(result['hypotheses'])} novel hypotheses for {symbol}:\n" + "\n".join(
+            f"- {h['title']}: {h['thesis']}" for h in result["hypotheses"]
+        )
+        return text, result
+    except Exception as exc:  # noqa: BLE001
+        return _err(exc)
+
+
+async def run_quant_research_session_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    try:
+        from .discovery.research_loop import run_quant_research_session  # noqa: PLC0415
+
+        symbol = str(args["symbol"])
+        interval = str(args.get("interval") or "1d")
+        rows, _ = await _load_rows(ctx, symbol, interval, args.get("start"), args.get("end"))
+        result = await run_quant_research_session(
+            rows,
+            symbol=symbol,
+            interval=interval,
+            goal=str(args.get("goal") or ""),
+            llm_call=_llm_caller(ctx),
+            ctx=ctx,
+            use_literature=bool(args.get("useLiterature", True)),
+            max_rounds=int(args.get("maxRounds") or 3),
+            candidates_per_round=int(args.get("candidatesPerRound") or 3),
+            oos_fraction=float(args.get("oosFraction") or 0.3),
+        )
+        if result.get("status") != "OK":
+            return f"{result.get('status')}: {result.get('error')}", result
+        survivors = result.get("survivors") or []
+        text = (
+            f"AI quant research finished on {symbol}: {result['trialCount']} trials, "
+            f"{len(survivors)} survivor(s)."
+        )
+        return text, result
+    except Exception as exc:  # noqa: BLE001
+        return _err(exc)
 
 
 __all__ = ["DISCOVERY_TOOLS", "register_discovery_tools"]

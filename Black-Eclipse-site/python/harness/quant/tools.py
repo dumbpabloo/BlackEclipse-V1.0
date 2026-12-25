@@ -265,6 +265,19 @@ def _render_result(result: BacktestResult, exp_id: Optional[str]) -> str:
                 f"Signals: entry rule fired on {entry.get('fired')} of "
                 f"{entry.get('evaluated')} evaluated bars ({entry.get('label')})"
             )
+    elif int(m.get("trade_count") or 0) == 0 and getattr(result, "observability", None):
+        obs = result.observability
+        lines.append(
+            "ZERO TRADES — engine counters: "
+            f"barsProcessed={obs.get('barsProcessed', 0)}, "
+            f"signals={obs.get('signals', 0)}, "
+            f"ordersCreated={obs.get('ordersCreated', 0)}, "
+            f"ordersRejectedByRisk={obs.get('ordersRejectedByRisk', 0)}, "
+            f"fills={obs.get('fills', 0)}"
+        )
+        logs = (getattr(result, "artifacts", None) or {}).get("logs") or []
+        if logs:
+            lines.append(f"Strategy logs ({len(logs)}): last='{logs[-1]}'")
     if result.warnings:
         lines.append(f"Warnings: {len(result.warnings)}")
         for w in result.warnings[:5]:

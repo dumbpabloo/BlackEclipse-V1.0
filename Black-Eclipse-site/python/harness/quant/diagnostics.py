@@ -57,17 +57,55 @@ def diagnose_experiment_data(
         import json  # noqa: PLC0415
 
         metrics = json.loads(metrics)
-    trades = list((artifact or {}).get("trades") or [])
+    art = artifact or {}
+    trades = list(art.get("trades") or [])
     trade_count = len(trades) if trades else int(_num(metrics.get("trade_count")) or 0)
+    observability = dict(art.get("observability") or {})
+    qualification = dict(art.get("qualification") or {})
+    signal_diagnostics = dict(art.get("signalDiagnostics") or {})
+    raw_warnings = art.get("warnings")
+    if raw_warnings is None:
+        raw_warnings = experiment.get("warnings") or experiment.get("warningsJson") or []
+    if isinstance(raw_warnings, str):
+        import json  # noqa: PLC0415
+
+        try:
+            raw_warnings = json.loads(raw_warnings)
+        except Exception:  # noqa: BLE001
+            raw_warnings = []
+    warnings = [w for w in (raw_warnings or []) if isinstance(w, dict)]
+    logs = list(((art.get("artifacts") or {}).get("logs") or []))[-20:]
 
     issues: list[dict[str, Any]] = []
     suggestions: list[str] = []
 
     if trade_count == 0:
+        dead = list(signal_diagnostics.get("deadConditions") or [])
+        warn_codes = [str(w.get("code") or "") for w in warnings if w.get("code")]
+        evidence_parts = ["0 closed trades in the backtest window."]
+        if dead:
+            named = ", ".join(
+                f"{d.get('label')} (0/{d.get('evaluated')} bars)" for d in dead[:3]
+            )
+            evidence_parts.append(f"Dead entry condition(s): {named}.")
+        elif observability:
+            evidence_parts.append(
+                "Engine counters: "
+                f"barsProcessed={observability.get('barsProcessed', 0)}, "
+                f"signals={observability.get('signals', 0)}, "
+                f"ordersCreated={observability.get('ordersCreated', 0)}, "
+                f"ordersRejectedByRisk={observability.get('ordersRejectedByRisk', 0)}, "
+                f"fills={observability.get('fills', 0)}."
+            )
+        qual_reasons = [str(r) for r in (qualification.get("reasons") or []) if r]
+        if qual_reasons and not dead:
+            evidence_parts.append(f"Qualification: {'; '.join(qual_reasons[:2])}.")
+        if warn_codes:
+            evidence_parts.append(f"Warnings: {', '.join(dict.fromkeys(warn_codes)[:6])}.")
         issues.append({
             "kind": "zero_trades",
             "severity": "critical",
-            "evidence": "0 closed trades in the backtest window.",
+            "evidence": " ".join(evidence_parts),
         })
         suggestions.append(
             "Inspect entry rule thresholds, indicator warm-up length, and exact column/ref names; "
@@ -242,6 +280,11 @@ def diagnose_experiment_data(
         "byHourUtc": hour_summary,
         "issues": issues,
         "nextIterationSuggestions": suggestions,
+        "observability": observability,
+        "qualification": qualification,
+        "signalDiagnostics": signal_diagnostics,
+        "warnings": warnings[:20],
+        "logs": logs,
     }
 
 
@@ -271,6 +314,10 @@ async def diagnose_experiment_tool(args: dict[str, Any], ctx: Any) -> tuple[str,
         ]
         for iss in report["issues"]:
             lines.append(f"- [{iss['severity']}] {iss['kind']}: {iss['evidence']}")
+        if report["tradeCount"] == 0 and report.get("logs"):
+            lines.append("Strategy logs (tail):")
+            for entry in report["logs"][-5:]:
+                lines.append(f"  | {entry}")
         if report["nextIterationSuggestions"]:
             lines.append("Next iteration ideas:")
             for s in report["nextIterationSuggestions"]:

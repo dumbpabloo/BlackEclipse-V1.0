@@ -1728,8 +1728,30 @@ async def execute_run(
     # Retrieve relevant memory BEFORE the model sees the turn, and inject it as
     # clearly-labelled non-authoritative context. Memory is scoped to the user
     # and bounded by a character budget; a retrieval failure must never block the
-    # run (it is recorded in the retrieval audit instead).
-    memory_block = await _memory_context(request, memory_service, emitter, agent=agent)
+    # run (it is recorded in the retrieval audit instead). On fresh strategy
+    # discovery turns (not asking to reuse a prior strategy), tag recalled
+    # memory so Eclipse does not recycle old strategies instead of researching.
+    _early_discovery = False
+    _early_reuse = False
+    try:
+        from .quant_intent import classify_quant_intent as _classify_early_qi  # noqa: PLC0415
+
+        _early_qi = _classify_early_qi(request.input.query or "")
+        _early_discovery = (
+            _early_qi.kind == "discovery"
+            or "discovery" in (_early_qi.signals or ())
+        )
+        _early_reuse = "reuse" in (_early_qi.signals or ())
+    except Exception:  # noqa: BLE001 - lexical hint must never block a run
+        pass
+    memory_block = await _memory_context(
+        request,
+        memory_service,
+        emitter,
+        agent=agent,
+        discovery_mode=_early_discovery,
+        reuse_requested=_early_reuse,
+    )
 
     # Case-based memory (verified tool trajectories reused as worked shapes).
     # Appended as a SECOND labelled block so the prompt keeps one cache-stable

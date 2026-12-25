@@ -303,11 +303,171 @@ def attach(research_blob: Optional[dict[str, Any]], verdict: Optional[dict[str, 
     return blob
 
 
+# ── Numeric provenance verification (Stage 2 of Research Philosophy) ─────────
+
+_CLAIM_NUMBER_RE = re.compile(
+    r"(?<![A-Za-z0-9_])"
+    r"(-?[$€£¥]?\s*-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?[$€£¥]?\s*-?\d+(?:\.\d+)?)"
+    r"(\s*%|\s*[BMKbmk](?![A-Za-z]))?"
+)
+_ANY_NUMBER_RE = re.compile(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?")
+
+
+@dataclass
+class NumericIntegrity:
+    """Deterministic check of numeric claims against retrieved/computed evidence."""
+
+    status: str  # ok | unverified | no_numbers | no_evidence
+    checked: int = 0
+    verified: int = 0
+    unverified: list[str] = field(default_factory=list)
+    disclosure: Optional[str] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "checked": self.checked,
+            "verified": self.verified,
+            "unverified": list(self.unverified),
+        }
+
+
+def _parse_scaled_number(raw: str, suffix: str = "") -> Optional[float]:
+    text = raw.strip()
+    negative = text.startswith("-")
+    if negative:
+        text = text[1:].strip()
+    cleaned = text.lstrip("$€£¥").strip().replace(",", "")
+    try:
+        value = float(cleaned)
+    except ValueError:
+        return None
+    if negative:
+        value = -abs(value)
+    suf = suffix.strip().lower()
+    if suf == "k":
+        value *= 1e3
+    elif suf == "m":
+        value *= 1e6
+    elif suf == "b":
+        value *= 1e9
+    return value
+
+
+def extract_claim_numbers(text: str) -> list[tuple[str, float, bool]]:
+    """Extract numeric claims `(display, value, is_percent)` from prose.
+
+    Skips standalone integers without currency/percent/unit markers so list
+    indices, counts like "3 pillars", and calendar years do not cause noise.
+    """
+    out: list[tuple[str, float, bool]] = []
+    seen: set[str] = set()
+    for match in _CLAIM_NUMBER_RE.finditer(text or ""):
+        num_str = match.group(1).strip()
+        suffix = (match.group(2) or "").strip()
+        has_currency = num_str[0] in "$€£¥"
+        has_decimal = "." in num_str
+        is_pct = suffix == "%"
+        has_unit = suffix.lower() in ("k", "m", "b")
+        if not (has_currency or has_decimal or is_pct or has_unit):
+            continue
+        val = _parse_scaled_number(num_str, "" if is_pct else suffix)
+        if val is None:
+            continue
+        display = f"{num_str}{suffix}"
+        if display in seen:
+            continue
+        seen.add(display)
+        out.append((display, val, is_pct))
+    return out
+
+
+def _collect_evidence_numbers(
+    evidence_texts: list[str],
+    calculated_values: Optional[list[float]] = None,
+) -> list[float]:
+    pool: list[float] = []
+    for val in calculated_values or []:
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            pool.append(float(val))
+    for chunk in evidence_texts or []:
+        for m in _ANY_NUMBER_RE.finditer(str(chunk or "")):
+            try:
+                pool.append(float(m.group(0).replace(",", "")))
+            except ValueError:
+                continue
+    return pool
+
+
+def _number_matches_pool(value: float, is_pct: bool, pool: list[float], rel_tol: float) -> bool:
+    # Percentages written as e.g. `15.2%` may appear in raw data as `15.2` or `0.152`,
+    # never as `1520.0`.
+    candidates = [value, value / 100.0] if is_pct else [value]
+    for target in candidates:
+        abs_target = abs(target)
+        for ev in pool:
+            diff = abs(abs(ev) - abs_target) if (target < 0 and ev > 0 and is_pct) else abs(ev - target)
+            if abs_target == 0.0:
+                if abs(ev) <= 1e-9:
+                    return True
+            elif diff <= max(abs_target * rel_tol, 1e-6):
+                return True
+    return False
+
+
+def verify_numeric_provenance(
+    answer: str,
+    evidence_texts: list[str],
+    *,
+    calculated_values: Optional[list[float]] = None,
+    rel_tol: float = 0.02,
+) -> NumericIntegrity:
+    """Verify quantitative claims in `answer` against retrieved/computed numbers."""
+    claims = extract_claim_numbers(answer)
+    if not claims:
+        return NumericIntegrity(status="no_numbers")
+    pool = _collect_evidence_numbers(evidence_texts, calculated_values)
+    if not pool:
+        unverified = [c[0] for c in claims]
+        return NumericIntegrity(
+            status="no_evidence",
+            checked=len(claims),
+            verified=0,
+            unverified=unverified,
+            disclosure=(
+                f"Note: {len(unverified)} numeric claim(s) could not be verified because "
+                "no quantitative evidence was attached to this run."
+            ),
+        )
+    verified = 0
+    unverified: list[str] = []
+    for display, val, is_pct in claims:
+        if _number_matches_pool(val, is_pct, pool, rel_tol):
+            verified += 1
+        else:
+            unverified.append(display)
+    if unverified:
+        return NumericIntegrity(
+            status="unverified",
+            checked=len(claims),
+            verified=verified,
+            unverified=unverified,
+            disclosure=(
+                f"Note: {len(unverified)} numeric claim(s) did not match retrieved/computed "
+                f"evidence within tolerance: {', '.join(unverified[:8])}."
+            ),
+        )
+    return NumericIntegrity(status="ok", checked=len(claims), verified=verified)
+
+
 __all__ = [
     "CitationIntegrity",
+    "NumericIntegrity",
+    "extract_claim_numbers",
     "extract_urls",
     "enforce_evidence_answer",
     "redact_unverified",
+    "verify_numeric_provenance",
     "apply",
     "attach",
 ]

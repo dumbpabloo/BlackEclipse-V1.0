@@ -539,6 +539,33 @@ async def current_setups(body: MethodScanBody, _: bool = Depends(require_operato
         raise _http(exc) from exc
 
 
+class ResearchSessionBody(BaseModel):
+    symbol: str
+    interval: str = "1d"
+    goal: str = ""
+    useLiterature: bool = True
+    maxRounds: int = 3
+    candidatesPerRound: int = 3
+    oosFraction: float = 0.3
+    start: Optional[str] = None
+    end: Optional[str] = None
+
+
+@router.post("/quant/methods/research-session")
+async def research_session(body: ResearchSessionBody,
+                           _: bool = Depends(require_operator)) -> dict:
+    try:
+        from ..quant.discovery_tools import run_quant_research_session_tool  # noqa: PLC0415
+        _, data = await run_quant_research_session_tool(body.model_dump(), service)
+        if data.get("status") == "ERROR":
+            raise _http(Exception(str(data.get("error"))))
+        return data
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
 @router.get("/quant/discovered-methods")
 async def list_discovered(status: Optional[str] = None, limit: int = 50,
                           _: bool = Depends(require_operator)) -> dict:

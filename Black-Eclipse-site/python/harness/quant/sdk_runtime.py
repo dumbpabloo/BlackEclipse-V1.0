@@ -125,6 +125,10 @@ def _rehydrate(d: dict[str, Any]) -> BacktestResult:
         observability=d.get("observability", {}),
         capability=d.get("capability", {}),
         status=d.get("status", "OK"),
+        manifest=d.get("manifest", {}),
+        metrics_qualified=bool(d.get("metricsQualified", True)),
+        qualification=d.get("qualification", {}),
+        signal_diagnostics=d.get("signalDiagnostics", {}),
     )
 
 

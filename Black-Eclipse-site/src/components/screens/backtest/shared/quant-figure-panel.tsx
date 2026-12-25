@@ -12,15 +12,16 @@ import { useMemo, useState } from 'react';
 import { ResponseChart } from '@/components/response/response-chart';
 import type { ChartBlock } from '@/lib/response/contract';
 
-type Preset = 'core' | 'risk' | 'robustness';
+type Preset = 'core' | 'risk' | 'robustness' | 'validation';
 
 const PRESETS: Array<{ id: Preset; label: string }> = [
   { id: 'core', label: 'Core' },
   { id: 'risk', label: 'Risk' },
   { id: 'robustness', label: 'Robustness' },
+  { id: 'validation', label: 'Validation' },
 ];
 
-const FIGURES: Record<Exclude<Preset, 'robustness'>, string[]> = {
+const FIGURES: Record<'core' | 'risk', string[]> = {
   core: ['equity', 'underwater', 'monthly_returns', 'trade_distribution'],
   risk: ['exposure', 'rolling_risk', 'cost_waterfall'],
 };
@@ -28,18 +29,29 @@ const FIGURES: Record<Exclude<Preset, 'robustness'>, string[]> = {
 export interface QuantFigurePanelProps {
   experimentId: string;
   monteCarloExperimentId?: string;
+  walkForwardExperimentId?: string;
   className?: string;
 }
 
 export function QuantFigurePanel({
   experimentId,
   monteCarloExperimentId,
+  walkForwardExperimentId,
   className,
 }: QuantFigurePanelProps) {
   const [preset, setPreset] = useState<Preset>('core');
 
   const blocks = useMemo(() => {
-    if (!experimentId) return [] as ChartBlock[];
+    if (!experimentId && !walkForwardExperimentId) return [] as ChartBlock[];
+    if (preset === 'validation') {
+      if (!walkForwardExperimentId) return [] as ChartBlock[];
+      return [{
+        type: 'chart',
+        chartType: 'auto',
+        title: 'walk-forward',
+        quant: { experimentId: walkForwardExperimentId, figure: 'walkforward' },
+      } as ChartBlock];
+    }
     const names = preset === 'robustness'
       ? (monteCarloExperimentId ? ['montecarlo', 'regime_attribution'] : [])
       : FIGURES[preset];
@@ -52,7 +64,7 @@ export function QuantFigurePanel({
         quant: { experimentId: source, figure },
       } as ChartBlock;
     });
-  }, [experimentId, monteCarloExperimentId, preset]);
+  }, [experimentId, monteCarloExperimentId, walkForwardExperimentId, preset]);
 
   return (
     <section className={className}>
@@ -63,7 +75,9 @@ export function QuantFigurePanel({
         </span>
         <div className="ml-auto flex gap-1">
           {PRESETS.map((item) => {
-            const disabled = item.id === 'robustness' && !monteCarloExperimentId;
+            const disabled =
+              (item.id === 'robustness' && !monteCarloExperimentId) ||
+              (item.id === 'validation' && !walkForwardExperimentId);
             return (
               <button
                 key={item.id}
@@ -75,7 +89,13 @@ export function QuantFigurePanel({
                     ? 'bg-primary/15 text-primary'
                     : 'text-muted-foreground hover:bg-accent'
                 }`}
-                title={disabled ? 'Choose a Monte-Carlo run to see robustness figures' : undefined}
+                title={
+                  item.id === 'robustness' && !monteCarloExperimentId
+                    ? 'Choose a Monte-Carlo run to see robustness figures'
+                    : item.id === 'validation' && !walkForwardExperimentId
+                      ? 'Choose a walk-forward run to see validation figures'
+                      : undefined
+                }
               >
                 {item.label}
               </button>

@@ -44,6 +44,8 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
   const [playbook, setPlaybook] = useState<Record<string, unknown> | null>(null);
   const [universe, setUniverse] = useState<Awaited<ReturnType<typeof backtestClient.universeSetups>> | null>(null);
   const [universeMine, setUniverseMine] = useState<Awaited<ReturnType<typeof backtestClient.mineUniverse>> | null>(null);
+  const [aiGoal, setAiGoal] = useState('');
+  const [aiResult, setAiResult] = useState<Awaited<ReturnType<typeof backtestClient.researchSession>> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -90,6 +92,22 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
     }));
   }), [run, symbol, interval]);
 
+  const runAiResearch = useCallback(() => run('ai-research', async () => {
+    const result = await backtestClient.researchSession({
+      symbol,
+      interval,
+      goal: aiGoal.trim(),
+      useLiterature: true,
+      maxRounds: 3,
+      candidatesPerRound: 3,
+      oosFraction: 0.3,
+    });
+    if (result.status !== 'OK' && result.error) {
+      onError?.(result.error);
+    }
+    setAiResult(result);
+  }), [run, symbol, interval, aiGoal, onError]);
+
   const showPlaybook = useCallback((methodId: string) => run(`play:${methodId}`, async () => {
     const result = await backtestClient.tradingPlaybook({ methodId, symbol, interval });
     setPlaybook(result.playbook);
@@ -122,6 +140,51 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
           options={['growth', 'income', 'preservation', 'diversification']} />
         <Select label="Risk" value={risk} onChange={setRisk}
           options={['low', 'medium', 'high']} />
+      </div>
+
+      <div className="mt-3 rounded-xl border border-white/10 bg-black/15 p-3">
+        <p className="text-[10px] font-medium tracking-wide text-muted-foreground">
+          AI quant research · LLM ideation + literature + critique loop
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <input
+            type="text"
+            value={aiGoal}
+            onChange={(e) => setAiGoal(e.target.value)}
+            placeholder={`Goal (e.g. regime-adaptive swing edge for ${symbol})`}
+            className="glass-card-subtle min-w-[200px] flex-1 rounded-lg px-2.5 py-1 text-[11px] text-foreground outline-none"
+          />
+          <Action onClick={runAiResearch} busy={busy === 'ai-research'} label="Run AI research" />
+        </div>
+        {aiResult ? (
+          <div className="mt-2 space-y-1.5 text-[11px]">
+            <p className="font-mono text-[10px] text-muted-foreground">
+              {aiResult.status} · {aiResult.trialCount} trial(s) · {aiResult.survivors.length} survivor(s)
+              {aiResult.literature?.citations?.length ? ` · ${aiResult.literature.citations.length} source(s)` : ''}
+            </p>
+            {aiResult.error ? (
+              <p className="text-[10px] text-amber-300">{aiResult.error}</p>
+            ) : null}
+            {aiResult.survivors.slice(0, 5).map((s) => (
+              <div key={s.hypothesis.id} className="rounded-lg border border-white/5 bg-black/10 px-2.5 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{s.hypothesis.title}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    R{s.round} · OOS Sharpe {typeof s.outOfSample.sharpe === 'number' ? s.outOfSample.sharpe.toFixed(2) : '—'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUseSpec(JSON.stringify(s.spec, null, 2))}
+                    className="glass-card-subtle ml-auto rounded-lg px-2 py-0.5 text-[10px]"
+                  >
+                    Use spec
+                  </button>
+                </div>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">{s.hypothesis.thesis}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-2 flex flex-wrap gap-2">
