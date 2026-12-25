@@ -7,12 +7,12 @@
 // Ctrl/Cmd-click and browser back/forward keep working.
 
 import { useCallback, useEffect, useState } from 'react';
-import { FileText } from '@/lib/icons';
+import { ChevronDown, FileText } from '@/lib/icons';
 import { destinationToHref } from '@/lib/search/deep-link';
 import { eclipseSdk } from '@/lib/sdk';
 import { isSetupOverlayOpen, subscribeSetupOverlay } from '@/lib/setup/overlay';
 import { isDashboardMirrorPath } from '@/lib/ui-engineering/live-page';
-import { cn } from '@/lib/utils';
+import { useT } from '@/lib/i18n';
 
 interface SavedPageLink {
   id: string;
@@ -27,16 +27,16 @@ function pageFromLocation(): string | null {
 }
 
 export function SavedPagesNav({
-  collapsed = false,
   active = false,
   onNavigate,
 }: {
-  collapsed?: boolean;
   active?: boolean;
   onNavigate?: () => void;
 }) {
+  const t = useT();
   const [pages, setPages] = useState<SavedPageLink[]>([]);
   const [openPageId, setOpenPageId] = useState<string | null>(pageFromLocation);
+  const [groupCollapsed, setGroupCollapsed] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -91,46 +91,46 @@ export function SavedPagesNav({
   if (pages.length === 0) return null;
 
   return (
-    <>
-      {pages.map((page) => {
-        const selected = active && openPageId === page.id;
-        const href = destinationToHref({ tab: 'pages', params: { page: page.id } });
-        return (
-          <a
-            key={page.id}
-            href={href}
-            data-sound="tick"
-            aria-current={selected ? 'page' : undefined}
-            title={collapsed ? page.path || page.title : undefined}
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-              event.preventDefault();
-              setOpenPageId(page.id);
-              eclipseSdk.pages.open(page.id);
-              onNavigate?.();
-            }}
-            className={cn(
-              'h-8 flex items-center px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer overflow-hidden no-underline outline-none focus-visible:ring-1 focus-visible:ring-primary/50',
-              selected
-                ? 'rounded-lg bg-white/[0.07] text-foreground'
-                : 'rounded-lg bg-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
-              collapsed ? 'justify-center w-9 px-0 gap-0' : 'justify-start w-full gap-2.5',
-            )}
-          >
-            <span className="shrink-0 flex items-center justify-center">
-              <FileText size={15} className={cn('transition-colors duration-300', selected && 'text-primary')} />
-            </span>
-            <span
-              className={cn(
-                'shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left',
-                collapsed ? 'opacity-0 -translate-x-2 w-0' : 'opacity-100 translate-x-0 w-auto',
-              )}
+    <div className="be-side-group be-side-saved-group">
+      <button
+        type="button"
+        className="be-side-ghead"
+        aria-expanded={!groupCollapsed}
+        onClick={() => setGroupCollapsed((v) => !v)}
+      >
+        <ChevronDown size={14} className="shrink-0" />
+        <span>{t('sidebar.group.savedPages')}</span>
+        <span className="be-side-gcount">{pages.length}</span>
+      </button>
+      <div className="be-side-rows" hidden={groupCollapsed}>
+        {pages.map((page) => {
+          const selected = active && openPageId === page.id;
+          const href = destinationToHref({ tab: 'pages', params: { page: page.id } });
+          return (
+            <a
+              key={page.id}
+              href={href}
+              data-sound="tick"
+              data-active={selected ? 'true' : undefined}
+              aria-current={selected ? 'page' : undefined}
+              title={page.path || page.title}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                event.preventDefault();
+                setOpenPageId(page.id);
+                eclipseSdk.pages.open(page.id);
+                onNavigate?.();
+              }}
+              className="be-side-row"
             >
-              {page.title}
-            </span>
-          </a>
-        );
-      })}
-    </>
+              <span className="be-side-row-icon">
+                <FileText size={16} className="shrink-0" />
+              </span>
+              <span className="be-side-row-label">{page.title}</span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
   );
 }

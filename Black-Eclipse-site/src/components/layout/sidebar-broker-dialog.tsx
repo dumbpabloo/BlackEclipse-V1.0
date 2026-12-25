@@ -116,7 +116,7 @@ export function SidebarBrokerButton({
   variant = "footer",
 }: {
   collapsed?: boolean;
-  variant?: "footer" | "launcher";
+  variant?: "footer" | "launcher" | "status";
 }) {
   const [open, setOpen] = useState(false);
   const [connected, setConnected] = useState<boolean | null>(null);
@@ -135,6 +135,8 @@ export function SidebarBrokerButton({
     };
   }, [open]);
 
+  const stateLabel = connected == null ? "Checking…" : connected ? "Connected" : "Not connected";
+  const connectedState = connected == null ? undefined : connected ? "true" : "false";
   return (
     <>
       <button
@@ -142,22 +144,16 @@ export function SidebarBrokerButton({
         onClick={() => setOpen(true)}
         className={cn(
           "relative shrink-0 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer",
-          variant === "launcher"
-            ? "flex h-7 w-7 items-center justify-center rounded-full"
-            : "rounded-full p-1.5 hover:bg-accent",
-          collapsed && "flex h-9 w-9 items-center justify-center rounded-full",
+          variant === "status" ? "be-side-broker" : variant === "launcher" ? "flex h-7 w-7 items-center justify-center rounded-full" : "rounded-full p-1.5 hover:bg-accent",
+          collapsed && variant !== "status" && "flex h-9 w-9 items-center justify-center rounded-full",
         )}
-        title="Broker connection"
-        aria-label="Broker connection"
+        title={`Broker connection · ${stateLabel}`}
+        aria-label={`Broker connection · ${stateLabel}`}
       >
-        <Lock size={variant === "launcher" ? 15 : 16} className="shrink-0" />
-        {connected != null && (
-          <span
-            className={cn(
-              "absolute right-1 top-1 h-1.5 w-1.5 rounded-full",
-              connected ? "bg-emerald-400" : "bg-amber-400",
-            )}
-          />
+        {variant === "status" ? (
+          <><span className="be-side-broker-dot" data-connected={connectedState} aria-hidden="true" /><span className="be-side-broker-name">Broker</span><span className="be-side-broker-state">{stateLabel}</span></>
+        ) : (
+          <><Lock size={variant === "launcher" ? 15 : 16} className="shrink-0" />{connected != null && (<span className={cn("absolute right-1 top-1 h-1.5 w-1.5 rounded-full", connected ? "bg-emerald-400" : "bg-amber-400")} />)}</>
         )}
       </button>
       <SidebarBrokerDialog open={open} onOpenChange={setOpen} />
