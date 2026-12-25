@@ -10,7 +10,7 @@
 #   * zipline-reloaded Apache-2.0 (heavy; data-bundle setup required)
 
 vectorbt>=1.2,<2
-bt>=1.4,<2
-backtrader>=1.9,<2
-backtesting>=0.6,<1
+bt>=1.4.1,<2
+backtrader>=1.9.78.123,<2
+backtesting>=0.6.6,<1
 # zipline-reloaded>=3,<4   # opt-in only; heavy install + bundle requirement
