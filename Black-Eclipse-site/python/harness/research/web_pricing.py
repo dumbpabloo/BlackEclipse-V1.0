@@ -38,7 +38,7 @@ FREE_PROVIDERS: frozenset[str] = frozenset(
 # is read from the environment so no price is hard-coded as a "fact"; absent ⇒
 # UNKNOWN.
 PAID_PROVIDERS: frozenset[str] = frozenset(
-    {"tavily", "brave", "exa", "serper", "serpapi", "bing", "google-cse", "firecrawl-alexandria"}
+    {"tavily", "brave", "exa", "serper", "serpapi", "bing", "google-cse"}
 )
 
 _UNKNOWN = None
@@ -109,7 +109,7 @@ class CostLedger:
 
     def record_credits(self, provider: str, credits: float) -> None:
         """Record credit-based cloud usage separately from USD estimates."""
-        key = (provider or "").strip().lower() or "alexandria"
+        key = (provider or "").strip().lower() or "unknown"
         spent = max(0.0, float(credits or 0.0))
         self.cloud_credits += spent
         self.credits_by_provider[key] = round(self.credits_by_provider.get(key, 0.0) + spent, 4)

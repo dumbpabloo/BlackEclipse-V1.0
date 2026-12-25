@@ -1850,6 +1850,8 @@ QUANT_TOOLS: tuple[str, ...] = (
     "quant_build_dossier", "quant_list_dossiers",
     "register_local_dataset", "list_local_datasets",
     "diagnose_experiment", "save_python_strategy",
+    "quant_run_card", "quant_risk_xray", "quant_break_suite",
+    "quant_mine_papers", "quant_parse_broker_csv",
     )
 
 

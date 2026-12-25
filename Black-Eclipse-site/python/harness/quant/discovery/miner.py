@@ -181,6 +181,19 @@ def mine_methods(rows: list[dict[str, Any]], *, symbol: str, interval: str = "1d
     valid = [t for t in trials if t.get("status") in ("candidate", "weak")]
     valid.sort(key=lambda t: -t["score"])
     selected = valid[0] if valid else None
+    evaluated = [
+        t for t in trials
+        if t.get("spec") and t.get("status") != "error"
+    ]
+    evaluated.sort(
+        key=lambda t: (
+            t["score"],
+            float((t.get("inSample") or {}).get("sharpe") or -999.0),
+            float((t.get("outOfSample") or {}).get("tradeCount") or 0.0),
+        ),
+        reverse=True,
+    )
+    best_available = selected or (evaluated[0] if evaluated else None)
     trial_sharpes = []
     for t in trials:
         is_sharpe = (t.get("inSample") or {}).get("sharpe")
@@ -203,6 +216,7 @@ def mine_methods(rows: list[dict[str, Any]], *, symbol: str, interval: str = "1d
         "maxTrials": limit,
         "candidates": valid,
         "selected": selected,
+        "bestAvailable": best_available,
         "rejectedCount": len([t for t in trials if t["status"] in ("rejected", "error")]),
         "allTrials": trials,
         "deflatedSharpe": dsr,
