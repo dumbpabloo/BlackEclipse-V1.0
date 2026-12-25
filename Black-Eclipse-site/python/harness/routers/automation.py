@@ -25,6 +25,16 @@ def _svc():
     return service.automation_service()
 
 
+def _definition_body(body: dict[str, Any]) -> dict[str, Any]:
+    """Drop the front-door transport flag before validating a definition.
+
+    The native proxy injects `operator: true` into authorized JSON mutations.
+    That flag authenticates the HTTP request; it is not an AutomationDefinition
+    field, and the model forbids extra inputs.
+    """
+    return {key: value for key, value in body.items() if key != "operator"}
+
+
 def _domain_error(exc: AutomationError) -> HTTPException:
     status = 404 if exc.code == "NOT_FOUND" else 400
     return HTTPException(status_code=status, detail=exc.message)
@@ -49,7 +59,7 @@ def list_automations(
 @router.post("/automations")
 def create_automation(body: dict[str, Any] = Body(...), _: bool = Depends(require_operator)) -> dict[str, Any]:
     try:
-        definition = _svc().create(body, created_by="operator")
+        definition = _svc().create(_definition_body(body), created_by="operator")
     except AutomationError as exc:
         raise _domain_error(exc) from exc
     return {"success": True, "automation": definition.public()}
@@ -149,7 +159,7 @@ def update_automation(
     automation_id: str, body: dict[str, Any] = Body(...), _: bool = Depends(require_operator)
 ) -> dict[str, Any]:
     try:
-        definition = _svc().update(automation_id, body, updated_by="operator")
+        definition = _svc().update(automation_id, _definition_body(body), updated_by="operator")
     except AutomationError as exc:
         raise _domain_error(exc) from exc
     return {"success": True, "automation": definition.public()}
