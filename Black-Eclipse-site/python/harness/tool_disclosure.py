@@ -114,14 +114,14 @@ TIER3_TOKENS = 500
 #: The absolute schema ceiling for `auto` when the context window is UNKNOWN.
 #: A window we cannot name is not a reason to ship 100k tokens of tool schemas:
 #: above this budget the read-only long tail is hidden (and stays reachable).
-ABSOLUTE_SCHEMA_BUDGET_TOKENS = 24_000
+ABSOLUTE_SCHEMA_BUDGET_TOKENS = 16_000
 
 #: Hard ceiling for the BOUND schema after disclosure. `ABSOLUTE` decides
 #: WHETHER to narrow; this decides HOW FAR. Only discretionary READ-ONLY tools
 #: are removed (effectful, interactive and CORE tools stay bound by invariant),
 #: so the floor is their collective schema cost. Override with
 #: HARNESS_BOUND_SCHEMA_BUDGET_TOKENS.
-BOUND_SCHEMA_BUDGET_TOKENS = 24_000
+BOUND_SCHEMA_BUDGET_TOKENS = 10_000
 
 
 def _bound_budget_tokens(environ: Optional[Mapping[str, str]] = None) -> int:
@@ -132,39 +132,19 @@ def _bound_budget_tokens(environ: Optional[Mapping[str, str]] = None) -> int:
         return BOUND_SCHEMA_BUDGET_TOKENS
 
 #: Read-only tools that stay bound even when the turn's query ranks nothing
-#: (greetings, one-word turns): the ordinary data path must never require a
-#: discovery round-trip. Only names present in the allowlist are kept.
+#: (greetings, one-word turns): a lean Hermes-style universal core so ordinary
+#: turns stay fast and light while specialist bundles activate on domain intent
+#: and the long tail stays reachable via `tool_search` / `tool_invoke`.
 FOCUS_READ_TOOLS = frozenset({
+    # Market, quote, history & web reads
     "get_quote", "market_get_quote", "get_historical_prices",
-    "market_get_ohlcv", "get_market_cap", "get_fx_rate",
-    "get_fundamentals", "fundamentals_get_company_profile",
-    "fundamentals_get_financials", "financial_resolve_entity",
-    "financial_providers", "get_capability_matrix", "get_coverage",
-    "get_source_health", "get_research_health",
-    "research_search", "research_search_news", "research_retrieve_source",
-    "macro_get_series", "web_search", "web_extract", "page_extract",
-    "pdf_extract", "structured_extract", "web_scrape", "scraper_run",
-    "analysis_run", "notebook_cell", "finance_calc", "finance_metrics", "finance_growth",
-    "finance_series", "finance_valuation", "memory", "session_search",
-    "skill_list", "skill_view",
-    # The native strategy chain must never need a discovery round-trip: a
-    # "find/create a strategy" turn keeps these visible even when query ranking
-    # would otherwise hide the read-only tail.
-    "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
-    "list_method_families", "recommend_methods", "get_method_card",
-    "synthesize_method_strategy", "combine_methods", "mine_methods",
-    "scan_market_structure",
-    "run_backtest", "run_python_strategy", "run_walk_forward",
-    "run_robustness_analysis", "diagnose_experiment", "grade_strategy_edge",
-    "render_quant_figures", "research_search_papers", "research_extract_method",
-    "list_local_datasets",
+    "market_get_ohlcv", "get_fundamentals", "web_search", "web_extract",
+    # Universal compute, math, memory & skills
+    "tool_code", "analysis_run", "finance_calc", "finance_metrics",
+    "memory", "session_search", "skill_list", "skill_view",
+    # Portfolio, broker & bot awareness
+    "portfolio_get", "broker_account", "broker_positions", "bot_list",
     "model_catalog",
-    # Core financial modeling, portfolio, trading-team and bot/broker reads:
-    # keep the primary investing + trading-bot workflows visible without a
-    # discovery round-trip.
-    "financial_model_build", "portfolio_get", "trading_team_review",
-    "bot_list", "bot_get", "broker_connections", "broker_account",
-    "broker_positions", "parallel_execute", "dependency_graph",
     # An explicit `/subagents` request must reach `delegate` without a discovery
     # hop; hiding it sends the model to the unrelated A2A `delegate_task` /
     # `spawn_agent` pair. `_fit_bound_budget` also protects this set.
@@ -413,8 +393,13 @@ RESEARCH_BUNDLE_TOOLS = frozenset({
 })
 QUANT_BUNDLE_TOOLS = frozenset({
     "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
-    "run_backtest", "run_walk_forward", "run_monte_carlo",
-    "run_robustness_analysis", "optimize_parameters", "grade_strategy_edge",
+    "list_method_families", "recommend_methods", "get_method_card",
+    "synthesize_method_strategy", "combine_methods", "mine_methods",
+    "scan_market_structure",
+    "run_backtest", "run_python_strategy", "run_walk_forward",
+    "run_monte_carlo", "run_robustness_analysis", "optimize_parameters",
+    "diagnose_experiment", "grade_strategy_edge", "render_quant_figures",
+    "research_search_papers", "research_extract_method", "list_local_datasets",
     "model_catalog", "parallel_execute", "dependency_graph",
 })
 TRADING_BUNDLE_TOOLS = frozenset({

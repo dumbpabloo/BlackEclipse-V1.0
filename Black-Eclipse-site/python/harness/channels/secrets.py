@@ -6,9 +6,8 @@ file, mirroring the Plugin Platform's `secrets.py`. Only ciphertext is written t
 `agent-memory.db`; a value is never logged, never returned in a listing (only its
 NAME), and never placed in the config JSON once saved through the vault.
 
-When `cryptography` is unavailable the vault reports itself unavailable and the
-service falls back to the legacy literal config (zero-config preserved), logging
-that the credential is not encrypted at rest.
+When `cryptography` is unavailable the vault reports itself unavailable and
+refuses to persist sensitive credentials in plaintext (fail closed).
 """
 
 from __future__ import annotations
@@ -31,7 +30,10 @@ def default_key_path() -> Path:
     override = os.environ.get("BLACK_ECLIPSE_CHANNELS_SECRET_KEY")
     if override:
         return Path(override)
-    return Path(".black-eclipse") / "channels" / "secret.key"
+    base = os.environ.get("BE_DATA_DIR")
+    if base:
+        return Path(base) / ".black-eclipse" / "channels" / "secret.key"
+    return Path(__file__).resolve().parents[3] / ".black-eclipse" / "channels" / "secret.key"
 
 
 def _load_fernet(path: Path):

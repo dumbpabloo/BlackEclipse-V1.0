@@ -242,8 +242,13 @@ def review_run(
         try:
             from .self_improvement.observer import observe_run  # noqa: PLC0415
 
+            rsl_loop = getattr(service, "_rsl_loop", None)
+            rsl_config = getattr(rsl_loop, "config", None)
             observed = observe_run(
-                run_id, str(run.get("status") or ""), run_store=run_store,
+                run_id,
+                str(run.get("status") or ""),
+                run_store=run_store,
+                config=rsl_config,
             )
             if observed.get("candidates"):
                 outcomes.append({

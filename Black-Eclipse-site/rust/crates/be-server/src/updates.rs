@@ -895,13 +895,214 @@ async fn get_update_apply(State(state): State<UpdatesState>) -> Response {
     json_no_store(StatusCode::OK, json!({ "job": job }))
 }
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for b in digest {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
+fn is_safe_version_segment(version: &str) -> bool {
+    !version.is_empty()
+        && version.len() <= 64
+        && !version.contains("..")
+        && version
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+}
+
+fn write_job_state(job_file: &Path, payload: &Value) -> Result<(), String> {
+    if let Some(parent) = job_file.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = job_file.with_extension("json.tmp");
+    let body = serde_json::to_string_pretty(payload).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, body).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, job_file).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+async fn stage_verified_installer(
+    root: PathBuf,
+    target_version: String,
+    url: String,
+    expected_sha256: String,
+    allowed_hosts: Vec<String>,
+    job_file: PathBuf,
+    running_version: String,
+) {
+    let started_at = iso_from_ms(now_ms());
+    let fail = |msg: String| {
+        let _ = write_job_state(
+            &job_file,
+            &json!({
+                "status": "failed",
+                "phase": "failed",
+                "fromVersion": running_version,
+                "toVersion": target_version,
+                "startedAt": started_at,
+                "updatedAt": iso_from_ms(now_ms()),
+                "error": msg,
+            }),
+        );
+    };
+
+    if !is_safe_version_segment(&target_version) {
+        fail("Invalid target version string.".to_string());
+        return;
+    }
+    let safe_url = match assert_safe_url(&url, &allowed_hosts) {
+        Ok(u) => u,
+        Err(err) => {
+            fail(format!("Refused unsafe update URL: {err}"));
+            return;
+        }
+    };
+    let expected = expected_sha256.trim().to_ascii_lowercase();
+    if expected.len() != 64 || !expected.chars().all(|c| c.is_ascii_hexdigit()) {
+        fail("Signed manifest is missing a valid SHA-256 digest for this installer.".to_string());
+        return;
+    }
+
+    let _ = write_job_state(
+        &job_file,
+        &json!({
+            "status": "running",
+            "phase": "downloading",
+            "fromVersion": running_version,
+            "toVersion": target_version,
+            "startedAt": started_at,
+            "updatedAt": iso_from_ms(now_ms()),
+        }),
+    );
+
+    let resp = match crate::safe_http::shared_client()
+        .get(&safe_url)
+        .timeout(Duration::from_secs(300))
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(err) => {
+            fail(format!("Download failed: {err}"));
+            return;
+        }
+    };
+    if !resp.status().is_success() {
+        fail(format!("Download returned HTTP {}", resp.status()));
+        return;
+    }
+    let bytes = match resp.bytes().await {
+        Ok(b) => b,
+        Err(err) => {
+            fail(format!("Failed reading update payload: {err}"));
+            return;
+        }
+    };
+
+    let _ = write_job_state(
+        &job_file,
+        &json!({
+            "status": "running",
+            "phase": "verifying",
+            "fromVersion": running_version,
+            "toVersion": target_version,
+            "startedAt": started_at,
+            "updatedAt": iso_from_ms(now_ms()),
+        }),
+    );
+
+    let actual = sha256_hex(&bytes);
+    if actual != expected {
+        fail(format!(
+            "SHA-256 mismatch: expected {expected}, got {actual}"
+        ));
+        return;
+    }
+
+    let stage_dir = root
+        .join(".black-eclipse")
+        .join("updates")
+        .join("staged")
+        .join(&target_version);
+    if let Err(err) = std::fs::create_dir_all(&stage_dir) {
+        fail(format!("Failed to create staging directory: {err}"));
+        return;
+    }
+    let file_name = safe_url
+        .rsplit('/')
+        .next()
+        .filter(|n| !n.is_empty() && !n.contains(".."))
+        .unwrap_or("BlackEclipse-Update.bin");
+    let dest = stage_dir.join(file_name);
+    if let Err(err) = std::fs::write(&dest, &bytes) {
+        fail(format!("Failed to save verified installer: {err}"));
+        return;
+    }
+
+    let _ = write_job_state(
+        &job_file,
+        &json!({
+            "status": "ready",
+            "phase": "ready",
+            "fromVersion": running_version,
+            "toVersion": target_version,
+            "startedAt": started_at,
+            "updatedAt": iso_from_ms(now_ms()),
+            "stagedPath": dest.to_string_lossy(),
+            "sha256": actual,
+        }),
+    );
+}
+
 fn spawn_updater(
-    _root: &Path,
+    root: &Path,
     _channel: &str,
-    _job_file: &Path,
-    _running_version: &str,
+    job_file: &Path,
+    running_version: &str,
+    target_version: &str,
+    installer: Option<&Value>,
+    allowed_hosts: &[String],
 ) -> Result<(), String> {
-    Err("In-app updates are not available in this Node-free build. Download the installer from the release page.".into())
+    let inst = installer.ok_or_else(|| {
+        "No signed installer asset is published for this platform yet.".to_string()
+    })?;
+    let url = inst
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Manifest installer entry is missing a download URL.".to_string())?
+        .to_string();
+    let sha = inst
+        .get("sha256")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Manifest installer entry is missing a SHA-256 digest.".to_string())?
+        .to_string();
+    if !is_safe_version_segment(target_version) {
+        return Err("Invalid target version string.".to_string());
+    }
+    let root = root.to_path_buf();
+    let job_file = job_file.to_path_buf();
+    let running_version = running_version.to_string();
+    let target_version = target_version.to_string();
+    let allowed_hosts = allowed_hosts.to_vec();
+    tokio::spawn(async move {
+        stage_verified_installer(
+            root,
+            target_version,
+            url,
+            sha,
+            allowed_hosts,
+            job_file,
+            running_version,
+        )
+        .await;
+    });
+    Ok(())
 }
 
 async fn post_update_apply(
@@ -978,9 +1179,22 @@ async fn post_update_apply(
         );
     }
     let job_path = job_file(&state.root);
-    if let Err(err) = spawn_updater(&state.root, "stable", &job_path, &version) {
+    let target_version = latest.unwrap_or_default();
+    let installer = status.get("installer");
+    let allowed_hosts = read_update_config(&state.root)
+        .map(|cfg| cfg.allowed_hosts)
+        .unwrap_or_default();
+    if let Err(err) = spawn_updater(
+        &state.root,
+        "stable",
+        &job_path,
+        &version,
+        &target_version,
+        installer,
+        &allowed_hosts,
+    ) {
         return json_plain(
-            StatusCode::INTERNAL_SERVER_ERROR,
+            StatusCode::CONFLICT,
             json!({ "error": format!("Could not start the updater: {err}") }),
         );
     }
@@ -1017,6 +1231,19 @@ mod tests {
         assert!(parse_version("v0.4.40-beta.1+build").is_some());
         assert!(parse_version("not-a-version").is_none());
         assert!(parse_version("1.2").is_none());
+    }
+
+    #[test]
+    fn computes_sha256_and_rejects_traversal_versions() {
+        assert_eq!(
+            sha256_hex(b"hello"),
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+        assert!(is_safe_version_segment("0.4.41"));
+        assert!(is_safe_version_segment("0.5.0-rc.1"));
+        assert!(!is_safe_version_segment("../evil"));
+        assert!(!is_safe_version_segment("0.4.41/../../x"));
+        assert!(!is_safe_version_segment(""));
     }
 
     #[test]

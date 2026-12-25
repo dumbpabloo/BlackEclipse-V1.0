@@ -9,6 +9,7 @@ capability unavailable rather than blocking boot.
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -83,7 +84,11 @@ def install_market_layer(service: Any) -> None:
         # The shared quantitative-research tool surface (verification, transforms,
         # versioned datasets) — routed through the same gateway + services.
         register_research_data_tools(service.registry)
-        register_flow_tools(service.registry)
+        # Flow tools currently have no installed provider adapters and always
+        # return UNAVAILABLE. Keep them out of the default LLM surface so runs
+        # do not burn turns on guaranteed dead endpoints.
+        if (os.environ.get("HARNESS_FLOW_STUBS") or "").strip().lower() in ("1", "true", "yes", "on"):
+            register_flow_tools(service.registry)
     except Exception:  # noqa: BLE001 - market data must never block boot
         service.market_store = None
         service.market_gateway = None

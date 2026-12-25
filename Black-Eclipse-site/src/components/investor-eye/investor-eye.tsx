@@ -579,7 +579,6 @@ export function InvestorEyeScreen({ active = true }: { active?: boolean } = {}) 
             title="Command palette (⌘K / Ctrl+K)"
           >
             <Command size={12} /> <span className="hidden sm:inline">Command</span>
-            <kbd className="rounded bg-black/50 px-1 text-[10px] text-primary/70">⌘K</kbd>
           </button>
           <button
             type="button"
@@ -803,7 +802,7 @@ export function InvestorEyeScreen({ active = true }: { active?: boolean } = {}) 
             onClick={() => setFullPage(false)}
             className="glass-button flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 font-mono text-[10px] tracking-normal text-foreground hover:border-primary/40 cursor-pointer"
           >
-            <Minimize2 size={12} /> Exit map <kbd className="rounded bg-white/10 px-1 text-[10px]">ESC</kbd>
+            <Minimize2 size={12} /> Exit map
           </button>
         </div>
       )}

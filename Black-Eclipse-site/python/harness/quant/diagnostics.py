@@ -249,11 +249,11 @@ def diagnose_experiment_data(
             )
 
     max_dd = _num(metrics.get("max_drawdown"))
-    if max_dd is not None and abs(max_dd) > 0.25:
+    if max_dd is not None and abs(max_dd) > 25.0:
         issues.append({
             "kind": "deep_drawdown",
             "severity": "high",
-            "evidence": f"Max drawdown reached {max_dd * 100:.1f}%.",
+            "evidence": f"Max drawdown reached {max_dd:.1f}%.",
         })
         suggestions.append("Reduce position sizing, add a volatility target, or introduce a regime exit.")
 

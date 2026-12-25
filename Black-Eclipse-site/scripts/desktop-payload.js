@@ -5,6 +5,7 @@
 // Output: `.desktop-payload/`
 //   be-server(.exe)   native loopback front door + Python supervisor
 //   dist-spa/         built SPA (index.html + assets)
+//   python/harness/   Python agent runtime (source; no caches/local state)
 //
 // Run before `npm run desktop:package`. `--prune-only` verifies an existing
 // payload instead of rebuilding.
@@ -42,8 +43,10 @@ function dirMB(dir) {
 function verifyPayload() {
   const bin = path.join(DIST, BIN_NAME);
   const index = path.join(DIST, "dist-spa", "index.html");
+  const harnessInit = path.join(DIST, "python", "harness", "__init__.py");
   if (!fs.existsSync(bin)) fail(`payload is missing ${BIN_NAME}. Run npm run desktop:payload.`);
   if (!fs.existsSync(index)) fail("payload is missing dist-spa/index.html. Run npm run desktop:payload.");
+  if (!fs.existsSync(harnessInit)) fail("payload is missing python/harness/__init__.py. Run npm run desktop:payload.");
   const leaks = [];
   const walk = (d) => {
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
@@ -54,7 +57,7 @@ function verifyPayload() {
   };
   walk(DIST);
   if (leaks.length) fail(`payload contains local configuration/data: ${leaks.join(", ")}`);
-  console.log(`  payload ok: ${BIN_NAME} + dist-spa`);
+  console.log(`  payload ok: ${BIN_NAME} + dist-spa + python/harness`);
   console.log(`  size: ${dirMB(DIST).toFixed(0)} MB`);
 }
 
@@ -95,6 +98,20 @@ fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 fs.cpSync(SPA, path.join(DIST, "dist-spa"), { recursive: true });
 console.log("  copied dist-spa/");
+const harnessSrc = path.join(ROOT, "python", "harness");
+if (!fs.existsSync(path.join(harnessSrc, "__init__.py"))) {
+  fail("missing python/harness/__init__.py");
+}
+fs.cpSync(harnessSrc, path.join(DIST, "python", "harness"), {
+  recursive: true,
+  filter: (s) => {
+    const base = path.basename(s);
+    if (base === "__pycache__" || base.endsWith(".pyc") || base.endsWith(".pyo")) return false;
+    if (/^\.env/i.test(base) || /\.(db|db-wal|db-shm)$/i.test(base)) return false;
+    return true;
+  },
+});
+console.log("  copied python/harness/");
 fs.copyFileSync(binSource, path.join(DIST, BIN_NAME));
 try {
   fs.chmodSync(path.join(DIST, BIN_NAME), 0o755);

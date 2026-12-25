@@ -169,12 +169,15 @@ function brandPackagedRuntime(outDir, { icon = DEFAULT_ICON } = {}) {
     console.log("  brand: skipped (Windows packaging only)");
     return;
   }
-  const nodeName = "node.exe";
   const pyName = "python.exe";
   const targets = [
     {
-      file: path.join(outDir, "runtime", nodeName),
-      description: "Black Eclipse Server (Node.js)",
+      file: path.join(outDir, "be-server.exe"),
+      description: "Black Eclipse Server",
+    },
+    {
+      file: path.join(outDir, "app", "be-server.exe"),
+      description: "Black Eclipse Server",
     },
     {
       file: path.join(outDir, "app", "scripts", "vendor", "python", pyName),

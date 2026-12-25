@@ -318,7 +318,6 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
             className="min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground/60"
             aria-label="Command palette search"
           />
-          <kbd className="rounded border border-white/10 bg-white/[0.04] px-1 py-0.5 font-mono text-[10px] text-muted-foreground">ESC</kbd>
           <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground cursor-pointer" aria-label="Close command palette">
             <X size={12} />
           </button>

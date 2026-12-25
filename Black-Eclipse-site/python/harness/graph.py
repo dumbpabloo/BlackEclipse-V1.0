@@ -428,8 +428,8 @@ def _project_brief_block(project_id: Optional[str], project_store: Optional[Any]
         digest = curate_project(project_store, str(project_id))
         if digest is not None:
             return digest.to_markdown()
-    except Exception:  # noqa: BLE001 - a project read must never break the run
-        pass
+    except Exception as exc:  # noqa: BLE001 - a project read must never break the run
+        log.debug("project digest read failed for %s: %s", project_id, exc)
     try:
         brief = project_store.brief(str(project_id))
     except Exception:  # noqa: BLE001 - a project read must never break the run
@@ -715,8 +715,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
                     "created": _cache.ok,
                     "reason": _cache.reason,
                 })
-        except Exception:  # noqa: BLE001 - a hint must never break a run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - a hint must never break a run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 718, _exc)
 
     credential_pool = get_credential_pool(request.modelSettings)
     model = runtime.build(
@@ -874,8 +874,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     # Discovery/invoke sees the PRE-disclosure surface; policy removals do not.
     try:
         ctx.allowed = dispatch_allowed
-    except Exception:  # noqa: BLE001 - a frozen context must not break a run
-        pass
+    except Exception as _exc:  # noqa: BLE001 - a frozen context must not break a run
+        log.debug("suppressed non-fatal error at graph.py:%d: %s", 877, _exc)
     registry.set_active_context(ctx)
 
     from .turn_state import (  # noqa: PLC0415
@@ -920,8 +920,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             ]
             if inbox_keys:
                 mark_inbox_consumed(store, inbox_keys)
-        except Exception:  # noqa: BLE001 - consumption is best-effort, never fatal
-            pass
+        except Exception as exc:  # noqa: BLE001 - consumption is best-effort, never fatal
+            log.debug("mark_inbox_consumed failed for %s: %s", request.runId, exc)
 
     async def _write_checkpoint(kind: str, state: GraphState) -> None:
         if lineage is None:
@@ -953,8 +953,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             if cursor is not None:
                 payload["messageSeq"] = cursor
             lineage.save_checkpoint(request.runId, kind, payload)
-        except Exception:  # noqa: BLE001 - a checkpoint must never break a run
-            pass
+        except Exception as exc:  # noqa: BLE001 - a checkpoint must never break a run
+            log.debug("save_checkpoint failed for %s (%s): %s", request.runId, kind, exc)
         _consume_w7(state)
 
     # Round 5 / C7: one step span per loop iteration. The step id is stable and
@@ -966,8 +966,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
                 "stepId": f"{request.runId}:step:{step}",
                 "agentId": getattr(agent, "id", None),
             })
-        except Exception:  # noqa: BLE001 - telemetry must never break a run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - telemetry must never break a run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 969, _exc)
 
     async def _emit_step_completed(
         step: int, *, status: str, tool_calls: int = 0, tool_errors: int = 0,
@@ -984,8 +984,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             data["error"] = error
         try:
             await emitter.emit("step.completed", data)
-        except Exception:  # noqa: BLE001 - telemetry must never break a run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - telemetry must never break a run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 987, _exc)
 
     # Round 3 / W1 (ADR-H281): the repair budget's wall clock starts when the
     # run starts, not when the first failure happens - a run that spent an hour
@@ -1007,16 +1007,16 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             from .background_jobs import inject_into_state  # noqa: PLC0415
 
             state = inject_into_state(state, request.runId)
-        except Exception:  # noqa: BLE001 - a notice is a convenience, not the work
-            pass
+        except Exception as exc:  # noqa: BLE001 - a notice is a convenience, not the work
+            log.debug("background_jobs.inject_into_state failed for %s: %s", request.runId, exc)
         # Gap #8: the coding plan is injected only when it CHANGED, so the model
         # sees its own list across steps without paying for it every turn.
         try:
             from .code.todos import plan_message  # noqa: PLC0415
 
             state = plan_message(state, store, request.runId)
-        except Exception:  # noqa: BLE001 - a plan is never the work
-            pass
+        except Exception as _exc:  # noqa: BLE001 - a plan is never the work
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 1018, _exc)
         applied = {
             str(item.get("key"))
             for item in (state.get("w7_pending") or [])
@@ -1216,8 +1216,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         if finalizing and tool_calls:
             try:
                 response.tool_calls = []
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _exc:  # noqa: BLE001
+                log.debug("suppressed non-fatal error at graph.py:%d: %s", 1219, _exc)
             tool_calls = []
         step_prompt, step_completion = _extract_usage(response)
         step_cached = _extract_cached_tokens(response)
@@ -1227,8 +1227,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             from .model_runtime.reasoning_replay import save_from_response  # noqa: PLC0415
 
             save_from_response(store, request, response)
-        except Exception:  # noqa: BLE001 - persistence must never break a run
-            pass
+        except Exception as exc:  # noqa: BLE001 - persistence must never break a run
+            log.debug("reasoning_replay.save_from_response failed for %s: %s", request.runId, exc)
         total_prompt = state.get("prompt_tokens", 0) + step_prompt
         total_completion = state.get("completion_tokens", 0) + step_completion
         await emitter.emit(
@@ -1544,8 +1544,8 @@ async def execute_run(
             from .self_improvement.live_surface import apply_active_surface  # noqa: PLC0415
 
             agent, _surface_activation = apply_active_surface(store, agent)
-        except Exception:  # noqa: BLE001 - a bad activation must never break a run
-            pass
+        except Exception as exc:  # noqa: BLE001 - a bad activation must never break a run
+            log.debug("apply_active_surface failed: %s", exc)
     emitter = RunEmitter(request.runId, store, bus)
     # Collected by the ONE tool-execution seam, read by the answer seam below.
     # Declared HERE so the nested run closure and the answer seam share one list.
@@ -1579,8 +1579,8 @@ async def execute_run(
                     "seq": -1, "at": now_iso(), "data": {"runtimeId": runtime_id},
                     "transient": True,
                 })
-        except Exception:  # noqa: BLE001 - telemetry only
-            pass
+        except Exception as _exc:  # noqa: BLE001 - telemetry only
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 1582, _exc)
         log.warning("run %s lease was lost; stopping without a terminal write", request.runId)
         return RunResult(
             runId=request.runId, status="failed",
@@ -1742,8 +1742,8 @@ async def execute_run(
             or "discovery" in (_early_qi.signals or ())
         )
         _early_reuse = "reuse" in (_early_qi.signals or ())
-    except Exception:  # noqa: BLE001 - lexical hint must never block a run
-        pass
+    except Exception as _exc:  # noqa: BLE001 - lexical hint must never block a run
+        log.debug("suppressed non-fatal error at graph.py:%d: %s", 1745, _exc)
     memory_block = await _memory_context(
         request,
         memory_service,
@@ -1815,8 +1815,8 @@ async def execute_run(
         _research_prompt = prompt_block_for_request(request)
         if _research_prompt:
             system_prompt = f"{system_prompt}\n\n{_research_prompt}"
-    except Exception:  # noqa: BLE001 - additive prompt must never break a run
-        pass
+    except Exception as _exc:  # noqa: BLE001 - additive prompt must never break a run
+        log.debug("suppressed non-fatal error at graph.py:%d: %s", 1818, _exc)
     allowed = (
         set(surface_resolution.allowed)
         if surface_resolution.allowed is not None
@@ -1870,7 +1870,7 @@ async def execute_run(
         from .prompt_guides import apply_bound_guides  # noqa: PLC0415
         from .research.investment_protocol import investment_research_protocol  # noqa: PLC0415
 
-        system_prompt = apply_bound_guides(system_prompt, allowed)
+        system_prompt = apply_bound_guides(system_prompt, allowed, query=request.input.query)
         _research_proto = investment_research_protocol(request.input.query)
         if _research_proto:
             system_prompt = f"{system_prompt}\n\n{_research_proto}"
@@ -1886,6 +1886,13 @@ async def execute_run(
         persona_block, persona_meta = active_persona_prompt()
         if persona_block:
             system_prompt = f"{system_prompt}\n\n{persona_block}"
+        from .eclipse_memory.profile_files import load_profile_charter  # noqa: PLC0415
+        from .eclipse_memory.profiles import DEFAULT_PROFILE_ID  # noqa: PLC0415
+
+        _active_profile = getattr(request, "profileId", None) or DEFAULT_PROFILE_ID
+        _charter_block = load_profile_charter(_active_profile)
+        if _charter_block:
+            system_prompt = f"{system_prompt}\n\n{_charter_block}"
 
     # Round 3 / W2 (ADR-H280): publish the surface resolution on the run, so a
     # missing tool is always explainable - the run names what the surface added,
@@ -1923,8 +1930,8 @@ async def execute_run(
             _schema_digest = await response_schema_prompt_block(data_bridge)
             if _schema_digest:
                 system_prompt = f"{system_prompt}\n\n{_schema_digest}"
-        except Exception:  # noqa: BLE001 - a digest must never break the run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - a digest must never break the run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 1926, _exc)
 
     # JIT design modules: the schema above gives exact FIELDS, not taste. A compact
     # index tells the model to load ONE family's guide + worked examples on demand
@@ -1937,8 +1944,8 @@ async def execute_run(
             _style_index = response_style_index_prompt_block()
             if _style_index:
                 system_prompt = f"{system_prompt}\n\n{_style_index}"
-        except Exception:  # noqa: BLE001 - an index must never break the run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - an index must never break the run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 1940, _exc)
 
     # Intelligent Response Orchestrator: a deterministic, model-free plan of HOW
     # to present this turn's answer (text | explanation | visualization |
@@ -1980,14 +1987,14 @@ async def execute_run(
                         "quant protocol: a computed result is presented figure-first",
                         ("quant:figure-first",),
                     )
-            except Exception:  # noqa: BLE001 - an upgrade must never break a run
-                pass
+            except Exception as _exc:  # noqa: BLE001 - an upgrade must never break a run
+                log.debug("suppressed non-fatal error at graph.py:%d: %s", 1983, _exc)
             _mode_block = response_mode_prompt_block(_response_plan)
             if _mode_block:
                 system_prompt = f"{system_prompt}\n\n{_mode_block}"
             await emitter.emit("response.plan", _response_plan.to_dict())
-        except Exception:  # noqa: BLE001 - presentation guidance must never break the run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - presentation guidance must never break the run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 1989, _exc)
 
     # A test/operator seam: allows a deterministic tighter budget to be injected
     # (used to exercise the overflow-recovery path without a live provider). It
@@ -2384,8 +2391,8 @@ async def execute_run(
         if plan_runtime is not None:
             try:
                 plan_runtime.settle(request.runId, ok=False)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _exc:  # noqa: BLE001
+                log.debug("suppressed non-fatal error at graph.py:%d: %s", 2387, _exc)
         err = dict(final_state["error"])
         # An unrecovered CONTEXT_OVERFLOW is a specific, user-facing failure.
         # Rewrite the message to state whether the tighter retry was actually
@@ -2416,8 +2423,8 @@ async def execute_run(
         # A failed run cannot count as a successful reuse of a case it was shown.
         try:
             close_case_uses(request, memory_service, ok=False)
-        except Exception:  # noqa: BLE001 - settling must never break the terminal path
-            pass
+        except Exception as _exc:  # noqa: BLE001 - settling must never break the terminal path
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2419, _exc)
         await _post_run_analysis(request.runId, store, memory_service, skill_registry)
         result = _result(request.runId, "failed", store, err)
         result.context = context_blob
@@ -2542,8 +2549,8 @@ async def execute_run(
                 sources=sorted(source_collector.known_urls())[:20],
                 entry_prices=advisory_collector.prices(),
             )
-        except Exception:  # noqa: BLE001 - recording must never fail a run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - recording must never fail a run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2545, _exc)
     context_blob = _context_budget_blob(
         final_budget, request, kind="completed", retried=retry_budget is not None,
     )
@@ -2588,8 +2595,8 @@ async def execute_run(
         )
         try:
             await emitter.emit("run.failed", guardrail_violation)
-        except Exception:  # noqa: BLE001 - the event must never mask the failure
-            pass
+        except Exception as _exc:  # noqa: BLE001 - the event must never mask the failure
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2591, _exc)
         return _result(request.runId, "failed", store, guardrail_violation, output)
     # Capability offers: a run that hit an offerable dead end asks the user,
     # once, whether Eclipse should add the missing piece. The event drives the
@@ -2618,8 +2625,8 @@ async def execute_run(
                     plan_runtime.checkpoint_fields(final_state.get("plan_step_id"))
                 )
             lineage.save_checkpoint(request.runId, "terminal_completed", terminal_payload)
-        except Exception:  # noqa: BLE001 - a checkpoint must never break a run
-            pass
+        except Exception as _exc:  # noqa: BLE001 - a checkpoint must never break a run
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2621, _exc)
     # Phase 4: response-contract telemetry. Measure the FINAL structured answer
     # through the same render chokepoint the client uses (bridge op "finalize"),
     # so a repaired/degraded block becomes a visible metric and the recurring
@@ -2629,8 +2636,8 @@ async def execute_run(
         from .response_tools import emit_response_telemetry  # noqa: PLC0415
 
         await emit_response_telemetry(data_bridge, output)
-    except Exception:  # noqa: BLE001 - telemetry must never break a run
-        pass
+    except Exception as _exc:  # noqa: BLE001 - telemetry must never break a run
+        log.debug("suppressed non-fatal error at graph.py:%d: %s", 2632, _exc)
     await emitter.emit("run.completed", {"steps": final_state.get("step", 0)})
     eligibility = _learning_eligibility(run_id=request.runId, store=store, memory_outcome=memory_outcome)
     # An explicit "turn this into a skill" request is now turned into a real
@@ -2660,8 +2667,8 @@ async def execute_run(
     # Best-effort; capture can only add an inert context record.
     try:
         capture_verified_case(request, store, memory_service, output, agent=agent)
-    except Exception:  # noqa: BLE001 - capture must never break a completed run
-        pass
+    except Exception as _exc:  # noqa: BLE001 - capture must never break a completed run
+        log.debug("suppressed non-fatal error at graph.py:%d: %s", 2663, _exc)
     # A run that names a project records itself and its artifacts in that
     # project, so the project fills itself up with what was actually made.
     from .projects.attach import attach_run_to_project_for_run  # noqa: PLC0415
@@ -2846,13 +2853,13 @@ async def _index_session(
                 from .session_index import build_summary  # noqa: PLC0415
 
                 build_summary(store, request.sessionId)
-            except Exception:  # noqa: BLE001 - a summary is a projection, not truth
-                pass
+            except Exception as _exc:  # noqa: BLE001 - a summary is a projection, not truth
+                log.debug("suppressed non-fatal error at graph.py:%d: %s", 2849, _exc)
     except Exception as exc:  # noqa: BLE001 - indexing must never break a run
         try:
             await emitter.emit("session.index_failed", {"error": str(exc)})
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _exc:  # noqa: BLE001
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2854, _exc)
 
 
 async def _post_run_analysis(
@@ -2877,16 +2884,16 @@ async def _post_run_analysis(
         try:
             if isinstance(analysis, dict):
                 analysis["preferences"] = memory_service.observe_run_preferences(run_id, store)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _exc:  # noqa: BLE001
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2880, _exc)
         return analysis
     except Exception:  # noqa: BLE001
         try:
             from .event_sequence import append_durable  # noqa: PLC0415
 
             append_durable(run_id, "memory.analysis_failed", {})
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _exc:  # noqa: BLE001
+            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2888, _exc)
         return None
 
 

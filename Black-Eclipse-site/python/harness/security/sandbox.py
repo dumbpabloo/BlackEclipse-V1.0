@@ -310,6 +310,129 @@ def _backends() -> list[ExecutionSandbox]:
     return candidates
 
 
+def ssh_available(target: Optional[str] = None) -> bool:
+    """True when `ssh` CLI is present AND an explicit remote target is configured."""
+    resolved = target if target is not None else os.environ.get("ECLIPSE_SSH_SANDBOX_TARGET", "")
+    return bool(shutil.which("ssh")) and bool(str(resolved).strip())
+
+
+def ssh_argv(
+    spec: SandboxSpec,
+    target: str,
+    *,
+    port: int = 22,
+    identity_file: Optional[str] = None,
+    remote_workdir: str = "/tmp",
+) -> list[str]:
+    """Build a hardened, non-interactive `ssh` argv. Pure — unit-testable."""
+    import shlex  # noqa: PLC0415
+
+    argv = [
+        "ssh",
+        "-T",
+        "-o", "BatchMode=yes",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "ConnectTimeout=10",
+        "-p", str(int(port)),
+    ]
+    if identity_file:
+        argv += ["-i", str(identity_file)]
+    env_prefix = " ".join(
+        f"{k}={shlex.quote(str(v))}"
+        for k, v in {**spec.env, **spec.secret_env}.items()
+        if str(k).replace("_", "").isalnum()
+    )
+    cmd = " ".join(shlex.quote(str(part)) for part in spec.argv)
+    remote_cmd = f"cd {shlex.quote(remote_workdir)} && " + (f"{env_prefix} {cmd}" if env_prefix else cmd)
+    argv += [str(target).strip(), remote_cmd]
+    return argv
+
+
+class SSHSandbox(ExecutionSandbox):
+    """Remote compute backend over SSH (for heavy quant/ML workloads on a VPS/GPU box).
+
+    Opt-in and fail-closed: `available()` is False unless `ECLIPSE_SSH_SANDBOX_TARGET`
+    (e.g. `trader@gpu-box.local`) is explicitly set and `ssh` is on PATH.
+    """
+
+    name = "ssh"
+
+    def __init__(
+        self,
+        *,
+        target: Optional[str] = None,
+        port: Optional[int] = None,
+        identity_file: Optional[str] = None,
+        remote_workdir: Optional[str] = None,
+    ) -> None:
+        self._target = target
+        self._port = port
+        self._identity_file = identity_file
+        self._remote_workdir = remote_workdir
+
+    def _resolved_target(self) -> str:
+        return str(self._target if self._target is not None else os.environ.get("ECLIPSE_SSH_SANDBOX_TARGET", "")).strip()
+
+    def _resolved_port(self) -> int:
+        if self._port is not None:
+            return int(self._port)
+        raw = os.environ.get("ECLIPSE_SSH_SANDBOX_PORT", "22")
+        return int(raw) if raw.isdigit() else 22
+
+    def _resolved_identity(self) -> Optional[str]:
+        val = self._identity_file if self._identity_file is not None else os.environ.get("ECLIPSE_SSH_SANDBOX_KEY", "")
+        return str(val).strip() or None
+
+    def _resolved_workdir(self) -> str:
+        val = self._remote_workdir if self._remote_workdir is not None else os.environ.get("ECLIPSE_SSH_SANDBOX_WORKDIR", "/tmp")
+        return str(val).strip() or "/tmp"
+
+    def available(self) -> bool:
+        return ssh_available(self._resolved_target())
+
+    def capabilities(self) -> dict[str, Any]:
+        return {
+            "backend": self.name,
+            "remoteExecution": True,
+            "processIsolation": True,
+            "filesystemIsolation": True,
+            "networkIsolation": False,
+            "secretIsolation": True,
+        }
+
+    def create(self, spec: SandboxSpec) -> SandboxHandle:
+        return SandboxHandle(id=new_id("sbx"), backend=self.name)
+
+    def execute(self, handle: SandboxHandle, spec: SandboxSpec) -> SandboxResult:
+        target = self._resolved_target()
+        if not self.available():
+            return SandboxResult(None, "", "ssh sandbox not configured", self.name, 0.0,
+                                 refused=True, reason="sandbox unavailable")
+        if not spec.argv:
+            return SandboxResult(None, "", "empty command", self.name, 0.0,
+                                 refused=True, reason="empty command")
+        argv = ssh_argv(
+            spec,
+            target,
+            port=self._resolved_port(),
+            identity_file=self._resolved_identity(),
+            remote_workdir=self._resolved_workdir(),
+        )
+        started = time.time()
+        try:
+            proc = subprocess.run(
+                argv, capture_output=True, text=True, timeout=spec.timeout_s, check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            return SandboxResult(None, exc.stdout or "", "timeout", self.name,
+                                 time.time() - started, limited=True, reason="timeout")
+        except OSError as exc:
+            return SandboxResult(None, "", str(exc), self.name, time.time() - started,
+                                 refused=True, reason="launch failed")
+        return SandboxResult(proc.returncode, proc.stdout or "", proc.stderr or "",
+                             self.name, time.time() - started)
+
+
 def select_sandbox(prefer: Optional[str] = None) -> ExecutionSandbox:
     """Pick the best available backend; never return an unbounded one.
 
@@ -319,7 +442,7 @@ def select_sandbox(prefer: Optional[str] = None) -> ExecutionSandbox:
     global _DEFAULT
     with _LOCK:
         if prefer:
-            candidate = {"docker": DockerSandbox(), "local": LocalSandbox()}.get(prefer)
+            candidate = {"docker": DockerSandbox(), "local": LocalSandbox(), "ssh": SSHSandbox()}.get(prefer)
             if prefer == "native":
                 try:
                     from .native import NativeSandbox  # noqa: PLC0415
@@ -365,6 +488,7 @@ __all__ = [
     "DockerSandbox",
     "ExecutionSandbox",
     "LocalSandbox",
+    "SSHSandbox",
     "SandboxError",
     "SandboxHandle",
     "SandboxResult",
@@ -376,4 +500,6 @@ __all__ = [
     "get_sandbox",
     "select_sandbox",
     "set_sandbox",
+    "ssh_argv",
+    "ssh_available",
 ]

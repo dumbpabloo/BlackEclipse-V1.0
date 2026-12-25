@@ -195,3 +195,7 @@ scikit-learn>=1.4,<2
 # so a runner that installed only this lock failed with <requires an optional
 # dependency>. Declared, like lightgbm and scikit-learn.
 xgboost>=2,<4
+
+# Encrypted channel credential vault (`harness/channels/secrets.py`) and
+# Ed25519 update manifest verification (`scripts/update_verify.py`).
+cryptography>=42

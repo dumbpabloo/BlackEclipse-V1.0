@@ -149,13 +149,9 @@ export const PROVIDER_KEYS: ProviderKeyDef[] = [
     description: 'Google Custom Search JSON API key (pair with a `cx` via the advanced config).' },
   { envVar: 'SEARXNG_URL', label: 'SearXNG base URL', provider: 'Web Search', category: 'market', publicValue: true, docsUrl: 'https://docs.searxng.org',
     description: 'Base URL of a self-hosted SearXNG instance, e.g. https://searx.example. Keyless.' },
-  // ── Firecrawl (strict split: FREE self-hosted scraping vs PAID Alexandria) ─
+  // ── Firecrawl (free self-hosted scraping) ─────────────────────────────────
   { envVar: 'FIRECRAWL_SELF_HOSTED_URL', label: 'Firecrawl (self-hosted, free)', provider: 'Firecrawl Self-Hosted', category: 'market', publicValue: true, docsUrl: 'https://docs.firecrawl.dev/contributing/self-host',
     description: 'FREE open-source Firecrawl Docker URL (e.g. http://localhost:3002) for general web scraping & mapping. Zero credits, no API key sent to Firecrawl Cloud.' },
-  { envVar: 'FIRECRAWL_API_KEY', label: 'Firecrawl Alexandria (paid credits)', provider: 'Firecrawl Alexandria', category: 'market', docsUrl: 'https://www.firecrawl.dev/alexandria',
-    description: 'PAID credit-based key for Firecrawl Alexandria structured financial data (SEC EDGAR, Fiscal.ai, EODHD, FINRA, FRED). Discovery is 0 credits; execution consumes credits. Does not affect free self-hosted scraping.' },
-  { envVar: 'FIRECRAWL_ALEXANDRIA_MAX_CREDITS_PER_RUN', label: 'Alexandria max credits per run', provider: 'Firecrawl Alexandria', category: 'market', publicValue: true,
-    description: 'Optional safety cap on Firecrawl Alexandria credits consumed in a single research run (default: 25).' },
 
   // ── Crypto ────────────────────────────────────────────────────────────────
   { envVar: 'COINGECKO_API_KEY', label: 'CoinGecko', provider: 'CoinGecko', category: 'crypto', description: 'Higher rate limits for crypto market data.', docsUrl: 'https://www.coingecko.com/en/developers/dashboard',

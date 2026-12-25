@@ -299,10 +299,30 @@ async def run_quant_research_session(
     ]
     survivors.sort(key=lambda t: -float((t.get("outOfSample") or {}).get("sharpe") or -99))
 
+    evaluated_all = [t for t in all_trials if t.get("status") == "evaluated" and t.get("spec")]
+    evaluated_all.sort(
+        key=lambda t: (
+            float((t.get("outOfSample") or {}).get("sharpe") or -999.0),
+            float((t.get("inSample") or {}).get("sharpe") or -999.0),
+            float((t.get("outOfSample") or {}).get("tradeCount") or 0.0),
+        ),
+        reverse=True,
+    )
+    best_available = survivors[0] if survivors else (evaluated_all[0] if evaluated_all else None)
+    refinement_hint = (
+        None if survivors else (
+            "No declarative hypothesis cleared OOS Sharpe > 0. Persist `bestAvailable` as "
+            "an exploratory/paper candidate, inspect its critique diagnosis, or escalate to "
+            "the Python Strategy SDK (`save_python_strategy` + `run_python_strategy`) for "
+            "session/regime/stateful logic or pull a longer historical dataset."
+        )
+    )
+
     dsr = None
-    if survivors and survivors[0].get("_oos_returns"):
+    dsr_target = survivors[0] if survivors else best_available
+    if dsr_target and dsr_target.get("_oos_returns"):
         dsr = deflated_sharpe(
-            [float(x) for x in survivors[0]["_oos_returns"]],
+            [float(x) for x in dsr_target["_oos_returns"]],
             trial_sharpes=trial_is_sharpes if len(trial_is_sharpes) >= 2 else None,
         )
 
@@ -325,6 +345,8 @@ async def run_quant_research_session(
         "deflatedSharpe": dsr,
         "rounds": rounds_out,
         "survivors": survivors,
+        "bestAvailable": best_available,
+        "refinementHint": refinement_hint,
         "warnings": [
             "Every evaluated hypothesis counts toward the real trial count and Deflated Sharpe Ratio.",
             "Surviving candidates must still pass walk-forward, Monte-Carlo, and robustness gates before live use.",

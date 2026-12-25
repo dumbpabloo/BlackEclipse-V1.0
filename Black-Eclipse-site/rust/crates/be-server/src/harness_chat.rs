@@ -156,6 +156,56 @@ fn sanitize_documents(raw: &[Value]) -> Vec<Value> {
     out
 }
 
+const MAX_RUN_IMAGES: usize = 4;
+const MAX_RUN_IMAGE_CHARS: usize = 3_000_000;
+
+/// Validate attached reference images to match Python `RunImage` limits
+/// (up to 4 PNG/JPEG/WebP base64 data URLs, <= 3,000,000 chars each).
+fn sanitize_images(raw: &[Value]) -> Vec<Value> {
+    let mut out = Vec::new();
+    for item in raw {
+        if out.len() >= MAX_RUN_IMAGES {
+            break;
+        }
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let data_url = obj
+            .get("dataUrl")
+            .or_else(|| obj.get("data_url"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        let lower = data_url.to_ascii_lowercase();
+        let ok_prefix = lower.starts_with("data:image/png;base64,")
+            || lower.starts_with("data:image/jpeg;base64,")
+            || lower.starts_with("data:image/webp;base64,");
+        if !ok_prefix || data_url.len() < 32 || data_url.len() > MAX_RUN_IMAGE_CHARS {
+            continue;
+        }
+        let caption: String = obj
+            .get("caption")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .chars()
+            .take(280)
+            .collect();
+        let mime: String = obj
+            .get("mime")
+            .and_then(Value::as_str)
+            .unwrap_or("image/png")
+            .chars()
+            .take(40)
+            .collect();
+        out.push(json!({
+            "dataUrl": data_url,
+            "caption": caption,
+            "mime": mime,
+        }));
+    }
+    out
+}
+
 fn reasoning_level(raw: Option<&Value>) -> Option<&'static str> {
     match raw.and_then(Value::as_str) {
         Some("minimal") => Some("minimal"),
@@ -287,6 +337,12 @@ async fn build_run_payload(
     }
     if !documents.is_empty() {
         input.insert("documents".into(), Value::Array(documents));
+    }
+    if let Some(raw_images) = body.get("images").and_then(Value::as_array) {
+        let images = sanitize_images(raw_images);
+        if !images.is_empty() {
+            input.insert("images".into(), Value::Array(images));
+        }
     }
     if !context.is_empty() {
         input.insert("context".into(), Value::Object(context));

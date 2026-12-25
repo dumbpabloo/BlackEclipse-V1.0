@@ -137,7 +137,6 @@ function ArtifactCard({
       </button>
       <div className="h-28 w-full flex items-center justify-center bg-black/20 overflow-hidden">
         {hasPoster ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={thumbnailUrl(artifact.id)}
             alt=""

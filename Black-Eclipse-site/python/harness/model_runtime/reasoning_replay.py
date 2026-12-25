@@ -198,7 +198,14 @@ def apply_replay(
         elif isinstance(content, list):
             blocks.extend(block for block in content if isinstance(block, dict))
         updated = messages[:]
-        updated[index] = AIMessage(content=blocks)
+        updated[index] = AIMessage(
+            content=blocks,
+            id=getattr(message, "id", None),
+            tool_calls=list(getattr(message, "tool_calls", None) or []),
+            additional_kwargs=dict(getattr(message, "additional_kwargs", None) or {}),
+            response_metadata=dict(getattr(message, "response_metadata", None) or {}),
+            usage_metadata=getattr(message, "usage_metadata", None),
+        )
         return ReplayOutcome(messages=updated, applied=len(replayable), dropped=dropped)
     dropped = [*dropped, {"reason": "no_assistant_message", "provider": "", "style": style}]
     return ReplayOutcome(messages=list(messages), applied=0, dropped=dropped)

@@ -173,6 +173,7 @@ async def invoke_model_step(
             usage_anchor_store=usage_anchor_store,
             anchor_id=anchor_id,
             history_chars=history_chars,
+            deadline=deadline,
         )
         mode = _flags.get_flag("HARNESS_MODEL_GATEWAY")
         if mode == "off":

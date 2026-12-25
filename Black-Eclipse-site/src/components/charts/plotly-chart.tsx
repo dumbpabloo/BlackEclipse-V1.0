@@ -448,7 +448,6 @@ export function PlotlyChart({
   if (!figure) {
     if (!fallbackSrc) return null;
     return (
-      /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={fallbackSrc}
         alt={alt ?? 'Chart'}
@@ -491,7 +490,6 @@ export function PlotlyChart({
           </div>
         )}
         {showPicture && (
-          /* eslint-disable-next-line @next/next/no-img-element */
           <img
             src={fallbackSrc ?? ''}
             alt={alt ?? 'Chart'}

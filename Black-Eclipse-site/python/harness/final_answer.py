@@ -18,9 +18,11 @@ from langchain_core.messages import HumanMessage
 from .answer_guard import (
     MAX_ANSWER_RECOVERIES,
     build_capability_instruction,
+    build_deliverable_instruction,
     build_recovery_instruction,
     capability_recovery_reason,
     capability_route_names,
+    deliverable_recovery_reason,
     is_bare_refusal,
     recovery_event,
     recovery_reason,
@@ -137,6 +139,33 @@ async def maybe_recover(
                 },
             )
             return instruction, recoveries + 1
+
+    deliv_reason = deliverable_recovery_reason(
+        query=request.input.query,
+        answer=final_text,
+        tools_used=tools_used,
+        available=allowed,
+        recoveries=recoveries,
+        step=step,
+        max_steps=max_steps,
+    )
+    if deliv_reason:
+        deliv_instruction = build_deliverable_instruction(
+            query=request.input.query,
+            tools_used=tools_used,
+            available=allowed,
+            attempt=recoveries + 1,
+        )
+        if deliv_instruction:
+            await emitter.emit(
+                "answer.recovery_started",
+                {
+                    "attempt": recoveries + 1,
+                    "reason": deliv_reason,
+                    "answerChars": len(str(final_text or "")),
+                },
+            )
+            return deliv_instruction, recoveries + 1
 
     reason = recovery_reason(
         query=request.input.query,
@@ -279,15 +308,20 @@ async def finish_turn(
                 tool_errors=int(state.get("tool_errors", 0) or 0),
             )
             return continued
-        message = (
-            f"The final answer was cut off after {len(final_text)} characters "
-            f"({truncation_reason or 'unknown reason'}) and could not be completed "
-            "within the continuation budget."
-        )
-        error = {"code": "TRUNCATED", "message": message}
-        await emitter.emit("run.failed", {"error": error})
-        await emit_step_completed(step, status="failed", error=error)
-        return {**state, **usage_state, "step": step, "error": error}
+        if truncation_reason == "unterminated_answer" and final_text.strip():
+            # Heuristic-only (provider did not report length/max_tokens): deliver
+            # the usable answer instead of hard-failing the whole run.
+            pass
+        else:
+            message = (
+                f"The final answer was cut off after {len(final_text)} characters "
+                f"({truncation_reason or 'unknown reason'}) and could not be completed "
+                "within the continuation budget."
+            )
+            error = {"code": "TRUNCATED", "message": message}
+            await emitter.emit("run.failed", {"error": error})
+            await emit_step_completed(step, status="failed", error=error)
+            return {**state, **usage_state, "step": step, "error": error}
 
     # A forced final turn that produced no text is not an answer. Report the
     # honest failure rather than a blank "completed".
