@@ -52,6 +52,7 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
   const [selected, setSelected] = useState<PromptLabSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyActivation, setBusyActivation] = useState<string | null>(null);
   const [stagedId, setStagedId] = useState<string | null>(null);
@@ -137,6 +138,7 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
   const start = useCallback(async () => {
     setStartBusy(true);
     setFailed(false);
+    setErrorMessage(null);
     try {
       const taskIds = startTasks.split(",").map((item) => item.trim()).filter(Boolean);
       const result = await startPromptLabSessionBrowser({
@@ -163,8 +165,6 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
         split: "validation",
         live: true,
         useStoredModel: true,
-        provider: "opencode-go",
-        model: "deepseek-v4.1-flash",
         config: {
           maxSteps: Math.max(1, Number(startSteps) || 2),
           candidatesPerStep: Math.max(1, Number(startCandidates) || 2),
@@ -177,8 +177,9 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
       });
       setSessions((current) => [result.session, ...current]);
       setSelected(result.session);
-    } catch {
+    } catch (err) {
       setFailed(true);
+      setErrorMessage(err instanceof Error ? err.message : "Failed to start Prompt Lab session");
     } finally {
       setStartBusy(false);
     }
@@ -250,7 +251,7 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
         </div>
       ) : failed ? (
         <div className="mt-2 text-[11px] text-destructive">
-          {t("evolution.promptLab.failed")}
+          {errorMessage || t("evolution.promptLab.failed")}
         </div>
       ) : (
         <>

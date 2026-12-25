@@ -49,7 +49,6 @@ export function CanvasViewer({ content, onFollowup }: CanvasViewerProps) {
   }
 
   if (content.kind === 'image' && content.url) {
-    // eslint-disable-next-line @next/next/no-img-element
     return <img src={content.url} alt={content.title} className="mx-auto max-h-full max-w-full rounded-xl object-contain" />;
   }
 

@@ -90,7 +90,6 @@ function GalleryCard({ item, compact, onOpen }: { item: GalleryItem; compact: bo
         ) : (
           // Plain <img>: the project has no next/image remote config, and this
           // keeps arbitrary remote hosts out of the Next optimizer allowlist.
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={src}
             alt={item.alt}

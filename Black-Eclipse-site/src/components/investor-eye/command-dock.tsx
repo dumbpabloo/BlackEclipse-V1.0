@@ -183,7 +183,6 @@ export function CommandDock({
             title="Command palette (⌘K)"
           >
             <Command size={12} /> Command
-            <kbd className="rounded bg-black/40 px-1 text-[10px] text-primary/70">⌘K</kbd>
           </button>
           <button
             type="button"

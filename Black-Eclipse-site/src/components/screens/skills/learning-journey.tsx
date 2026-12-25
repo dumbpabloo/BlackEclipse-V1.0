@@ -245,7 +245,6 @@ export function LearningJourneyPanel() {
               </span>
               <button onClick={() => setExpanded(false)} className="glass-button flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer" title="Exit full page (Esc)">
                 <Minimize2 size={11} /> Exit
-                <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px]">Esc</kbd>
               </button>
               <button onClick={() => setExpanded(false)} className="rounded-lg p-1.5 text-muted-foreground hover:text-rose-400 cursor-pointer" aria-label="Close full-page graph">
                 <X size={15} />

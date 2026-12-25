@@ -70,7 +70,6 @@ export function ArtifactPreviewBody({
   switch (preview.kind) {
     case 'image':
       return (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={downloadUrl(artifact.id)}
           alt={artifact.name}

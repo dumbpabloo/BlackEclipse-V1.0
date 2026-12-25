@@ -1113,9 +1113,6 @@ function CanvasInner({ onSave, onInspectNode, bots = [], watchMode = false }: Gr
             <Plus size={12} />
           </span>
           <span>Add node</span>
-          <kbd className="ml-1 rounded border border-black/10 bg-black/[0.03] px-1.5 py-0.5 font-mono text-[10px] font-normal text-muted-foreground/80 dark:border-white/10 dark:bg-white/[0.04]">
-            Ctrl+Tab
-          </kbd>
         </button>
       )}
 

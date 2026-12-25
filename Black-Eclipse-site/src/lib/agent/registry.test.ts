@@ -76,9 +76,38 @@ describe("eclipseAgent chat — a refused request", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("still falls back to the one-shot path when the server fails", async () => {
+  it("rides out RUNTIME_UNAVAILABLE while the runtime is still booting", async () => {
+    const encoder = new TextEncoder();
+    const fetchMock = vi.fn(async () => {
+      if (fetchMock.mock.calls.length === 1) {
+        return new Response(JSON.stringify({ error: "runtime unavailable", code: "RUNTIME_UNAVAILABLE" }), {
+          status: 503,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode('event: client.final\ndata: {"output":"ready now","status":"completed"}\n\n'),
+          );
+          controller.close();
+        },
+      });
+      return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const reply = await getAgentProvider().chat([{ role: "user", content: "hello" }], undefined, {
+      onEvent: () => {},
+    });
+
+    expect(reply).toBe("ready now");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not repeat a non-boot server failure", async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ error: "runtime unavailable", code: "RUNTIME_UNAVAILABLE" }), {
+      new Response(JSON.stringify({ error: "runtime failed", code: "RUNTIME_FAILED" }), {
         status: 503,
         headers: { "content-type": "application/json" },
       }),
@@ -89,9 +118,7 @@ describe("eclipseAgent chat — a refused request", () => {
       getAgentProvider().chat([{ role: "user", content: "hello" }], undefined, {
         onEvent: () => {},
       }),
-    ).rejects.toMatchObject({ code: "RUNTIME_UNAVAILABLE", status: 503 });
-    // A refused request is not repeated — the same request would fail the
-    // same way, and the run never started.
+    ).rejects.toMatchObject({ code: "RUNTIME_FAILED", status: 503 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

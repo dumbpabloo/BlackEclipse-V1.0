@@ -279,7 +279,6 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
                 title="Exit full page (Esc)"
               >
                 <Minimize2 size={11} /> Exit
-                <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px]">Esc</kbd>
               </button>
               <button
                 onClick={() => setExpanded(false)}

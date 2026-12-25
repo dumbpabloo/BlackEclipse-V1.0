@@ -136,7 +136,6 @@ export function PythonChart({
           </div>
         )}
         {state.status === "ready" && (
-          /* eslint-disable-next-line @next/next/no-img-element */
           <img
             src={state.src}
             alt={alt ?? state.figure.title ?? state.figure.summary}
