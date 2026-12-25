@@ -40,7 +40,6 @@ from .contract import (
     SourceReference,
     RetrievalStatus,
 )
-from .alexandria import ALEXANDRIA_SOURCE, AlexandriaSource
 from .crypto import CryptoSource
 from .health import apply_breaker, build_health_index, rank_sources
 from .parallel import run_parallel
@@ -105,6 +104,7 @@ class FinancialRetrievalLayer:
         registry: Optional[ProviderRegistry] = None,
         source_timeout_s: Optional[float] = None,
         plan_budget_s: Optional[float] = None,
+        hedge_delay_s: Optional[float] = None,
     ) -> None:
         self._sources: dict[str, RetrievalSource] = {
             STRUCTURED_VAULT: JddsSource(bridge),
@@ -112,7 +112,6 @@ class FinancialRetrievalLayer:
             SEC_FILINGS: SecFilingsSource(bridge),
             WEB: WebResearchSource(bridge),
             CRYPTO: CryptoSource(bridge),
-            ALEXANDRIA_SOURCE: AlexandriaSource(bridge),
         }
         # Operator-declared MCP data tools (Milestone 6) join the SAME source
         # registry, so the planner can select/compare them side-by-side. A
@@ -146,6 +145,17 @@ class FinancialRetrievalLayer:
         self._negative_ttl_s = _env_positive(
             "HARNESS_RETRIEVAL_NEGATIVE_TTL_S", DEFAULT_NEGATIVE_TTL_S,
         )
+        if hedge_delay_s is not None:
+            self._hedge_delay_s = max(0.0, float(hedge_delay_s))
+        else:
+            raw_hedge = os.environ.get("HARNESS_RETRIEVAL_HEDGE_DELAY_S")
+            if raw_hedge is not None:
+                try:
+                    self._hedge_delay_s = max(0.0, float(raw_hedge))
+                except ValueError:
+                    self._hedge_delay_s = 2.0
+            else:
+                self._hedge_delay_s = 2.0
         self._negative_until: dict[str, float] = {}
         # Centralized provider pacing (Financial Data Gateway). A layer built
         # without a manager keeps the previous behavior exactly — pacing is
@@ -166,6 +176,7 @@ class FinancialRetrievalLayer:
             "sourceCalls": 0,
             "failures": 0,
             "conflicts": 0,
+            "hedgedCalls": 0,
         }
 
     def available_sources(self, request: FinancialRetrievalRequest) -> set[str]:
@@ -356,28 +367,11 @@ class FinancialRetrievalLayer:
         # A sequential fallback chain is bounded as a WHOLE, not just per source.
         # Otherwise three dead providers each get their own timeout + retry.
         deadline = time.monotonic() + self._plan_budget_s
+
+        # Pre-filter eligible sources while preserving exact skip diagnostics.
+        eligible: list[tuple[str, RetrievalSource]] = []
         for name in plan.sources:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                diagnostics.append(
-                    {
-                        "provider": name,
-                        "category": "timeout",
-                        "routeCategory": "provider_failure",
-                        "normalizedStatus": "failed",
-                        "retryable": False,
-                        "detail": f"retrieval plan budget of {self._plan_budget_s:g}s exhausted",
-                    }
-                )
-                await self._emit(
-                    "retrieval.plan_budget_exhausted",
-                    {"source": name, "budgetS": self._plan_budget_s},
-                )
-                break
             source = self._sources.get(name)
-            # Preserve the EXACT reason a route was skipped (ineligible /
-            # not_implemented / unconfigured). A skipped route is never recorded
-            # as a provider failure, and is auditable in the receipt (WS4).
             skip = classify_skip(name, source, request) if source is not None else ("not_implemented", f"{name} is not registered")
             if skip is not None:
                 category, reason = skip
@@ -409,18 +403,14 @@ class FinancialRetrievalLayer:
                     {"source": name, "category": "recently_unavailable", "reason": "recent transient failure"},
                 )
                 continue
-            self.metrics["sourceCalls"] += 1
-            await self._emit("retrieval.source_start", {"source": name, "dataType": request.dataType})
-            outcome = await self._retrieve_one(source, request, timeout_s=remaining)
+            assert source is not None
+            eligible.append((name, source))
+
+        async def _handle_outcome(name: str, outcome: SourceOutcome) -> Optional[FinancialRetrievalResult]:
             self._note_outcome(name, outcome)
             attempts.append(outcome)
             for d in outcome_diagnostics(outcome):
-                # Tag each ran-outcome with its route category so "no data" is
-                # distinguishable from "provider failure" downstream.
                 diagnostics.append({**d, "routeCategory": classify_outcome(outcome)})
-            # AMBIGUOUS is terminal: the ticker does not name one instrument, and
-            # no other source can change that. Return it rather than trying a
-            # different provider that might guess.
             if outcome.status == "AMBIGUOUS":
                 await self._emit("retrieval.source_unavailable", {"source": name, "error": outcome.error})
                 return FinancialRetrievalResult(
@@ -436,7 +426,6 @@ class FinancialRetrievalLayer:
                 )
             if outcome.status == "OK" and (outcome.objects or outcome.evidence):
                 await self._emit("retrieval.source_ok", {"source": name, "objects": len(outcome.objects)})
-                # Only the answering source's own warnings apply to the result.
                 return self._finalize_single(
                     request, outcome, list(outcome.warnings), plan, fallback_notes,
                     diagnostics=diagnostics, authority=authority,
@@ -445,6 +434,97 @@ class FinancialRetrievalLayer:
             if outcome.error:
                 fallback_notes.append(f"{name}: {outcome.error}")
             await self._emit("retrieval.source_unavailable", {"source": name, "error": outcome.error})
+            return None
+
+        # Hedged fallback: when primary takes longer than `_hedge_delay_s` and
+        # another eligible source exists, race the next source concurrently so a
+        # slow provider never stalls the turn for a full timeout window.
+        in_flight: dict[asyncio.Task[SourceOutcome], str] = {}
+        next_idx = 0
+        try:
+            while next_idx < len(eligible) or in_flight:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    if next_idx < len(eligible):
+                        name = eligible[next_idx][0]
+                        diagnostics.append(
+                            {
+                                "provider": name,
+                                "category": "timeout",
+                                "routeCategory": "provider_failure",
+                                "normalizedStatus": "failed",
+                                "retryable": False,
+                                "detail": f"retrieval plan budget of {self._plan_budget_s:g}s exhausted",
+                            }
+                        )
+                        await self._emit(
+                            "retrieval.plan_budget_exhausted",
+                            {"source": name, "budgetS": self._plan_budget_s},
+                        )
+                    break
+
+                if not in_flight and next_idx < len(eligible):
+                    name, source = eligible[next_idx]
+                    next_idx += 1
+                    self.metrics["sourceCalls"] += 1
+                    await self._emit("retrieval.source_start", {"source": name, "dataType": request.dataType})
+                    task = asyncio.create_task(self._retrieve_one(source, request, timeout_s=remaining))
+                    in_flight[task] = name
+
+                can_hedge = (
+                    self._hedge_delay_s > 0
+                    and next_idx < len(eligible)
+                    and len(in_flight) < 2
+                )
+                wait_timeout = min(self._hedge_delay_s, remaining) if can_hedge else remaining
+                done, _ = await asyncio.wait(
+                    in_flight.keys(),
+                    timeout=wait_timeout,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+
+                if not done and can_hedge:
+                    rem2 = deadline - time.monotonic()
+                    if rem2 > 0:
+                        name, source = eligible[next_idx]
+                        next_idx += 1
+                        self.metrics["sourceCalls"] += 1
+                        self.metrics["hedgedCalls"] += 1
+                        await self._emit("retrieval.source_start", {"source": name, "dataType": request.dataType, "hedged": True})
+                        task = asyncio.create_task(self._retrieve_one(source, request, timeout_s=rem2))
+                        in_flight[task] = name
+                    continue
+
+                if not done:
+                    for pending_name in in_flight.values():
+                        diagnostics.append(
+                            {
+                                "provider": pending_name,
+                                "category": "timeout",
+                                "routeCategory": "provider_failure",
+                                "normalizedStatus": "failed",
+                                "retryable": False,
+                                "detail": f"retrieval plan budget of {self._plan_budget_s:g}s exhausted",
+                            }
+                        )
+                        await self._emit(
+                            "retrieval.plan_budget_exhausted",
+                            {"source": pending_name, "budgetS": self._plan_budget_s},
+                        )
+                    break
+
+                for finished in done:
+                    name = in_flight.pop(finished)
+                    outcome = finished.result()
+                    result = await _handle_outcome(name, outcome)
+                    if result is not None:
+                        return result
+        finally:
+            for pending in list(in_flight.keys()):
+                if not pending.done():
+                    pending.cancel()
+            if in_flight:
+                await asyncio.gather(*in_flight.keys(), return_exceptions=True)
 
         # Nothing succeeded.
         return FinancialRetrievalResult(

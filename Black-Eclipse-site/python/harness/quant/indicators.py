@@ -497,8 +497,17 @@ def compute_one(spec: IndicatorSpec, ohlcv: dict[str, np.ndarray]) -> dict[str, 
         out[f"{base}_plus_di"] = plus_di
         out[f"{base}_minus_di"] = minus_di
     elif t == "donchian":
-        up = rolling_max(ohlcv["high"], p["period"])
-        lo = rolling_min(ohlcv["low"], p["period"])
+        # Classic Donchian breakout channel uses the PRIOR `period` bars so a
+        # bar's close can actually break above/below the channel without
+        # comparing the bar against itself (which would make cross_above/below
+        # mathematically impossible).
+        raw_up = rolling_max(ohlcv["high"], p["period"])
+        raw_lo = rolling_min(ohlcv["low"], p["period"])
+        up = np.full(raw_up.shape, np.nan, dtype=float)
+        lo = np.full(raw_lo.shape, np.nan, dtype=float)
+        if raw_up.shape[0] > 1:
+            up[1:] = raw_up[:-1]
+            lo[1:] = raw_lo[:-1]
         out[f"{base}_upper"] = up
         out[f"{base}_lower"] = lo
         out[f"{base}_middle"] = (up + lo) / 2.0

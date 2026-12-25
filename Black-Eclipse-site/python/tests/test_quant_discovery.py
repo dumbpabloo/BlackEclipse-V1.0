@@ -147,3 +147,96 @@ def test_discovered_methods_persist(tmp_path):
     assert promoted["status"] == "validated"
     with pytest.raises(QuantError):
         store.promote_method(method["id"], "made_up")
+
+
+def test_discovery_load_rows_passes_store_kwarg():
+    """Regression: _load_rows used to pass dataset_store= instead of store=."""
+    import asyncio
+    import inspect
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, patch
+
+    from harness.quant import datasets, discovery_tools
+
+    sig = inspect.signature(datasets.dataset_from_strategy)
+    assert "store" in sig.parameters
+    assert "dataset_store" not in sig.parameters
+
+    fake_store = object()
+    fake_series = SimpleNamespace(
+        length=1,
+        timestamps=["2026-01-01T00:00:00"],
+        open=[100.0], high=[101.0], low=[99.0], close=[100.5], volume=[1000.0],
+    )
+    fake_dataset = SimpleNamespace(series={"BTC-USD": fake_series})
+    mock_fetch = AsyncMock(return_value=fake_dataset)
+    ctx = SimpleNamespace(market_gateway=object(), dataset_store=fake_store)
+
+    with patch.object(datasets, "dataset_from_strategy", mock_fetch):
+        rows, series = asyncio.run(
+            discovery_tools._load_rows(ctx, "BTC-USD", "1d", "2026-01-01", "2026-01-02")
+        )
+
+    assert len(rows) == 1
+    assert series is fake_series
+    kwargs = mock_fetch.await_args.kwargs
+    assert "dataset_store" not in kwargs
+    assert kwargs["store"] is fake_store
+
+
+def test_all_harness_quant_calls_use_valid_kwargs():
+    """Fail CI if any harness module passes an unknown kwarg to a quant function."""
+    import ast
+    from pathlib import Path
+
+    harness = Path(__file__).resolve().parents[1] / "harness"
+    mods: dict[str, dict[str, tuple[set[str], bool, int]]] = {}
+    for py in (harness / "quant").rglob("*.py"):
+        rel = py.relative_to(harness).with_suffix("")
+        mod = "harness." + ".".join(rel.parts)
+        tree = ast.parse(py.read_text(encoding="utf-8"))
+        funcs: dict[str, tuple[set[str], bool, int]] = {}
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                args = node.args
+                params = {a.arg for a in args.posonlyargs + args.args + args.kwonlyargs}
+                funcs[node.name] = (params, args.kwarg is not None, node.lineno)
+        mods[mod] = funcs
+
+    bad: list[str] = []
+    for py in harness.rglob("*.py"):
+        try:
+            tree = ast.parse(py.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        rel = py.relative_to(harness).with_suffix("")
+        cur_pkg = ".".join(("harness." + ".".join(rel.parts)).split(".")[:-1])
+
+        imports: dict[str, tuple[str, str]] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module is not None:
+                if node.level == 0:
+                    tmod = node.module
+                else:
+                    parts = cur_pkg.split(".")
+                    base = parts[: len(parts) - (node.level - 1)]
+                    tmod = ".".join(base) + "." + node.module
+                if tmod in mods:
+                    for alias in node.names:
+                        if alias.name in mods[tmod]:
+                            imports[alias.asname or alias.name] = (tmod, alias.name)
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in imports:
+                tmod, tname = imports[node.func.id]
+                params, has_kwarg, def_line = mods[tmod][tname]
+                if has_kwarg:
+                    continue
+                for kw in node.keywords:
+                    if kw.arg is not None and kw.arg not in params:
+                        bad.append(
+                            f"{py.relative_to(harness)}:{node.lineno} "
+                            f"{node.func.id}(..., {kw.arg}=...) [def {tmod}:{def_line}]"
+                        )
+
+    assert not bad, "Invalid keyword argument(s) in harness -> quant calls:\n" + "\n".join(bad)

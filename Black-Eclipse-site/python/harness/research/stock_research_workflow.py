@@ -1,18 +1,14 @@
-"""End-to-end stock research workflow (free-first + Alexandria + quant engine).
+"""End-to-end stock research workflow (free native sources + quant engine).
 
 Orchestrates:
   1. Canonical instrument resolution (global market/exchange aware).
   2. Free-first baseline retrieval through `FinancialRetrievalLayer`:
      current_quote, historical_prices, company_profile, financial_statements,
      macro_series (risk-free rate).
-  3. Optional Alexandria enrichment (only when configured & within credit budget):
-     sec_filings, earnings_transcripts, institutional_ownership, short_interest,
-     dark_pool, analyst_ratings.
-  4. Point-in-time admissibility filtering (`as_of`), source attribution,
-     EvidenceStore persistence, and cross-source conflict detection.
-  5. Deterministic quantitative analysis via the existing
+  3. Point-in-time admissibility filtering (`as_of`), source attribution,
+     and cross-source conflict detection.
+  4. Deterministic quantitative analysis via the existing
      `research.finance_analysis.security_analysis` engine (never duplicated).
-  6. Honest Free vs. Paid Credits usage summary.
 """
 
 from __future__ import annotations
@@ -22,7 +18,6 @@ import uuid
 from typing import Any, Optional
 
 from ..retrieval.contract import FinancialRetrievalRequest
-from .alexandria_evidence import record_evidence, to_evidence
 from .finance_analysis import security_analysis
 from .web_pricing import CostLedger
 
@@ -116,7 +111,6 @@ async def run_stock_research_dossier(
     market: str = "US",
     layer: Any,
     as_of: Optional[str] = None,
-    include_alexandria: bool = True,
     evidence_store: Any = None,
     source_sink: Any = None,
     fundamentals_override: Optional[dict[str, Any]] = None,
@@ -141,40 +135,9 @@ async def run_stock_research_dossier(
         for c in summary.get("conflicts") or []:
             all_conflicts.append({"section": section_key, **c} if isinstance(c, dict) else {"section": section_key, "detail": str(c)})
         for obj in getattr(res, "objects", None) or []:
-            raw = getattr(obj, "raw", None)
-            if isinstance(raw, dict) and raw.get("billingMode") == "cloud_credits":
-                credits = raw.get("creditsUsed")
-                if isinstance(credits, (int, float)) and not raw.get("cached"):
-                    cost_ledger.record_credits(str(raw.get("provider") or "alexandria"), float(credits))
-                ev, rej = to_evidence(
-                    {
-                        "status": "OK",
-                        "provider": raw.get("provider"),
-                        "capability": raw.get("capability"),
-                        "content": getattr(obj, "value", None),
-                        "metadata": {
-                            "sourceUrl": getattr(getattr(obj, "source", None), "url", None),
-                            "publishedAt": getattr(obj, "publishedAt", None),
-                            "title": getattr(getattr(obj, "source", None), "title", None),
-                        },
-                        "retrievedAt": getattr(getattr(obj, "source", None), "retrievedAt", None),
-                        "creditsUsed": credits,
-                        "cached": raw.get("cached"),
-                    },
-                    research_id=research_id,
-                    entity_id=f"{mkt}:{sym}",
-                    as_of=as_of,
-                    metric=section_key,
-                )
-                if ev is not None:
-                    record_evidence(ev, store=evidence_store, sink=source_sink)
-                    evidence_ids.append(ev.evidenceId)
-                elif rej:
-                    pit_rejections.append({"section": section_key, "reason": rej})
-            else:
-                src_name = str(getattr(getattr(obj, "source", None), "source", "") or "native").lower()
-                if src_name in ("jdds", "sec", "live_structured", "crypto", "fred"):
-                    cost_ledger.by_provider.setdefault(src_name, 0.0)
+            src_name = str(getattr(getattr(obj, "source", None), "source", "") or "native").lower()
+            if src_name in ("jdds", "sec", "live_structured", "crypto", "fred"):
+                cost_ledger.by_provider.setdefault(src_name, 0.0)
 
     # 1. Free-first structured baseline through the Financial Data Gateway.
     base_types = (
@@ -188,9 +151,9 @@ async def run_stock_research_dossier(
         req = FinancialRetrievalRequest(
             objective=f"{key} for {mkt}:{sym}",
             dataType=dtype,  # type: ignore[arg-type]
-            ticker=sym,
+            instrument=sym,
             market=mkt,
-            endDate=as_of,
+            asOf=as_of,
         )
         res = await layer.retrieve(req)
         results_by_key[key] = res
@@ -202,34 +165,31 @@ async def run_stock_research_dossier(
         macro_req = FinancialRetrievalRequest(
             objective="10-year Treasury yield risk-free rate",
             dataType="macro_series",
-            ticker="DGS10",
+            instrument="DGS10",
             market="US",
-            endDate=as_of,
+            asOf=as_of,
         )
         macro_res = await layer.retrieve(macro_req)
         _track_result("macro_risk_free", macro_res)
         rf_rate = _extract_risk_free_rate(macro_res)
 
-    # 2. Optional institutional enrichment (Alexandria-backed gateway types).
-    if include_alexandria:
-        enrichment_types = (
-            ("filings", "sec_filings"),
-            ("transcripts", "earnings_transcripts"),
-            ("ownership", "institutional_ownership"),
-            ("short_interest", "short_interest"),
-            ("dark_pool", "dark_pool"),
-            ("analyst_ratings", "analyst_ratings"),
+    # 2. Institutional/filing enrichment via native gateway sources.
+    enrichment_types = (
+        ("filings", "sec_filings"),
+        ("transcripts", "earnings_transcripts"),
+        ("ownership", "institutional_ownership"),
+        ("analyst_ratings", "analyst_ratings"),
+    )
+    for key, dtype in enrichment_types:
+        req = FinancialRetrievalRequest(
+            objective=f"{key} for {mkt}:{sym}",
+            dataType=dtype,  # type: ignore[arg-type]
+            instrument=sym,
+            market=mkt,
+            asOf=as_of,
         )
-        for key, dtype in enrichment_types:
-            req = FinancialRetrievalRequest(
-                objective=f"{key} for {mkt}:{sym}",
-                dataType=dtype,  # type: ignore[arg-type]
-                ticker=sym,
-                market=mkt,
-                endDate=as_of,
-            )
-            res = await layer.retrieve(req)
-            _track_result(key, res)
+        res = await layer.retrieve(req)
+        _track_result(key, res)
 
     # 3. Deterministic quantitative analysis (reuses Eclipse's ONE engine).
     price_obs = _extract_price_observations(results_by_key.get("history"))
@@ -270,11 +230,6 @@ async def run_stock_research_dossier(
     else:
         quality_state = "DEGRADED"
 
-    # Extract Alexandria credit ledger snapshot if present on the layer.
-    alex_source = getattr(layer, "_sources", {}).get("ALEXANDRIA")
-    alex_client = getattr(alex_source, "client", None)
-    credit_snapshot = alex_client.ledger.snapshot() if alex_client is not None else None
-
     return {
         "researchId": research_id,
         "instrument": {"symbol": sym, "market": mkt},
@@ -290,7 +245,6 @@ async def run_stock_research_dossier(
             "freeProvidersUsed": sorted(k for k, v in cost_ledger.by_provider.items() if v == 0.0),
             "cloudCreditsUsed": cost_ledger.cloud_credits,
             "creditsByProvider": cost_ledger.credits_by_provider,
-            "alexandriaBudget": credit_snapshot,
         },
     }
 

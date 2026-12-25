@@ -249,6 +249,14 @@ def test_catalog_conditional_is_detected_and_forbids_a_new_candidate() -> None:
     assert "do not mine, synthesize, create or backtest a new candidate" in block
 
 
+def test_negated_reuse_does_not_suppress_discovery() -> None:
+    fresh = classify_quant_intent("find me a strategy and do NOT reuse existing models")
+    assert fresh.kind == "discovery"
+    assert "reuse" not in (fresh.signals or ())
+    reused = classify_quant_intent("reuse my saved strategy")
+    assert "reuse" in (reused.signals or ())
+
+
 def test_strategy_recovery_fires_only_when_the_engine_was_not_called() -> None:
     allowed = {"create_strategy", "validate_strategy", "run_backtest", "list_strategies"}
     instruction = strategy_recovery_instruction(
@@ -256,8 +264,16 @@ def test_strategy_recovery_fires_only_when_the_engine_was_not_called() -> None:
     )
     assert "`create_strategy`" in instruction
     assert "`run_backtest`" in instruction
-    assert "scaffold_kit" in instruction
-    assert "Do not answer that you cannot find or build a strategy" in instruction
+    assert "FRESH STRATEGY DISCOVERY" in instruction
+    assert "Do NOT recycle old saved strategies" in instruction
+    # A non-discovery strategy turn still uses the generic engine recovery.
+    generic = strategy_recovery_instruction(
+        "backtest this strategy", allowed, ["scaffold_kit"],
+    )
+    assert "`create_strategy`" in generic
+    assert "`run_backtest`" in generic
+    assert "scaffold_kit" in generic
+    assert "Do not answer that you cannot find or build a strategy" in generic
     # Once the engine has run, no recovery is needed.
     assert strategy_recovery_instruction(
         "find me a strategy and backtest it", allowed, ["create_strategy", "run_backtest"],

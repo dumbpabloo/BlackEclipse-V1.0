@@ -1329,9 +1329,16 @@ def run_backtest(
     config: Optional[BacktestConfig] = None,
     *,
     symbols: Optional[list[str]] = None,
+    pit_memberships: Optional[list[dict[str, Any]]] = None,
+    as_of: Optional[str] = None,
 ) -> BacktestResult:
     cfg = config or BacktestConfig()
     selected = [normalize_symbol(s) for s in (symbols or strategy.universe.symbols)]
+    if pit_memberships is not None and as_of:
+        from .point_in_time import as_of_universe  # noqa: PLC0415
+
+        allowed_pit = set(as_of_universe(pit_memberships, as_of=as_of))
+        selected = [s for s in selected if s in allowed_pit]
     binding = StrategyBinding(strategy=strategy, symbols=selected)
     return BacktestEngine([binding], dataset, cfg).run()
 

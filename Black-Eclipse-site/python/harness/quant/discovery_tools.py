@@ -90,18 +90,26 @@ def _rows_from_series(series: Any) -> list[dict[str, Any]]:
 
 
 async def _load_rows(ctx: Any, symbol: str, interval: str,
-                     start: Optional[str], end: Optional[str]):
+                     start: Optional[str], end: Optional[str],
+                     data_source: Optional[dict[str, Any]] = None):
+    from datetime import datetime, timedelta, timezone  # noqa: PLC0415
     from .datasets import dataset_from_strategy  # noqa: PLC0415
     from .strategy import parse_strategy  # noqa: PLC0415
 
     norm_interval = str(interval or "1d").strip().lower()
+    # Default daily/weekly discovery scans to 5 years when `start` is omitted so
+    # in-sample and out-of-sample splits have enough trades to evaluate cleanly.
+    resolved_start = start
+    if not resolved_start and not data_source and norm_interval in ("1d", "1w", "1wk"):
+        resolved_start = (datetime.now(timezone.utc) - timedelta(days=5 * 365)).strftime("%Y-%m-%d")
     spec = parse_strategy({
         "strategy": {"id": "discovery_probe", "name": "Discovery probe", "version": "1.0.0"},
         "universe": {"symbols": [symbol]},
         "timeframes": {"primary": norm_interval},
     })
     dataset = await dataset_from_strategy(
-        _gateway(ctx), spec, start=start, end=end, symbols=[symbol]
+        _gateway(ctx), spec, start=resolved_start, end=end, symbols=[symbol],
+        data_source=data_source, store=getattr(ctx, "dataset_store", None),
     )
     series = dataset.series.get(symbol) or dataset.series.get(symbol.upper())
     if series is None:
@@ -225,6 +233,7 @@ async def mine_methods_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         rows, _ = await _load_rows(
             ctx, str(args["symbol"]), str(args.get("interval") or "1d"),
             args.get("start"), args.get("end"),
+            data_source=args.get("dataSource"),
         )
         result = mine_methods(
             rows, symbol=str(args["symbol"]), interval=str(args.get("interval") or "1d"),
@@ -233,11 +242,25 @@ async def mine_methods_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
             combinations=int(args.get("combinations") or 0),
         )
         selected = result.get("selected")
+        best_avail = result.get("bestAvailable")
+        if selected:
+            headline = (
+                f"Selected: {selected['methodId']} {selected['params']} "
+                f"OOS Sharpe {selected['outOfSample'].get('sharpe')}"
+            )
+        elif best_avail:
+            headline = (
+                f"No template passed the promotion gate; best available baseline: "
+                f"{best_avail['methodId']} {best_avail['params']} "
+                f"(IS Sharpe {best_avail['inSample'].get('sharpe')}, "
+                f"OOS Sharpe {best_avail['outOfSample'].get('sharpe')}, "
+                f"status={best_avail['status']})."
+            )
+        else:
+            headline = "No candidate produced a valid backtest."
         text = (f"Mined {result['trialCount']} trials on {args['symbol']} "
                 f"({result['isBars']} IS / {result['oosBars']} OOS bars).\n"
-                + (f"Selected: {selected['methodId']} {selected['params']} "
-                   f"OOS Sharpe {selected['outOfSample'].get('sharpe')}"
-                   if selected else "No candidate survived.")
+                + headline
                 + f"\n{result['rejectedCount']} rejected.")
         return text, {"status": "OK", **result}
     except Exception as exc:  # noqa: BLE001
@@ -683,7 +706,10 @@ async def ideate_quant_hypotheses_tool(args: dict[str, Any], ctx: Any) -> tuple[
         symbol = str(args["symbol"])
         interval = str(args.get("interval") or "1d")
         goal = str(args.get("goal") or "")
-        rows, _ = await _load_rows(ctx, symbol, interval, args.get("start"), args.get("end"))
+        rows, _ = await _load_rows(
+            ctx, symbol, interval, args.get("start"), args.get("end"),
+            data_source=args.get("dataSource"),
+        )
         diagnostics = analyze_structure(rows, interval=interval)
         literature = (
             await fetch_literature_context(symbol, goal, ctx=ctx)
@@ -711,7 +737,10 @@ async def run_quant_research_session_tool(args: dict[str, Any], ctx: Any) -> tup
 
         symbol = str(args["symbol"])
         interval = str(args.get("interval") or "1d")
-        rows, _ = await _load_rows(ctx, symbol, interval, args.get("start"), args.get("end"))
+        rows, _ = await _load_rows(
+            ctx, symbol, interval, args.get("start"), args.get("end"),
+            data_source=args.get("dataSource"),
+        )
         result = await run_quant_research_session(
             rows,
             symbol=symbol,
