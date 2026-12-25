@@ -9,21 +9,22 @@
 import { useCallback, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
+  Activity,
   Check,
   Copy,
   Download,
   Eye,
   Grid3x3,
+  Heart,
   Palette,
   Redo2,
   RotateCcw,
   Shuffle,
   SlidersHorizontal,
-  Sparkles,
   Undo2,
-  WandSparkles,
 } from '@/lib/icons';
 import { useT } from '@/lib/i18n';
+import { Button } from '@/components/ui/button';
 import {
   GHOST_PALETTE,
   ghostSpecKey,
@@ -80,8 +81,8 @@ const TABS: ReadonlyArray<{ id: GhostStudioTab; label: string; icon: typeof Eye 
   { id: 'shape', label: 'Shape', icon: SlidersHorizontal },
   { id: 'face', label: 'Face', icon: Eye },
   { id: 'color', label: 'Color', icon: Palette },
-  { id: 'motion', label: 'Motion', icon: Sparkles },
-  { id: 'personality', label: 'Mood', icon: WandSparkles },
+  { id: 'motion', label: 'Motion', icon: Activity },
+  { id: 'personality', label: 'Mood', icon: Heart },
 ];
 
 function randomizeTab(spec: GhostSpec, tab: GhostStudioTab): GhostSpec {
@@ -317,7 +318,7 @@ export function GhostCustomizer({
                 key={g.id}
                 type="button"
                 onClick={() => triggerGesture(g.id)}
-                className="rounded-md border border-white/[0.06] bg-white/[0.03] px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:border-white/15 hover:bg-white/[0.08] hover:text-foreground cursor-pointer"
+                className="rounded-md bg-white/[0.035] px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground cursor-pointer"
               >
                 {g.label}
               </button>
@@ -337,53 +338,66 @@ export function GhostCustomizer({
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="grid w-full grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setPast((prev) => [...prev.slice(-29), spec]);
-                setFuture([]);
-                onRandomize();
-              }}
-              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:text-foreground cursor-pointer"
-            >
-              <Shuffle size={12} /> {t('bots.randomize')}
-            </button>
-            <button
-              type="button"
-              onClick={() => commit(randomizeTab(spec, tab))}
-              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <WandSparkles size={12} /> Tab
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPng}
-              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <Download size={12} /> PNG
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyJson}
-              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'JSON'}
-            </button>
+          {/* Actions — one primary row, one compact utility row */}
+          <div className="flex w-full flex-col gap-1.5">
+            <div className="flex w-full gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setPast((prev) => [...prev.slice(-29), spec]);
+                  setFuture([]);
+                  onRandomize();
+                }}
+                className="h-8 flex-1 cursor-pointer gap-1.5 text-[11px]"
+              >
+                <Shuffle size={12} /> {t('bots.randomize')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => commit(randomizeTab(spec, tab))}
+                title="Randomize the current step"
+                className="h-8 cursor-pointer gap-1.5 text-[11px]"
+              >
+                <Shuffle size={12} /> Tab
+              </Button>
+            </div>
+            <div className="flex w-full items-center gap-1">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={handleDownloadPng}
+                className="h-7 flex-1 cursor-pointer gap-1.5 text-[10.5px]"
+              >
+                <Download size={12} /> PNG
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={handleCopyJson}
+                className="h-7 flex-1 cursor-pointer gap-1.5 text-[10.5px]"
+              >
+                {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'JSON'}
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                onClick={() => {
+                  setPast((prev) => [...prev.slice(-29), spec]);
+                  setFuture([]);
+                  onReset();
+                }}
+                className="h-7 cursor-pointer gap-1.5 text-[10.5px] text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw size={11} /> {t('common.reset')}
+              </Button>
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPast((prev) => [...prev.slice(-29), spec]);
-              setFuture([]);
-              onReset();
-            }}
-            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/80 hover:text-foreground cursor-pointer"
-          >
-            <RotateCcw size={11} /> {t('common.reset')}
-          </button>
         </div>
 
         {/* ── Right: 5-Tab Studio Inspector ──────────────────────────────── */}
