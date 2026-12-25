@@ -12,7 +12,7 @@
 // option in place: no data refetch, no chart rebuild (except the projection
 // switch, which legitimately swaps the base component).
 
-import { Layers2, Sparkles, Type } from '@/lib/icons';
+import { Layers2, Star, Type } from '@/lib/icons';
 import { useInvestorEyeStore, type MapMode } from '@/lib/investor-eye/store';
 import { cn } from '@/lib/utils';
 
@@ -72,7 +72,7 @@ export function MapViewControls({ className, compact = false }: MapViewControlsP
           showStars ? 'bg-indigo-500/25 text-indigo-100' : 'text-muted-foreground hover:text-foreground',
         )}
       >
-        <Sparkles size={11} />
+        <Star size={11} />
         {!compact && (showStars ? 'STARS ON' : 'STARS OFF')}
       </button>
 

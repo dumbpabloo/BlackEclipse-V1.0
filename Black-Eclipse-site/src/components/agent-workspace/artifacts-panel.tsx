@@ -4,7 +4,7 @@
 // Every large output or produced file the run generated, as a compact list that
 // opens in the shared Viewer. Never inlines content — only name/type/size.
 
-import { FileJson, FileText, Sparkles } from '@/lib/icons';
+import { FileJson, FileText } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
 import type { ArtifactRef } from '@/lib/agent-workspace/types';
@@ -13,7 +13,7 @@ import { formatBytes } from '@/lib/agent-workspace/format';
 function ArtifactIcon({ type }: { type: ArtifactRef['type'] }) {
   if (type === 'json') return <FileJson size={12} />;
   if (type === 'terminal' || type === 'log') return <FileText size={12} />;
-  return <Sparkles size={12} />;
+  return <FileText size={12} />;
 }
 
 export function ArtifactsPanel({

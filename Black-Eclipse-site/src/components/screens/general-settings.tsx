@@ -18,7 +18,7 @@
 
 import { useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/lib/ui/confirm-dialog";
-import { Loader2, Monitor, RefreshCcw, RotateCcw, ShieldCheck, Sparkles } from "@/lib/icons";
+import { Loader2, Monitor, RefreshCcw, RotateCcw, ShieldCheck, Wrench } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -257,7 +257,7 @@ export function GeneralSettingsPanel({
       </SubSection>
 
       {/* Setup — re-run the first-run questions without touching data. */}
-      <SubSection icon={Sparkles} title="Setup">
+      <SubSection icon={Wrench} title="Setup">
         <Panel className="p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
@@ -274,7 +274,7 @@ export function GeneralSettingsPanel({
               disabled={setupBusy}
               onClick={() => void restartOnboarding()}
             >
-              {setupBusy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {setupBusy ? <Loader2 size={14} className="animate-spin" /> : <Wrench size={14} />}
               Run setup again
             </Button>
           </div>

@@ -12,7 +12,7 @@ import {
   Layers,
   Moon,
   RefreshCw,
-  Sparkles,
+  Database,
   Star,
   Sun,
   TrendingUp,
@@ -209,7 +209,7 @@ export function DailyBriefCard({ data }: { data: HomeData }) {
         <Action onClick={() => navigateTo({ tab: 'portfolio' })} variant="primary">Open portfolio</Action>
         <Action onClick={() => navigateTo({ tab: 'heatmap' })}>Market pulse</Action>
         <span className="ml-auto inline-flex items-center gap-1 text-[10px] tracking-normal text-muted-foreground/40">
-          <Sparkles size={10} /> JDDS · {data.marketLabel}
+          <Database size={10} /> JDDS · {data.marketLabel}
         </span>
       </div>
     </HomeCard>

@@ -140,7 +140,6 @@ import { Link as Phosphor_Link } from '@phosphor-icons/react/dist/csr/Link';
 import { List as Phosphor_List } from '@phosphor-icons/react/dist/csr/List';
 import { ListChecks as Phosphor_ListChecks } from '@phosphor-icons/react/dist/csr/ListChecks';
 import { Lock as Phosphor_Lock } from '@phosphor-icons/react/dist/csr/Lock';
-import { MagicWand as Phosphor_MagicWand } from '@phosphor-icons/react/dist/csr/MagicWand';
 import { MagnifyingGlass as Phosphor_MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { Magnet as Phosphor_Magnet } from '@phosphor-icons/react/dist/csr/Magnet';
 import { MagnifyingGlassMinus as Phosphor_MagnifyingGlassMinus } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus';
@@ -201,7 +200,6 @@ import { Shuffle as Phosphor_Shuffle } from '@phosphor-icons/react/dist/csr/Shuf
 import { SlackLogo as Phosphor_SlackLogo } from '@phosphor-icons/react/dist/csr/SlackLogo';
 import { GoogleLogo as Phosphor_GoogleLogo } from '@phosphor-icons/react/dist/csr/GoogleLogo';
 import { MicrosoftTeamsLogo as Phosphor_MicrosoftTeamsLogo } from '@phosphor-icons/react/dist/csr/MicrosoftTeamsLogo';
-import { Sparkle as Phosphor_Sparkle } from '@phosphor-icons/react/dist/csr/Sparkle';
 import { SpeakerHigh as Phosphor_SpeakerHigh } from '@phosphor-icons/react/dist/csr/SpeakerHigh';
 import { SpeakerSlash as Phosphor_SpeakerSlash } from '@phosphor-icons/react/dist/csr/SpeakerSlash';
 import { Square as Phosphor_Square } from '@phosphor-icons/react/dist/csr/Square';
@@ -450,7 +448,6 @@ export {
   Phosphor_SlackLogo as SlackLogo,
   Phosphor_GoogleLogo as GoogleLogo,
   Phosphor_MicrosoftTeamsLogo as MicrosoftTeamsLogo,
-  Phosphor_Sparkle as Sparkles,
   Phosphor_BezierCurve as Spline,
   Phosphor_Plant as Sprout,
   Phosphor_Square as Square,
@@ -482,8 +479,6 @@ export {
   Phosphor_SpeakerHigh as Volume2,
   Phosphor_SpeakerSlash as VolumeX,
   Phosphor_Wallet as Wallet,
-  Phosphor_MagicWand as Wand2,
-  Phosphor_MagicWand as WandSparkles,
   Phosphor_Path as Waypoints,
   Phosphor_WebhooksLogo as Webhook,
   Phosphor_WhatsappLogo as WhatsappLogo,

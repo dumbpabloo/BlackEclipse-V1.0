@@ -5,7 +5,7 @@
 // capital. The model drafts the spec from this; it never computes results.
 
 import React from 'react';
-import { Loader2, Sparkles } from '@/lib/icons';
+import { Loader2, PencilLine, ScrollText } from '@/lib/icons';
 
 export interface ThesisInputs {
   prompt: string;
@@ -35,7 +35,7 @@ export function ThesisPanel({
   return (
     <div className="glass-card rounded-2xl p-4">
       <div className="mb-2 flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-primary" />
+        <ScrollText className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-semibold">Thesis</h2>
       </div>
       <textarea
@@ -94,7 +94,7 @@ export function ThesisPanel({
         disabled={disabled}
         className="glass-button-add mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50"
       >
-        {drafting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+        {drafting ? <Loader2 className="h-4 w-4 animate-spin" /> : <PencilLine className="h-4 w-4" />}
         {drafting ? 'Drafting...' : 'Draft with AI'}
       </button>
       <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">

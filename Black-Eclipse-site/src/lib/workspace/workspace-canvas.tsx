@@ -22,7 +22,7 @@ import {
   useDroppable, useDraggable, type DragStartEvent,
 } from '@dnd-kit/core';
 import {
-  ChevronLeft, ChevronRight, Columns3, Copy, EyeOff, GripVertical, Minus, Plus, Sparkles, Trash2, X,
+  ChevronLeft, ChevronRight, Columns3, Copy, EyeOff, GripVertical, LayoutTemplate, Minus, Plus, Trash2, X,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { canHandleKeyboardEvent, matchesShortcut } from '@/lib/keyboard';
@@ -685,7 +685,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
 
       {isEmpty && (
         <div className="rounded-3xl glass-card p-12 text-center animate-fade-in-up">
-          <Sparkles className="mx-auto text-primary" size={28} />
+          <LayoutTemplate className="mx-auto text-primary" size={28} />
           <h3 className="mt-3 text-lg text-foreground">This workspace is empty</h3>
           <p className="mt-1 text-xs text-muted-foreground">Open <span className="font-medium text-primary">Customize</span> to add widgets and shape the layout.</p>
         </div>

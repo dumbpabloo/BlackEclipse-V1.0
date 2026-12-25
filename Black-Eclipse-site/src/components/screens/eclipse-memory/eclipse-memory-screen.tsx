@@ -11,7 +11,7 @@ import { saveBlob } from "@/lib/desktop/download";
 import { promptDialog } from "@/lib/ui/confirm-dialog";
 import {
   Activity, AlertCircle, Brain, Database, FileText, MessageSquare, Plus,
-  RefreshCcw, Search, Settings2, ShieldCheck, Sparkles, Trash2, Wrench, X, type LucideIcon,
+  RefreshCcw, Search, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Wrench, X, type LucideIcon,
 } from "@/lib/icons";
 import { MEMORY_TABS, screenTab, type MemoryTabId } from "@/lib/app-screens";
 import { TabBar } from "@/components/ui/tab-bar";
@@ -114,7 +114,7 @@ const SUBROUTE_TARGET: Record<string, { tab: Tab; section?: keyof SectionMap; va
 // reads); only the icons are screen-local presentation.
 const TAB_ICONS: Record<Tab, LucideIcon> = {
   overview: Brain, facts: Database, sessions: MessageSquare, review: Activity,
-  preferences: Sparkles, settings: Settings2, maintenance: ShieldCheck,
+  preferences: SlidersHorizontal, settings: Settings2, maintenance: ShieldCheck,
 };
 
 const STATUSES = MEMORY_STATUSES;

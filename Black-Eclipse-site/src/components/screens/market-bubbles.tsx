@@ -17,7 +17,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { usePageShortcuts } from '@/hooks/use-page-shortcuts';
 import { useActiveInterval } from '@/hooks/use-active-interval';
-import { Search, Sparkles, Orbit, RefreshCw, ZoomIn, ZoomOut, ArrowUpDown, Filter, Gauge, Sliders, TrendingUp } from '@/lib/icons';
+import { MessageSquareText, Search, Orbit, RefreshCw, ZoomIn, ZoomOut, ArrowUpDown, Filter, Gauge, Sliders, TrendingUp } from '@/lib/icons';
 import { TopLoader } from '@/components/ui/top-loader';
 import { PageHeader } from '@/components/layout/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -1284,7 +1284,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                                 onClick={() => onAnalyzeTicker(c.symbol)}
                                 className="inline-flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-3 py-1.5 rounded-lg text-[10px] cursor-pointer font-semibold transition-[color,background-color,border-color,opacity,transform]"
                               >
-                                <Sparkles size={11} /> Ask AI
+                                <MessageSquareText size={11} /> Ask AI
                               </button>
                             </td>
                           </tr>
@@ -1403,7 +1403,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
             </div>
             
             <div className="border-t border-border/20 pt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-primary font-sans">
-              <Sparkles size={10} /> Click bubble to query with AI
+              <MessageSquareText size={10} /> Click bubble to query with AI
             </div>
           </div>
         )}

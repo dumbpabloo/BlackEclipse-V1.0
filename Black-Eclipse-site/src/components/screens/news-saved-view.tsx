@@ -6,7 +6,7 @@
 // `lib/news/saved.ts`, so bookmarks survive feed refreshes and page changes.
 
 import { useMemo, useState } from 'react';
-import { Bookmark, Search, Sparkles, X } from '@/lib/icons';
+import { Bookmark, MessageSquareText, Search, X } from '@/lib/icons';
 import { PageSizeInput } from '@/components/ui/pagination';
 import { relativeTime } from '@/lib/news/relative-time';
 import type { NewsItem } from '@/components/screens/market-news';
@@ -149,7 +149,7 @@ export function NewsSavedView({
                 </button>
                 <button type="button" onClick={() => onDiscuss(item)}
                   className="h-7 px-2.5 rounded-lg border border-primary/20 bg-primary/10 text-primary text-[10px] font-medium inline-flex items-center gap-1.5 cursor-pointer">
-                  <Sparkles size={11} /> Discuss
+                  <MessageSquareText size={11} /> Discuss
                 </button>
               </div>
             </div>

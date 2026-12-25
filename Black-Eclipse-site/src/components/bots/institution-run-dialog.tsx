@@ -6,7 +6,7 @@
 // adds no orchestration logic: every call goes to the runtime's `/team/*` routes.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Sparkles, Users } from '@/lib/icons';
+import { Loader2, Play, Users } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -248,7 +248,7 @@ export function InstitutionRunDialog({
 
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void start()} disabled={starting || running || !objective.trim()}>
-              {starting ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {starting ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
               {starting ? 'Starting…' : 'Run committee'}
             </Button>
             <Button

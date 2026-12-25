@@ -16,7 +16,7 @@ import {
   ExternalLink,
   FileText,
   Play,
-  Sparkles,
+  MessageSquareText,
   type LucideIcon,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -336,7 +336,7 @@ export function WorkflowBlock({
                         onClick={() => onFollowup(`Explain the "${stage.title}" stage of this workflow in more detail.`)}
                         className={cn(iconBtn, 'mt-2')}
                       >
-                        <Sparkles size={11} /> Ask Eclipse about this stage
+                        <MessageSquareText size={11} /> Ask Eclipse about this stage
                       </button>
                     )}
                   </div>

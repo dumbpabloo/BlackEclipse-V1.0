@@ -5,8 +5,8 @@
 // import anywhere; this is the ONE place a key becomes a component.
 
 import {
-  Activity, Bot, Brain, Check, Clock, FileCode2, GitBranch, Globe, ChartLine,
-  Play, Sigma, Sliders, Sparkles, type LucideIcon,
+  Activity, Blocks, Bot, Brain, Check, Clock, FileCode2, GitBranch, Globe, GraduationCap, ChartLine,
+  Lightbulb, Play, Sigma, Sliders, type LucideIcon,
 } from '@/lib/icons';
 import type { NodeCategory } from '@/lib/graph-studio/types';
 
@@ -24,7 +24,7 @@ const ICONS: Record<string, LucideIcon> = {
   activity: Activity,
   bot: Bot,
   check: Check,
-  sparkles: Sparkles,
+  sparkles: Lightbulb,
   brain: Brain,
 };
 
@@ -37,10 +37,10 @@ const CATEGORY_FALLBACK: Record<NodeCategory, LucideIcon> = {
   finance: ChartLine,
   quant: Activity,
   agent: Bot,
-  skills: Sparkles,
+  skills: Blocks,
   research: Globe,
   trading: Activity,
-  learning: Sparkles,
+  learning: GraduationCap,
   decision: Brain,
   media: FileCode2,
   output: Check,

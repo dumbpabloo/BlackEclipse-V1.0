@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
-import { RefreshCw, Sparkles } from '@/lib/icons';
+import { Blocks, Cpu, RefreshCw } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import type { TranslationKey } from '@/lib/i18n/types';
@@ -191,7 +191,7 @@ export function GeneratedCapabilitiesSection() {
       <div className="glass-card rounded-xl p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
-            <Sparkles size={12} /> {t('studio.section.generated')}
+            <Cpu size={12} /> {t('studio.section.generated')}
           </h2>
           <button type="button" onClick={() => void load()} aria-label={t('studio.retry')} className="rounded-md p-1 text-muted-foreground hover:text-foreground">
             <RefreshCw size={12} />
@@ -322,7 +322,7 @@ export function GeneratedCapabilitiesSection() {
         <div className="glass-card rounded-xl p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
-              <Sparkles size={12} /> {t('studio.generated.builtins')}
+              <Blocks size={12} /> {t('studio.generated.builtins')}
             </h2>
             <span className="font-mono text-[10px] text-muted-foreground/70">{builtins.length}</span>
           </div>

@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { HelpCircle, Loader2, ArrowRight, Sparkles } from '@/lib/icons';
+import { Bot, HelpCircle, Loader2, ArrowRight } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import type { PendingClarification } from '@/lib/agent/response-model';
 
@@ -170,7 +170,7 @@ export function ClarificationCard({ clarification, anchor, onAnswer }: Clarifica
                 onClick={() => void submit('')}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border/40 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground disabled:opacity-50"
               >
-                <Sparkles size={13} />
+                <Bot size={13} />
                 Let Eclipse decide
               </button>
               <span className="ml-auto text-[10px] text-muted-foreground">

@@ -3,7 +3,7 @@
 // ── Journal Reviews — Weekly Review + Monthly Trading Wrapped ────────────────
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { MessageSquareText, TrendingUp, TrendingDown, CalendarRange, Award, Flame, Sparkles } from '@/lib/icons';
+import { MessageSquareText, TrendingUp, TrendingDown, CalendarRange, Award, Flame, Trophy } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { TabBar } from '@/components/ui/tab-bar';
 import { fmtR, fmtMoney } from './charts';
@@ -144,7 +144,7 @@ function WeeklyView({ weeks }: { weeks: WeekReview[] }) {
             )}
 
             <div className="mt-3 flex items-center gap-2 text-[11px]">
-              <Sparkles size={13} className="text-primary shrink-0" />
+              <Award size={13} className="text-primary shrink-0" />
               <span className="text-muted-foreground">
                 Discipline <span className="font-mono font-medium text-foreground">{w.discipline}/100</span>
                 {w.bestDay && <> · Best hour <span className="font-mono font-medium text-foreground">{w.bestDay}</span></>}
@@ -185,7 +185,7 @@ function WrappedView({ wrapped }: { wrapped: Wrapped | null }) {
     <div className="rounded-2xl glass-card p-6 overflow-hidden relative">
       <div className="relative z-10">
         <div className="flex items-center gap-2 mb-6">
-          <Sparkles size={16} className="text-primary" />
+          <Trophy size={16} className="text-primary" />
           <h3 className="text-2xl font-semibold text-foreground">Your {wrapped.label}</h3>
         </div>
 

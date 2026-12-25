@@ -2,7 +2,7 @@
 
 import { createPortal } from 'react-dom';
 import type { RefObject } from 'react';
-import { Sparkles } from '@/lib/icons';
+import { Terminal } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import type {
@@ -43,7 +43,7 @@ export function CommandSuggestions({
       className="z-[121] overflow-hidden rounded-2xl glass-command-popover shadow-lg"
     >
       <div className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/60">
-        <Sparkles size={10} />
+        <Terminal size={10} />
         {t('code.command.suggestions')} · {context.provider}
         {loading && <span className="ml-auto animate-pulse text-muted-foreground/40">…</span>}
       </div>

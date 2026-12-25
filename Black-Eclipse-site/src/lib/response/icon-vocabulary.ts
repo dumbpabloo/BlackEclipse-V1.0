@@ -89,7 +89,7 @@ const ICON_TEXT_ALIASES: Record<string, ResponseIconKey> = {
   success: 'check', ok: 'check', done: 'check', complete: 'check', checkmark: 'check', verified: 'check',
   alert: 'warning', caution: 'warning', 'warning-triangle': 'warning', important: 'warning',
   information: 'info', note: 'info', about: 'info',
-  idea: 'sparkles', magic: 'sparkles', sparkle: 'sparkles', new: 'sparkles',
+  idea: 'sparkles', magic: 'sparkles', sparkle: 'sparkles', new: 'sparkles', lightbulb: 'sparkles',
   bolt: 'zap', lightning: 'zap', speed: 'zap', fast: 'zap', energy: 'zap',
   magnifier: 'search', magnifying: 'search', find: 'search', lookup: 'search', magnifyingglass: 'search',
   stack: 'layers', stackoverflow: 'layers',
@@ -129,7 +129,7 @@ const ICON_EMOJI_ALIASES: Record<string, ResponseIconKey> = {
   '📄': 'document', '📃': 'document',
   '⚙️': 'gears', '⚙': 'gears',
   '🛡️': 'risk', '🛡': 'risk',
-  '✨': 'sparkles', '📡': 'radio', '🔢': 'percent', '📌': 'pin',
+  '✨': 'sparkles', '💡': 'sparkles', '📡': 'radio', '🔢': 'percent', '📌': 'pin',
 };
 
 /** `TrendUp` / `trend_up` / `trend up` / `ph-chart` → `trend-up`. */

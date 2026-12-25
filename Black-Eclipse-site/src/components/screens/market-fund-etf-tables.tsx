@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowUp, ArrowDown, Info, Sparkles, Star } from '@/lib/icons';
+import { ArrowUp, ArrowDown, Info, ScanSearch, Star } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from './market-loaders';
@@ -193,7 +193,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                             onClick={() => handleAction(etf.symbol)}
                             className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                           >
-                            <Sparkles size={10} className="mr-1 inline" /> Analyze
+                            <ScanSearch size={10} className="mr-1 inline" /> Analyze
                           </Button>
                         </td>
                       </tr>
@@ -310,7 +310,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                             onClick={() => handleAction(fund.symbol)}
                             className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                           >
-                            <Sparkles size={10} className="mr-1 inline" /> Analyze
+                            <ScanSearch size={10} className="mr-1 inline" /> Analyze
                           </Button>
                         </td>
                       </tr>
@@ -403,7 +403,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                             onClick={() => handleAction(dividendStock.symbol)}
                             className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                           >
-                            <Sparkles size={10} className="mr-1 inline" /> Analyze
+                            <ScanSearch size={10} className="mr-1 inline" /> Analyze
                           </Button>
                         </td>
                       </tr>

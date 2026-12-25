@@ -6,7 +6,7 @@
 // fabricates numbers.
 
 import React, { useState } from 'react';
-import { Sparkles, Loader2, X } from '@/lib/icons';
+import { Brain, Loader2, ScanSearch, X } from '@/lib/icons';
 import type { JournalAnalytics } from '@/lib/journal/types';
 import { fmtR, fmtMoney } from './charts/echarts-container';
 
@@ -65,7 +65,7 @@ export function AiAnalysis({ analytics }: AiAnalysisProps) {
     <div className="rounded-2xl glass-card p-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Sparkles size={14} className="text-primary" />
+          <Brain size={14} className="text-primary" />
           <h3 className="text-sm font-semibold text-foreground">AI Analysis</h3>
         </div>
         <button
@@ -73,7 +73,7 @@ export function AiAnalysis({ analytics }: AiAnalysisProps) {
           disabled={loading}
           className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
         >
-          {loading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+          {loading ? <Loader2 size={12} className="animate-spin" /> : <ScanSearch size={12} />}
           {loading ? 'Analyzing…' : 'Analyze'}
         </button>
       </div>

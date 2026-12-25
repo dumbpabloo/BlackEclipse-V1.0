@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Palette, Sparkles, RotateCcw, Check, TrendingUp, TrendingDown, Minus,
+  Palette, Info, RotateCcw, Check, TrendingUp, TrendingDown, Minus,
   Spline, Grid3x3, Rows3, BarChart3, Blocks,
 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
@@ -484,7 +484,7 @@ export function AuroraSettingsPanel() {
           })}
         </div>
         <p className="text-[10px] text-muted-foreground px-5 py-3.5 border-t border-border/10 flex items-center gap-1.5">
-          <Sparkles size={11} className="text-primary" /> Colors apply instantly and are saved on this device.
+          <Info size={11} className="text-primary" /> Colors apply instantly and are saved on this device.
         </p>
       </div>
     </div>

@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import {
   Activity,
+  Boxes,
   Brain,
   Check,
   CircleDashed,
@@ -23,7 +24,6 @@ import {
   ScrollText,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
   Terminal,
   Wrench,
   XCircle,
@@ -130,7 +130,7 @@ export function CategoryIcon({ category, size = 13 }: { category: ActivityCatego
     case 'computer':
       return <Monitor size={size} />;
     case 'artifact':
-      return <Sparkles size={size} />;
+      return <Boxes size={size} />;
     case 'permission':
       return <ShieldAlert size={size} />;
     case 'context':
@@ -160,6 +160,6 @@ export const PANEL_ICONS = {
   research: FlaskConical,
   browser: Globe,
   computer: Monitor,
-  artifacts: Sparkles,
+  artifacts: Boxes,
   telemetry: Brain,
 } as const;

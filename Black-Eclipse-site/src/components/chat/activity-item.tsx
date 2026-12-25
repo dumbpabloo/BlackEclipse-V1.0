@@ -42,15 +42,15 @@ function formatDuration(ms: number): string {
 
 /** Pick a category icon from the operation kind/name (display only). */
 function CategoryIcon({ item, className }: { item: ActivityItem; className?: string }) {
-  if (item.kind === 'recall') return <Brain size={12} className={className} />;
-  if (item.kind === 'bounded') return <Scissors size={12} className={className} />;
-  if (item.kind === 'retrieval') return <Globe size={12} className={className} />;
-  if (/search|research/.test(item.name)) return <Search size={12} className={className} />;
+  if (item.kind === 'recall') return <Brain size={13} className={className} />;
+  if (item.kind === 'bounded') return <Scissors size={13} className={className} />;
+  if (item.kind === 'retrieval') return <Globe size={13} className={className} />;
+  if (/search|research/.test(item.name)) return <Search size={13} className={className} />;
   if (/^analysis_|^execute_(python|code|javascript|typescript)|^execute_code|^scaffold_kit|^tool_code$/.test(item.name)) {
-    return <SquareCode size={12} className={className} />;
+    return <SquareCode size={13} className={className} />;
   }
-  if (/calc|rsi|sma|indicator|technical/.test(item.name)) return <Sigma size={12} className={className} />;
-  return <Wrench size={12} className={className} />;
+  if (/calc|rsi|sma|indicator|technical/.test(item.name)) return <Sigma size={13} className={className} />;
+  return <Wrench size={13} className={className} />;
 }
 
 export function ActivityItemRow({ item, change, showDiffs = true, compact = false, latest = false }: ActivityItemRowProps) {
@@ -109,18 +109,18 @@ export function ActivityItemRow({ item, change, showDiffs = true, compact = fals
           hasDetails && 'cursor-pointer hover:bg-accent/50',
         )}
       >
-        <span className={cn('grid w-4 shrink-0 place-items-center', failed ? 'text-rose-400' : refused ? 'text-amber-500' : running ? 'text-primary' : 'text-muted-foreground/50')}>
-          {running ? <Loader2 size={12} className="animate-spin" />
-            : failed ? <AlertCircle size={12} />
-            : refused ? <ShieldAlert size={12} />
+        <span className={cn('grid w-4 shrink-0 place-items-center', failed ? 'text-rose-400' : refused ? 'text-amber-400' : running ? 'text-primary' : 'text-muted-foreground/85')}>
+          {running ? <Loader2 size={13} className="animate-spin" />
+            : failed ? <AlertCircle size={13} />
+            : refused ? <ShieldAlert size={13} />
             : <CategoryIcon item={item} />}
         </span>
-        <span className={cn('min-w-0 flex-1 truncate', failed ? 'text-rose-300' : refused ? 'text-amber-300/90' : running ? 'text-foreground/85' : 'text-muted-foreground/80')}>
+        <span className={cn('min-w-0 flex-1 truncate', failed ? 'text-rose-300' : refused ? 'text-amber-300/90' : running ? 'text-foreground/90' : 'text-muted-foreground')}>
           {refused && item.reasonKey ? t(item.reasonKey) : (
             hasDetail ? (
               <>
-                <span className="text-muted-foreground/60">{item.label} </span>
-                <span className="font-mono text-foreground/80">{item.detail}</span>
+                <span className="text-muted-foreground/75">{item.label} </span>
+                <span className="font-mono text-foreground/85">{item.detail}</span>
               </>
             ) : item.label
           )}
@@ -141,19 +141,19 @@ export function ActivityItemRow({ item, change, showDiffs = true, compact = fals
           </span>
         ) : null}
         {item.summary && !running && !failed && (
-          <span className="shrink-0 text-muted-foreground/60">{item.summary}</span>
+          <span className="shrink-0 text-muted-foreground/75">{item.summary}</span>
         )}
         {item.durationMs != null && !running && (
-          <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted-foreground/45 tabular-nums">
+          <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted-foreground/70 tabular-nums">
             {formatDuration(item.durationMs)}
           </span>
         )}
-        {!running && !failed && <Check size={11} className="shrink-0 text-primary/50" />}
+        {!running && !failed && <Check size={12} className="shrink-0 text-primary/85" />}
         {hasDetails && (
           <ChevronRight
-            size={11}
+            size={12}
             className={cn(
-              'shrink-0 text-muted-foreground/40 transition-transform',
+              'shrink-0 text-muted-foreground/65 transition-transform',
               open && 'rotate-90',
             )}
           />

@@ -18,7 +18,7 @@ import {
   ExternalLink,
   GraduationCap,
   ListChecks,
-  Sparkles,
+  Search,
   AlertCircle,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -353,7 +353,7 @@ function LearningNodeCard({
           onClick={onFindAlternatives}
           className="mt-1.5 flex items-center gap-1 pl-6 text-[10px] text-primary/80 hover:text-primary"
         >
-          <Sparkles size={11} /> Find alternatives
+          <Search size={11} /> Find alternatives
         </button>
       ) : null}
       {depth > 0 ? <span className="sr-only">stage {depth + 1}</span> : null}

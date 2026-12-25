@@ -178,17 +178,20 @@ export function renderInline(nodes: InlineNode[]): ReactNode[] {
               target="_blank"
               rel="noopener noreferrer"
               title={href}
-              className="inline-flex items-baseline gap-0.5 break-all rounded-md border border-white/10 bg-accent/40 px-1.5 py-0.5 font-mono text-[0.85em] text-primary underline underline-offset-2 hover:opacity-80 dark:border-white/5"
+              className="inline-flex items-baseline gap-0.5 break-all rounded-md bg-accent/40 py-0.5 font-mono text-[0.85em] text-primary underline underline-offset-2 ring-1 ring-white/10 ring-inset hover:opacity-80 dark:ring-white/5"
             >
               {text}
               <ExternalLink size="0.8em" className="translate-y-px shrink-0 opacity-60" />
             </a>
           );
         }
+        // No horizontal padding or layout border here: selection highlights
+        // only the text run, so extra inline width shows as a dark gap inside
+        // the highlight band. The hairline is an inset ring (no layout width).
         return (
           <code
             key={i}
-            className="rounded-md border border-white/10 dark:border-white/5 bg-accent/40 px-1.5 py-0.5 font-mono text-[0.85em] text-foreground/90"
+            className="rounded-md bg-accent/40 py-0.5 font-mono text-[0.85em] text-foreground/90 ring-1 ring-white/10 ring-inset dark:ring-white/5"
           >
             {node.value}
           </code>

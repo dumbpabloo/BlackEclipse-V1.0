@@ -10,7 +10,7 @@
 //   - mode chips & starter prompts for creating/modifying indicators & analysis
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw, Sparkles } from '@/lib/icons';
+import { MessageSquareText, RotateCcw } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useAgentRun } from '@/lib/agent/use-agent-run';
 import { turnText } from '@/lib/agent/response-model';
@@ -233,7 +233,7 @@ export function ChartsChatPanel({
       <div className="flex shrink-0 items-center justify-between border-b border-[var(--ct-line)] px-2.5 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-white/15 bg-white/[0.06] text-foreground">
-            <Sparkles size={11} />
+            <MessageSquareText size={11} />
           </span>
           <div className="min-w-0">
             <h2 className="truncate font-mono text-[11px] font-semibold text-foreground">Chart Copilot</h2>
