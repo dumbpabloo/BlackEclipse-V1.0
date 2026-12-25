@@ -2,9 +2,26 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from '@/lib/compat/next-dynamic';
-import { X, Check, ChevronDown, ChevronLeft, Settings, ChartCandlestick, BrainCircuit, Ghost, Network, GitBranch, type LucideIcon } from '@/lib/icons';
+import {
+  X,
+  ChevronDown,
+  Settings,
+  ChartCandlestick,
+  BrainCircuit,
+  Ghost,
+  Network,
+  GitBranch,
+  PanelLeft,
+  type LucideIcon,
+} from '@/lib/icons';
 import { useSidebarConfigStore, useHydrateSidebarConfig } from '@/lib/sidebar/store';
-import { DEFAULT_SIDEBAR_SECTIONS, configMap, modeForTab, type NavGroup } from '@/lib/sidebar/config';
+import {
+  DEFAULT_SIDEBAR_SECTIONS,
+  configMap,
+  groupSidebarSections,
+  modeForTab,
+  type NavGroup,
+} from '@/lib/sidebar/config';
 import { MODE_SHORTCUTS } from '@/hooks/use-sidebar-keybinds';
 import { formatShortcutKeys } from '@/lib/keyboard';
 import { destinationToHref } from '@/lib/search/deep-link';
@@ -12,17 +29,12 @@ import { useNotificationsStore, unreadCountsByTab, totalUnread } from '@/lib/not
 import { useT, navLabelKey } from '@/lib/i18n';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { useSettingsPrefetch } from '@/hooks/use-settings-prefetch';
-import { useThemeStore, BRAND_WORDMARK_SRC } from '@/lib/theme';
+import { useThemeStore } from '@/lib/theme';
+import { BrandWordmark } from '@/components/layout/brand-wordmark';
 import { ChatHistoryPanel } from '@/components/layout/chat-history-panel';
 import { SidebarBrokerButton } from '@/components/layout/sidebar-broker-dialog';
 import { BotsSidebarPanel } from '@/components/bots/bots-sidebar-panel';
 import { SavedPagesNav } from '@/components/layout/saved-pages-nav';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import type { ChatOrganizationApi, Conversation } from '@/lib/chat/chat-organization';
 
 // The conversation + folder shapes live in `lib/chat/chat-organization` (alongside
@@ -47,19 +59,19 @@ const NAV_DEF = new Map(DEFAULT_SIDEBAR_SECTIONS.map((s) => [s.id, s]));
 type NavSwitcherId = NavGroup;
 const NAV_MODES: Array<{
   id: NavSwitcherId;
-  labelKey: 'sidebar.terminal' | 'sidebar.agentic' | 'nav.bots' | 'sidebar.graphStudio';
+  labelKey: 'sidebar.terminal' | 'sidebar.agentic' | 'nav.bots' | 'sidebar.graph';
   icon: LucideIcon;
   /** The workspace tab a dedicated mode opens when selected. */
   opens?: AppTab;
 }> = [
   { id: 'agentic', labelKey: 'sidebar.agentic', icon: BrainCircuit },
   { id: 'bots', labelKey: 'nav.bots', icon: Ghost, opens: 'bots' },
-  { id: 'graph', labelKey: 'sidebar.graphStudio', icon: GitBranch, opens: 'overview' },
+  { id: 'graph', labelKey: 'sidebar.graph', icon: GitBranch, opens: 'overview' },
   { id: 'terminal', labelKey: 'sidebar.terminal', icon: ChartCandlestick },
 ];
 
-/** Display labels for the mode hotkeys, shown on each switcher entry so the
- *  shortcuts are discoverable without opening the help dialog. */
+/** Display labels for the mode hotkeys, shown in each tab's tooltip so the
+ *  shortcuts stay discoverable when the dropdown is gone. */
 const MODE_SHORTCUT_LABELS = new Map(MODE_SHORTCUTS.map((s) => [s.mode, formatShortcutKeys(s.keys)] as const));
 
 // The tab vocabulary lives ONCE in `lib/app-tabs.ts`; this shell re-exports it so
@@ -88,6 +100,9 @@ interface SidebarProps {
   queuedCounts?: Record<string, number>;
 }
 
+/** The mode tab row + grouped page list that scrolls together with chat history.
+ *  One scroll container mirrors the original sidebar: the mode tabs and page
+ *  groups leave the viewport as the operator scrolls into chats. */
 export function Sidebar({
   activeTab,
   onChangeTab,
@@ -106,8 +121,12 @@ export function Sidebar({
   queuedCounts,
 }: SidebarProps) {
   const prefetchSettings = useSettingsPrefetch();
-  // Quick launcher below the mode switcher: the relation/skills graph browser.
+  // Quick launcher in the footer: the relation/skills graph browser.
   const [graphOpen, setGraphOpen] = useState(false);
+  // Collapsed nav groups, keyed by `${mode}:${groupId}`. Session-scoped: the
+  // component stays mounted while the sidebar is hidden, so the state survives
+  // a hide/reveal cycle without adding another persisted preference.
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
   // The collapse/expand affordance is a DESKTOP preference: the mobile drawer is
   // always full-width (expanded) and is dismissed with its own close (X) button,
   // so it never shows the collapse chevron alongside the cross.
@@ -122,8 +141,17 @@ export function Sidebar({
   // Eclipse mark/name when not customized.
   const appName = useThemeStore((s) => s.theme.appName);
   const logoUrl = useThemeStore((s) => s.theme.logoUrl);
-  // A user-uploaded logo takes precedence over the shipped Eclipse wordmark.
-  const wordmarkSrc = logoUrl || BRAND_WORDMARK_SRC;
+  // Reveal the scrollbar only while the operator is scrolling the rail.
+  const scrollHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (scrollHideTimerRef.current) clearTimeout(scrollHideTimerRef.current);
+  }, []);
+  const handleSidebarScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    el.classList.add('is-scrolling');
+    if (scrollHideTimerRef.current) clearTimeout(scrollHideTimerRef.current);
+    scrollHideTimerRef.current = setTimeout(() => el.classList.remove('is-scrolling'), 750);
+  };
 
   // User-customized menu: order, visibility, and shortcuts come from the
   // shared store (edited in Settings › Sidebar). Hydrate once on mount.
@@ -138,55 +166,62 @@ export function Sidebar({
     [enabledModes],
   );
   const activeMode = visibleModes.find((m) => m.id === navMode) ?? visibleModes[0] ?? NAV_MODES[0];
-  const ActiveModeIcon = activeMode.icon;
-  // The chat history panel shows in Agentic mode or on the chat page. The nav
-  // list above it always keeps its natural row height — the sidebar content
-  // scrolls as one column, so opening the chat page never shrinks the menu into
-  // a cramped scroll box.
-  const showChatHistory = navMode !== 'bots' && (navMode === 'agentic' || activeTab === 'chat') && !isCollapsed;
   const cfgMap = configMap(sidebarConfig);
-  const navItems = sidebarConfig.sections
-    .filter((s) => cfgMap.get(s.id)?.enabled !== false)
-    .map((s) => {
-      const def = NAV_DEF.get(s.id);
-      if (!def) return null;
-      // Only items belonging to the active mode are listed. ChatBot is `both`,
-      // so it stays in either mode. This still applies while collapsed — switch
-      // modes with Alt+T / Alt+A (the switcher itself is hidden when collapsed).
-      if (def.group !== 'both' && def.group !== navMode) return null;
-      const key = navLabelKey(s.id);
-      return { ...def, label: key ? t(key) : def.label, shortcut: s.shortcut };
-    })
-    .filter((x): x is NonNullable<typeof x> => x !== null);
 
-  // Graph mode has one workspace page (Overview); keep it directly below the
-  // shared ChatBot item regardless of the saved custom order.
-  if (navMode === 'graph') {
-    const rank = (id: AppTab) => (id === 'chat' ? 0 : id === 'overview' ? 1 : 2);
-    navItems.sort((a, b) => rank(a.id) - rank(b.id));
-  }
+  const navItems = useMemo(
+    () =>
+      sidebarConfig.sections
+        .filter((s) => cfgMap.get(s.id)?.enabled !== false)
+        .map((s) => {
+          const def = NAV_DEF.get(s.id);
+          if (!def) return null;
+          // Only items belonging to the active mode are listed. ChatBot is
+          // `both`, but with all four modes always visible it lives under
+          // Agentic instead of repeating in Terminal and Graph.
+          if (def.group !== navMode && !(navMode === 'agentic' && def.group === 'both')) return null;
+          const key = navLabelKey(s.id);
+          return { ...def, label: key ? t(key) : def.label, shortcut: s.shortcut };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    [sidebarConfig, cfgMap, navMode, t],
+  );
+
+  // Job-based groups (Markets / Research / Operate, Workspace). Items keep the
+  // user's saved order inside their group; a group with no visible items is
+  // omitted. Unknown future sections land in a fallback "More" group.
+  const navGroups = useMemo(() => {
+    if (navMode === 'bots') return [];
+    return groupSidebarSections(navItems, navMode);
+  }, [navItems, navMode]);
 
   // Red unread badges, fed by the notification center (price alerts, agent
   // approvals, finished background tasks). Counts key by the owning AppTab.
   const notificationItems = useNotificationsStore((s) => s.items);
   const unreadByTab = useMemo(() => unreadCountsByTab(notificationItems), [notificationItems]);
 
-  // Unread belonging to tabs the CURRENT mode does not list (e.g. Agentic
-  // items while in Terminal mode) is surfaced on the menu switcher so it is
-  // not invisible. Bots mode lists no static nav, so every item counts.
-  const hiddenUnread = useMemo(() => {
-    if (navMode === 'bots') return totalUnread(notificationItems);
-    let total = 0;
+  // Unread belonging to modes that are not active is surfaced as a small dot
+  // on that mode's tab, so nothing is invisible while another mode is open.
+  // ChatBot is shared, so its unread counts on the Agentic tab; Bots mode lists
+  // no static nav, so every unread notification counts there (as before).
+  const modeUnread = useMemo(() => {
+    const counts: Record<NavGroup, number> = {
+      agentic: 0,
+      bots: totalUnread(notificationItems),
+      graph: 0,
+      terminal: 0,
+    };
     for (const def of DEFAULT_SIDEBAR_SECTIONS) {
-      if (def.group === 'both' || def.group === navMode) continue;
-      total += unreadByTab[def.id] ?? 0;
+      const count = unreadByTab[def.id] ?? 0;
+      if (!count) continue;
+      if (def.group === 'both') counts.agentic += count;
+      else counts[def.group] += count;
     }
-    return total;
-  }, [navMode, notificationItems, unreadByTab]);
+    return counts;
+  }, [notificationItems, unreadByTab]);
 
-  // Keep the switcher in sync with programmatic navigation: opening a Terminal
-  // screen (command palette, deep link, cross-screen CTA) shows the Terminal
-  // menu, and likewise for Agentic. ChatBot is shared and never forces a switch.
+  // Keep the active mode in sync with programmatic navigation: opening a Terminal
+  // screen (command palette, deep link, cross-screen CTA) switches to Terminal,
+  // and likewise for Agentic / Graph / Bots.
   //
   // This must fire ONLY when the active tab changes — not when the mode changes.
   // Otherwise a manual switch would be immediately reverted by this effect while
@@ -223,206 +258,165 @@ export function Sidebar({
     onCloseMobile?.();
   };
 
+  // Switch modes from the four-up tab row. Re-clicking the current mode is a
+  // no-op, so it never yanks the operator off the page they are on.
+  const handleModeClick = (id: NavGroup) => {
+    setNavMode(id);
+    const opens = NAV_MODES.find((m) => m.id === id)?.opens;
+    if (opens) {
+      onChangeTab(opens);
+      return;
+    }
+    if (navMode !== id) onChangeTab(id === 'agentic' ? 'chat' : 'home');
+  };
+
+  const toggleGroup = (key: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   const sidebarContent = (
-    <div 
-      className="sidebar-root h-full flex flex-col glass-card-strong border-r-0 shrink-0 justify-between select-none text-foreground font-sans relative transition-[color,background-color,border-color,opacity,transform] duration-300 group/sidebar w-60 px-4"
-    >
-      {/* Brand logo header */}
-      <div className="flex h-12 items-center shrink-0 relative w-full justify-between gap-2 px-1">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          {/* The proper brand wordmark (mark + name). */}
-          <img
-            src={wordmarkSrc}
-            alt={appName}
-            className={`h-7 w-auto max-w-[170px] object-contain select-none${
-              logoUrl ? '' : ' brand-wordmark'
-            }`}
-          />
+    <div className="sidebar-root be-sidebar h-full w-full flex flex-col glass-card-strong border-r-0 shrink-0 select-none text-foreground font-sans relative overflow-hidden transition-[color,background-color,border-color,opacity,transform] duration-300 group/sidebar">
+      {/* Fixed brand header — the same wordmark, now with an always-visible hide affordance. */}
+      <div className="be-side-header">
+        <div className="be-side-logo flex shrink-0 items-center">
+          {logoUrl ? (
+            <img src={logoUrl} alt={appName} className="be-side-wordmark select-none" draggable={false} />
+          ) : (
+            <BrandWordmark className="be-side-wordmark select-none" />
+          )}
         </div>
 
-        {/* Hide the sidebar (desktop only — the mobile drawer closes via its own
-            X). The sidebar is fully hidden, never collapsed into an icon rail;
-            the title-bar sidebar button brings it back. */}
         {!isMobile && (
           <button
+            type="button"
             onClick={() => setDesktopCollapsed(true)}
-            className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200"
-            title="Hide Sidebar"
-            aria-label="Hide Sidebar"
+            className="be-side-icon-btn be-side-hide"
+            title={t('sidebar.hide')}
+            aria-label={t('sidebar.hide')}
           >
-            <ChevronLeft size={16} className="transition-transform duration-300" />
+            <PanelLeft size={16} />
           </button>
         )}
       </div>
 
-      {/* Sidebar Content (Chat History at Top, followed by Navigation Tabs) */}
-      <div className="flex-1 flex flex-col gap-5 py-4 overflow-y-auto scrollbar-hide w-full">
-
-        {/* Top-level mode switcher: Terminal (market tools), Agentic (chat,
-            skills, memory), Graph Studio or Bots. A glass dropdown keeps the
-            top-level menus in one place without crowding the sidebar. */}
-        <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
+      {/* ONE scroll column, exactly like the original: mode tabs → page groups →
+          saved pages → chat history. Scrolling into chats moves the tabs and
+          page groups off the top; nothing sticky replaces them. */}
+      <div className="be-side-scroll" data-sidebar-scroll onScroll={handleSidebarScroll}>
+        <div className="be-side-content">
+          <div className="be-side-modes" role="tablist" aria-label={t('sidebar.modeSwitcher')}>
+            {visibleModes.map(({ id, labelKey, icon: Icon }) => {
+              const isActive = navMode === id;
+              const unread = isActive ? 0 : (modeUnread[id] ?? 0);
+              const label = t(labelKey);
+              const shortcut = MODE_SHORTCUT_LABELS.get(id);
+              return (
                 <button
+                  key={id}
                   type="button"
-                  aria-label={t('sidebar.modeSwitcher')}
-                  title={t('sidebar.modeSwitcher')}
-                  className="nav-mode-trigger shrink-0 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-foreground outline-none cursor-pointer"
-                />
-              }
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="nav-mode-trigger-well">
-                  <ActiveModeIcon size={15} className="shrink-0" />
-                </span>
-                <span className="truncate">{t(activeMode.labelKey)}</span>
-              </span>
-              <span className="flex items-center gap-2 shrink-0">
-                {hiddenUnread > 0 && (
-                  <span
-                    title="Unread notifications in other menus"
-                    className="flex h-4 min-w-4 items-center justify-center rounded-md bg-rose-500 px-1 text-[10px] font-medium leading-none text-white"
-                  >
-                    {hiddenUnread > 9 ? '9+' : hiddenUnread}
-                  </span>
-                )}
-                <ChevronDown size={15} className="nav-mode-chev shrink-0 opacity-70" />
-              </span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-(--anchor-width) nav-menu-glass nav-mode-menu">
-              <div className="nav-mode-eyebrow" aria-hidden="true">
-                <span>{t('sidebar.modeSwitcher')}</span>
-              </div>
-              {visibleModes.map(({ id, labelKey, icon: Icon }) => {
-                const isActive = navMode === id;
-                return (
-                  <DropdownMenuItem
-                    key={id}
-                    data-active={isActive ? 'true' : undefined}
-                    onClick={() => {
-                      // Bots / Graph Studio are dedicated modes; also open their
-                      // workspace so the panel and the page never disagree.
-                      // Entering a mode opens its landing screen: Agentic → the
-                      // agent, Terminal → Dashboard. Re-clicking the CURRENT mode
-                      // is a no-op, so it never yanks you off the page you are on.
-                      setNavMode(id);
-                      const opens = NAV_MODES.find((m) => m.id === id)?.opens;
-                      if (opens) {
-                        onChangeTab(opens);
-                        return;
-                      }
-                      if (navMode !== id) onChangeTab(id === 'agentic' ? 'chat' : 'home');
-                    }}
-                    className="nav-mode-row"
-                  >
-                    <span className="nav-mode-well">
-                      <Icon size={14} className="shrink-0" />
-                    </span>
-                    <span className="nav-mode-label">{t(labelKey)}</span>
-                    {!isActive && MODE_SHORTCUT_LABELS.has(id) && (
-                      <span className="nav-mode-kbd">{MODE_SHORTCUT_LABELS.get(id)}</span>
-                    )}
-                    {isActive && (
-                      <span className="nav-mode-check" aria-hidden="true">
-                        <Check size={10} strokeWidth={2.4} className="shrink-0" />
-                      </span>
-                    )}
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-        {/* Quick launcher below the mode switcher — the relation/skills graph
-            browser. Shares the control-strip tier and the same subtle border
-            as the switcher. */}
-        <div className="-mt-3 flex items-center justify-start gap-1.5">
-            <button
-              type="button"
-              onClick={() => setGraphOpen(true)}
-              title={t('sidebar.graphHint')}
-              aria-label={t('sidebar.graph')}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer"
-            >
-              <Network size={15} className="shrink-0" />
-            </button>
-            <SidebarBrokerButton variant="launcher" />
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={unread > 0 ? `${label} · ${unread} unread` : label}
+                  data-mode={id}
+                  onClick={() => handleModeClick(id)}
+                  title={unread > 0 ? `${label}${shortcut ? ` (${shortcut})` : ''} · ${unread} unread` : shortcut ? `${label} (${shortcut})` : label}
+                  className="be-side-mode"
+                >
+                  <Icon size={18} className="shrink-0" />
+                  {unread > 0 && <span className="be-side-mode-dot" aria-hidden="true" />}
+                </button>
+              );
+            })}
           </div>
 
-        {/* Bots is the one DEDICATED mode: the sidebar lists the user's bots
-            instead of the generic nav list. Every other mode — including Graph
-            Studio — shows the SAME standard navigation on top. */}
-        {navMode === 'bots' ? (
-          <BotsSidebarPanel
-            collapsed={false}
-            onActivate={() => {
-              onChangeTab('bots');
-              onCloseMobile?.();
-            }}
-          />
-        ) : (
-          <nav
-            aria-label={t('a11y.mainNavigation')}
-            className="flex flex-col gap-1.5 border-t border-border/10 w-full"
-          >
-              {navItems.map((tab) => {
-                const isSelected = activeTab === tab.id;
-                const Icon = tab.icon;
-                const unreadCount = unreadByTab[tab.id] ?? 0;
-
+          {/* Bots is the one DEDICATED mode: the sidebar lists the user's bots
+              instead of the generic nav list. Every other mode — including Graph
+              Studio — shows the SAME grouped navigation. */}
+          {navMode === 'bots' ? (
+            <BotsSidebarPanel
+              collapsed={false}
+              onActivate={() => {
+                onChangeTab('bots');
+                onCloseMobile?.();
+              }}
+            />
+          ) : (
+            <nav aria-label={t('a11y.mainNavigation')} className="be-side-nav">
+              {navGroups.map((group) => {
+                const groupKey = `${navMode}:${group.id}`;
+                const isGroupCollapsed = collapsedGroups.has(groupKey);
                 return (
-                  <a
-                    key={tab.id}
-                    href={destinationToHref({ tab: tab.id })}
-                    data-sound="tick"
-                    aria-current={isSelected ? 'page' : undefined}
-                    draggable={false}
-                    onClick={(e) => {
-                      // In-app navigation only. The desktop shell has one window
-                      // and its own tab strip, so the browser affordances a real
-                      // anchor implies (Ctrl/Cmd+click for a new browser tab,
-                      // middle-click, drag-to-tab) are not part of this product.
-                      e.preventDefault();
-                      handleTabClick(tab.id);
-                    }}
-                    className={`h-8 flex items-center px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer overflow-hidden no-underline outline-none focus-visible:ring-1 focus-visible:ring-primary/50 justify-start w-full gap-2.5 ${
-                      isSelected
-                        ? 'rounded-full bg-white/[0.07] text-foreground'
-                        : 'rounded-full bg-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
-                    }`}
-                  >
-                    <span className="relative shrink-0 flex items-center justify-center">
-                      <Icon size={15} className="transition-colors duration-300" />
-                    </span>
-                    <span className="shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left opacity-100 translate-x-0 w-auto">{tab.label}</span>
-                    {unreadCount > 0 && (
-                      <span
-                        title={`${unreadCount} unread`}
-                        className="shrink-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-medium leading-none text-white"
-                      >
-                        {unreadCount > 9 ? '9+' : unreadCount}
-                      </span>
-                    )}
-                    {tab.shortcut && (
-                        <span className={`shrink-0 rounded-md border px-1 py-0.5 text-[10px] font-mono font-medium leading-none transition-colors duration-300 ${
-                          isSelected ? 'border-border/40 text-foreground' : 'border-border/40 text-muted-foreground'
-                        }`}>{formatShortcutKeys(tab.shortcut)}</span>
-                      )}
-                    </a>
+                  <div key={group.id} className="be-side-group">
+                    <button
+                      type="button"
+                      className="be-side-ghead"
+                      aria-expanded={!isGroupCollapsed}
+                      onClick={() => toggleGroup(groupKey)}
+                    >
+                      <ChevronDown size={14} className="shrink-0" />
+                      <span>{t(group.labelKey)}</span>
+                      <span className="be-side-gcount">{group.items.length}</span>
+                    </button>
+                    <div className="be-side-rows" hidden={isGroupCollapsed}>
+                      {group.items.map((tab) => {
+                        const isSelected = activeTab === tab.id;
+                        const Icon = tab.icon;
+                        const unreadCount = unreadByTab[tab.id] ?? 0;
+                        return (
+                          <a
+                            key={tab.id}
+                            href={destinationToHref({ tab: tab.id })}
+                            data-sound="tick"
+                            data-active={isSelected ? 'true' : undefined}
+                            aria-current={isSelected ? 'page' : undefined}
+                            draggable={false}
+                            title={tab.label}
+                            onClick={(e) => {
+                              // In-app navigation only. The desktop shell has one window
+                              // and its own tab strip, so the browser affordances a real
+                              // anchor implies (Ctrl/Cmd+click for a new browser tab,
+                              // middle-click, drag-to-tab) are not part of this product.
+                              e.preventDefault();
+                              handleTabClick(tab.id);
+                            }}
+                            className="be-side-row"
+                          >
+                            <span className="be-side-row-icon">
+                              <Icon size={16} className="shrink-0" />
+                            </span>
+                            <span className="be-side-row-label">{tab.label}</span>
+                            {unreadCount > 0 ? (
+                              <span
+                                className="be-side-unread"
+                                title={`${unreadCount} unread`}
+                                aria-label={`${unreadCount} unread`}
+                              >
+                                {unreadCount > 9 ? '9+' : unreadCount}
+                              </span>
+                            ) : tab.shortcut ? (
+                              <kbd className="be-side-kbd">{formatShortcutKeys(tab.shortcut)}</kbd>
+                            ) : null}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
-              <SavedPagesNav
-                collapsed={false}
-                active={activeTab === 'pages'}
-                onNavigate={onCloseMobile}
-              />
-              </nav>
-        )}
+              <SavedPagesNav active={activeTab === 'pages'} onNavigate={onCloseMobile} />
+            </nav>
+          )}
 
-        {/* Chat History Panel below the menu list (always shown in Agentic mode, or when on the chat page). */}
-        {showChatHistory && (
-          <div className="border-t border-border/10">
+          {/* Chat history lives under Agentic, Graph and Terminal in the same
+              scroll column; Bots mode is dedicated to the bots panel only. It is
+              the original ChatHistoryPanel (search, folders, pins, multi-select,
+              drag, tags, import/export) re-skinned for the rail. */}
+          {navMode !== 'bots' && (
             <ChatHistoryPanel
               conversations={conversations}
               organization={organization}
@@ -434,31 +428,34 @@ export function Sidebar({
               runningConversationIds={runningConversationIds}
               queuedCounts={queuedCounts}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Footer */}
-      <div className="border-t border-border/10 py-4 shrink-0 flex flex-col gap-2 w-full">
-        <div className="flex items-center justify-between gap-2 px-1 text-[11px] transition-[color,background-color,border-color,opacity,transform] duration-300">
-          <div className="flex flex-col min-w-0">
-            <span className="font-semibold text-foreground truncate leading-tight">{appName}</span>
-            <span className="text-[10px] text-muted-foreground tracking-wide leading-tight">{t(activeMode.labelKey)}</span>
-          </div>
-          {/* Settings gear button — bottom-right of the Terminal footer */}
-          <button
-            onClick={onOpenSettings}
-            onPointerEnter={prefetchSettings}
-            onFocus={prefetchSettings}
-            className={`shrink-0 rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer ${
-              activeTab === 'settings' ? 'text-foreground bg-white/[0.08]' : ''
-            }`}
-            title={t('sidebar.openSettings')}
-            aria-label={t('sidebar.openSettings')}
-          >
-            <Settings size={16} />
-          </button>
-        </div>
+      {/* Fixed utility footer: broker status, graph relations, settings. */}
+      <div className="be-side-foot">
+        <SidebarBrokerButton variant="status" />
+        <button
+          type="button"
+          onClick={() => setGraphOpen(true)}
+          title={t('sidebar.graphHint')}
+          aria-label={t('sidebar.graph')}
+          className="be-side-icon-btn"
+        >
+          <Network size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          onPointerEnter={prefetchSettings}
+          onFocus={prefetchSettings}
+          data-active={activeTab === 'settings' ? 'true' : undefined}
+          className="be-side-icon-btn"
+          title={t('sidebar.openSettings')}
+          aria-label={t('sidebar.openSettings')}
+        >
+          <Settings size={16} />
+        </button>
       </div>
 
       {graphOpen && <SidebarGraphDialog open onOpenChange={setGraphOpen} />}
@@ -473,7 +470,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop sidebar */}
-      <div className="hidden md:block h-screen select-none z-50 shrink-0 transition-[color,background-color,border-color,opacity,transform] duration-300 w-60">
+      <div className="hidden md:block h-screen select-none z-50 shrink-0 transition-[color,background-color,border-color,opacity,transform] duration-300 w-[264px]">
         {sidebarContent}
       </div>
 
@@ -481,11 +478,12 @@ export function Sidebar({
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-40 flex">
           <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" onClick={onCloseMobile} />
-          <div className="relative flex w-60 max-w-[80vw] h-full animate-slide-in">
+          <div className="relative flex w-[264px] max-w-[80vw] h-full animate-slide-in">
             {sidebarContent}
             <button
               onClick={onCloseMobile}
-              className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"
+              className="absolute top-4 right-4 z-10 text-muted-foreground hover:text-foreground"
+              aria-label={t('sidebar.hide')}
             >
               <X size={16} />
             </button>

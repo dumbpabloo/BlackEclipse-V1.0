@@ -67,6 +67,71 @@ export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'artifacts', label: 'Artifacts', icon: FolderOpen, group: 'agentic' },
 ];
 
+/** Job-based groups shown inside each nav mode (four-up mode tabs own the mode
+ *  switch; these groups organise the pages underneath). Order here is the
+ *  visual group order. Item order inside a group still follows the user's
+ *  saved sidebar order, so custom reorders keep working. */
+export type SidebarGroupLabelKey =
+  | 'sidebar.group.markets'
+  | 'sidebar.group.research'
+  | 'sidebar.group.operate'
+  | 'sidebar.group.workspace'
+  | 'sidebar.group.more';
+
+export interface SidebarNavGroupDef {
+  id: string;
+  labelKey: SidebarGroupLabelKey;
+  ids: AppTab[];
+}
+
+export const SIDEBAR_NAV_GROUPS: Record<'terminal' | 'agentic' | 'graph', SidebarNavGroupDef[]> = {
+  terminal: [
+    { id: 'markets', labelKey: 'sidebar.group.markets', ids: ['home', 'charts', 'discovery', 'news', 'heatmap', 'economics'] },
+    { id: 'research', labelKey: 'sidebar.group.research', ids: ['strategy-studio', 'investor-eye', 'portfolio', 'journal'] },
+    { id: 'operate', labelKey: 'sidebar.group.operate', ids: ['dashboard', 'alerts'] },
+  ],
+  agentic: [
+    { id: 'workspace', labelKey: 'sidebar.group.workspace', ids: ['chat', 'skills', 'memory', 'artifacts'] },
+  ],
+  graph: [
+    { id: 'workspace', labelKey: 'sidebar.group.workspace', ids: ['overview', 'tables'] },
+  ],
+};
+
+export interface GroupedSidebarItems<T> {
+  id: string;
+  labelKey: SidebarGroupLabelKey;
+  items: T[];
+}
+
+/**
+ * Split the active mode's visible nav items into their job-based groups.
+ *  - Groups render in `SIDEBAR_NAV_GROUPS` order; empty groups are omitted.
+ *  - Items keep the order they arrive in (the user's saved sidebar order).
+ *  - Sections not yet assigned to a group are never dropped: they fall into a
+ *    trailing "More" group until a group is chosen for them.
+ */
+export function groupSidebarSections<T extends { id: AppTab }>(
+  items: readonly T[],
+  mode: 'terminal' | 'agentic' | 'graph',
+): GroupedSidebarItems<T>[] {
+  const defs = SIDEBAR_NAV_GROUPS[mode];
+  const groupedIds = new Set<AppTab>();
+  const out: GroupedSidebarItems<T>[] = [];
+  for (const def of defs) {
+    const ids = new Set(def.ids);
+    const grouped = items.filter((item) => ids.has(item.id));
+    if (grouped.length === 0) continue;
+    grouped.forEach((item) => groupedIds.add(item.id));
+    out.push({ id: def.id, labelKey: def.labelKey, items: grouped });
+  }
+  const leftovers = items.filter((item) => !groupedIds.has(item.id));
+  if (leftovers.length > 0) {
+    out.push({ id: 'more', labelKey: 'sidebar.group.more', items: leftovers });
+  }
+  return out;
+}
+
 /** The modes a section is listed under. */
 export function navGroupsFor(def: SidebarSectionDef): NavGroup[] {
   return def.group === 'both' ? ['terminal', 'agentic'] : [def.group];

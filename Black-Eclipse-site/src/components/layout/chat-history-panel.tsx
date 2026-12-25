@@ -362,13 +362,12 @@ export function ChatHistoryPanel({
           role={selecting ? 'checkbox' : undefined}
           aria-checked={selecting ? isSelected : undefined}
           title={`${c.title || t('sidebar.untitledSession')} · ${formatRowTime(c.timestamp)}`}
-          className={`flex min-h-7 items-center justify-between gap-1 rounded-lg px-2 py-1 text-[11px] cursor-pointer group transition-[color,background-color,border-color,opacity,transform] border ${
-            ghost && dragRef.current?.id === c.id && dragRef.current?.active ? 'opacity-40' : ''
-          } ${
-            isSelected ? 'bg-primary/10 border-primary/30 text-foreground'
-              : isActive ? 'bg-white/[0.06] border-white/[0.06] text-foreground font-medium'
-                : 'bg-transparent border-transparent text-foreground/70 hover:bg-white/[0.04] hover:text-foreground'
-          }`}
+          data-active={isActive ? 'true' : undefined}
+          data-selected={isSelected ? 'true' : undefined}
+          className={cn(
+            'be-side-chatrow group',
+            ghost && dragRef.current?.id === c.id && dragRef.current?.active && 'opacity-40',
+          )}
         >
           {selecting && (
             <span
@@ -390,7 +389,7 @@ export function ChatHistoryPanel({
             {c.color && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.color }} />}
             <span className="min-w-0 flex-1">
               {isRenaming ? renameInput(renaming, c.title) : <span className="block truncate">{c.title || t('sidebar.untitledSession')}</span>}
-              {snippet && !isRenaming && <span className="block truncate text-[10px] font-normal text-muted-foreground">{snippet}</span>}
+              {snippet && !isRenaming && <span className="be-side-chat-meta block truncate">{snippet}</span>}
             </span>
           </span>
           {isRunning && (
@@ -456,7 +455,7 @@ export function ChatHistoryPanel({
           {isRenaming ? renameInput(renaming, folder.name) : (
             <span className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">{folder ? folder.name : t('sidebar.unfiled')}</span>
           )}
-          <span className="shrink-0 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] tabular-nums text-muted-foreground/70">{count}</span>
+          <span className="be-side-gcount">{count}</span>
         </button>
         {isFolder && !isRenaming && (
           <button
@@ -477,7 +476,7 @@ export function ChatHistoryPanel({
   const renderDateHeader = (bucket: ChatDateBucket, count: number) => (
     <div className="flex items-center justify-between gap-1 px-1.5 pb-1" style={{ paddingLeft: 6 }}>
       <span className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">{bucketLabel[bucket]}</span>
-      <span className="shrink-0 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] tabular-nums text-muted-foreground/70">{count}</span>
+      <span className="be-side-gcount">{count}</span>
     </div>
   );
 
@@ -518,13 +517,14 @@ export function ChatHistoryPanel({
     && [...selectedIds].every((id) => conversations.find((c) => c.id === id)?.pinned);
 
   return (
-    <div className="flex flex-col gap-2 pb-4">
-      {/* Header + global actions */}
-      <div className="flex items-center justify-between px-1">
-        <span className="text-[13px] text-muted-foreground tracking-normal font-medium">
-          {selecting ? t('sidebar.selectedCount', { count: selectedIds.size }) : t('sidebar.chatHistory')}
+    <div className="be-side-chats flex flex-col gap-2">
+      {/* Header + global actions — same "Recent chats" group language as the page groups. */}
+      <div className="be-side-chead">
+        <span className="be-side-chead-title">
+          {selecting ? t('sidebar.selectedCount', { count: selectedIds.size }) : t('sidebar.recentChats')}
         </span>
-        <div className="flex items-center gap-0.5">
+        {!selecting && <span className="be-side-gcount">{conversations.length}</span>}
+        <div className="ml-auto flex items-center gap-0.5">
           {selecting ? (
             <IconBtn title={t('sidebar.done')} onClick={exitSelection}><X size={12} /></IconBtn>
           ) : (
@@ -533,7 +533,10 @@ export function ChatHistoryPanel({
               {visibleIds.length > 0 && (
                 <IconBtn title={t('sidebar.select')} onClick={() => setSelecting(true)}><ListChecks size={12} /></IconBtn>
               )}
-              <IconBtn title={t('sidebar.newChat')} onClick={onNewChat}><Plus size={12} /></IconBtn>
+              <button type="button" onClick={onNewChat} title={t('sidebar.newChat')} className="be-side-newchat">
+                <Plus size={12} />
+                {t('sidebar.newChat')}
+              </button>
             </>
           )}
         </div>
@@ -583,10 +586,7 @@ export function ChatHistoryPanel({
       )}
 
       {/* Search — flat (2D) glass: frost without the raised bevel/drop shadow. */}
-      <div
-        className="mx-1 flex items-center gap-1.5 rounded-lg glass-card-subtle border border-border/20 px-2.5 py-1"
-        style={{ boxShadow: 'none' }}
-      >
+      <div className="be-side-chatsearch mx-1 flex items-center gap-1.5 px-2.5">
         <Search size={13} className="shrink-0 text-muted-foreground" />
         <input
           value={query}
@@ -649,15 +649,15 @@ export function ChatHistoryPanel({
         </div>
       </div>
 
-      {/* List — each section is a compact, separated block; long sections
-          collapse to GROUP_PAGE_SIZE rows and expand in place. */}
-      <div className={`flex flex-col gap-3 max-h-[55vh] overflow-y-auto pr-1 ${dragging ? 'cursor-grabbing' : ''}`}>
+      {/* List — shares the sidebar's single scroll column (no nested scroll box);
+          long sections still collapse to GROUP_PAGE_SIZE rows and expand in place. */}
+      <div className={cn('be-side-chatlist', dragging && 'cursor-grabbing')}>
         {view.pinned.length > 0 && (
           <div data-droppable data-drop-key="pinned" className={`flex flex-col gap-0.5 rounded-lg ${dropKey === 'pinned' && dragging ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}>
             <div className="flex items-center gap-1.5 px-1.5 pb-1">
               <Pin size={11} className="text-amber-400" weight="fill" />
               <span className="text-[11px] font-medium tracking-normal text-muted-foreground">{t('sidebar.pinned')}</span>
-              <span className="ml-auto shrink-0 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] tabular-nums text-muted-foreground/70">{view.pinned.length}</span>
+              <span className="be-side-gcount">{view.pinned.length}</span>
             </div>
             {view.pinned.map((c) => renderRow(c))}
           </div>
@@ -667,7 +667,7 @@ export function ChatHistoryPanel({
           if (g.bucket) {
             const key = `bucket:${g.bucket}`;
             return (
-              <div key={key} className="flex flex-col gap-0.5 rounded-lg border-t border-border/10 pt-2.5 first:border-t-0 first:pt-0">
+              <div key={key} className="flex flex-col gap-0.5 rounded-lg border-t border-border/5 pt-2.5 first:border-t-0 first:pt-0">
                 {renderDateHeader(g.bucket, g.conversations.length)}
                 {renderGroupRows(key, g.conversations)}
               </div>
@@ -680,7 +680,7 @@ export function ChatHistoryPanel({
               key={key}
               data-droppable
               data-drop-key={key}
-              className={`flex flex-col gap-0.5 rounded-lg border-t border-border/10 pt-2.5 first:border-t-0 first:pt-0 transition-colors ${isDropTarget ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}
+              className={`flex flex-col gap-0.5 rounded-lg border-t border-border/5 pt-2.5 first:border-t-0 first:pt-0 transition-colors ${isDropTarget ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}
             >
               {(g.folder || !query.trim()) && renderGroupHeader(g.folder, g.conversations.length, g.depth)}
               {!(g.folder?.collapsed) && renderGroupRows(key, g.conversations, g.depth + (g.folder ? 1 : 0))}

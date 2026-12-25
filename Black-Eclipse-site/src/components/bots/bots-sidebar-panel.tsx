@@ -509,7 +509,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('common.search')}
           aria-label={t('common.search')}
-          className="h-7 pl-7 text-[11px]"
+          className="h-7 pl-7 text-[11px] focus-visible:border-border/30 focus-visible:ring-0"
         />
       </div>
 
