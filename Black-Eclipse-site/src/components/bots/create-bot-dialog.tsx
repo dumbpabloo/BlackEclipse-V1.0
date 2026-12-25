@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
-import { ChevronDown, ImagePlus, Loader2, Sparkles, Upload, XIcon } from '@/lib/icons';
+import { ArrowLeft, ArrowRight, Bot, CalendarClock, ChartLine, Check, GitBranch, ImagePlus, Layers, Loader2, Upload, XIcon } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -41,6 +41,7 @@ import {
   DEFAULT_PIXEL_SPEC, createRng, randomPixelSpec, type PixelSpec,
 } from '@/lib/bots/pixel';
 import { PixelCustomizer } from '@/components/bots/pixel-customizer';
+import { CreateBotPreview } from '@/components/bots/create-bot-preview';
 import { PersonalityEditor } from '@/components/bots/personality-editor';
 import {
   cloneArchetypePersonality,
@@ -59,6 +60,48 @@ const TABS: ReadonlyArray<{ id: Tab; labelKey?: string; label?: string }> = [
   { id: 'character', label: 'Pixel' },
   { id: 'upload', labelKey: 'bots.dialog.tab.upload' },
 ];
+
+type WizardStep = 'look' | 'identity' | 'brain' | 'voice' | 'schedule';
+const WIZARD_STEPS: ReadonlyArray<{ id: WizardStep; label: string }> = [
+  { id: 'look', label: 'Look' },
+  { id: 'identity', label: 'Identity' },
+  { id: 'brain', label: 'Brain' },
+  { id: 'voice', label: 'Voice' },
+  { id: 'schedule', label: 'Schedule' },
+];
+
+const BRAIN_OPTIONS: ReadonlyArray<{
+  kind: 'agent' | 'workflow' | 'strategy';
+  icon: typeof Bot;
+  title: string;
+  desc: string;
+}> = [
+  {
+    kind: 'agent',
+    icon: Bot,
+    title: 'Agent',
+    desc: 'One bounded agent turn with the tool surface you allow. Best for research, monitoring and chat.',
+  },
+  {
+    kind: 'workflow',
+    icon: GitBranch,
+    title: 'Workflow',
+    desc: 'Runs a saved Graph Studio workflow. Deterministic steps and repeatable outputs.',
+  },
+  {
+    kind: 'strategy',
+    icon: ChartLine,
+    title: 'Strategy',
+    desc: 'Runs a saved quant strategy on a schedule. Trading still requires its own authority.',
+  },
+];
+
+function stepForIssue(field: DraftIssue['field']): WizardStep {
+  if (field === 'name' || field === 'objective') return 'identity';
+  if (field === 'workflowId' || field === 'agentId' || field === 'trading') return 'brain';
+  if (field === 'schedule' || field === 'cron' || field === 'runAt' || field === 'intervalValue') return 'schedule';
+  return 'identity';
+}
 
 export interface CreateBotDialogProps {
   open: boolean;
@@ -101,7 +144,7 @@ export function CreateBotDialog({
   // Lets us revert to "on demand" when that phrase is deleted, instead of leaving
   // a phantom schedule the user can no longer see.
   const [autoSchedule, setAutoSchedule] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
+  const [step, setStep] = useState<WizardStep>('look');
   const [issues, setIssues] = useState<DraftIssue[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +152,7 @@ export function CreateBotDialog({
   const [reuseId, setReuseId] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
@@ -143,7 +187,7 @@ export function CreateBotDialog({
     setScheduleTouched(false);
     setDetectedSchedule(null);
     setAutoSchedule(false);
-    setAdvanced(false);
+    setStep('look');
     setIssues([]);
     setError(null);
     setReuseId('');
@@ -153,6 +197,13 @@ export function CreateBotDialog({
       .then(setWorkflows)
       .catch(() => setWorkflows([]));
   }, [open]);
+
+  // Every step starts at the top of the body — never inherit the previous step's scroll.
+  useEffect(() => {
+    if (!open) return;
+    const id = window.requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }));
+    return () => window.cancelAnimationFrame(id);
+  }, [step, open]);
 
   const nameKey = useMemo(() => name.trim().toLowerCase(), [name]);
   const issueFor = (field: DraftIssue['field']) => issues.find((i) => i.field === field);
@@ -313,7 +364,10 @@ export function CreateBotDialog({
       }
     }
     setIssues(found);
-    if (found.length) return;
+    if (found.length) {
+      setStep(stepForIssue(found[0].field));
+      return;
+    }
     // A reused bot that runs on a cadence starts PAUSED: two copies firing at
     // the same minute is a surprise, and the user opted into creating a bot,
     // not into duplicating its schedule.
@@ -438,13 +492,31 @@ export function CreateBotDialog({
     }
   }, [saving, draft, name, description, title, nameKey, existingNames, t, spec, ghostSpec, tab, image, workflows, onCreated, onOpenChange, setAvatar, setGhost, setAvatarMode, setAvatarImage, agentChoices, agentChoicesError, reuseSource, tradingCheck, tradingConsent]);
 
+  const stepIndex = WIZARD_STEPS.findIndex((s) => s.id === step);
+  const workflowName = workflows.find((w) => w.id === draft.workflowId)?.name;
+  const goNext = () => {
+    const next = WIZARD_STEPS[stepIndex + 1];
+    if (next) setStep(next.id);
+  };
+  const goBack = () => {
+    const prev = WIZARD_STEPS[stepIndex - 1];
+    if (prev) setStep(prev.id);
+  };
+  const changeSchedule = (patch: Partial<BotDraft>) => {
+    setScheduleTouched(true);
+    setDetectedSchedule(null);
+    setAutoSchedule(false);
+    setDraft((d) => ({ ...d, ...patch }));
+    setIssues((prev) => prev.filter((i) => i.field !== 'schedule' && i.field !== 'cron' && i.field !== 'runAt' && i.field !== 'intervalValue'));
+  };
+
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
       <DialogContent
         showCloseButton={false}
-        className="glass-card-strong flex max-h-[92vh] w-[95vw] flex-col gap-4 overflow-hidden rounded-2xl border border-white/15 p-0 dark:border-white/10 sm:max-w-4xl lg:max-w-5xl"
+        className="glass-card-strong flex max-h-[92vh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border border-white/15 p-0 dark:border-white/10 sm:max-w-5xl"
       >
-        <DialogHeader className="relative shrink-0 px-4 pt-4 pr-12">
+        <DialogHeader className="relative shrink-0 px-5 pb-2 pr-12 pt-4">
           <DialogTitle>{t('bots.dialog.title')}</DialogTitle>
           <DialogDescription>{t('bots.dialog.subtitle')}</DialogDescription>
           <Button
@@ -459,379 +531,304 @@ export function CreateBotDialog({
           </Button>
         </DialogHeader>
 
-        {/* Only the body scrolls: a fixed header/footer keeps the close button and
-            Create action in place, and the slim scrollbar cannot cross the
-            rounded top/bottom corners. */}
-        <div className="bots-dialog-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
-
-        {/* Import an existing export instead of building a new bot. */}
-        <div className="flex items-center justify-between gap-3 rounded-xl glass-card-subtle px-3 py-2">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-foreground">{t('bots.import')}</div>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{t('bots.importHint')}</p>
-            {importError && <p className="mt-1 text-[11px] text-rose-300">{importError}</p>}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={importing || saving}
-            onClick={() => importRef.current?.click()}
-          >
-            {importing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
-            {importing ? t('bots.importing') : t('bots.import')}
-          </Button>
-          <input
-            ref={importRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(event) => void importFile(event.target.files?.[0])}
-          />
-        </div>
-
-        {/* Start from an existing bot (a copy — the original is untouched). */}
-        {bots.length > 0 && (
-          <div>
-            <div className="mb-1 text-[11px] font-medium text-muted-foreground">Start from</div>
-            <select
-              value={reuseId}
-              onChange={(event) => {
-                if (event.target.value) applyReuse(event.target.value);
-                else setReuseId('');
-              }}
-              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring"
-            >
-              <option value="">Blank bot</option>
-              {bots.map((bot) => (
-                <option key={bot.id} value={bot.id}>
-                  {bot.name}
-                  {bot.action.type === 'execute_workflow' ? ' · workflow' : ' · agent'}
-                </option>
-              ))}
-            </select>
-            {reuseSource && (
-              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                Copies its brain, objective{reuseSource.trigger.type !== 'manual' ? ', schedule (created paused)' : ''} and face.
-                The original keeps its own schedule; editing this copy never changes it.
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Character / ghost / upload */}
-        <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl glass-card-subtle p-1">
-          {TABS.map(({ id, labelKey, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={cn(
-                'rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                tab === id ? 'bg-white/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {label ?? t(labelKey as never)}
-            </button>
-          ))}
-        </div>
-
-        {tab === 'upload' ? (
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="glass-card-subtle flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-border/50 px-4 py-6 text-xs text-muted-foreground hover:border-border hover:text-foreground"
-            >
-              <ImagePlus size={20} />
-              {t('bots.dialog.uploadHint')}
-              <span className="font-semibold text-foreground">{t('bots.dialog.chooseFile')}</span>
-            </button>
-            {image && (
-              <div className="flex items-center justify-between gap-2 rounded-xl glass-card-subtle px-3 py-2">
-                <span className="flex items-center gap-2 text-xs">
-                  <img src={image} alt="" className="h-7 w-7 rounded-md object-cover" />
-                  {t('bots.dialog.uploaded')}
-                </span>
-                <button type="button" onClick={() => setImage(null)} className="text-xs text-muted-foreground hover:text-foreground">
-                  {t('bots.dialog.removeImage')}
+        {/* Guided step bar — every step is reachable; Create validates and jumps. */}
+        <div className="flex shrink-0 items-center px-5 pb-3.5">
+          {WIZARD_STEPS.map((s, idx) => {
+            const active = s.id === step;
+            const done = idx < stepIndex;
+            return (
+              <div key={s.id} className="flex min-w-0 flex-1 items-center last:flex-none">
+                <button
+                  type="button"
+                  onClick={() => setStep(s.id)}
+                  aria-current={active ? 'step' : undefined}
+                  className={cn(
+                    'inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[10.5px] transition-colors',
+                    active ? 'text-foreground' : done ? 'text-muted-foreground' : 'text-muted-foreground/60 hover:text-muted-foreground',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border font-mono text-[9px]',
+                      active
+                        ? 'border-white/30 bg-white/10 text-foreground'
+                        : done
+                          ? 'border-white/20 bg-white/[0.05] text-foreground/80'
+                          : 'border-white/10 text-muted-foreground/60',
+                    )}
+                  >
+                    {done ? <Check size={10} /> : idx + 1}
+                  </span>
+                  <span className="truncate">{s.label}</span>
                 </button>
+                {idx < WIZARD_STEPS.length - 1 && <span className="mx-2 h-px min-w-2 flex-1 bg-white/[0.07]" />}
               </div>
-            )}
-          </div>
-        ) : tab === 'ghost' ? (
-          <GhostCustomizer
-            spec={ghostSpec}
-            onChange={setGhostSpec}
-            onRandomize={() => setGhostSpec(randomGhostSpec(createRng()))}
-            onReset={() => setGhostSpec({ ...DEFAULT_GHOST_SPEC })}
-          />
-        ) : (
-          <PixelCustomizer
-            spec={spec}
-            onChange={setSpec}
-            onRandomize={randomize}
-            onReset={() => setSpec({ ...DEFAULT_PIXEL_SPEC })}
-            onDone={() => document.getElementById('new-bot-name')?.focus()}
-          />
-        )}
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => { void onUpload(e.target.files?.[0]); e.target.value = ''; }}
-        />
-
-        {/* Identity fields */}
-        <div className="space-y-3">
-          <Field label={`${t('bots.dialog.name')} *`} htmlFor="new-bot-name">
-            <Input
-              id="new-bot-name"
-              value={name}
-              onChange={(e) => onNameChange(e.target.value)}
-              placeholder={t('bots.dialog.namePlaceholder')}
-              autoFocus
-            />
-            <FieldError issue={issueFor('name')} />
-          </Field>
-          <Field label={t('bots.dialog.titleField')} htmlFor="new-bot-title">
-            <Input
-              id="new-bot-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={t('bots.dialog.titlePlaceholder')}
-            />
-          </Field>
-          <Field label={`${t('bots.dialog.description')} *`} htmlFor="new-bot-description">
-            <textarea
-              id="new-bot-description"
-              value={description}
-              onChange={(e) => onDescriptionChange(e.target.value)}
-              rows={3}
-              placeholder={t('bots.dialog.descriptionPlaceholder')}
-              className="min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-            />
-            <FieldError issue={issueFor('objective')} />
-            {detectedSchedule && !scheduleTouched && (
-              <p className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-300/90">
-                <Sparkles size={11} className="shrink-0" />
-                {t('bots.schedule')}: {detectedSchedule}
-              </p>
-            )}
-          </Field>
+            );
+          })}
         </div>
 
-        {/* Personality & Voice */}
-        <div className="space-y-2">
-          <div className="text-[11px] font-medium text-muted-foreground">Personality & voice</div>
-          <PersonalityEditor
-            value={personality}
-            onChange={setPersonality}
-            investorLikenessId={tab === 'character' ? spec.likenessId : undefined}
-          />
-        </div>
+        <div ref={scrollRef} className="bots-dialog-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_264px]">
+            <div className="min-w-0">
+              {step === 'look' && (
+                <div className="flex flex-col gap-3.5">
+                  <StepIntro
+                    kicker="Step 1 of 5"
+                    title="Choose how it looks"
+                    sub="Create a living ghost, a pixel portrait or upload a photo. Every control from the full studio is here."
+                  />
 
-        {/* Brain — the existing agent loop, a saved workflow graph, or a strategy. */}
-        <div>
-          <div className="mb-1 text-[11px] font-medium text-muted-foreground">Brain</div>
-          <div className="grid grid-cols-3 gap-1 rounded-xl glass-card-subtle p-1">
-            <button
-              type="button"
-              onClick={() => setDraft((d) => ({ ...d, kind: 'agent' }))}
-              className={cn(
-                'rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                draft.kind === 'agent' ? 'bg-white/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Agent
-            </button>
-            <button
-              type="button"
-              onClick={() => setDraft((d) => ({ ...d, kind: 'workflow' }))}
-              className={cn(
-                'rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                draft.kind === 'workflow' ? 'bg-white/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Workflow
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setDraft((d) => ({
-                  ...d,
-                  kind: 'strategy',
-                  trading: { ...d.trading, enabled: true },
-                }))
-              }
-              className={cn(
-                'rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                draft.kind === 'strategy' ? 'bg-white/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Strategy
-            </button>
-          </div>
-          {draft.kind === 'workflow' && (
-            <div className="mt-2 space-y-1.5">
-              <select
-                value={draft.workflowId}
-                onChange={(event) => {
-                  setDraft((d) => ({ ...d, workflowId: event.target.value }));
-                  setIssues((prev) => prev.filter((issue) => issue.field !== 'workflowId'));
-                }}
-                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring"
-              >
-                <option value="">Choose a saved workflow…</option>
-                {workflows.map((workflow) => (
-                  <option key={workflow.id} value={workflow.id}>
-                    {workflow.name} (v{workflow.currentVersion})
-                  </option>
-                ))}
-              </select>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                Each chat message is passed to the workflow as its trigger input. Scheduled
-                runs use the objective above as the input. Workflow bots answer from the
-                graph&apos;s terminal output.
-              </p>
-              <FieldError issue={issueFor('workflowId')} />
-            </div>
-          )}
-        </div>
-
-        {draft.kind === 'strategy' && (
-          <TradingSetupPanel
-            draft={draft.trading}
-            consent={tradingConsent}
-            issues={tradingCheck.issues}
-            disabled={saving}
-            onChange={(patch) =>
-              setDraft((d) => ({
-                ...d,
-                trading: { ...d.trading, ...patch, enabled: true },
-              }))
-            }
-            onConsent={setTradingConsent}
-            onContext={setTradingContext}
-          />
-        )}
-
-        {/* Agent brain — preset + model, visible without opening Advanced. */}
-        {draft.kind === 'agent' && (
-          <div className="space-y-2 rounded-xl border border-border/15 p-3">
-            <div>
-              <div className="mb-1 text-[11px] font-medium text-muted-foreground">{t('bots.create.agent')}</div>
-              <Select
-                value={draft.agentId}
-                onValueChange={(v) => {
-                  setDraft((d) => ({ ...d, agentId: v ?? d.agentId }));
-                  setIssues((prev) => prev.filter((i) => i.field !== 'agentId'));
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {agentGroups.builtins.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Built-in</SelectLabel>
-                      {agentGroups.builtins.map((choice) => (
-                        <SelectItem key={choice.id} value={choice.id}>{choice.label}</SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                  {agentGroups.presets.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Your presets</SelectLabel>
-                      {agentGroups.presets.map((choice) => (
-                        <SelectItem key={choice.id} value={choice.id}>
-                          {choice.label}
-                          {choice.archived ? ' (archived)' : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                  {agentGroups.unknown.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Not found</SelectLabel>
-                      {agentGroups.unknown.map((choice) => (
-                        <SelectItem key={choice.id} value={choice.id}>{choice.label}</SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                </SelectContent>
-              </Select>
-              {agentChoicesLoading && (
-                <p className="mt-1 text-[10px] text-muted-foreground">Loading agents…</p>
-              )}
-              {agentChoicesError && (
-                <p className="mt-1 text-[10px] text-amber-300">{agentChoicesError}</p>
-              )}
-              <FieldError issue={issueFor('agentId')} />
-            </div>
-            <BotModelPicker
-              provider={draft.modelProvider}
-              model={draft.model}
-              onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-            />
-          </div>
-        )}
-
-        {/* Advanced — schedule + agent, collapsed by default */}
-        <div className="rounded-xl glass-card-subtle">
-          <button
-            type="button"
-            onClick={() => setAdvanced((v) => !v)}
-            aria-expanded={advanced}
-            className="flex w-full items-center gap-1.5 px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <ChevronDown size={13} className={cn('transition-transform', !advanced && '-rotate-90')} />
-            {t('bots.dialog.advanced')}
-          </button>
-          {advanced && (
-            <div className="space-y-3 border-t border-border/10 px-3 py-3">
-              {draft.kind === 'agent' && (
-                <>
-                  {/* Agent trading: the same leash as a strategy bot, but the
-                      agent decides with its tools. L0 proposes, L1 demo, L2 live. */}
-                  <div className="rounded-lg border border-border/15 p-2.5">
-                    <label className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-                      Let this agent trade
-                      <input
-                        type="checkbox"
-                        checked={draft.trading.enabled}
-                        onChange={(event) =>
-                          setDraft((d) => ({
-                            ...d,
-                            trading: {
-                              ...d.trading,
-                              enabled: event.target.checked,
-                              mode:
-                                event.target.checked && d.trading.mode === 'shadow'
-                                  ? 'demo'
-                                  : d.trading.mode,
-                            },
-                          }))
-                        }
-                      />
-                    </label>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                      At L0 the agent proposes orders for your approval. L1 fills a
-                      demo account; L2 may fill live under a bot-pinned mandate. The
-                      setup below grants that authority once.
-                    </p>
+                  <div className="glass-card-subtle flex flex-col gap-2 rounded-xl p-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {bots.length > 0 && (
+                        <select
+                          value={reuseId}
+                          aria-label="Start from an existing bot"
+                          onChange={(event) => {
+                            if (event.target.value) applyReuse(event.target.value);
+                            else setReuseId('');
+                          }}
+                          className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-[11px] outline-none focus-visible:border-ring"
+                        >
+                          <option value="">Start from · Blank bot</option>
+                          {bots.map((bot) => (
+                            <option key={bot.id} value={bot.id}>
+                              {bot.name}
+                              {bot.action.type === 'execute_workflow' ? ' · workflow' : ' · agent'}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0 cursor-pointer gap-1.5 text-[11px]"
+                        disabled={importing || saving}
+                        onClick={() => importRef.current?.click()}
+                      >
+                        {importing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                        {importing ? t('bots.importing') : t('bots.import')}
+                      </Button>
+                    </div>
+                    {reuseSource && (
+                      <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+                        Copies its brain, objective{reuseSource.trigger.type !== 'manual' ? ', schedule (created paused)' : ''} and face.
+                        The original keeps its own schedule; editing this copy never changes it.
+                      </p>
+                    )}
+                    {importError && <p className="text-[10.5px] text-rose-300">{importError}</p>}
+                    <input
+                      ref={importRef}
+                      type="file"
+                      accept="application/json,.json"
+                      className="hidden"
+                      onChange={(event) => void importFile(event.target.files?.[0])}
+                    />
                   </div>
-                  {draft.trading.enabled && (
+
+                  <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl glass-card-subtle p-1">
+                    {TABS.map(({ id, labelKey, label }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === id}
+                        onClick={() => setTab(id)}
+                        className={cn(
+                          'cursor-pointer rounded-lg py-1.5 text-[11px] font-medium transition-colors',
+                          tab === id ? 'bg-white/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {label ?? t(labelKey as never)}
+                      </button>
+                    ))}
+                  </div>
+
+                  {tab === 'upload' ? (
+                    <div className="flex flex-col gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        className="glass-card-subtle flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl px-4 py-8 text-xs text-muted-foreground hover:bg-white/[0.05] hover:text-foreground"
+                      >
+                        <ImagePlus size={20} />
+                        {t('bots.dialog.uploadHint')}
+                        <span className="font-semibold text-foreground">{t('bots.dialog.chooseFile')}</span>
+                      </button>
+                      {image && (
+                        <div className="glass-card-subtle flex items-center justify-between gap-2 rounded-xl px-3 py-2">
+                          <span className="flex items-center gap-2 text-xs">
+                            <img src={image} alt="" className="h-7 w-7 rounded-md object-cover" />
+                            {t('bots.dialog.uploaded')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setImage(null)}
+                            className="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
+                          >
+                            {t('bots.dialog.removeImage')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : tab === 'ghost' ? (
+                    <GhostCustomizer
+                      spec={ghostSpec}
+                      onChange={setGhostSpec}
+                      onRandomize={() => setGhostSpec(randomGhostSpec(createRng()))}
+                      onReset={() => setGhostSpec({ ...DEFAULT_GHOST_SPEC })}
+                    />
+                  ) : (
+                    <PixelCustomizer
+                      spec={spec}
+                      onChange={setSpec}
+                      onRandomize={randomize}
+                      onReset={() => setSpec({ ...DEFAULT_PIXEL_SPEC })}
+                      onDone={() => setStep('identity')}
+                    />
+                  )}
+
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => { void onUpload(e.target.files?.[0]); e.target.value = ''; }}
+                  />
+                </div>
+              )}
+
+              {step === 'identity' && (
+                <div className="flex flex-col gap-3.5">
+                  <StepIntro
+                    kicker="Step 2 of 5"
+                    title="Who is this bot?"
+                    sub="Name it and describe what it should do. Clear descriptions make scheduled runs more reliable."
+                  />
+                  <div className="glass-card-subtle flex flex-col gap-3 rounded-xl p-3.5">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label={`${t('bots.dialog.name')} *`} htmlFor="new-bot-name">
+                        <Input
+                          id="new-bot-name"
+                          value={name}
+                          onChange={(e) => onNameChange(e.target.value)}
+                          placeholder={t('bots.dialog.namePlaceholder')}
+                          autoFocus
+                          className="border-0 bg-white/[0.035] focus-visible:border-transparent focus-visible:ring-0"
+                        />
+                        <FieldError issue={issueFor('name')} />
+                      </Field>
+                      <Field label={t('bots.dialog.titleField')} htmlFor="new-bot-title">
+                        <Input
+                          id="new-bot-title"
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder={t('bots.dialog.titlePlaceholder')}
+                          className="border-0 bg-white/[0.035] focus-visible:border-transparent focus-visible:ring-0"
+                        />
+                      </Field>
+                    </div>
+                    <Field label={`${t('bots.dialog.description')} *`} htmlFor="new-bot-description">
+                      <textarea
+                        id="new-bot-description"
+                        value={description}
+                        onChange={(e) => onDescriptionChange(e.target.value)}
+                        rows={4}
+                        placeholder={t('bots.dialog.descriptionPlaceholder')}
+                        className="min-h-20 w-full resize-none rounded-lg border-0 bg-white/[0.035] px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 dark:bg-white/[0.035]"
+                      />
+                      <FieldError issue={issueFor('objective')} />
+                      {detectedSchedule && !scheduleTouched && (
+                        <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <CalendarClock size={11} className="shrink-0" />
+                          {t('bots.schedule')}: {detectedSchedule}
+                        </p>
+                      )}
+                    </Field>
+                  </div>
+                </div>
+              )}
+
+              {step === 'brain' && (
+                <div className="flex flex-col gap-3.5">
+                  <StepIntro
+                    kicker="Step 3 of 5"
+                    title="How should this bot think?"
+                    sub="Pick the engine that powers its runs. You can change this later in Settings."
+                  />
+
+                  <div className="grid gap-2">
+                    {BRAIN_OPTIONS.map((option) => {
+                      const active = draft.kind === option.kind;
+                      const Icon = option.icon;
+                      return (
+                        <button
+                          key={option.kind}
+                          type="button"
+                          onClick={() => {
+                            if (option.kind === 'strategy') {
+                              setDraft((d) => ({ ...d, kind: 'strategy', trading: { ...d.trading, enabled: true } }));
+                            } else {
+                              setDraft((d) => ({ ...d, kind: option.kind }));
+                            }
+                            setIssues((prev) => prev.filter((issue) => issue.field !== 'workflowId' && issue.field !== 'agentId' && issue.field !== 'trading'));
+                          }}
+                          aria-pressed={active}
+                          className={cn(
+                            'flex cursor-pointer items-start gap-2.5 rounded-xl p-3 text-left transition-colors',
+                            active ? 'bg-white/[0.075]' : 'bg-white/[0.025] hover:bg-white/[0.045]',
+                          )}
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-foreground/80">
+                            <Icon size={15} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-foreground">
+                              {option.title}
+                              {active && <Check size={13} className="text-foreground" />}
+                            </span>
+                            <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground">{option.desc}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {draft.kind === 'workflow' && (
+                    <div className="glass-card-subtle flex flex-col gap-2 rounded-xl p-3">
+                      <div className="text-[10.5px] font-medium text-muted-foreground">Saved workflow</div>
+                      <select
+                        value={draft.workflowId}
+                        aria-label="Saved workflow"
+                        onChange={(event) => {
+                          const workflowId = event.target.value;
+                          setDraft((d) => ({ ...d, workflowId }));
+                          setIssues((prev) => prev.filter((issue) => issue.field !== 'workflowId'));
+                        }}
+                        className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring"
+                      >
+                        <option value="">Choose a saved workflow…</option>
+                        {workflows.map((workflow) => (
+                          <option key={workflow.id} value={workflow.id}>
+                            {workflow.name} (v{workflow.currentVersion})
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+                        Each chat message is passed to the workflow as its trigger input. Scheduled runs use the
+                        objective as the input. Workflow bots answer from the graph&apos;s terminal output.
+                      </p>
+                      <FieldError issue={issueFor('workflowId')} />
+                    </div>
+                  )}
+
+                  {draft.kind === 'strategy' && (
                     <TradingSetupPanel
                       draft={draft.trading}
                       consent={tradingConsent}
                       issues={tradingCheck.issues}
                       disabled={saving}
-                      brain="agent"
                       onChange={(patch) =>
                         setDraft((d) => ({
                           ...d,
@@ -842,71 +839,241 @@ export function CreateBotDialog({
                       onContext={setTradingContext}
                     />
                   )}
-                </>
+
+                  {draft.kind === 'agent' && (
+                    <div className="glass-card-subtle flex flex-col gap-3 rounded-xl p-3">
+                      <div>
+                        <div className="mb-1 text-[10.5px] font-medium text-muted-foreground">{t('bots.create.agent')}</div>
+                        <Select
+                          value={draft.agentId}
+                          onValueChange={(v) => {
+                            setDraft((d) => ({ ...d, agentId: v ?? d.agentId }));
+                            setIssues((prev) => prev.filter((i) => i.field !== 'agentId'));
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {agentGroups.builtins.length > 0 && (
+                              <SelectGroup>
+                                <SelectLabel>Built-in</SelectLabel>
+                                {agentGroups.builtins.map((choice) => (
+                                  <SelectItem key={choice.id} value={choice.id}>{choice.label}</SelectItem>
+                                ))}
+                              </SelectGroup>
+                            )}
+                            {agentGroups.presets.length > 0 && (
+                              <SelectGroup>
+                                <SelectLabel>Your presets</SelectLabel>
+                                {agentGroups.presets.map((choice) => (
+                                  <SelectItem key={choice.id} value={choice.id}>
+                                    {choice.label}
+                                    {choice.archived ? ' (archived)' : ''}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            )}
+                            {agentGroups.unknown.length > 0 && (
+                              <SelectGroup>
+                                <SelectLabel>Not found</SelectLabel>
+                                {agentGroups.unknown.map((choice) => (
+                                  <SelectItem key={choice.id} value={choice.id}>{choice.label}</SelectItem>
+                                ))}
+                              </SelectGroup>
+                            )}
+                          </SelectContent>
+                        </Select>
+                        {agentChoicesLoading && (
+                          <p className="mt-1 text-[10px] text-muted-foreground">Loading agents…</p>
+                        )}
+                        {agentChoicesError && (
+                          <p className="mt-1 text-[10px] text-amber-300">{agentChoicesError}</p>
+                        )}
+                        <FieldError issue={issueFor('agentId')} />
+                      </div>
+                      <BotModelPicker
+                        provider={draft.modelProvider}
+                        model={draft.model}
+                        onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+                      />
+                      <div className="rounded-lg bg-white/[0.03] p-2.5">
+                        <label className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                          Let this agent trade
+                          <input
+                            type="checkbox"
+                            checked={draft.trading.enabled}
+                            onChange={(event) =>
+                              setDraft((d) => ({
+                                ...d,
+                                trading: {
+                                  ...d.trading,
+                                  enabled: event.target.checked,
+                                  mode:
+                                    event.target.checked && d.trading.mode === 'shadow'
+                                      ? 'demo'
+                                      : d.trading.mode,
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <p className="mt-1 text-[10.5px] leading-relaxed text-muted-foreground">
+                          At L0 the agent proposes orders for your approval. L1 fills a demo account; L2 may fill
+                          live under a bot-pinned mandate. The setup below grants that authority once.
+                        </p>
+                      </div>
+                      {draft.trading.enabled && (
+                        <TradingSetupPanel
+                          draft={draft.trading}
+                          consent={tradingConsent}
+                          issues={tradingCheck.issues}
+                          disabled={saving}
+                          brain="agent"
+                          onChange={(patch) =>
+                            setDraft((d) => ({
+                              ...d,
+                              trading: { ...d.trading, ...patch, enabled: true },
+                            }))
+                          }
+                          onConsent={setTradingConsent}
+                          onContext={setTradingContext}
+                        />
+                      )}
+                      <FieldError issue={issueFor('trading')} />
+                    </div>
+                  )}
+                </div>
               )}
-              <div>
-                <div className="mb-1 text-[11px] font-medium text-muted-foreground">{t('bots.dialog.schedule')}</div>
-                <ScheduleEditor
-                  draft={draft}
-                  onChange={(patch) => {
-                    setScheduleTouched(true);
-                    setDetectedSchedule(null);
-                    setAutoSchedule(false);
-                    setDraft((d) => ({ ...d, ...patch }));
-                    setIssues((prev) => prev.filter((i) => i.field !== 'schedule' && i.field !== 'cron' && i.field !== 'runAt' && i.field !== 'intervalValue'));
-                  }}
-                />
-                <FieldError issue={issueFor('schedule') ?? issueFor('cron') ?? issueFor('runAt') ?? issueFor('intervalValue')} />
-              </div>
-              <div>
-                <div className="mb-1 text-[11px] font-medium text-muted-foreground">{t('bots.behaviour.title')}</div>
-                <RunBehaviourEditor
-                  draft={draft}
-                  onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-                />
-              </div>
+
+              {step === 'voice' && (
+                <div className="flex flex-col gap-3.5">
+                  <StepIntro
+                    kicker="Step 4 of 5"
+                    title="Give it a voice"
+                    sub="Pick an archetype, then fine-tune tone, format and group-room role. Nothing is saved until you create the bot."
+                  />
+                  <div className="glass-card-subtle rounded-xl p-3">
+                    <PersonalityEditor
+                      value={personality}
+                      onChange={setPersonality}
+                      investorLikenessId={tab === 'character' ? spec.likenessId : undefined}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {step === 'schedule' && (
+                <div className="flex flex-col gap-3.5">
+                  <StepIntro
+                    kicker="Step 5 of 5"
+                    title="When should it run?"
+                    sub="Choose any trigger the engine supports, tune the timezone and run behaviour, then create the bot."
+                  />
+                  {detectedSchedule && !scheduleTouched && (
+                    <div className="flex items-center gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-[10.5px] text-muted-foreground">
+                      <CalendarClock size={12} className="shrink-0" />
+                      Detected from the description: <span className="text-foreground/80">{detectedSchedule}</span>
+                    </div>
+                  )}
+                  <div className="glass-card-subtle rounded-xl p-3.5">
+                    <SectionLabel n="01" title={t('bots.dialog.schedule')} />
+                    <ScheduleEditor draft={draft} onChange={changeSchedule} />
+                    <FieldError issue={issueFor('schedule') ?? issueFor('cron') ?? issueFor('runAt') ?? issueFor('intervalValue')} />
+                  </div>
+                  <div className="glass-card-subtle rounded-xl p-3.5">
+                    <SectionLabel n="02" title={t('bots.behaviour.title')} />
+                    <RunBehaviourEditor
+                      draft={draft}
+                      onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="lg:sticky lg:top-0">
+              <CreateBotPreview
+                tab={tab}
+                ghostSpec={ghostSpec}
+                spec={spec}
+                image={image}
+                name={name}
+                title={title}
+                description={description}
+                draft={draft}
+                personality={personality}
+                workflowName={workflowName}
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-300">
+              {error}
             </div>
           )}
         </div>
 
-        {error && (
-          <div className="rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-300">
-            {error}
-          </div>
-        )}
-
-        {(() => {
-          const missing: string[] = [];
-          if (!name.trim()) missing.push('a name');
-          if (!description.trim()) missing.push('what it should do');
-          if (draft.kind === 'workflow' && !draft.workflowId) missing.push('a workflow');
-          if (!missing.length) return null;
-          return (
-            <p className="text-[11px] text-amber-300">
-              Add {missing.join(', ')} to create the bot.
-            </p>
-          );
-        })()}
-
-        </div>
-
-        <DialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-2xl border-white/10 bg-white/[0.02] px-4 py-3">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
-            {t('bots.dialog.cancel')}
-          </Button>
-          <Button
-            onClick={() => void create()}
-            disabled={saving || !name.trim() || !description.trim() || (draft.kind === 'workflow' && !draft.workflowId)}
-          >
-            {saving ? t('bots.dialog.creating') : (
-              <>
-                <Sparkles size={14} /> {t('bots.dialog.create')}
-              </>
+        <DialogFooter className="mx-0 mb-0 flex shrink-0 items-center justify-between gap-2 rounded-b-2xl border-t border-white/[0.07] bg-white/[0.02] px-5 py-3">
+          <div className="flex min-w-[72px]">
+            {stepIndex > 0 && (
+              <Button type="button" variant="ghost" size="sm" className="cursor-pointer gap-1.5" onClick={goBack} disabled={saving}>
+                <ArrowLeft size={13} /> Back
+              </Button>
             )}
-          </Button>
+          </div>
+          <span className="font-mono text-[10px] text-muted-foreground/70">
+            Step {stepIndex + 1} of {WIZARD_STEPS.length}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)} disabled={saving}>
+              {t('bots.dialog.cancel')}
+            </Button>
+            {stepIndex < WIZARD_STEPS.length - 1 ? (
+              <Button type="button" size="sm" className="cursor-pointer gap-1.5" onClick={goNext}>
+                Next · {WIZARD_STEPS[stepIndex + 1].label}
+                <ArrowRight size={13} />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                className="cursor-pointer gap-1.5"
+                onClick={() => void create()}
+                disabled={saving}
+              >
+                {saving ? t('bots.dialog.creating') : (
+                  <>
+                    <Bot size={14} /> {t('bots.dialog.create')}
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function StepIntro({ kicker, title, sub }: { kicker: string; title: string; sub: string }) {
+  return (
+    <div>
+      <div className="mb-1 font-mono text-[9.5px] text-muted-foreground/70">{kicker}</div>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{sub}</p>
+    </div>
+  );
+}
+
+function SectionLabel({ n, title }: { n: string; title: string }) {
+  return (
+    <div className="mb-2 flex items-center gap-2 text-[10.5px] font-semibold text-foreground/90">
+      <span className="font-mono text-[9.5px] font-normal text-muted-foreground/70">{n}</span>
+      {title}
+      <span className="h-px flex-1 bg-white/[0.07]" />
+    </div>
   );
 }
 

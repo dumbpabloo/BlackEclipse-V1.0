@@ -26,13 +26,13 @@ import {
   RotateCcw,
   Scissors,
   Search,
+  Save,
   Shuffle,
-  Sparkles,
   Star,
   Undo2,
   Upload,
   User,
-  WandSparkles,
+  Users,
 } from '@/lib/icons';
 import { useT } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
@@ -164,7 +164,7 @@ const STEPS: Step[] = [
 
 const STEP_ICONS: Record<StepId, typeof User> = {
   investors: Star,
-  myfaces: Sparkles,
+  myfaces: Users,
   base: User,
   skin: Palette,
   face: Eye,
@@ -747,7 +747,7 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
               title={`Randomize ${current.labelKey ? t(current.labelKey) : current.label ?? ''}`}
               className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              <WandSparkles size={13} /> Tab
+              <Shuffle size={13} /> Tab
             </button>
             <button
               type="button"
@@ -755,7 +755,7 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
               title="Save to My Faces"
               className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              {savedToast ? <Check size={12} /> : <Sparkles size={12} />} {savedToast ? 'Saved' : 'Save'}
+              {savedToast ? <Check size={12} /> : <Save size={12} />} {savedToast ? 'Saved' : 'Save'}
             </button>
             <button
               type="button"
@@ -851,7 +851,7 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
-                  <Sparkles size={12} /> {t('bots.pixel.roles')}
+                  <Users size={12} /> {t('bots.pixel.roles')}
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {(['all', 'women', 'men', 'young', 'teen'] as const).map((group) => (

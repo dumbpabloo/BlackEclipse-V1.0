@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ChevronDown, Sparkles } from '@/lib/icons';
+import { Check, ChevronDown } from '@/lib/icons';
 import {
   FORMAT_STYLE_LABELS,
   PERSONALITY_ARCHETYPES,
@@ -92,7 +92,7 @@ export function PersonalityEditor({
     <div className="space-y-3">
       {/* 1-click Investor Personality Match banner */}
       {investorMatch && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-400/10 px-3 py-2 text-xs">
           <div className="min-w-0">
             <span className="font-medium text-amber-200">Match investor personality</span>
             <p className="truncate text-[11px] text-amber-100/75">{investorMatch.voice.tagline}</p>
@@ -107,7 +107,7 @@ export function PersonalityEditor({
               onChange(investorMatch);
             }}
           >
-            <Sparkles size={12} className="mr-1" />
+            <Check size={12} className="mr-1" />
             Apply
           </Button>
         </div>
@@ -124,10 +124,10 @@ export function PersonalityEditor({
               onClick={() => selectArchetype(arch.id)}
               title={arch.shortDesc}
               className={cn(
-                'flex flex-col items-start rounded-xl border px-2.5 py-2 text-left transition-colors',
+                'flex flex-col items-start rounded-xl px-2.5 py-2 text-left transition-colors',
                 active
-                  ? 'border-primary/60 bg-primary/15 text-foreground'
-                  : 'border-border/30 bg-white/[0.03] text-muted-foreground hover:border-border/60 hover:bg-white/[0.06] hover:text-foreground',
+                  ? 'bg-white/[0.09] text-foreground'
+                  : 'bg-white/[0.03] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
               )}
             >
               <span className="text-sm leading-none">{arch.emoji}</span>
@@ -141,18 +141,18 @@ export function PersonalityEditor({
       </div>
 
       {/* Live Preview Line + Badges */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/25 bg-white/[0.03] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-3 py-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             {badges.map((b) => (
               <span
                 key={b}
-                className="rounded-full border border-border/40 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-foreground/90"
+                className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-foreground/90"
               >
                 {b}
               </span>
             ))}
-            <span className="rounded-full border border-border/30 px-2 py-0.5 text-[10px] text-muted-foreground">
+            <span className="rounded-full bg-white/[0.045] px-2 py-0.5 text-[10px] text-muted-foreground">
               Role: {ROOM_ROLE_LABELS[value.chemistry.roomRole]}
             </span>
           </div>
@@ -182,7 +182,7 @@ export function PersonalityEditor({
       </button>
 
       {customizeOpen && (
-        <div className="space-y-3 rounded-xl border border-border/25 bg-white/[0.02] p-3">
+        <div className="space-y-3 rounded-xl bg-white/[0.025] p-3">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {TRAIT_SLIDERS.map((s) => (
               <label key={s.key} className="block space-y-1">

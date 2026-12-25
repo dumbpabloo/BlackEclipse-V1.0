@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Copy, Plus, Search, Sparkles, Trash2 } from '@/lib/icons';
+import { Copy, Plus, Search, Trash2, Users } from '@/lib/icons';
 import {
   INVESTOR_CATEGORIES,
   INVESTOR_CATEGORY_LABELS,
@@ -203,7 +203,7 @@ export function SavedFacesPanel({ currentSpec, currentSpecKey, onSelect }: Saved
       {/* Saved library grid */}
       {customFaces.length === 0 ? (
         <div className="glass-card-subtle flex flex-col items-center justify-center gap-1.5 rounded-xl px-4 py-8 text-center">
-          <Sparkles size={18} className="text-muted-foreground/60" />
+          <Users size={18} className="text-muted-foreground/60" />
           <p className="text-xs font-medium text-foreground/85">No saved faces yet</p>
           <p className="max-w-[240px] text-[11px] text-muted-foreground">
             Customize a character or remix any famous investor preset, then save it here to reuse on any bot.
