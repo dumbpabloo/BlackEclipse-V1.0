@@ -13,7 +13,7 @@ downloadable report, or debugging a report that failed to render.
 
 `eclipse_report` assembles a report from neutral content blocks, saves the real
 file in the Artifact Center, and writes a readable copy into a folder the person
-can open â€” `Documents/Eclipse` by default â€” returning its **absolute path**.
+can open — `Documents/Eclipse` by default — returning its **absolute path**.
 It is the reporting surface for a computed result: the agent writes the values it
 actually computed, labels them computed, and never substitutes a retrieved figure
 for a derived one.
@@ -22,11 +22,11 @@ Supported formats:
 
 | Format | Writer |
 |---|---|
-| `pdf` | `documents/reporting.py::build_report_async` â€” the designed HTML printed by `documents/pdf_print.py` (Playwright Chromium, with a Chromium/Chrome/Edge CLI fallback). `build_pdf` (Matplotlib) remains the deterministic fallback when no browser exists. |
+| `pdf` | `documents/reporting.py::build_report_async` — the designed HTML printed by `documents/pdf_print.py` (Playwright Chromium, with a Chromium/Chrome/Edge CLI fallback). `build_pdf` (Matplotlib) remains the deterministic fallback when no browser exists. |
 | `docx` | `documents/authoring.py::build_docx` (`python-docx`). |
 | `xlsx` | `documents/authoring.py::build_xlsx` (`openpyxl`). |
 | `pptx` | `documents/authoring.py::build_pptx` (`python-pptx`). |
-| `html` | `documents/html_report.py::build_html_report` â€” one self-contained file: inline CSS, print stylesheet, escaped text, inert JSON, no scripts and no external assets. |
+| `html` | `documents/html_report.py::build_html_report` — one self-contained file: inline CSS, print stylesheet, escaped text, inert JSON, no scripts and no external assets. |
 | `markdown` / `md` / `txt` | `documents/authoring.py` text builders. |
 
 ## Flow
@@ -45,8 +45,8 @@ directory the person never chose. `document_create` follows the same rule.
 
 The copy is written by `documents/outputs.py::publish` (atomic temp file +
 `os.replace`, a name collision becomes `name (2).ext`, no separator or `..` can
-survive in a file name). If that copy fails the tool still succeeds â€” the
-Artifact Center bytes are durable â€” and the result says plainly which folder it
+survive in a file name). If that copy fails the tool still succeeds — the
+Artifact Center bytes are durable — and the result says plainly which folder it
 could not write.
 
 For a reusable report, build a `report_template` capability through the
@@ -55,11 +55,11 @@ renders them.
 
 ## Block vocabulary
 
-- `heading` (`text`, `level` 1â€“3)
+- `heading` (`text`, `level` 1–3)
 - `paragraph` (`text`)
 - `bullets` / `numbers` (`items`)
 - `table` (`headers`, `rows`, optional `caption`)
-- `chart` (`kind` `bar`/`line`, `labels`, `values`, optional `title`, `unit`, `caption`) â€” inline SVG, no chart library
+- `chart` (`kind` `bar`/`line`, `labels`, `values`, optional `title`, `unit`, `caption`) — inline SVG, no chart library
 - `metrics` (`items`: `{label, value, delta?, tone?}`)
 - `sources` (`items`: `{label, url?, asOf?, note?}`)
 - `quote` (`text`)
@@ -98,7 +98,7 @@ Chromium does not implement.
 ## HTML reports
 
 `eclipse_report(format="html", ...)` produces one file that opens offline and
-prints through the browser's print path. The template is fixed â€” there is no
+prints through the browser's print path. The template is fixed — there is no
 arbitrary HTML authoring:
 
 - **Escaping:** every title, text, table cell, label and source is
@@ -131,15 +131,15 @@ arbitrary HTML authoring:
 
 The chat filesystem tools are confined to the bound project, so "where is the
 PDF you just made?" had no honest route once the file lived in Documents or
-Downloads. `file_locate` searches the person's own folders â€” the Eclipse export
-folder, Downloads, Documents, Desktop â€” plus the bound workspace, and answers
+Downloads. `file_locate` searches the person's own folders — the Eclipse export
+folder, Downloads, Documents, Desktop — plus the bound workspace, and answers
 with **absolute paths, newest first**:
 
 - inputs: `query` (name fragment or glob), `extensions`, `sinceDays`, `limit`,
   optional `folders`;
 - bounds: depth 4, 60 000 scanned entries, a skip list (`node_modules`, `.git`,
-  `AppData`, `Library`, â€¦), hidden folders skipped;
-- a miss names the folders it searched â€” it never guesses a path.
+  `AppData`, `Library`, …), hidden folders skipped;
+- a miss names the folders it searched — it never guesses a path.
 
 `documents/outputs.py` holds both halves: `publish()` (write + absolute path) and
 `locate()` (bounded search). `outputs.destination()` resolves `documents`/
@@ -147,7 +147,7 @@ with **absolute paths, newest first**:
 (`SHGetKnownFolderPath`), so a OneDrive-redirected Documents folder still works.
 
 Code-tool writes (`write_file`, `create_file`, `code_edit`, patches) also return
-`absolutePath` and append `Absolute path: â€¦` to the tool text (Hermes does the
+`absolutePath` and append `Absolute path: …` to the tool text (Hermes does the
 same), so "where did that land?" is answerable for project files too.
 
 ## Artifact and honesty rules
@@ -156,7 +156,7 @@ same), so "where did that land?" is answerable for project files too.
   `source_tool="eclipse_report"`; the file appears in the Artifact Center.
 - A missing writer library, an unrenderable format, or an unavailable artifact
   store returns a coded error (`DOCUMENT_LIBRARY_MISSING`,
-  `REPORT_RENDER_UNAVAILABLE`, `REPORT_RENDER_FAILED`, `ARTIFACT_UNAVAILABLE`) â€” never a fake file.
+  `REPORT_RENDER_UNAVAILABLE`, `REPORT_RENDER_FAILED`, `ARTIFACT_UNAVAILABLE`) — never a fake file.
 - A computed value in a report is labelled computed; the tool cannot verify the
   provenance of a number it is given, so the agent must supply the computed
   result and its method.
