@@ -903,6 +903,35 @@ export const backtestClient = {
     jsonFetch<MineResult>("/methods/mine", {
       method: "POST", body: JSON.stringify(body),
     }),
+  researchSession: (body: {
+    symbol: string;
+    interval?: string;
+    goal?: string;
+    useLiterature?: boolean;
+    maxRounds?: number;
+    candidatesPerRound?: number;
+    oosFraction?: number;
+  }) =>
+    jsonFetch<{
+      status: string;
+      symbol: string;
+      interval: string;
+      trialCount: number;
+      deflatedSharpe?: Record<string, unknown> | null;
+      literature?: { status: string; citations: Array<{ title: string; url: string; snippet: string }> };
+      survivors: Array<{
+        round: number;
+        hypothesis: { id: string; title: string; thesis: string; status: string };
+        spec: Record<string, unknown>;
+        inSample: Record<string, unknown>;
+        outOfSample: Record<string, unknown>;
+        costStress2x?: Record<string, unknown>;
+        critique?: { verdict?: string; diagnosis?: string; reason?: string };
+      }>;
+      error?: string;
+    }>("/methods/research-session", {
+      method: "POST", body: JSON.stringify(body),
+    }),
   currentSetups: (body: Record<string, unknown>) =>
     jsonFetch<CurrentSetups>("/methods/setups", {
       method: "POST", body: JSON.stringify(body),

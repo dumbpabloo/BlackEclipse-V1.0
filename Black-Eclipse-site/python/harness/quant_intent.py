@@ -102,7 +102,23 @@ _DISCOVERY_TERMS = (
     "screen for", "scan for", "scan the market", "mine", "mining",
     "research ideas", "alpha ideas", "edge ideas", "generate ideas",
     "what strategies", "which strategies", "strategy library",
+    "trading idea", "way to trade", "alpha collection",
 )
+
+# Natural-language discovery phrasing with adjectives between verb and noun
+# (e.g. "find me a good strategy", "find a simple trading idea",
+# "find a safe way to trade").
+_NATURAL_DISCOVERY_RE = re.compile(
+    r"\b(?:find|suggest|recommend|give)\s+(?:me\s+)?(?:a|an|some|any)?\s*"
+    r"(?:[a-z]+\s+){0,2}"
+    r"(?:strategy|strategies|method|methods|trading\s+idea|trading\s+ideas|"
+    r"way\s+to\s+trade|setup|setups)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_discovery_query(text: str) -> bool:
+    return any(_has(text, k) for k in _DISCOVERY_TERMS) or bool(_NATURAL_DISCOVERY_RE.search(text))
 
 # Research-work vocabulary. These are specific phrases: a bare "research" is
 # too common ("research the company"), so it only counts with a paper/literature
@@ -273,7 +289,7 @@ def _kind(text: str, *, build: bool) -> QuantKind:
     research = _research_kind(text)
     if research is not None:
         return research
-    if any(_has(text, k) for k in _DISCOVERY_TERMS):
+    if _is_discovery_query(text):
         return "discovery"
     if any(_has(text, k) for k in (
         "dcf", "lbo", "three-statement", "three statement", "comps",
@@ -399,7 +415,7 @@ def classify_quant_intent(
                 missing=prior.missing,
             )
 
-    discovery_hit = any(_has(text, k) for k in _DISCOVERY_TERMS)
+    discovery_hit = _is_discovery_query(text)
     signals = tuple(
         name for name, value in (
             ("build", build), ("model", model), ("strong", strong), ("deep", deep),
@@ -606,18 +622,30 @@ def strategy_recovery_instruction(
     if not native:
         return ""
     used = {str(name) for name in tools_used if name}
-    # Any real use of the discovery/strategy engine counts as an attempt. A
-    # method card or a strategy list is a legitimate "find" answer; only a turn
-    # that skipped the whole engine is sent back.
-    engine = {
-        "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+    reuse_requested = "reuse" in (intent.signals or ())
+    # On a fresh discovery turn (not asking to reuse a saved strategy),
+    # `list_strategies` alone does NOT count as fresh discovery — require at
+    # least one active research, Alpha Collection, paper, or backtest tool.
+    fresh_discovery_tools = {
+        "create_strategy", "validate_strategy", "run_backtest",
         "review_strategy_intent",
+        "scan_market_structure", "generate_method_hypotheses",
         "list_method_families", "recommend_methods", "get_method_card",
         "synthesize_method_strategy", "combine_methods", "mine_methods",
-        "quant_list_methods", "model_catalog",
+        "mine_universe_methods", "ideate_quant_hypotheses",
+        "run_quant_research_session", "quant_list_methods", "model_catalog",
+        "research_search_news", "web_search", "mine_research_papers",
+        "quant_run_card", "quant_risk_xray", "quant_break_suite", "quant_mine_papers",
     }
-    if used.intersection(engine):
-        return ""
+    if intent.kind == "discovery" and not reuse_requested:
+        if used.intersection(fresh_discovery_tools) or any(
+            name.startswith(("factors_", "research_", "alpha_")) for name in used
+        ):
+            return ""
+    else:
+        engine = fresh_discovery_tools | {"list_strategies"}
+        if used.intersection(engine):
+            return ""
     # An attached dataset backtest is legitimately computed directly in
     # tool_code/analysis_run over the attachment; do not push the model back
     # into the engine merely because it did not call a strategy tool.
@@ -632,13 +660,20 @@ def strategy_recovery_instruction(
     if attempt > 1:
         return ""
     chain = " -> ".join(f"`{name}`" for name in native)
+    if intent.kind == "discovery" and not reuse_requested:
+        return (
+            "This is a FRESH STRATEGY DISCOVERY request and the native engine is bound. "
+            "Do NOT recycle old saved strategies or answer from memory. Start by scanning "
+            "market structure, searching the Alpha Collection or research papers, and "
+            f"testing candidates with deterministic backtests ({chain}). If an input is "
+            "genuinely missing, ask ONE short question and name it; otherwise report the "
+            "real tool result or UNAVAILABLE with the exact tool error."
+        )
     return (
         "This is a strategy request and the native engine is bound. You have not "
         f"used it yet. Call {chain} now. These are read-only data tools: they do "
         "NOT need `code.write`, a workspace or `scaffold_kit`. Do not answer that "
-        "you cannot find or build a strategy. For a discovery request, start with "
-        "`list_strategies` when it is bound (an empty list is a valid empty "
-        "registry), then use the bound chain above in order. If an input is "
+        "you cannot find or build a strategy. If an input is "
         "genuinely missing, ask ONE short question and name it; do not refuse. After "
         "the engine returns, report the real result, or UNAVAILABLE with the exact "
         "tool error if it failed."
@@ -984,6 +1019,17 @@ def quant_intent_block(
                 "run a bounded search (`mine_methods`) with a real trial count and "
                 "IS/OOS evidence, then the normal validation suite"
             )
+        if _has_tool(available, "run_quant_research_session"):
+            steps.append(
+                "run the iterative research loop (`run_quant_research_session`) "
+                "using the Alpha Collection, paper/literature context, 2x cost "
+                "stress, and Deflated Sharpe"
+            )
+        elif _has_tool(available, "ideate_quant_hypotheses"):
+            steps.append(
+                "ideate fresh falsifiable hypotheses (`ideate_quant_hypotheses`) "
+                "grounded in market structure and Alpha Collection / paper research"
+            )
         steps.append(
             "tell the user, in plain language, HOW to trade it: entry, exit, "
             "sizing, regime, what would invalidate it, and what is still unproven"
@@ -994,9 +1040,10 @@ def quant_intent_block(
             for index, step in enumerate(steps)
         ).rstrip(";")
         lines.append(
-            "This is a METHOD DISCOVERY turn. The user wants quantitative methods "
-            "they can understand and trade, and potentially new ones. Work in this "
-            "order:\n" + ordered + "\n"
+            "This is a METHOD DISCOVERY turn. The user wants fresh quantitative "
+            "methods they can understand and trade. Do NOT answer from memory or "
+            "recycle remembered past strategies — ground in real data, the Alpha "
+            "Collection, or research papers first. Work in this order:\n" + ordered + "\n"
             "Never present a method card, a recommendation or a mined candidate as "
             "a validated edge. Discovery produces candidates; evidence promotes them."
         )
@@ -1356,7 +1403,8 @@ def is_automation_run(request: Any) -> bool:
 
 
 _AUTOMATION_AUTHORING_RE = re.compile(
-    r"\b(?:bots?|chatrooms?|group chat|conversations?|automations?|scheduled agents?)\b",
+    r"\b(?:bots?|chatrooms?|group chat|conversations?|automations?|automate|"
+    r"scheduled agents?|agent teams?|trading teams?|team of agents?|multi-agent)\b",
     re.IGNORECASE,
 )
 

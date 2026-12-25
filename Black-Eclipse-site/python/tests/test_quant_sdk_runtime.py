@@ -90,3 +90,38 @@ def test_reference_examples_run_in_runtime():
         result, err = run_strategy_source(src, ROWS, symbols=["TESTUSDT"], timeout_s=60)
         assert err is None, (name, err)
         assert result is not None and result.status == "OK", name
+
+
+def test_runtime_rehydrates_qualification_and_zero_trade_diagnostics():
+    from harness.quant.diagnostics import diagnose_experiment_data
+    from harness.quant.tools import _render_result
+
+    src = (
+        "from harness.quant.sdk import Strategy\n"
+        "class Silent(Strategy):\n"
+        "    name='silent'\n"
+        "    def initialize(self, ctx):\n"
+        "        ctx.log('initialized silent')\n"
+        "    def on_data(self, ctx, bar):\n"
+        "        pass\n"
+    )
+    result, err = run_strategy_source(src, ROWS, symbols=["TESTUSDT"], timeout_s=60)
+    assert err is None
+    assert result is not None
+    assert result.metrics["trade_count"] == 0
+    assert result.metrics_qualified is False
+    assert result.qualification.get("reasons")
+    assert result.manifest
+
+    rendered = _render_result(result, "exp_test")
+    assert "ZERO TRADES — engine counters:" in rendered
+    assert "barsProcessed=" in rendered
+    assert "initialized silent" in rendered
+
+    report = diagnose_experiment_data(
+        {"id": "exp_test", "metrics": result.metrics},
+        result.to_dict(include_series=False),
+    )
+    assert report["issues"][0]["kind"] == "zero_trades"
+    assert "barsProcessed=" in report["issues"][0]["evidence"]
+    assert "initialized silent" in report["logs"]

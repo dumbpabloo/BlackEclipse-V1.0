@@ -411,3 +411,186 @@ async def get_quant_figure(experiment_id: str, figure: str,
         raise _http(exc) from exc
 
 
+# ── Run Cards, Risk X-Ray, CSV Exports & Broker CSV Preview ──────────────────
+
+
+@router.get("/quant/experiments/{experiment_id}/card")
+async def get_experiment_run_card(experiment_id: str,
+                                  _: bool = Depends(require_operator)) -> dict:
+    """Canonical Run Card for an experiment (digest, fingerprint, warnings, replay command)."""
+    try:
+        from ..quant.run_card import build_run_card
+
+        store = _store()
+        exp = store.get_experiment(experiment_id)
+        try:
+            manifest = store.get_run_manifest(experiment_id)
+        except Exception:  # noqa: BLE001
+            manifest = None
+        try:
+            artifact = store.read_artifact(experiment_id)
+        except Exception:  # noqa: BLE001
+            artifact = None
+        return {"status": "OK", "card": build_run_card(exp, manifest, artifact=artifact)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+@router.get("/quant/experiments/by-digest/{digest}/card")
+async def get_run_card_by_digest(digest: str,
+                                 _: bool = Depends(require_operator)) -> dict:
+    """Resolve a canonical Run Card from a full or unique-prefix SHA-256 manifest digest."""
+    try:
+        from ..quant.run_card import build_run_card, find_experiment_by_digest
+
+        store = _store()
+        exp = find_experiment_by_digest(store, digest)
+        eid = exp["id"]
+        try:
+            manifest = store.get_run_manifest(eid)
+        except Exception:  # noqa: BLE001
+            manifest = None
+        return {"status": "OK", "card": build_run_card(exp, manifest)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+@router.get("/quant/experiments/{experiment_id}/xray")
+async def get_experiment_risk_xray(experiment_id: str,
+                                   _: bool = Depends(require_operator)) -> dict:
+    """Consolidated Risk X-Ray diagnostic; missing inputs report explicit UNAVAILABLE."""
+    try:
+        from ..quant.risk_xray import build_risk_xray
+
+        store = _store()
+        exp = store.get_experiment(experiment_id)
+        artifact = store.read_artifact(experiment_id)
+        return {"status": "OK", "xray": build_risk_xray(exp, artifact)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+@router.get("/quant/experiments/{experiment_id}/export")
+async def export_experiment_route(experiment_id: str,
+                                  fmt: str = "html",
+                                  _: bool = Depends(require_operator)) -> dict:
+    """Export an experiment as HTML, notebook, or CSV (folds / equity / trades)."""
+    try:
+        from ..quant.report_export import export_experiment
+
+        store = _store()
+        return {"status": "OK", **export_experiment(store, experiment_id, fmt=fmt)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+class BrokerCsvImportBody(BaseModel):
+    csv: str
+    format: str = "auto"
+
+
+@router.post("/quant/journal/import-csv")
+async def import_broker_csv_route(body: BrokerCsvImportBody,
+                                  _: bool = Depends(require_operator)) -> dict:
+    """Parse a broker trade export CSV into normalized Journal rows + diagnostics."""
+    try:
+        from ..quant.broker_csv import parse_broker_csv
+
+        parsed = parse_broker_csv(body.csv, fmt=body.format)
+        return {"status": "OK", **parsed}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+class ResearchPipelineBody(BaseModel):
+    query: str
+    lane: Optional[str] = None
+    persona: Optional[str] = None
+    symbols: Optional[list[str]] = None
+    asOf: Optional[str] = None
+    regime: str = ""
+    maxTrials: int = 25
+    maxImproveRounds: int = 3
+    holdoutFraction: float = 0.20
+    embargoBars: int = 5
+
+
+@router.post("/quant/research-pipeline")
+async def plan_research_pipeline_route(body: ResearchPipelineBody,
+                                       _: bool = Depends(require_operator)) -> dict:
+    """Resolve a 7-stage research brief (lane, track, budgets, starter candidates)."""
+    try:
+        from ..quant.discovery.brief import build_research_brief
+        from ..quant.discovery.combiner import find_regime_candidates
+        from ..quant.discovery.paper_miner import build_paper_search_queries
+
+        brief = build_research_brief(
+            body.query,
+            lane=body.lane,
+            persona=body.persona,
+            symbols=body.symbols,
+            as_of=body.asOf,
+            max_trials=body.maxTrials,
+            max_improve_rounds=body.maxImproveRounds,
+            holdout_fraction=body.holdoutFraction,
+            embargo_bars=body.embargoBars,
+        )
+        candidates = find_regime_candidates(body.regime) if brief.track == "quant_ds" else []
+        knowledge_plan = (
+            build_paper_search_queries(brief.query, regime=body.regime, as_of=brief.asOf)
+            if brief.budgets.max_papers > 0
+            else None
+        )
+        return {
+            "status": "OK",
+            "brief": brief.to_dict(),
+            "starterCandidates": candidates,
+            "alphaCollectionCandidates": candidates,
+            "knowledgePlan": knowledge_plan,
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+class ResearchPapersBody(BaseModel):
+    topic: str
+    regime: str = ""
+    assetClass: str = ""
+    asOf: Optional[str] = None
+    limit: int = 5
+    live: bool = False
+
+
+@router.post("/quant/research-papers")
+async def research_papers_route(body: ResearchPapersBody,
+                                _: bool = Depends(require_operator)) -> dict:
+    """Build or run the 4-tier academic paper & math-alpha search funnel."""
+    try:
+        from ..quant.discovery.paper_miner import mine_research_papers
+
+        return await mine_research_papers(
+            body.topic,
+            regime=body.regime,
+            asset_class=body.assetClass,
+            as_of=body.asOf,
+            limit=body.limit,
+            live=body.live,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+

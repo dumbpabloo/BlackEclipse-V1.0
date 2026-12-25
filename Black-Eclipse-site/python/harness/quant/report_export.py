@@ -10,7 +10,9 @@ notebook that a user can replay against the local runtime.
 
 from __future__ import annotations
 
+import csv
 import html
+import io
 import json
 import os
 from typing import Any, Optional
@@ -221,12 +223,86 @@ def _code(source: str) -> dict[str, Any]:
             "outputs": [], "source": source.splitlines(True)}
 
 
+def render_walkforward_folds_csv(artifact: dict[str, Any]) -> str:
+    """Export walk-forward train/test folds and IS vs OOS metrics as CSV."""
+    payload = artifact.get("payload") or {}
+    windows = payload.get("windows") or artifact.get("windows") or []
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "fold", "train_start", "train_end", "test_start", "test_end",
+        "is_total_return", "is_sharpe", "is_max_drawdown", "is_trade_count",
+        "oos_available", "oos_total_return", "oos_sharpe", "oos_max_drawdown",
+        "oos_trade_count", "best_params_json",
+    ])
+    for idx, seg in enumerate(windows, start=1):
+        tr = seg.get("train") or {}
+        te = seg.get("test") or {}
+        ins = seg.get("inSample") or {}
+        oos = seg.get("outOfSample") or {}
+        writer.writerow([
+            idx,
+            tr.get("start"), tr.get("end"),
+            te.get("start"), te.get("end"),
+            ins.get("total_return"), ins.get("sharpe"),
+            ins.get("max_drawdown"), ins.get("trade_count"),
+            bool(seg.get("oosAvailable", False)),
+            oos.get("total_return"), oos.get("sharpe"),
+            oos.get("max_drawdown"), oos.get("trade_count"),
+            json.dumps(seg.get("bestParams") or {}, sort_keys=True),
+        ])
+    return buf.getvalue()
+
+
+def render_equity_curve_csv(artifact: dict[str, Any]) -> str:
+    """Export equity curve (or walk-forward combined OOS equity) as CSV."""
+    payload = artifact.get("payload") or {}
+    points = (
+        payload.get("combinedEquity")
+        or artifact.get("equityCurve")
+        or []
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["index", "ts", "equity"])
+    for idx, pt in enumerate(points):
+        if isinstance(pt, dict):
+            writer.writerow([pt.get("index", idx), pt.get("ts"), pt.get("equity")])
+    return buf.getvalue()
+
+
+def render_trades_csv(artifact: dict[str, Any]) -> str:
+    """Export trade log rows as CSV (accepts dicts or objects with `to_dict()`)."""
+    raw_trades = artifact.get("trades") or (artifact.get("payload") or {}).get("trades") or []
+    trades = [
+        row.to_dict() if hasattr(row, "to_dict") and callable(row.to_dict) else row
+        for row in raw_trades
+    ]
+    trades = [row for row in trades if isinstance(row, dict)]
+    buf = io.StringIO()
+    if not trades:
+        writer = csv.writer(buf)
+        writer.writerow(["symbol", "side", "qty", "entry_ts", "exit_ts", "entry_price", "exit_price", "pnl"])
+        return buf.getvalue()
+    columns = sorted({k for row in trades for k in row.keys()})
+    writer = csv.DictWriter(buf, fieldnames=columns, extrasaction="ignore")
+    writer.writeheader()
+    for row in trades:
+        writer.writerow({k: row.get(k) for k in columns})
+    return buf.getvalue()
+
+
+_EXPORT_FORMATS = ("html", "notebook", "ipynb", "csv_folds", "csv_equity", "csv_trades")
+
+
 def export_experiment(store: Any, experiment_id: str, *,
                       fmt: str = "html") -> dict[str, Any]:
     """Write an export and return its path, content type and body."""
-    if fmt not in ("html", "notebook", "ipynb"):
+    if not experiment_id or "/" in experiment_id or "\\" in experiment_id or ".." in experiment_id:
+        raise QuantError(f"invalid experiment id {experiment_id!r}")
+    if fmt not in _EXPORT_FORMATS:
         raise QuantError(f"unsupported export format {fmt!r}",
-                         detail={"formats": ["html", "notebook"]})
+                         detail={"formats": list(_EXPORT_FORMATS)})
     try:
         experiment = store.get_experiment(experiment_id)
         artifact = store.read_artifact(experiment_id)
@@ -243,6 +319,24 @@ def export_experiment(store: Any, experiment_id: str, *,
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(body)
         return {"format": "html", "path": path, "mimeType": "text/html", "content": body}
+    if fmt == "csv_folds":
+        body = render_walkforward_folds_csv(artifact)
+        path = os.path.join(_export_root(), f"{experiment_id}_folds.csv")
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(body)
+        return {"format": "csv_folds", "path": path, "mimeType": "text/csv", "content": body}
+    if fmt == "csv_equity":
+        body = render_equity_curve_csv(artifact)
+        path = os.path.join(_export_root(), f"{experiment_id}_equity.csv")
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(body)
+        return {"format": "csv_equity", "path": path, "mimeType": "text/csv", "content": body}
+    if fmt == "csv_trades":
+        body = render_trades_csv(artifact)
+        path = os.path.join(_export_root(), f"{experiment_id}_trades.csv")
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(body)
+        return {"format": "csv_trades", "path": path, "mimeType": "text/csv", "content": body}
     notebook = render_notebook(experiment, artifact, manifest)
     body = json.dumps(notebook, indent=2)
     path = os.path.join(_export_root(), f"{experiment_id}.ipynb")
@@ -252,4 +346,11 @@ def export_experiment(store: Any, experiment_id: str, *,
             "mimeType": "application/x-ipynb+json", "content": body}
 
 
-__all__ = ["export_experiment", "render_experiment_html", "render_notebook"]
+__all__ = [
+    "export_experiment",
+    "render_equity_curve_csv",
+    "render_experiment_html",
+    "render_notebook",
+    "render_trades_csv",
+    "render_walkforward_folds_csv",
+]
