@@ -79,37 +79,14 @@ function main() {
   git(["config", "core.hooksPath", ".githooks"]);
   console.log("[git-hooks] core.hooksPath -> .githooks");
 
-  // 2. Enforce the canonical identity. Only rewrite when the current value is
-  //    missing or a known-bad address, so a deliberate valid choice is respected.
-  let currentEmail = "";
+  // 2. Do not rewrite user.name / user.email during npm install. Contributors
+  //    control their own git identity; the pre-commit hook warns if needed.
   const emailRead = gitQuiet(["config", "user.email"]);
-  if (emailRead.ok) currentEmail = emailRead.out;
-
-  const shouldSet =
-    !currentEmail || KNOWN_BAD_EMAILS.has(currentEmail.toLowerCase());
-
-  if (shouldSet) {
-    git(["config", "user.name", CANONICAL_NAME]);
-    git(["config", "user.email", CANONICAL_EMAIL]);
-    console.log(
-      `[git-hooks] set repo identity -> ${CANONICAL_NAME} <${CANONICAL_EMAIL}>` +
-        (currentEmail ? ` (was ${currentEmail})` : "")
+  if (emailRead.ok && emailRead.out && KNOWN_BAD_EMAILS.has(emailRead.out.toLowerCase())) {
+    console.warn(
+      `[git-hooks] warning: user.email is ${emailRead.out}, which is flagged as a ` +
+        `known-bad address. Update it manually with \`git config user.email ...\`.`
     );
-  } else if (currentEmail !== CANONICAL_EMAIL) {
-    // Leave a deliberate identity alone, but make the risk visible.
-    try {
-      gitQuiet(["config", "--global", "user.email"]);
-      console.warn(
-        `[git-hooks] note: user.email is ${currentEmail}, not the canonical ` +
-          `${CANONICAL_EMAIL}. Ensure this email is verified on GitHub or your ` +
-          `commits will not count as contributions. The pre-commit hook will block ` +
-          `commits with an unapproved identity.`
-      );
-    } catch {
-      /* best effort */
-    }
-  } else {
-    console.log(`[git-hooks] identity already correct: ${currentEmail}`);
   }
 
   // 3. Make the hooks executable where the platform has exec bits (no-op on

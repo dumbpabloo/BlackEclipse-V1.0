@@ -21,7 +21,10 @@ const vendored = path.join(
   "python",
   process.platform === "win32" ? "python.exe" : path.join("bin", "python3")
 );
-const requirements = path.join(__dirname, "..", "python", "requirements.txt");
+const requirementsLock = path.join(__dirname, "..", "python", "requirements.lock");
+const requirements = fs.existsSync(requirementsLock)
+  ? requirementsLock
+  : path.join(__dirname, "..", "python", "requirements.txt");
 const analysisRequirements = path.join(__dirname, "..", "python", "analysis-requirements.txt");
 // The quant-library bridge's default research base. OPTIONAL in effect: every
 // `ql_*` tool reports LIBRARY_UNAVAILABLE with its install command when a wheel

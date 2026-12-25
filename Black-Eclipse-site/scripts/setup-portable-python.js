@@ -29,8 +29,8 @@ const MARKER = path.join(VENDOR, ".ready");
 
 // Pinned on purpose: a floating "latest" would make two builds of the same commit
 // ship different interpreters.
-const PBS_RELEASE = "20241016";
-const PY_VERSION = "3.12.7";
+const PBS_RELEASE = "20241219";
+const PY_VERSION = "3.12.8";
 
 function targetTriple() {
   const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
@@ -61,7 +61,10 @@ function run(cmd, args, opts = {}) {
 // the only inputs to the pip install below.
 function requirementsDigest() {
   const hash = crypto.createHash("sha256");
-  for (const rel of ["python/requirements.txt", "python/analysis-requirements.txt"]) {
+  const reqFile = fs.existsSync(path.join(ROOT, "python", "requirements.lock"))
+    ? "python/requirements.lock"
+    : "python/requirements.txt";
+  for (const rel of [reqFile, "python/analysis-requirements.txt"]) {
     const file = path.join(ROOT, rel);
     hash.update(rel);
     try {
@@ -106,8 +109,23 @@ if (usable()) {
   fs.mkdirSync(CACHE, { recursive: true });
   if (!fs.existsSync(archive)) {
     console.log(`[python] downloading ${name}.tar.gz`);
-    run("curl", ["-fsSL", "--retry", "3", "-o", archive, url]);
+    run("curl", ["-fsSL", "--proto", "=https", "--tlsv1.2", "--retry", "3", "-o", archive, url]);
   }
+  // Verify SHA-256 against the upstream .sha256 sidecar (or explicit override).
+  const expectedSha = process.env.BE_PYTHON_PORTABLE_SHA256 || "";
+  const actualSha = crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+  let targetSha = expectedSha.trim().toLowerCase();
+  if (!targetSha) {
+    const shaFile = path.join(CACHE, `${name}.tar.gz.sha256`);
+    run("curl", ["-fsSL", "--proto", "=https", "--tlsv1.2", "--retry", "3", "-o", shaFile, `${url}.sha256`]);
+    targetSha = fs.readFileSync(shaFile, "utf8").trim().split(/\s+/)[0].toLowerCase();
+    try { fs.unlinkSync(shaFile); } catch { /* ignore */ }
+  }
+  if (!targetSha || actualSha !== targetSha) {
+    try { fs.unlinkSync(archive); } catch { /* ignore */ }
+    throw new Error(`SHA-256 mismatch for ${name}.tar.gz: expected ${targetSha}, got ${actualSha}`);
+  }
+  console.log(`[python] verified SHA-256 for ${name}.tar.gz (${actualSha.slice(0, 12)}...)`);
 
   const extract = path.join(CACHE, name);
   fs.rmSync(extract, { recursive: true, force: true });
@@ -125,7 +143,10 @@ if (usable()) {
 }
 
 // Dependencies, installed into the vendored interpreter (never the system one).
-const requirements = path.join(ROOT, "python", "requirements.txt");
+const requirementsLock = path.join(ROOT, "python", "requirements.lock");
+const requirements = fs.existsSync(requirementsLock)
+  ? requirementsLock
+  : path.join(ROOT, "python", "requirements.txt");
 if (fs.existsSync(requirements)) {
   if (dependenciesCurrent()) {
     console.log("[python] dependency stack is already current — skipping pip install");

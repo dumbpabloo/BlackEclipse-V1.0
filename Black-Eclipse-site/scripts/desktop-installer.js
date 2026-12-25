@@ -15,7 +15,6 @@ const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const { verifyInstallerIcon } = require("./verify-installer-icon");
-const { betterSqliteDir, canLoadBetterSqlite } = require("./lib/native-modules");
 const { FEATURE_PACKS } = require("./lib/feature-packs");
 
 const ROOT = path.join(__dirname, "..");
@@ -75,19 +74,22 @@ if (!fs.existsSync(path.join(APP_DIR, "Black Eclipse.exe"))) {
   process.exit(1);
 }
 
-// The onboarding screen reads and writes through Prisma's nested better-sqlite3
-// copy. A payload whose copy has no native binary still boots and still answers
-// HTTP, so only an explicit probe catches it before the installer is published.
-// Probe with the *bundled* Node: a binding built for the packaging machine's ABI
-// loads here and not in the install, which is how a broken release ships.
+// Node-free Rust desktop layout: verify be-server and dist-spa exist instead of
+// probing a retired Node/better-sqlite3 runtime.
+const beServerName = process.platform === "win32" ? "be-server.exe" : "be-server";
 if (
-  !canLoadBetterSqlite(
-    path.join(APP_DIR, "runtime", process.platform === "win32" ? "node.exe" : "node"),
-    betterSqliteDir(path.join(APP_DIR, "app"))
-  )
+  !fs.existsSync(path.join(APP_DIR, beServerName)) &&
+  !fs.existsSync(path.join(APP_DIR, "app", beServerName))
 ) {
   console.error(
-    "The packaged app cannot open its SQLite database under its bundled Node runtime.\n" +
+    `Missing ${beServerName} in ${path.relative(ROOT, APP_DIR)}.\n` +
+      "Re-run `npm run desktop:package` before building the installer."
+  );
+  process.exit(1);
+}
+if (!fs.existsSync(path.join(APP_DIR, "app", "dist-spa", "index.html"))) {
+  console.error(
+    "Missing dist-spa/index.html in packaged app.\n" +
       "Re-run `npm run desktop:package` before building the installer."
   );
   process.exit(1);
@@ -300,7 +302,10 @@ console.log(`Wrote     dist/SHA256SUMS.txt (${sums.split("\n").length} installer
 const WINGET_DIR = path.join(DIST, "winget", "BlackEclipse.BlackEclipse", VERSION);
 fs.mkdirSync(WINGET_DIR, { recursive: true });
 
-const installerUrl = `https://github.com/black-eclipse/black-eclipse/releases/download/v${VERSION}/BlackEclipse-Setup-${VERSION}.exe`;
+const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipse-V1.0")
+  .replace(/^git\+/, "")
+  .replace(/\.git$/, "");
+const installerUrl = `${REPO_HTTPS}/releases/download/v${VERSION}/BlackEclipse-Setup-${VERSION}.exe`;
 
 fs.writeFileSync(
   path.join(WINGET_DIR, "BlackEclipse.BlackEclipse.yaml"),
@@ -320,11 +325,11 @@ PackageIdentifier: BlackEclipse.BlackEclipse
 PackageVersion: ${VERSION}
 PackageLocale: en-US
 Publisher: BlackEclipse
-PublisherUrl: https://github.com/black-eclipse/black-eclipse
+PublisherUrl: ${REPO_HTTPS}
 PackageName: Black Eclipse
-PackageUrl: https://github.com/black-eclipse/black-eclipse
+PackageUrl: ${REPO_HTTPS}
 License: MIT
-LicenseUrl: https://github.com/black-eclipse/black-eclipse/blob/main/LICENSE
+LicenseUrl: ${REPO_HTTPS}/blob/main/LICENSE
 ShortDescription: Local-first market research and trading workspace with an agent harness.
 Description: Black Eclipse runs entirely on your machine. No account, no sign-in, no telemetry. Your data stays in %LOCALAPPDATA%\\BlackEclipse\\data.
 Moniker: blackeclipse

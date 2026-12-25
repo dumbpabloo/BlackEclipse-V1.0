@@ -198,6 +198,10 @@ sec/
 .tmp-*.py
 .tmp-*.png
 
+# Desktop packaging payload (copied harness + built SPA + binaries), generated
+# by scripts/desktop-package.js; never source.
+/.desktop-payload/
+
 # Parallel Rust backend & Vite SPA build outputs
 dist-spa/
 rust/target/

@@ -138,6 +138,8 @@
     "oss:prune-refs": "node scripts/prune-stale-refs.js",
     "sbom": "node scripts/generate-sbom.js",
     "desktop:refresh": "node scripts/desktop-refresh.js",
+    "sync:python": "node scripts/sync-python.js",
+    "sync:app": "node scripts/sync-desktop.js",
     "release:publish": "node scripts/release-publish.js"
   },
   "engines": {
@@ -164,7 +166,6 @@
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
     "@xterm/addon-fit": "^0.10.0",
-    "@xterm/addon-web-links": "^0.11.0",
     "@xterm/xterm": "^5.5.0",
     "@xyflow/react": "^12.12.0",
     "axios": "^1.21.1",
@@ -172,7 +173,6 @@
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "duck-duck-scrape": "^2.2.7",
     "echarts": "^6.1.0",
     "echarts-gl": "^2.1.0",
     "flexsearch": "^0.7.31",
@@ -210,15 +210,11 @@
     "parse5-htmlparser2-tree-adapter": "8.0.2",
     "parse5-parser-stream": "8.1.1",
     "css-what": "8.1.0",
-    "@eslint/eslintrc": {
-      "minimatch": "^3.1.5"
-    },
     "mermaid": {
       "katex": "0.19.1"
     }
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.1",
