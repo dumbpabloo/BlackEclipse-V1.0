@@ -18,6 +18,62 @@ from .permissions import Actor
 from .registry import SkillRegistry
 
 
+def is_readonly_skill(manifest: Any) -> bool:
+    """True when a skill declares only read-only permissions (Lane A)."""
+    perms = tuple(getattr(manifest, "permissions", None) or ())
+    if not perms:
+        return True
+    allowed_read = {"read", "memory.read", "market.read", "research.read", "skill.read"}
+    return all(str(p).strip().lower() in allowed_read for p in perms)
+
+
+def enable_readonly_skill(
+    registry: SkillRegistry,
+    *,
+    skill_id: str,
+    version: Optional[str],
+    actor: Actor,
+    reason: str = "read-only procedural skill (Lane A)",
+) -> dict[str, Any]:
+    """Low-friction Lane A activation for pure read-only research/analysis skills.
+
+    Effectful, code-modifying, or trading skills are refused here and MUST go
+    through the full evaluation + operator approval gate (`request_promotion`
+    + `approve_promotion`). Content scanning still applies before activation.
+    """
+    manifest = registry.manifest(skill_id)
+    if manifest is None:
+        return {"ok": False, "error": "skill not installed"}
+    if not is_readonly_skill(manifest):
+        return {
+            "ok": False,
+            "error": (
+                "skill declares non-read permissions; use request_promotion + "
+                "approve_promotion (Lane B operator gate)"
+            ),
+        }
+    resolved_version = registry.resolve_version(skill_id, version) or manifest.version
+    body = registry.load_instructions(skill_id, resolved_version) if hasattr(registry, "load_instructions") else ""
+    if body:
+        from .content_scan import scan_content  # noqa: PLC0415
+
+        scan = scan_content(body, location=f"skill:{skill_id}")
+        if not scan.ok:
+            return {"ok": False, "error": "content scan blocked activation", "scan": scan.to_dict()}
+    registry.store.set_version_status(skill_id, resolved_version, "enabled", evaluation_status="readonly_lane")
+    registry.store.save_review(
+        skill_id=skill_id, version=resolved_version, actor=actor.id,
+        decision="enabled", notes=reason,
+    )
+    registry.store.append_event(
+        "skill.readonly_enabled",
+        skill_id=skill_id,
+        version=resolved_version,
+        data={"actor": actor.id, "reason": reason},
+    )
+    return {"ok": True, "skillId": skill_id, "version": resolved_version, "status": "enabled", "lane": "readonly"}
+
+
 def _require(actor: Actor, permission: str) -> Optional[dict[str, Any]]:
     if permission not in actor.granted():
         return {"ok": False, "error": f"{permission} requires an authorized operator"}
@@ -180,6 +236,8 @@ def rollback(
 
 __all__ = [
     "approve_promotion",
+    "enable_readonly_skill",
+    "is_readonly_skill",
     "reject_promotion",
     "request_promotion",
     "rollback",

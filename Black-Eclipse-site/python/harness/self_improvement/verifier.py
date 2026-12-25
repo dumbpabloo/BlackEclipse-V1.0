@@ -178,9 +178,13 @@ async def _run_baseline(
     seed: Optional[int],
     temperature: Optional[float],
     proposal_id: str,
+    live: bool = False,
+    model_settings: Optional[Any] = None,
 ) -> dict[str, Any]:
     """Run the base snapshot on the same tasks; this is the comparison floor."""
-    invoker = CandidateAgentInvoker(store, base, base=base)
+    invoker = CandidateAgentInvoker(
+        store, base, base=base, live=live, model_settings=model_settings,
+    )
     runner = EvaluationRunner(store, invoker=invoker, eval_store=eval_store)
     run_id = f"rsl-baseline-{proposal_id}-{uuid.uuid4().hex[:8]}"
     suite = await runner.run_suite(
@@ -190,7 +194,7 @@ async def _run_baseline(
         dataset_checksum=dataset_checksum(tasks),
         suite="surface-baseline",
         trials=trials,
-        tier=0,
+        tier=1 if live else 0,
         persist=True,
         run_id=run_id,
         split=split,
@@ -201,11 +205,13 @@ async def _run_baseline(
             "proposalId": proposal_id,
             "baseDigest": base.sourceDigest,
             "benchmark": "BASELINE",
+            "live": bool(live),
         },
         extra_config={
             "kind": "rsl-baseline",
             "proposalId": proposal_id,
             "snapshotDigest": base.sourceDigest,
+            "live": bool(live),
         },
     )
     return {
@@ -266,6 +272,8 @@ async def verify_surface_candidate(
     config: Any,
     eval_store: Optional[Any] = None,
     skill_store: Optional[Any] = None,
+    live: bool = False,
+    model_settings: Optional[Any] = None,
 ) -> dict[str, Any]:
     """Verify a stored surface candidate through the measured benchmark path.
 
@@ -305,6 +313,23 @@ async def verify_surface_candidate(
         ) from exc
     target_dimension = str(payload.get("targetDimension") or "task_success")
 
+    # Honesty guard: prompt/guidance-only changes cannot be measured on tier-0
+    # scripted trials because scripted answers ignore the prompt.
+    prompt_only = (
+        (base.systemPrompt != snapshot.systemPrompt
+         or base.toolGuidance != snapshot.toolGuidance
+         or base.subagentPrompt != snapshot.subagentPrompt)
+        and base.toolNames == snapshot.toolNames
+        and base.skillManifest == snapshot.skillManifest
+        and base.guardrails == snapshot.guardrails
+    )
+    use_live = bool(live and model_settings is not None)
+    if prompt_only and not use_live and str(candidate.get("sourceCategory") or "") == "prompt-lab":
+        raise SurfaceConfigError(
+            "SURFACE_LIVE_REQUIRED",
+            "prompt-only candidates require live model settings to be measured honestly",
+        )
+
     baseline_run_id = str(payload.get("baselineRunId") or "").strip()
     if baseline_run_id:
         baseline = _baseline_from_run(
@@ -315,6 +340,7 @@ async def verify_surface_candidate(
             store, run_store, base, tasks,
             dataset=dataset, split=split, trials=trials, seed=seed,
             temperature=snapshot.temperature, proposal_id=proposal_id,
+            live=use_live, model_settings=model_settings,
         )
 
     result = await verify_surface(
@@ -331,6 +357,8 @@ async def verify_surface_candidate(
         seed=seed,
         temperature=snapshot.temperature,
         skill_store=skill_store,
+        live=use_live,
+        model_settings=model_settings,
         metadata={
             "kind": "rsl",
             "proposalId": proposal_id,

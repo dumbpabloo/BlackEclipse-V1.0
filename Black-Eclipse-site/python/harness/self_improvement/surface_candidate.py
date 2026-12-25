@@ -92,6 +92,7 @@ def save_surface_candidate(
     status: str = "proposed",
     source_category: str = "operator",
     problem_statement: str = "",
+    extra_config: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """Create (or reuse) ONE surface experiment candidate.
 
@@ -116,6 +117,8 @@ def save_surface_candidate(
         seed=seed,
         baseline_run_id=baseline_run_id,
     )
+    if extra_config:
+        surface_config.update(extra_config)
     signature = surface_signature(
         base_digest=base.sourceDigest,
         snapshot_digest=snapshot.sourceDigest,

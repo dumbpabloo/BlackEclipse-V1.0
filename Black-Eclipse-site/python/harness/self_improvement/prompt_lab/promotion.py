@@ -45,6 +45,17 @@ def stage_prompt_winner(
     delta = None
     if session.baselineScore is not None and best.score is not None:
         delta = round(float(best.score) - float(session.baselineScore), 6)
+    prompt_lab_meta = {
+        "target": target.to_dict(),
+        "targetId": target.id,
+        "variantId": f"{session.id}:{best.step}",
+        "variantText": best.text,
+        "sessionId": session.id,
+        "bindingScope": (
+            scope if ":" in str(scope or "") and not str(scope).startswith("prompt-lab:")
+            else "agent:eclipse-agent"
+        ),
+    }
     created = save_surface_candidate(
         store,
         base=base,
@@ -61,6 +72,7 @@ def stage_prompt_winner(
         baseline_run_id=baseline_run_id,
         status="inert",
         source_category="prompt-lab",
+        extra_config={"promptLabMeta": prompt_lab_meta},
         problem_statement=(
             f"Prompt Lab: target {target.id} measured "
             f"{float(best.score):.4f} (baseline "

@@ -75,13 +75,28 @@ MODEL_PROPOSER_SCHEMA: dict[str, Any] = {
 InvokeFn = Callable[[str], Any]
 
 
-def model_settings_from_env(environ: Optional[Mapping[str, str]] = None) -> ModelSettings:
-    """The runtime-wide proposer model, with RSL-specific overrides.
+def model_settings_from_env(
+    environ: Optional[Mapping[str, str]] = None,
+    *,
+    injected: Optional[Mapping[str, Any]] = None,
+) -> ModelSettings:
+    """The runtime-wide proposer model, preferring request-injected settings.
 
-    This mirrors the existing background-job convention (`HARNESS_JOB_*`) so a
-    zero-config install still points at the local Ollama endpoint. It never
-    invents a key and never logs one.
+    When Rust `be-server` injects `modelSettings`, any connected provider works
+    automatically. Otherwise falls back to `HARNESS_RSL_*` / `HARNESS_JOB_*`
+    environment variables (never inventing or logging a key).
     """
+    if isinstance(injected, Mapping) and injected.get("provider") and injected.get("model"):
+        return ModelSettings(
+            provider=str(injected["provider"]),
+            model=str(injected["model"]),
+            base_url=(
+                str(injected.get("baseUrl") or injected.get("base_url") or "") or None
+            ),
+            api_key=(
+                str(injected.get("apiKey") or injected.get("api_key") or "") or None
+            ),
+        )
     env = os.environ if environ is None else environ
     return ModelSettings(
         provider=str(

@@ -54,7 +54,14 @@ from .scorer import PromptScore, PromptScorer
 from .skill_eval import SkillRunner, build_skill_evaluator
 from .store import PromptLabStore
 from .transfer import TransferResult, evaluate_transfer
-from .triggers import FailureTrigger, TriggerResult, opportunities_from_failures
+from .triggers import (
+    FailureTrigger,
+    FeedbackTrigger,
+    TriggerResult,
+    default_triggers,
+    opportunities_from_failures,
+    opportunities_from_feedback,
+)
 from .validator import PromptValidation, validate_candidate_text, validate_snapshot_authority
 
 __all__ = [
@@ -84,6 +91,8 @@ __all__ = [
     "evaluate_opportunity",
     "evaluate_transfer",
     "FailureTrigger",
+    "FeedbackTrigger",
+    "default_triggers",
     "generate_candidates",
     "parse_generated_candidates",
     "render_markdown",
@@ -94,6 +103,7 @@ __all__ = [
     "run_prompt_optimization",
     "SkillRunner",
     "opportunities_from_failures",
+    "opportunities_from_feedback",
     "score_bucket",
     "session_from_dict",
     "TriggerResult",

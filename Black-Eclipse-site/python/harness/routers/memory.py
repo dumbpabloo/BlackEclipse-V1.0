@@ -461,7 +461,7 @@ async def memory_provider_test(payload: dict[str, Any], _: bool = Depends(requir
 
 
 @router.post("/memory-providers/search")
-async def memory_provider_search(payload: dict[str, Any]) -> dict[str, Any]:
+async def memory_provider_search(payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     """Native-first memory search; external results are fenced and unverified.
 
     `allowExternal` must be explicitly true to reach an external provider, and
@@ -493,7 +493,7 @@ def review_memory(memory_id: str, payload: dict[str, Any], _: bool = Depends(req
 
 
 @router.post("/eclipse-memory/retrieve")
-def retrieve_memory(payload: dict[str, Any]) -> dict[str, Any]:
+def retrieve_memory(payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     if not memory_available():
         raise HTTPException(status_code=503, detail="memory is unavailable (database unreadable or corrupt)")
     result = service.memory.retrieve(

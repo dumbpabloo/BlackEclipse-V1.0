@@ -207,6 +207,8 @@ def compare_variants(
             "criticalRegressions": critical_regressions,
             "regressions": regressions,
             "runId": row.get("runId"),
+            "toolGuidance": row.get("toolGuidance") or "",
+            "snapshot": row.get("snapshot"),
         })
     ranked.sort(
         key=lambda row: (
@@ -351,6 +353,8 @@ async def run_lab(
             "derivedFrom": variant.derived_from,
             "runId": result.get("runId"),
             "decisionRecord": result.get("decisionRecord") or {},
+            "toolGuidance": variant.snapshot.toolGuidance,
+            "snapshot": variant.snapshot.to_dict(),
         })
 
     comparison = compare_variants(base_suite.aggregates.get("task_success"), rows)
@@ -423,7 +427,20 @@ def stage_winner(
 
 
 def _snapshot_for(winner: dict[str, Any], base: HarnessSnapshot) -> Optional[HarnessSnapshot]:
-    """Rebuild the winner's snapshot from its recorded digest + guidance."""
+    """Rebuild the winner's snapshot from its recorded snapshot dict or guidance."""
+    raw_snapshot = winner.get("snapshot")
+    if isinstance(raw_snapshot, dict) and raw_snapshot:
+        try:
+            payload = {k: v for k, v in raw_snapshot.items() if k != "sourceDigest"}
+            if "toolNames" in payload and isinstance(payload["toolNames"], list):
+                payload["toolNames"] = tuple(payload["toolNames"])
+            if "guardrails" in payload and isinstance(payload["guardrails"], list):
+                payload["guardrails"] = tuple(payload["guardrails"])
+            if "skillDraftIds" in payload and isinstance(payload["skillDraftIds"], list):
+                payload["skillDraftIds"] = tuple(payload["skillDraftIds"])
+            return HarnessSnapshot(**payload)
+        except (TypeError, ValueError):
+            pass
     guidance = str(winner.get("toolGuidance") or "")
     if not guidance:
         return None

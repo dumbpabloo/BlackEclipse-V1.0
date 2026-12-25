@@ -263,6 +263,7 @@ class RSLLoop:
                 return
             try:
                 await self.tick()
+                await self._maybe_climb()
             except Exception:  # noqa: BLE001 - one tick never kills the loop
                 pass
 
@@ -802,7 +803,12 @@ class RSLLoop:
             return False
         return used < maximum
 
-    async def run_surface_session(self) -> dict[str, Any]:
+    async def run_surface_session(
+        self,
+        *,
+        live: bool = False,
+        model_settings: Any = None,
+    ) -> dict[str, Any]:
         """Run ONE measured surface session and stage its winner (inert).
 
         This is the loop improving its OWN harness: the variants come from the
@@ -820,14 +826,19 @@ class RSLLoop:
             self.run_store or self.service.store,
             memory_store=memory_store,
             trials=self.config.trials,
+            live=bool(live and model_settings is not None),
+            model_settings=model_settings,
         )
 
-    async def _surface_lab_tick(self) -> dict[str, Any]:
+    async def _surface_lab_tick(self, *, model_settings: Any = None) -> dict[str, Any]:
         """One bounded surface session, when the operator enabled it."""
         if not self.surface_budget_ok():
             return {"mode": "surface", "skipped": "budget"}
         try:
-            lab = await self.run_surface_session()
+            lab = await self.run_surface_session(
+                live=bool(model_settings is not None),
+                model_settings=model_settings,
+            )
         except Exception as exc:  # noqa: BLE001 - a failed session never breaks the loop
             return {"mode": "surface", "skipped": f"error:{type(exc).__name__}"}
         return {
@@ -836,7 +847,7 @@ class RSLLoop:
             "staged": bool((lab.get("staged") or {}).get("staged")),
         }
 
-    async def tick(self) -> dict[str, Any]:
+    async def tick(self, *, model_settings: Any = None) -> dict[str, Any]:
         if self.config.is_off:
             return {"mode": "off", "processed": []}
         if self.config.mode == "observe":
@@ -851,8 +862,8 @@ class RSLLoop:
                 return await self._propose_tick()
             if self.config.mode == "auto":
                 proposed = await self._propose_tick()
-                surface = await self._surface_lab_tick()
-                verified = await self._verify_tick()
+                surface = await self._surface_lab_tick(model_settings=model_settings)
+                verified = await self._verify_tick(model_settings=model_settings)
                 return {
                     "mode": "auto",
                     "proposed": proposed.get("proposed", []),
@@ -864,7 +875,7 @@ class RSLLoop:
                         + list(verified.get("processed", []))
                     ),
                 }
-            return await self._verify_tick()
+            return await self._verify_tick(model_settings=model_settings)
         finally:
             self._busy = False
 
@@ -895,8 +906,39 @@ class RSLLoop:
             # No recorded candidate could be proposed; diagnose the recorded
             # failures instead. The result is the same inert, validated child.
             await append_diagnosis(self, proposed, refused)
+        # Scan real failures + explicit user feedback into inert Prompt Lab
+        # opportunities (never starts a paid session automatically).
+        try:
+            self._scan_prompt_opportunities()
+        except Exception:  # noqa: BLE001 - opportunity scanning is best-effort
+            pass
         return {"mode": "propose", "proposed": proposed, "refused": refused,
                 "processed": proposed}
+
+    def _scan_prompt_opportunities(self) -> int:
+        if self.run_store is None:
+            return 0
+        from ..feedback import FeedbackStore  # noqa: PLC0415
+        from .prompt_lab import (  # noqa: PLC0415
+            PromptLabStore,
+            default_triggers,
+            opportunities_from_failures,
+            opportunities_from_feedback,
+        )
+
+        failure_triggers, feedback_triggers = default_triggers()
+        pl_store = PromptLabStore(self.run_store)
+        found = []
+        if self.eval_store is not None:
+            found.extend(
+                opportunities_from_failures(self.eval_store, failure_triggers).opportunities
+            )
+        found.extend(
+            opportunities_from_feedback(FeedbackStore(self.run_store), feedback_triggers).opportunities
+        )
+        for opportunity in found:
+            pl_store.save_opportunity(opportunity)
+        return len(found)
 
     async def diagnose(self, *, limit: int = 8, persist: bool = True) -> dict[str, Any]:
         """Read recorded failures and produce ONE validated, inert proposal.
@@ -968,7 +1010,7 @@ class RSLLoop:
             child_ids.append(str(child["id"]))
         return child_ids
 
-    async def _verify_tick(self) -> dict[str, Any]:
+    async def _verify_tick(self, *, model_settings: Any = None) -> dict[str, Any]:
         if not self.budget_ok():
             return {"mode": "verify", "skipped": "budget", "processed": []}
         candidates = self.scan(status="proposed")
@@ -976,10 +1018,12 @@ class RSLLoop:
             claimed = self.evolution.claim(str(candidate["id"]))
             if claimed is None:
                 continue
-            return await self._verify_claimed(claimed)
+            return await self._verify_claimed(claimed, model_settings=model_settings)
         return {"mode": "verify", "skipped": "none", "processed": []}
 
-    async def _verify_claimed(self, candidate: dict[str, Any]) -> dict[str, Any]:
+    async def _verify_claimed(
+        self, candidate: dict[str, Any], *, model_settings: Any = None,
+    ) -> dict[str, Any]:
         candidate_id = str(candidate["id"])
         run_id = f"rsl-{candidate_id}-{int(time.time())}"
         ctx = None
@@ -998,6 +1042,8 @@ class RSLLoop:
                 surface_kwargs = {
                     "config": self.config,
                     "eval_store": self.eval_store,
+                    "live": bool(model_settings is not None),
+                    "model_settings": model_settings,
                 }
                 skill_store = getattr(self.service, "skill_store", None)
                 if skill_store is not None:

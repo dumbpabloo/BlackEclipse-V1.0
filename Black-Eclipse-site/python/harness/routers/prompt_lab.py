@@ -88,6 +88,37 @@ def create_opportunity(
     return {"success": True, "opportunity": _store().save_opportunity(opportunity)}
 
 
+@router.post("/evolution/prompt-lab/opportunities/scan")
+def scan_opportunities(
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Scan evaluation failures and user feedback into inert Prompt Lab opportunities."""
+    from ..evaluation.store import EvaluationStore  # noqa: PLC0415
+    from ..self_improvement.prompt_lab import (  # noqa: PLC0415
+        default_triggers,
+        opportunities_from_failures,
+        opportunities_from_feedback,
+    )
+
+    failure_triggers, feedback_triggers = default_triggers()
+    store = _store()
+    from_failures = opportunities_from_failures(
+        EvaluationStore(service.store), failure_triggers,
+    )
+    from_feedback = opportunities_from_feedback(
+        _feedback_store(), feedback_triggers,
+    )
+    saved: list[dict[str, Any]] = []
+    for opportunity in (*from_failures.opportunities, *from_feedback.opportunities):
+        saved.append(store.save_opportunity(opportunity))
+    return {
+        "success": True,
+        "saved": len(saved),
+        "opportunities": saved,
+        "ignored": [*from_failures.ignored, *from_feedback.ignored],
+    }
+
+
 @router.get("/evolution/prompt-lab/sessions")
 def list_sessions(
     limit: int = Query(default=50, ge=1, le=500),
@@ -198,28 +229,42 @@ async def start_session(
     response is evidence for the existing surface-candidate path.
     """
     # Front-door compatibility: the browser never sees provider vault keys, so a
-    # live Prompt Lab session with `useStoredModel` asks the runtime to resolve
-    # its scorer/optimizer models from the runtime's environment (the Rust front
-    # door exports vault keys to the sidecar at startup).
+    # live Prompt Lab session with `useStoredModel` prefers the `modelSettings`
+    # injected server-side by Rust `be-server` (works for ANY configured
+    # provider). Direct-Python / CLI callers fall back to env vars.
     if body.get("useStoredModel"):
-        provider = str(body.get("provider") or "opencode-go")
-        model = str(body.get("model") or "deepseek-v4.1-flash")
-        base_url = str(body.get("baseUrl") or "https://opencode.ai/inference/go/openai/v1")
-        key_var = "OPENCODE_API_KEY" if provider == "opencode" else "OPENCODE_GO_API_KEY"
-        api_key = (os.environ.get(key_var) or "").strip()
-        if not api_key:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{key_var} is not configured in the provider vault",
-            )
-        settings = {
-            "provider": provider,
-            "model": model,
-            "baseUrl": base_url,
-            "apiKey": api_key,
-        }
-        body["scorerModel"] = {**settings, "temperature": 0.0}
-        body["optimizerModel"] = {**settings, "temperature": 1.0}
+        injected = body.get("modelSettings")
+        if isinstance(injected, dict) and injected.get("provider") and injected.get("model"):
+            settings = {
+                "provider": str(injected["provider"]),
+                "model": str(injected["model"]),
+                "baseUrl": injected.get("baseUrl") or injected.get("base_url") or None,
+                "apiKey": injected.get("apiKey") or injected.get("api_key") or None,
+            }
+        else:
+            provider = str(body.get("provider") or "opencode-go")
+            model = str(body.get("model") or "deepseek-v4.1-flash")
+            base_url = str(body.get("baseUrl") or "https://opencode.ai/inference/go/openai/v1")
+            key_var = "OPENCODE_API_KEY" if provider == "opencode" else "OPENCODE_GO_API_KEY"
+            api_key = (os.environ.get(key_var) or "").strip()
+            if not api_key:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"No active model settings were injected and {key_var} is not configured. "
+                        "Connect a provider in Settings → AI Provider first."
+                    ),
+                )
+            settings = {
+                "provider": provider,
+                "model": model,
+                "baseUrl": base_url,
+                "apiKey": api_key,
+            }
+        if not body.get("scorerModel"):
+            body["scorerModel"] = {**settings, "temperature": 0.0}
+        if not body.get("optimizerModel"):
+            body["optimizerModel"] = {**settings, "temperature": 1.0}
 
     target = _target(dict(body.get("target") or {}))
     if target.protected:
@@ -369,7 +414,18 @@ def record_feedback(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"success": True, "feedback": record}
+    mined = None
+    if str(body.get("rating") or "").strip().lower() == "down" and body.get("runId"):
+        try:
+            from ..evaluation.mining import mine_from_store  # noqa: PLC0415
+            from ..evaluation.store import EvaluationStore  # noqa: PLC0415
+
+            mined = mine_from_store(
+                EvaluationStore(service.store), service.store, str(body["runId"]),
+            )
+        except Exception:  # noqa: BLE001 - feedback write must never fail on mining
+            mined = None
+    return {"success": True, "feedback": record, "mined": mined}
 
 
 @router.get("/evolution/feedback")
