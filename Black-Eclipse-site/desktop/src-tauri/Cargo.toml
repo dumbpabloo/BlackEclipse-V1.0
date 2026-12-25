@@ -1,6 +1,6 @@
 [package]
 name = "black-eclipse-desktop"
-version = "0.1.0"
+version = "0.4.40"
 description = "Black Eclipse native shell"
 edition = "2021"
 rust-version = "1.77"

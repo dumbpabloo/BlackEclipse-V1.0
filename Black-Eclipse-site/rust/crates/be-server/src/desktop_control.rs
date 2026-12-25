@@ -60,6 +60,17 @@ async fn preview(State(state): State<DesktopControlState>, headers: HeaderMap) -
     if let Err(resp) = guard::mutation_allowed(&headers) {
         return resp.into_response();
     }
+    let script = state.root.join("scripts").join("desktop-dev.js");
+    if !script.exists() {
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(json!({
+                "success": false,
+                "error": "dev preview launcher (scripts/desktop-dev.js) is retired in the Node-free Rust build; use `npm run vite:dev` or `npm run desktop:live`"
+            })),
+        )
+            .into_response();
+    }
     match spawn_script(&state, "desktop-dev.js") {
         Ok(_) => Json(json!({
             "success": true,

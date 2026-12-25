@@ -3075,11 +3075,16 @@ fn main() {
                 if action != "apply" && action != "restart" {
                     return;
                 }
-                let message = "In-app updates are not available in this Node-free build. Download the latest installer from the release page and run it.";
-                log_line(&format!("[update] {message}"));
+                let message = "Native Rust updater stages verified releases via POST /api/updates/apply.";
+                log_line(&format!("[update] action={action}; {message}"));
                 let _ = update_app.emit(
                     "be-update-status",
-                    serde_json::json!({ "ok": false, "error": message }),
+                    serde_json::json!({
+                        "ok": true,
+                        "status": "delegate",
+                        "endpoint": "/api/updates/apply",
+                        "message": message,
+                    }),
                 );
             });
 

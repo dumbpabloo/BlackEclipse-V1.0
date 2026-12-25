@@ -831,6 +831,420 @@ async fn price_history(params: &Map<String, Value>) -> Value {
     unavailable_class("no_data", format!("no price history for {symbol} ({market})"))
 }
 
+async fn web_search_cap(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Value {
+    let query = str_param(params, "query");
+    if query.is_empty() {
+        return unavailable_class("invalid_request", "query is required");
+    }
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(8)
+        .clamp(1, 20) as usize;
+    let (providers, _has_keyed) = configured_search_providers(pool).await;
+    let outcome = search_web(&providers, &query, limit).await;
+    if outcome.results.is_empty() {
+        return json!({
+            "status": "UNAVAILABLE",
+            "failureClass": "no_data",
+            "error": "no search results returned",
+            "provider": outcome.provider,
+            "diagnostics": outcome.diagnostics,
+            "results": [],
+        });
+    }
+    json!({
+        "status": "OK",
+        "query": query,
+        "provider": outcome.provider,
+        "results": outcome.results.into_iter().map(|r| json!({
+            "title": r.title,
+            "url": r.url,
+            "snippet": r.snippet,
+            "publishedAt": r.published_at,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+async fn journal_trades_cap(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Value {
+    let profile_id = match crate::journal_trades::guest_profile(pool).await {
+        Ok(id) => id,
+        Err(err) => return unavailable_class("source_failure", format!("journal profile unavailable: {err}")),
+    };
+    let rows = match crate::journal_trades::list_trade_rows(pool, &profile_id).await {
+        Ok(rows) => rows,
+        Err(err) => return unavailable_class("source_failure", format!("journal trades unavailable: {err}")),
+    };
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(100)
+        .clamp(1, 500) as usize;
+    let symbol_filter = str_param(params, "symbol").to_uppercase();
+    let filtered: Vec<Value> = rows
+        .into_iter()
+        .filter(|row| {
+            if symbol_filter.is_empty() {
+                return true;
+            }
+            row.get("symbol")
+                .and_then(Value::as_str)
+                .map(|s| s.eq_ignore_ascii_case(&symbol_filter))
+                .unwrap_or(false)
+        })
+        .take(limit)
+        .collect();
+    let count = filtered.len();
+    json!({
+        "status": "OK",
+        "count": count,
+        "trades": filtered,
+    })
+}
+
+async fn mcp_secret_resolve_cap(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Value {
+    let name = str_param(params, "name");
+    if name.is_empty() {
+        return unavailable_class("invalid_request", "name is required");
+    }
+    match crate::harness_mcp_secrets::read_vault_secret(pool, &name).await {
+        Ok(Some(value)) => json!({
+            "status": "OK",
+            "name": name,
+            "value": value,
+        }),
+        Ok(None) => unavailable_class("not_found", format!("MCP secret \"{name}\" is not stored")),
+        Err(err) => unavailable_class("source_failure", err),
+    }
+}
+
+async fn sec_filing_list_cap(params: &Map<String, Value>) -> Value {
+    let symbol = str_param(params, "symbol").to_uppercase();
+    if symbol.is_empty() {
+        return unavailable_class("invalid_request", "symbol is required");
+    }
+    let market = {
+        let m = str_param(params, "market").to_uppercase();
+        if m.is_empty() { "US".to_string() } else { m }
+    };
+    if market != "US" {
+        return unavailable_class(
+            "not_covered",
+            format!("SEC EDGAR covers US issuers only; \"{market}\" is not supported"),
+        );
+    }
+    let form_filter = str_param(params, "form").to_uppercase();
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(50)
+        .clamp(1, 200) as usize;
+    let client = crate::safe_http::shared_client();
+    let ua = "BlackEclipse/1.0 (research@blackeclipse.local)";
+    let tickers_resp = match client
+        .get("https://www.sec.gov/files/company_tickers.json")
+        .header("user-agent", ua)
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => return unavailable_class("source_failure", format!("SEC ticker index HTTP {}", r.status().as_u16())),
+        Err(_) => return unavailable_class("source_failure", "SEC ticker index could not be read"),
+    };
+    let tickers: Value = match tickers_resp.json().await {
+        Ok(v) => v,
+        Err(_) => return unavailable_class("source_failure", "SEC ticker index returned invalid JSON"),
+    };
+    let mut cik: Option<u64> = None;
+    if let Some(map) = tickers.as_object() {
+        for entry in map.values() {
+            let t = entry.get("ticker").and_then(Value::as_str).unwrap_or("");
+            if t.eq_ignore_ascii_case(&symbol) {
+                cik = entry.get("cik_str").and_then(Value::as_u64);
+                break;
+            }
+        }
+    }
+    let Some(cik) = cik else {
+        return unavailable_class("not_found", format!("{symbol} has no SEC CIK"));
+    };
+    let url = format!("https://data.sec.gov/submissions/CIK{cik:010}.json");
+    let sub_resp = match client
+        .get(&url)
+        .header("user-agent", ua)
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => return unavailable_class("source_failure", format!("SEC submissions HTTP {}", r.status().as_u16())),
+        Err(_) => return unavailable_class("source_failure", "SEC submissions feed could not be read"),
+    };
+    let sub: Value = match sub_resp.json().await {
+        Ok(v) => v,
+        Err(_) => return unavailable_class("source_failure", "SEC submissions feed returned invalid JSON"),
+    };
+    let recent = sub.get("filings").and_then(|f| f.get("recent")).and_then(Value::as_object);
+    let Some(recent) = recent else {
+        return unavailable_class("no_data", format!("no recent SEC filings for {symbol}"));
+    };
+    let forms = recent.get("form").and_then(Value::as_array);
+    let filed = recent.get("filingDate").and_then(Value::as_array);
+    let report = recent.get("reportDate").and_then(Value::as_array);
+    let acc = recent.get("accessionNumber").and_then(Value::as_array);
+    let doc = recent.get("primaryDocument").and_then(Value::as_array);
+    let total = forms.map(|a| a.len()).unwrap_or(0);
+    let mut filings = Vec::new();
+    for i in 0..total {
+        if filings.len() >= limit {
+            break;
+        }
+        let form = forms.and_then(|a| a.get(i)).and_then(Value::as_str).unwrap_or("");
+        if !form_filter.is_empty() && !form.eq_ignore_ascii_case(&form_filter) {
+            continue;
+        }
+        let accession = acc.and_then(|a| a.get(i)).and_then(Value::as_str).unwrap_or("");
+        let primary_doc = doc.and_then(|a| a.get(i)).and_then(Value::as_str).unwrap_or("");
+        let filing_url = if !accession.is_empty() && !primary_doc.is_empty() {
+            let acc_no_dash = accession.replace('-', "");
+            Some(format!("https://www.sec.gov/Archives/edgar/data/{cik}/{acc_no_dash}/{primary_doc}"))
+        } else {
+            None
+        };
+        filings.push(json!({
+            "form": form,
+            "filingDate": filed.and_then(|a| a.get(i)).and_then(Value::as_str),
+            "reportDate": report.and_then(|a| a.get(i)).and_then(Value::as_str),
+            "accessionNumber": if accession.is_empty() { None } else { Some(accession) },
+            "primaryDocument": if primary_doc.is_empty() { None } else { Some(primary_doc) },
+            "url": filing_url,
+        }));
+    }
+    let count = filings.len();
+    json!({
+        "status": "OK",
+        "symbol": symbol,
+        "market": "US",
+        "cik": format!("{cik:010}"),
+        "source": "sec_edgar",
+        "count": count,
+        "filings": filings,
+    })
+}
+
+fn strip_html_text(raw: &str, max_chars: usize) -> String {
+    let mut out = String::with_capacity(raw.len().min(max_chars));
+    let mut in_tag = false;
+    let mut in_skip = false;
+    let mut tag_buf = String::new();
+    for ch in raw.chars() {
+        if out.len() >= max_chars {
+            break;
+        }
+        if in_tag {
+            if ch == '>' {
+                let lower = tag_buf.trim().to_ascii_lowercase();
+                if lower.starts_with("script") || lower.starts_with("style") {
+                    in_skip = true;
+                } else if lower.starts_with("/script") || lower.starts_with("/style") {
+                    in_skip = false;
+                }
+                tag_buf.clear();
+                in_tag = false;
+                if !in_skip && !out.ends_with(' ') && !out.is_empty() {
+                    out.push(' ');
+                }
+            } else if tag_buf.len() < 32 {
+                tag_buf.push(ch);
+            }
+            continue;
+        }
+        if ch == '<' {
+            in_tag = true;
+            continue;
+        }
+        if !in_skip {
+            if ch.is_whitespace() {
+                if !out.ends_with(' ') && !out.is_empty() {
+                    out.push(' ');
+                }
+            } else {
+                out.push(ch);
+            }
+        }
+    }
+    out.trim().to_string()
+}
+
+async fn web_fetch_cap(params: &Map<String, Value>) -> Value {
+    let url = str_param(params, "url");
+    if url.is_empty() {
+        return unavailable_class("invalid_request", "url is required");
+    }
+    let max_chars = params
+        .get("maxChars")
+        .or_else(|| params.get("max_chars"))
+        .and_then(Value::as_u64)
+        .unwrap_or(24_000)
+        .clamp(500, 100_000) as usize;
+    let resp = match crate::safe_http::safe_get(&url, 10_000, 2 * 1024 * 1024, &[]).await {
+        Ok(r) => r,
+        Err(err) => return unavailable_class("source_failure", err),
+    };
+    if resp.status >= 400 {
+        return unavailable_class("source_failure", format!("HTTP {}", resp.status));
+    }
+    let content_type = resp
+        .headers
+        .get("content-type")
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    let text = if content_type.contains("html") || resp.text.trim_start().starts_with('<') {
+        strip_html_text(&resp.text, max_chars)
+    } else {
+        resp.text.chars().take(max_chars).collect()
+    };
+    let text_len = text.len();
+    json!({
+        "status": "OK",
+        "url": url,
+        "httpStatus": resp.status,
+        "contentType": content_type,
+        "chars": text_len,
+        "text": text,
+    })
+}
+
+async fn macro_series_cap(params: &Map<String, Value>) -> Value {
+    let series = str_param(params, "series")
+        .if_empty_or_else(|| str_param(params, "id"))
+        .if_empty_or_else(|| str_param(params, "symbol"))
+        .to_uppercase();
+    if series.is_empty() || !series.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return unavailable_class("invalid_request", "valid FRED series id is required");
+    }
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(120)
+        .clamp(1, 2_000) as usize;
+    let url = format!("https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}");
+    let resp = match crate::safe_http::safe_get(&url, 10_000, 4 * 1024 * 1024, &[]).await {
+        Ok(r) => r,
+        Err(err) => return unavailable_class("source_failure", err),
+    };
+    if resp.status >= 400 {
+        return unavailable_class("source_failure", format!("FRED HTTP {}", resp.status));
+    }
+    let mut observations = Vec::new();
+    for line in resp.text.lines().skip(1) {
+        let mut parts = line.split(',');
+        let Some(date) = parts.next().map(str::trim) else { continue };
+        let Some(raw_val) = parts.next().map(str::trim) else { continue };
+        if date.is_empty() || raw_val.is_empty() || raw_val == "." {
+            continue;
+        }
+        if let Ok(val) = raw_val.parse::<f64>() {
+            observations.push(json!({ "date": date, "value": val }));
+        }
+    }
+    if observations.is_empty() {
+        return unavailable_class("no_data", format!("no FRED observations for {series}"));
+    }
+    let start = observations.len().saturating_sub(limit);
+    let tail: Vec<Value> = observations.into_iter().skip(start).collect();
+    let count = tail.len();
+    json!({
+        "status": "OK",
+        "series": series,
+        "provider": "fred",
+        "count": count,
+        "observations": tail,
+    })
+}
+
+async fn news_search_cap(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Value {
+    let query = str_param(params, "query");
+    if !query.is_empty() {
+        let mut scoped = params.clone();
+        scoped.insert("query".into(), json!(format!("{query} news")));
+        let web = web_search_cap(pool, &scoped).await;
+        if web.get("status").and_then(Value::as_str) == Some("OK") {
+            return web;
+        }
+    }
+    news(pool, params).await
+}
+
+async fn crypto_market_data_cap(params: &Map<String, Value>) -> Value {
+    let vs = {
+        let v = str_param(params, "vsCurrency").to_lowercase();
+        if v.is_empty() { "usd".to_string() } else { v }
+    };
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(20)
+        .clamp(1, 100);
+    let url = format!(
+        "https://api.coingecko.com/api/v3/coins/markets?vs_currency={vs}&order=market_cap_desc&per_page={limit}&page=1&sparkline=false"
+    );
+    let resp = match crate::safe_http::safe_get(&url, 10_000, 2 * 1024 * 1024, &[("user-agent", "BlackEclipse/1.0")]).await {
+        Ok(r) => r,
+        Err(err) => return unavailable_class("source_failure", err),
+    };
+    if resp.status >= 400 {
+        return unavailable_class("source_failure", format!("CoinGecko HTTP {}", resp.status));
+    }
+    let parsed: Value = match serde_json::from_str(&resp.text) {
+        Ok(v) => v,
+        Err(_) => return unavailable_class("source_failure", "CoinGecko returned invalid JSON"),
+    };
+    let Some(items) = parsed.as_array() else {
+        return unavailable_class("no_data", "CoinGecko returned unexpected payload");
+    };
+    let symbol_filter = str_param(params, "symbol").to_lowercase();
+    let coins: Vec<Value> = items
+        .iter()
+        .filter(|c| {
+            if symbol_filter.is_empty() {
+                return true;
+            }
+            c.get("symbol")
+                .and_then(Value::as_str)
+                .map(|s| s.eq_ignore_ascii_case(&symbol_filter))
+                .unwrap_or(false)
+                || c.get("id")
+                    .and_then(Value::as_str)
+                    .map(|s| s.eq_ignore_ascii_case(&symbol_filter))
+                    .unwrap_or(false)
+        })
+        .cloned()
+        .collect();
+    if coins.is_empty() {
+        return unavailable_class("no_data", "no matching crypto market data returned");
+    }
+    let count = coins.len();
+    json!({
+        "status": "OK",
+        "provider": "coingecko",
+        "vsCurrency": vs,
+        "count": count,
+        "coins": coins,
+    })
+}
+
+trait StrFallback {
+    fn if_empty_or_else<F: FnOnce() -> String>(self, f: F) -> String;
+}
+
+impl StrFallback for String {
+    fn if_empty_or_else<F: FnOnce() -> String>(self, f: F) -> String {
+        if self.is_empty() { f() } else { self }
+    }
+}
+
 async fn dispatch(state: &DataBridgeState, capability: &str, params: &Map<String, Value>) -> Value {
     let pool = state.db.pool();
     match capability {
@@ -845,6 +1259,14 @@ async fn dispatch(state: &DataBridgeState, capability: &str, params: &Map<String
         "price_history" => price_history(params).await,
         "market_data" => crate::market_data::fetch_market_data(pool, params).await,
         "custom_dataset_records" => crate::datasets::custom_dataset_records(pool, params).await,
+        "web_search" => web_search_cap(pool, params).await,
+        "web_fetch" => web_fetch_cap(params).await,
+        "news_search" => news_search_cap(pool, params).await,
+        "macro_series" => macro_series_cap(params).await,
+        "crypto_market_data" => crypto_market_data_cap(params).await,
+        "journal_trades" => journal_trades_cap(pool, params).await,
+        "mcp_secret_resolve" => mcp_secret_resolve_cap(pool, params).await,
+        "sec_filing_list" => sec_filing_list_cap(params).await,
         other => unavailable(format!(
             "capability \"{other}\" is not available in the native data bridge yet"
         )),

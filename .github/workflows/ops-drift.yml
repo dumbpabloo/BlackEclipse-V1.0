@@ -47,13 +47,11 @@ jobs:
         run: npm ci
 
       - name: Drift browser smokes
-        # The full app smoke runs `next build --turbopack`. 6 GB is the Ubuntu
-        # release job's measured ceiling; 12 GB is for the Windows payload.
-        env:
-          BE_BUILD_HEAP_MB: "6144"
+        # `test:drift-ui` runs the self-contained card smoke against Chromium.
+        # Full-app smoke now builds with Vite instead of retired Next.js.
         run: |
           npx playwright install --with-deps chromium
-          npm run test:drift
+          npm run test:drift-ui
 
       - name: ADR record
         run: npm run check:adr

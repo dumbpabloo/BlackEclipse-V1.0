@@ -509,6 +509,7 @@ enum InjectionKind {
     Graph,
     GraphStream,
     RunsRoot,
+    Evolution,
 }
 
 fn injection_kind(path: &str) -> Option<InjectionKind> {
@@ -524,6 +525,11 @@ fn injection_kind(path: &str) -> Option<InjectionKind> {
         Some(InjectionKind::GraphStream)
     } else if path == "/api/graphs/assist" || path == "/api/graphs/plan" {
         Some(InjectionKind::Graph)
+    } else if path == "/api/evolution/prompt-lab/sessions"
+        || path == "/api/evolution/rsl/tick"
+        || (path.starts_with("/api/evolution/candidates/") && path.ends_with("/model-propose"))
+    {
+        Some(InjectionKind::Evolution)
     } else {
         None
     }
@@ -767,6 +773,11 @@ async fn maybe_inject_model_settings(
         }
         InjectionKind::GraphStream => {
             obj.insert("modelSettings".into(), settings);
+        }
+        InjectionKind::Evolution => {
+            if !has_model_settings(obj) {
+                obj.insert("modelSettings".into(), settings);
+            }
         }
         InjectionKind::CodeTask => {
             if !has_model_settings(obj) {
