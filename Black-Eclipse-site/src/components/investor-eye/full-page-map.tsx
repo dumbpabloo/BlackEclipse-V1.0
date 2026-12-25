@@ -112,7 +112,6 @@ export function FullPageMap({
             title="Exit full-page map (Esc)"
           >
             <Minimize2 size={12} /> Exit
-            <kbd className="ml-0.5 hidden rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] sm:inline">Esc</kbd>
           </button>
         </div>
       </div>

@@ -136,6 +136,8 @@ export function RslControlPanel({
   const [ticking, setTicking] = useState(false);
   const [tickResult, setTickResult] = useState<EvolutionRslTickResult | null>(null);
   const [tickError, setTickError] = useState<string | null>(null);
+  const [scanningOpps, setScanningOpps] = useState(false);
+  const [scanSummary, setScanSummary] = useState<string | null>(null);
   const [states, setStates] = useState<EvolutionHarnessStates | null>(null);
   const [statesError, setStatesError] = useState<string | null>(null);
   const [promotingId, setPromotingId] = useState<string | null>(null);
@@ -563,6 +565,32 @@ export function RslControlPanel({
           {t("evolution.rsl.offHint")}
         </p>
       )}
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border/30 bg-background/20 px-2 py-1.5 text-[10px] text-muted-foreground">
+        <span>Active bindings: <strong className="text-foreground">{activations.filter((a) => !a.rolledBackAt).length}</strong></span>
+        <span>Config: <strong className="text-foreground">{status?.configSource ?? "env"}</strong></span>
+        <button
+          type="button"
+          disabled={scanningOpps}
+          onClick={async () => {
+            setScanningOpps(true);
+            setScanSummary(null);
+            try {
+              const res = await fetch("/api/evolution/prompt-lab/opportunities/scan", { method: "POST" });
+              const data = await res.json() as { saved?: number; detail?: string };
+              if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+              setScanSummary(`${data.saved ?? 0} opportunit${(data.saved ?? 0) === 1 ? "y" : "ies"} staged`);
+            } catch (err) {
+              setScanSummary(err instanceof Error ? err.message : "Scan failed");
+            } finally {
+              setScanningOpps(false);
+            }
+          }}
+          className="ml-auto rounded border border-border/50 px-2 py-0.5 text-[10px] text-foreground hover:bg-accent disabled:opacity-50"
+        >
+          {scanningOpps ? "Scanning..." : "Scan opportunities"}
+        </button>
+        {scanSummary && <span className="text-foreground">{scanSummary}</span>}
+      </div>
       {tickError && <p className="mt-2 text-[10px] text-rose-300">{tickError}</p>}
       {tickResult && (
         <p className="mt-2 text-[10px] text-muted-foreground">

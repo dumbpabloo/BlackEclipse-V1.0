@@ -133,6 +133,7 @@ export interface EvolutionRslStatus {
   climbEnabled?: boolean;
   nextClimbInSeconds?: number | null;
   lastClimb?: Record<string, unknown> | null;
+  configSource?: string;
   driftWatch?: {
     enabled: boolean;
     intervalSeconds: number;
