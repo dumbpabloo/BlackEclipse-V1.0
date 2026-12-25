@@ -1,8 +1,8 @@
 'use client';
 
-// ── Teammates (A2A) ──────────────────────────────────────────────────────────
-// Bots mode already runs on the one A2A layer; this panel makes the durable
-// teammate record visible instead of leaving it to the Tasks screen. It is a
+// ── Teammates (right-rail Team tab) ──────────────────────────────────────────
+// Bots mode already runs on the one A2A layer; this tab makes the durable
+// teammate record visible and lets the operator send a message. It is a
 // read/send surface only: no second agent loop, no fabricated messages.
 
 import { useCallback, useEffect, useState } from 'react';
@@ -19,7 +19,7 @@ import {
 
 function summary(message: A2AMessageView): string {
   const text = message.payload?.text;
-  if (typeof text === 'string' && text.trim()) return text.trim().slice(0, 160);
+  if (typeof text === 'string' && text.trim()) return text.trim();
   return message.type.replaceAll('_', ' ').toLowerCase();
 }
 
@@ -27,7 +27,7 @@ function when(message: A2AMessageView): string {
   const raw = message.timestamp;
   if (!raw) return '';
   const ms = raw > 1e12 ? raw : raw * 1000;
-  return new Date(ms).toLocaleTimeString();
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 export function BotsTeamPanel() {
@@ -45,7 +45,7 @@ export function BotsTeamPanel() {
         listA2AMessages(),
       ]);
       setAgents(nextAgents.filter((agent) => agent.status !== 'disabled'));
-      setMessages(nextMessages.slice(-6).reverse());
+      setMessages(nextMessages.slice(-8).reverse());
       setError(null);
       setRecipient((current) => (
         current || nextAgents.find((agent) => agent.status !== 'disabled')?.id || ''
@@ -57,9 +57,16 @@ export function BotsTeamPanel() {
 
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), 30_000);
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30_000);
     return () => clearInterval(timer);
   }, [load]);
+
+  const nameOf = useCallback((id?: string | null) => {
+    if (!id) return 'all';
+    return agents.find((agent) => agent.id === id)?.name || id;
+  }, [agents]);
 
   const send = async () => {
     const body = text.trim();
@@ -80,12 +87,10 @@ export function BotsTeamPanel() {
   const selected = agents.find((agent) => agent.id === recipient);
 
   return (
-    <section className="rounded-xl border border-border/25 bg-white/[0.03] p-2.5">
-      <div className="flex items-center gap-1.5">
-        <Users size={13} className="text-primary" />
-        <h3 className="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground">
-          Teammates
-        </h3>
+    <div className="glass-card-subtle rounded-xl p-3">
+      <div className="mb-1.5 flex items-center gap-1.5">
+        <Users size={13} className="text-muted-foreground" />
+        <h3 className="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground">Teammates</h3>
         <button
           type="button"
           onClick={() => void load()}
@@ -96,49 +101,50 @@ export function BotsTeamPanel() {
           <RefreshCw size={11} />
         </button>
       </div>
-      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-        Durable A2A messages between the agents behind your bots. Delivery is queued,
-        not a live chat turn.
+      <p className="mb-2 text-[10px] leading-snug text-muted-foreground/80">
+        Durable A2A messages between the agents behind your bots. Delivery is queued, not a live chat turn.
       </p>
 
-      {error && <p className="mt-1.5 text-[10px] text-rose-300">{error}</p>}
+      {error && <p className="mb-1.5 text-[10px] text-rose-300">{error}</p>}
 
-      <div className="mt-2 flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1">
         {agents.slice(0, 8).map((agent) => (
           <button
             key={agent.id}
             type="button"
             onClick={() => setRecipient(agent.id)}
-            className={`rounded-md border px-1.5 py-0.5 text-[10px] ${
+            className={`rounded-lg border px-1.5 py-0.5 text-[10px] transition-colors ${
               agent.id === recipient
-                ? 'border-primary/50 bg-primary/10 text-foreground'
-                : 'border-border/30 text-muted-foreground hover:text-foreground'
+                ? 'border-white/20 bg-white/[0.07] text-foreground'
+                : 'border-white/10 text-muted-foreground hover:text-foreground'
             }`}
           >
             {agent.name || agent.id}
           </button>
         ))}
         {agents.length === 0 && (
-          <span className="text-[10px] text-muted-foreground">No A2A agents registered.</span>
+          <span className="text-[10px] text-muted-foreground/70">No A2A agents registered.</span>
         )}
       </div>
 
-      <div className="mt-2 space-y-1">
+      <div className="mt-2 divide-y divide-white/[0.05]">
         {messages.map((message) => (
-          <div key={message.id} className="flex items-start gap-1.5 text-[10px]">
-            <MessageSquare size={10} className="mt-0.5 shrink-0 text-muted-foreground" />
+          <div key={message.id} className="flex items-start gap-1.5 py-1.5 first:pt-0 last:pb-0 text-[10px]">
+            <MessageSquare size={11} className="mt-0.5 shrink-0 text-muted-foreground/70" />
             <span className="min-w-0 flex-1 text-muted-foreground">
-              <span className="font-mono text-foreground/80">
-                {message.senderAgentId ?? '?'} → {message.recipientAgentId ?? 'all'}
+              <span className="font-mono text-[9.5px] text-foreground/80">
+                {nameOf(message.senderAgentId)} → {nameOf(message.recipientAgentId)}
               </span>
               {': '}
-              {summary(message)}
-              {when(message) && <span className="ml-1 opacity-60">{when(message)}</span>}
+              <span className="break-words">{summary(message)}</span>
+              {when(message) && (
+                <span className="ml-1 font-mono text-[9px] text-muted-foreground/60">{when(message)}</span>
+              )}
             </span>
           </div>
         ))}
         {messages.length === 0 && (
-          <p className="text-[10px] text-muted-foreground">No teammate messages yet.</p>
+          <p className="text-[10px] text-muted-foreground/70">No teammate messages yet.</p>
         )}
       </div>
 
@@ -152,14 +158,14 @@ export function BotsTeamPanel() {
           aria-label="Teammate message"
         />
         <Button
-          size="sm"
-          className="h-7 rounded-lg px-2"
+          size="xs"
+          className="h-7 rounded-lg px-2.5 text-[10px]"
           onClick={() => void send()}
           disabled={busy || !text.trim() || !recipient}
         >
           {busy ? <Loader2 size={12} className="animate-spin" /> : 'Send'}
         </Button>
       </div>
-    </section>
+    </div>
   );
 }

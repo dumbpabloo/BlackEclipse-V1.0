@@ -20,7 +20,7 @@ state, and the two deliberate cross-surface rules.
 | --- | --- | --- |
 | Conversation | `src/components/bots/bot-chat.tsx` / `group-chat-room.tsx` | The page IS the conversation; no page header. |
 | Bot + group list | `src/components/bots/bots-sidebar-panel.tsx` | The ONE list, rendered in the left sidebar only in Bots mode. A search field filters bots by name/description/objective/tags and rooms by name. |
-| Scheduler + monitors | `src/components/bots/scheduler-dock.tsx` | Right-docked Agent Workspace slot; opens from the sidebar. |
+| Scheduler + monitors | `src/components/bots/scheduler-dock.tsx` | The **Bot operations** right rail, opened from the sidebar: pulse strip (next run, active, pending approvals, failing), a pinned *Needs attention* block (pending approvals/clarifications + failed bots with inline actions), and tabs **Overview** (up next + recent activity), **Jobs** (grouped running/paused), **Monitors** (armed list + Add monitor picker) and **Team** (A2A teammates). |
 | Empty state | `src/components/screens/bots/bots-screen.tsx` | New bot, new group, finance pack, Institution committee. |
 
 Deep links are `?tab=bots&bot=<id>` / `?tab=bots&group=<id>`. Escape closes an
@@ -330,14 +330,22 @@ the same instant.
 ## First run and the composer
 
 The Bots home is deliberately two actions: **Create a bot** and **Start a group
-chat**. The Create Bot dialog (`create-bot-dialog.tsx`) only offers the blank bot
-(optionally seeded from an existing bot) plus the Character wizard; the old
-finance-pack / EUR-USD / institution / desk template cards were removed, so those
-seeders and dialogs currently have no starter entry point from the UI. The
-finance-pack and EUR-USD seeders remain library functions covered by tests. The
-sidebar keeps `+` (new bot), the scheduler and one
-`…` menu (import, diagnostics, refresh, text size); per-bot pause/resume lives in
-the status pill and thread rename/delete in the conversation's `…` menu.
+chat**. The Create Bot dialog (`create-bot-dialog.tsx`) is a five-step guided
+wizard — **Look → Identity → Brain → Voice → Schedule** — with a live preview
+rail (`create-bot-preview.tsx`), a persistent step bar and `Back` / `Next` /
+`Create bot` footer. Look hosts the full Ghost studio (with grouped
+Randomize/Tab + PNG/JSON/Reset actions), Pixel builder and Upload tab, plus
+start-from-existing and import controls; Brain uses selectable cards for
+Agent / Workflow / Strategy and keeps agent trading authority there; Voice
+mounts the full personality studio; Schedule mounts the complete trigger
+editor and run-behaviour controls. It only offers the blank bot (optionally
+seeded from an existing bot); the old finance-pack / EUR-USD / institution /
+desk template cards were removed, so those seeders and dialogs currently have no
+starter entry point from the UI. The finance-pack and EUR-USD seeders remain
+library functions covered by tests. The sidebar keeps `+` (new bot), the
+scheduler and one `…` menu (import, diagnostics, refresh, text size); per-bot
+pause/resume lives in the status pill and thread rename/delete in the
+conversation's `…` menu.
 
 The composer (`bot-composer.tsx`, shared shape with group rooms) is one capsule:
 attachments render inside the border, the textarea grows to a cap, attach is a
@@ -531,18 +539,25 @@ by calling tools; and an `agent.bot` graph node is one bounded turn (`maxSteps`
 
 ## Packs and teams
 
-- **Teammates panel.** The scheduler dock shows the registered A2A agents and
-  the newest durable teammate messages, and can post a `STATUS` message to an
-  agent through `/api/a2a/*`. It is the same A2A bus the runtime uses; delivery
-  is queued for the recipient's next run, not a live chat turn. This makes the
-  teammate record visible without inventing a second messaging store.
-- **Bots mode has a real approvals surface.** The scheduler dock mounts the
-  existing effectful-tool approvals panel, so a scheduled/manual run that blocks
-  on a write action is answerable without leaving Bots. The group composer also
-  mounts the trade approval banner, so an `order_preview` made by a room member
-  can be confirmed in the room that produced it. A trade approval now carries
-  the proposing `automationId`; a bot's chat shows only that bot's orders (old
-  rows without attribution stay visible).
+- **Teammates tab.** The right rail's **Team** tab shows the registered A2A
+  agents and the newest durable teammate messages (with agent names), and can
+  post a `STATUS` message to an agent through `/api/a2a/*`. The Overview tab
+  surfaces the newest teammate message inline. It is the same A2A bus the
+  runtime uses; delivery is queued for the recipient's next run, not a live
+  chat turn. This makes the teammate record visible without inventing a second
+  messaging store.
+- **Bots mode has inline approvals.** The rail's pinned *Needs attention*
+  block polls pending effectful-tool approvals and clarifications, and lists
+  bots whose last run failed/timed out or tripped their breaker. Approve, Deny,
+  Answer and Retry act in place (`src/lib/bots/use-pending-approvals.ts`,
+  `bot-rail-attention.tsx`), so a scheduled/manual run that blocks on a write
+  action is answerable without leaving Bots. The group composer also mounts the
+  trade approval banner, so an `order_preview` made by a room member can be
+  confirmed in the room that produced it. A trade approval now carries the
+  proposing `automationId`; a bot's chat shows only that bot's orders (old rows
+  without attribution stay visible). The full approvals panel stays in Settings
+  › MCP. Pure rail derivations (pulse, failing bots, upcoming, activity) live
+  in `src/lib/bots/rail.ts` with `rail.test.ts`.
 - **Bots can be archived from the row menu** (not only through the API); the
   conversation and run history stay.
 - **Bots export/import as secret-free JSON.** The detail menu downloads a
