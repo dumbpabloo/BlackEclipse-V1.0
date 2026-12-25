@@ -64,6 +64,25 @@ def test_every_operator_route_allows_loopback(client, method, path, body):
     assert res.status_code != 403, f"{method} {path}: {res.text}"
 
 
+def test_injected_operator_flag_is_not_a_definition_field(client):
+    res = client.post("/automations", json={
+        "name": "Proxy flag bot",
+        "state": "draft",
+        "trigger": {"type": "manual"},
+        "action": {"type": "send_notification", "notificationTemplate": "hi"},
+        "operator": True,
+    })
+    assert res.status_code == 200, res.text
+    created = res.json()["automation"]
+    assert "operator" not in created
+
+    patched = client.patch(
+        f"/automations/{created['id']}", json={"name": "Proxy flag bot 2", "operator": True},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["automation"]["name"] == "Proxy flag bot 2"
+
+
 def test_bot_audit_records_crud_lifecycle_and_run(client):
     created = client.post("/automations", json={
         "name": "Audited bot",
