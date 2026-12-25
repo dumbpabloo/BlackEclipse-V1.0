@@ -127,7 +127,7 @@ def test_sec_skipped_for_non_us_and_planner_continues():
 def test_planner_lists_sec_first_but_eligibility_filters_it():
     request = FinancialRetrievalRequest(objective="x", dataType="financial_statements", instrument="2330.TW", market="TW")
     plan = plan_retrieval(request)
-    assert plan.sources == [SEC_FILINGS, STRUCTURED_VAULT, "ALEXANDRIA", WEB]
+    assert plan.sources == [SEC_FILINGS, STRUCTURED_VAULT, WEB]
 
 
 # ── Market-aware escalation queries ─────────────────────────────────────────
