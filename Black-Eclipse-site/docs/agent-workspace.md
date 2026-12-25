@@ -98,9 +98,12 @@ telemetry noise (see the ADR-042 amendment in `docs/DECISIONS.md`).
   frosted-glass edge is the separation.
 - On narrow screens it becomes a full-width strip below the content (never an
   overlay).
-- **Bots mode swaps the dock's content to the scheduler.** On the Bots tab the
-  right dock renders `src/components/bots/scheduler-dock.tsx` (hosting
-  `scheduled-jobs-panel.tsx`) instead of the run observability panels. It shares
+- **Bots mode swaps the dock's content to the Bot operations rail.** On the Bots
+  tab the right dock renders `src/components/bots/scheduler-dock.tsx`
+  (header + pulse strip + tabs for Overview / Jobs / Monitors / Team + footer)
+  instead of the run observability panels, with
+  `scheduled-jobs-panel.tsx`, `monitor-panel.tsx`, `bots-team-panel.tsx`,
+  `bot-rail-overview.tsx` and `bot-rail-attention.tsx` as its sections. It shares
   the SAME `useWorkspaceStore.open` state, so the left-sidebar **Open scheduler**
   button, the top-bar toggle and **Ctrl/Cmd + Shift + E** are all one control.
 - Its store uses its own persistence keys
