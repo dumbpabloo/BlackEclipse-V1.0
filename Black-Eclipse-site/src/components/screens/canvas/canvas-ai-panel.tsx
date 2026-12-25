@@ -6,7 +6,7 @@
 // notes, typed operations, an optional result preview and a review diff. Accept
 // only applies the proposal through `saveCanvasArtifact`; nothing is faked.
 
-import { AlertTriangle, Check, Loader2, PanelRight, Sparkles, Wand2, X } from '@/lib/icons';
+import { AlertTriangle, Bot, Check, Loader2, PanelRight, PencilLine, X } from '@/lib/icons';
 import type { CanvasMode, CanvasProposal } from '@/lib/harness/clients/canvas-client';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -92,7 +92,7 @@ export function CanvasAiPanel(props: CanvasAiPanelProps) {
         <Button variant="ghost" size="icon-sm" aria-label="Expand AI panel" onClick={onToggleCollapsed}>
           <PanelRight className="h-4 w-4" />
         </Button>
-        <Sparkles className="h-4 w-4 text-primary" />
+        <Bot className="h-4 w-4 text-primary" />
       </aside>
     );
   }
@@ -107,7 +107,7 @@ export function CanvasAiPanel(props: CanvasAiPanelProps) {
       className="flex w-full shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl glass-card p-3 lg:w-[360px]"
     >
       <div className="flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-primary" />
+        <Bot className="h-4 w-4 text-primary" />
         <span className="flex-1 text-sm font-semibold text-foreground">Eclipse AI</span>
         <Button variant="ghost" size="icon-sm" aria-label="Collapse AI panel" onClick={onToggleCollapsed}>
           <PanelRight className="h-4 w-4" />
@@ -152,7 +152,7 @@ export function CanvasAiPanel(props: CanvasAiPanelProps) {
         onClick={onPropose}
         disabled={disabled || proposing || instruction.trim() === ''}
       >
-        {proposing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+        {proposing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PencilLine className="h-3.5 w-3.5" />}
         {proposing ? 'Proposing…' : 'Propose'}
       </Button>
 

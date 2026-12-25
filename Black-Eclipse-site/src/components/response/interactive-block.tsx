@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
   AlertTriangle,
+  AppWindow,
   Check,
   Code,
   Copy,
@@ -30,7 +31,6 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  Sparkles,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { composeInteractiveDocument, type InteractiveContext } from '@/lib/interactive/document';
@@ -538,7 +538,7 @@ export function InteractiveBlock({
         aria-label={`${title} (full page)`}
       >
         <header className="flex shrink-0 items-center gap-2 border-b border-border/40 px-3 py-2 sm:px-4">
-          <Sparkles size={14} className="shrink-0 text-primary/80" />
+          <AppWindow size={14} className="shrink-0 text-primary/80" />
           <h4 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-foreground" title={title}>
             {title}
           </h4>

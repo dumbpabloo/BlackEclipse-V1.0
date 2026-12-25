@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
 import {
-  Check, ChevronDown, ChevronLeft, GitBranch, MoreHorizontal, Play, Redo2, Save, Sparkles, Undo2, WarningCircle, X,
+  Check, ChevronDown, ChevronLeft, GitBranch, MessageSquareText, MoreHorizontal, Play, Redo2, Save, Undo2, WarningCircle, X,
   Activity, History, Settings2,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -52,8 +52,8 @@ const RAIL_STORAGE_KEY = 'be_graph_rail_v1';
 const RAIL_MIN_WIDTH = 340;
 const RAIL_MAX_WIDTH = 760;
 const RAIL_DEFAULT_WIDTH = 420;
-const RAIL_TABS: Array<{ id: Exclude<RightPanel, null>; label: string; icon: typeof Sparkles }> = [
-  { id: 'assistant', label: 'Assistant', icon: Sparkles },
+const RAIL_TABS: Array<{ id: Exclude<RightPanel, null>; label: string; icon: typeof MessageSquareText }> = [
+  { id: 'assistant', label: 'Assistant', icon: MessageSquareText },
   { id: 'node', label: 'Node', icon: Settings2 },
   { id: 'issues', label: 'Issues', icon: WarningCircle },
   { id: 'history', label: 'History', icon: History },
@@ -666,7 +666,7 @@ export function GraphStudioScreen({
                   : 'border border-transparent hover:bg-white/[0.06]',
               )}
             >
-              <Sparkles size={12} />
+              <MessageSquareText size={12} />
               <span className="hidden lg:inline">Assistant</span>
             </Button>
             <Button

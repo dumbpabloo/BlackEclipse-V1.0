@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { usePageShortcuts } from '@/hooks/use-page-shortcuts';
-import { RefreshCw, Loader2, Sparkles, AlertTriangle } from '@/lib/icons';
+import { Brain, RefreshCw, Loader2, ScanSearch, AlertTriangle } from '@/lib/icons';
 
 interface SnapshotMetric {
   id: string;
@@ -188,7 +188,7 @@ export function SnapshotView() {
             disabled={researchLoading}
             className="h-8 px-3 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40"
           >
-            {researchLoading ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />} Analyze macro regime
+            {researchLoading ? <Loader2 size={11} className="animate-spin" /> : <ScanSearch size={11} />} Analyze macro regime
           </button>
           <button
             onClick={() => void refresh()}
@@ -204,7 +204,7 @@ export function SnapshotView() {
       {research && (
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <Sparkles size={13} className="text-primary" />
+            <Brain size={13} className="text-primary" />
             <span className="text-[11px] font-medium text-primary tracking-normal">Macro Regime Analysis</span>
             {research.verdict && (
               <span className="text-[10px] font-medium font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>

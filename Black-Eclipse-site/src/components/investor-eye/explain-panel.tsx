@@ -14,7 +14,7 @@
 // says so, rather than pretending to work.
 
 import { useEffect, useState } from 'react';
-import { Sparkles, Loader2, AlertTriangle, RefreshCw, Settings } from '@/lib/icons';
+import { MessageSquareText, Loader2, AlertTriangle, RefreshCw, Settings } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { AI_SETTINGS_SECTION, openSettingsSection } from '@/lib/investor-eye/navigation';
 
@@ -90,7 +90,7 @@ export function ExplainPanel({ eventId }: { eventId?: string }) {
             disabled={!eventId}
             className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-primary/25 bg-primary/10 px-2 py-1.5 text-[10px] font-semibold text-foreground hover:bg-primary/15 disabled:opacity-40 cursor-pointer"
           >
-            <Sparkles size={11} /> Explain this event
+            <MessageSquareText size={11} /> Explain this event
           </button>
           <div className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
             Runs the read-only world analyst over this event&apos;s record. It cites the feed and

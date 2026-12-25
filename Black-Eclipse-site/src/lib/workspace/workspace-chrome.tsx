@@ -8,7 +8,7 @@
 
 import React from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import { GripVertical, Plus, Sparkles } from '@/lib/icons';
+import { GripVertical, LayoutTemplate, Plus } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import type { WorkspaceSection } from './types';
 
@@ -132,7 +132,7 @@ export function EmptyMainZone({ dragging, grabbedId, isAdding, onPlace }: {
         isAdding && 'border-primary/50',
       )}
     >
-      <Sparkles size={22} className="text-primary/70" />
+      <LayoutTemplate size={22} className="text-primary/70" />
       <span className="text-sm font-semibold text-foreground">Centre is empty</span>
       <span className="px-6 text-[11px] text-muted-foreground">
         {grabbedId

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Plus, ArrowUp, Pause, Loader2, FileText, X, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal, Sparkles, ListChecks } from '@/lib/icons';
+import { Plus, ArrowUp, Pause, Loader2, FileText, X, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal, Info, ListChecks } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { ProviderLogo } from '@/components/providers/provider-logo';
 import { VoiceInputButtonView } from './voice-input-button';
@@ -824,7 +824,7 @@ export function ChatInput({
           role="status"
           className="mb-2 flex items-center gap-1.5 rounded-2xl border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11px] text-primary"
         >
-          <Sparkles size={12} className="shrink-0" />
+          <Info size={12} className="shrink-0" />
           <span className="min-w-0 flex-1">{modeNotice}</span>
         </div>
       )}

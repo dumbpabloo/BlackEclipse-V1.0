@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { saveBlob } from '@/lib/desktop/download';
 import * as echarts from '@/lib/chart/echarts';
-import { Download, Loader2, Search, KeyRound, Sparkles, X } from '@/lib/icons';
+import { ChartLine, Download, FlaskConical, Loader2, ScanSearch, Search, KeyRound, X } from '@/lib/icons';
 import type { EconSource } from '@/lib/economics/sources';
 import { ECON_SOURCES } from '@/lib/economics/sources';
 import { computeStats, sortByDate, type EconPoint } from '@/lib/economics/fetch';
@@ -682,7 +682,7 @@ export function EconPanel({ source }: PanelProps) {
           disabled={researchLoading || !rows || rows.length === 0}
           className="h-9 px-4 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {researchLoading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+          {researchLoading ? <Loader2 size={12} className="animate-spin" /> : <ScanSearch size={12} />}
           {researchLoading ? 'Analyzing…' : 'Analyze with AI'}
         </button>
         <button
@@ -690,7 +690,7 @@ export function EconPanel({ source }: PanelProps) {
           disabled={narrativeLoading || !rows || rows.length === 0}
           className="h-9 px-4 rounded-lg bg-accent/40 hover:bg-accent/70 border border-border/40 text-muted-foreground hover:text-foreground text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {narrativeLoading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+          {narrativeLoading ? <Loader2 size={12} className="animate-spin" /> : <ChartLine size={12} />}
           {narrativeLoading ? 'Summarizing…' : 'Trend summary'}
         </button>
         {research && (
@@ -702,7 +702,7 @@ export function EconPanel({ source }: PanelProps) {
       {narrative && (
         <div className="p-4 rounded-xl glass-card-subtle border border-border/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2">
-            <Sparkles size={13} className="text-primary" />
+            <ChartLine size={13} className="text-primary" />
             <span className="text-[11px] font-medium text-primary tracking-normal">Trend Summary</span>
           </div>
           <p className="text-[12px] text-foreground/90 leading-relaxed whitespace-pre-wrap">{narrative}</p>
@@ -711,7 +711,7 @@ export function EconPanel({ source }: PanelProps) {
       {research && (
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <Sparkles size={13} className="text-primary" />
+            <FlaskConical size={13} className="text-primary" />
             <span className="text-[11px] font-medium text-primary tracking-normal">AI Research</span>
             {research.verdict && (
               <span className="text-[10px] font-medium font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">

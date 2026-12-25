@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { usePageShortcuts } from '@/hooks/use-page-shortcuts';
-import { BookOpen, Brain, CalendarDays, LayoutDashboard, LineChart, ListChecks, MessageSquareText, ShieldCheck, Sparkles, StickyNote } from '@/lib/icons';
+import { BookOpen, Brain, CalendarDays, LayoutDashboard, Lightbulb, LineChart, ListChecks, MessageSquareText, ShieldCheck, StickyNote } from '@/lib/icons';
 import { TabBar } from '@/components/ui/tab-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { useSubroute } from '@/hooks/use-subroute';
@@ -41,7 +41,7 @@ const TAB_ICONS: Record<JournalTabId, React.ComponentType<{ size?: number; class
   psychology: Brain,
   playbook: BookOpen,
   reviews: MessageSquareText,
-  insights: Sparkles,
+  insights: Lightbulb,
   notebook: StickyNote,
 };
 

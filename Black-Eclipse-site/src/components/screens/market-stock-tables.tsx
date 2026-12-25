@@ -2,7 +2,7 @@
 
 import React from 'react';
 import {
-  ArrowUp, ArrowDown, ArrowUpRight, ArrowDownRight, ArrowRight, Sparkles,
+  ArrowUp, ArrowDown, ArrowUpRight, ArrowDownRight, ArrowRight, ScanSearch,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -163,7 +163,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                               onClick={() => handleAction(stock.symbol)}
                               className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                             >
-                              <Sparkles size={10} className="mr-1 inline animate-pulse" /> Analyze
+                              <ScanSearch size={10} className="mr-1 inline animate-pulse" /> Analyze
                             </Button>
                           </td>
                         </tr>
@@ -407,7 +407,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                   }}
                                   className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                                 >
-                                  <Sparkles size={10} className="mr-1 inline animate-pulse" /> Analyze
+                                  <ScanSearch size={10} className="mr-1 inline animate-pulse" /> Analyze
                                 </Button>
                               </td>
                             </tr>

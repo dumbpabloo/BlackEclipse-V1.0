@@ -13,7 +13,7 @@
 // persisted trace.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, PanelRight, Sparkles, X } from '@/lib/icons';
+import { Bot, MessageSquareText, PanelRight, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n/types';
@@ -261,7 +261,7 @@ export function AgentWorkspace({ showExplain = false }: { showExplain?: boolean 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {!state.runId && state.activity.length === 0 && shownPanel !== 'history' ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-              <Sparkles size={20} className="text-muted-foreground/30" />
+              <MessageSquareText size={20} className="text-muted-foreground/30" />
               <p className="text-[12px] leading-relaxed text-muted-foreground/50">{t('workspace.empty')}</p>
             </div>
           ) : (

@@ -7,15 +7,20 @@
 // left-rail list of steps — no background, no card — clamped by step count.
 // The final answer replaces it at full prominence when the turn settles.
 
-import { useMemo, useState } from 'react';
-import { ChevronDown } from '@/lib/icons';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { splitTraceSteps } from '@/lib/chat/trace-steps';
+import { buildPlanningRail } from '@/lib/chat/planning-rail';
 import { cn } from '@/lib/utils';
 import { Markdown } from './markdown';
 import { PROSE_MEASURE } from './chat-layout';
 
-/** Steps visible before the operator asks for the full plan. */
-const VISIBLE_STEPS = 4;
+interface RailGeometry {
+  width: number;
+  height: number;
+  d: string;
+  gradStart: number;
+  limeOffset: number;
+}
 
 export function PlanningNote({
   content,
@@ -26,52 +31,117 @@ export function PlanningNote({
   compact?: boolean;
   streaming?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const steps = useMemo(() => splitTraceSteps(content), [content]);
-  const hidden = Math.max(0, steps.length - VISIBLE_STEPS);
-  const shown = expanded ? steps : steps.slice(0, VISIBLE_STEPS);
+  const listRef = useRef<HTMLOListElement>(null);
+  const [rail, setRail] = useState<RailGeometry | null>(null);
+  const gradId = `plan-rail-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  const measureRail = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const listRect = list.getBoundingClientRect();
+    const rows = Array.from(list.children) as HTMLElement[];
+    const centers = rows.map((row) => {
+      const text = (row.firstElementChild as HTMLElement | null) ?? row;
+      const rect = text.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || 21;
+      return rect.top - listRect.top + lineHeight / 2;
+    });
+    const width = list.offsetWidth;
+    const height = list.offsetHeight;
+    const geometry = buildPlanningRail(centers, height);
+    if (!geometry || width <= 0 || height <= 0) {
+      setRail(null);
+      return;
+    }
+    setRail((prev) =>
+      prev &&
+      prev.width === width &&
+      prev.height === height &&
+      prev.d === geometry.d &&
+      prev.gradStart === geometry.gradStart &&
+      prev.limeOffset === geometry.limeOffset
+        ? prev
+        : { width, height, ...geometry },
+    );
+  }, []);
+
+  // Re-measure after content, expansion, density or text-scale changes; the
+  // ResizeObserver below covers container width changes between renders.
+  useLayoutEffect(() => {
+    measureRail();
+  }, [measureRail, content, compact]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measureRail);
+    observer.observe(list);
+    for (const row of Array.from(list.children)) observer.observe(row);
+    window.addEventListener('resize', measureRail);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measureRail);
+    };
+  }, [measureRail, compact, steps.length]);
 
   if (steps.length === 0) return null;
 
   return (
     <div className={cn(PROSE_MEASURE, compact ? 'mb-1' : 'mb-1.5')}>
-      <ol className="ml-px space-y-2 border-l border-border/50 pl-4">
-        {shown.map((step, i) => {
-          const latest = i === steps.length - 1;
-          return (
-            <li key={i} className="relative">
-              <span
-                aria-hidden
-                className="absolute -left-[20px] top-[0.62em] h-px w-2 bg-border/70"
-              />
-              <Markdown
-                content={step}
-                compact
-                streaming={streaming}
-                muted
-                className={cn(
-                  latest ? 'text-foreground/90' : 'text-muted-foreground/75',
-                  compact ? 'text-[12.5px]' : 'text-[13px]',
-                )}
-              />
-            </li>
-          );
-        })}
-      </ol>
-      {(hidden > 0 || expanded) && (
-        <button
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          aria-expanded={expanded}
-          className="ml-1 mt-2 inline-flex items-center gap-1 rounded-none bg-transparent p-0 font-mono text-[10.5px] tracking-wide text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
-        >
-          {expanded ? 'Show less' : `Show full plan · ${steps.length} steps`}
-          <ChevronDown
-            size={10}
-            className={cn('transition-transform', expanded && 'rotate-180')}
-          />
-        </button>
-      )}
+      <div className="relative">
+        {rail && (
+          <svg
+            aria-hidden="true"
+            width={rail.width}
+            height={rail.height}
+            viewBox={`0 0 ${rail.width} ${rail.height}`}
+            className="pointer-events-none absolute left-0 top-0 overflow-visible"
+          >
+            <defs>
+              <linearGradient id={gradId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={rail.height}>
+                <stop
+                  offset="0"
+                  style={{ stopColor: 'color-mix(in srgb, var(--muted-foreground) 48%, var(--background))' }}
+                />
+                <stop
+                  offset={rail.gradStart}
+                  style={{ stopColor: 'color-mix(in srgb, var(--muted-foreground) 70%, var(--background))' }}
+                />
+                <stop offset={rail.limeOffset} style={{ stopColor: 'rgb(var(--brand-rgb))' }} />
+                <stop offset="1" style={{ stopColor: 'rgb(var(--brand-rgb))' }} />
+              </linearGradient>
+            </defs>
+            <path
+              d={rail.d}
+              fill="none"
+              stroke={`url(#${gradId})`}
+              strokeWidth={1.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+        <ol ref={listRef} className="relative">
+          {steps.map((step, i) => {
+            const latest = i === steps.length - 1;
+            return (
+              <li key={i} className={cn('pl-[38px]', !latest && 'pb-2')}>
+                <Markdown
+                  content={step}
+                  compact
+                  streaming={streaming}
+                  muted
+                  className={cn(
+                    latest ? 'text-foreground' : 'text-foreground/75',
+                    compact ? 'text-[12.5px]' : 'text-[13px]',
+                  )}
+                />
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }

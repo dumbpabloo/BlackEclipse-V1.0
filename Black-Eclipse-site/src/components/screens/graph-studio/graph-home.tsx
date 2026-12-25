@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
 import {
-  ArrowRight, Bot, ChevronDown, Clock, GitBranch, Plus, Search, Sparkles, Trash2, Wand2,
+  ArrowRight, Bot, ChevronDown, Clock, GitBranch, MessageSquareText, Plus, Search, Trash2,
 } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -177,7 +177,7 @@ export function GraphHome({
                 generateOpen && 'border-primary/40 bg-primary/10 text-primary',
               )}
             >
-              <Wand2 size={13} /> Generate from prompt
+              <Bot size={13} /> Generate from prompt
             </Button>
             <DropdownMenu open={templatesOpen} onOpenChange={setTemplatesOpen}>
               <DropdownMenuTrigger
@@ -209,7 +209,7 @@ export function GraphHome({
         {generateOpen && (
           <div className="glass-card mt-4 rounded-xl border border-white/10 p-3">
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-              <Wand2 size={13} className="text-primary" /> Describe the workflow
+              <MessageSquareText size={13} className="text-primary" /> Describe the workflow
             </div>
             <textarea
               value={objective}
@@ -378,7 +378,7 @@ export function GraphHome({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-                    <Sparkles size={10} /> {example.badge}
+                    <Bot size={10} /> {example.badge}
                   </span>
                   <span className="flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground transition-colors group-hover:text-primary">
                     Try example <ArrowRight size={11} />

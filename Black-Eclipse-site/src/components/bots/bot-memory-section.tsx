@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
 import { useT } from '@/lib/i18n';
-import { Sparkles, Trash2 } from '@/lib/icons';
+import { Brain, Trash2 } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import {
   forgetConversation,
@@ -59,7 +59,7 @@ export function BotMemorySection({ botId }: { botId: string }) {
   return (
     <div className="space-y-3">
       <div className="glass-card-subtle flex items-start gap-2.5 rounded-xl p-4 text-xs text-muted-foreground">
-        <Sparkles size={15} className="mt-0.5 shrink-0 text-primary/70" />
+        <Brain size={15} className="mt-0.5 shrink-0 text-primary/70" />
         <p className="min-w-0 break-words">{t('bots.memory.conversationNote')}</p>
       </div>
 

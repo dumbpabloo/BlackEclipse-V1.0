@@ -9,7 +9,7 @@ import {
   Globe,
   Layers,
   ScanEye,
-  Sparkles,
+  Activity,
   Star,
   Target,
   TrendingDown,
@@ -642,7 +642,7 @@ export function MarketTapeStrip({ data }: { data: HomeData }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="inline-flex items-center gap-1.5 text-[10px] tracking-normal text-muted-foreground/50">
-        <Sparkles size={11} className="text-white/50" /> Tape
+        <Activity size={11} className="text-white/50" /> Tape
       </span>
       {top.map((signal) => (
         <span key={signal.name} className="inline-flex items-center gap-1.5 rounded-full border border-white/5 bg-white/[0.02] px-2 py-0.5 text-[10px] text-muted-foreground">

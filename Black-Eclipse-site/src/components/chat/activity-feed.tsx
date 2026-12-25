@@ -165,15 +165,15 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
         aria-controls={feedId}
         className="flex w-full items-center gap-2 px-0.5 py-1 text-left transition-colors cursor-pointer"
       >
-        <span className={cn('shrink-0', working ? 'text-primary' : failures > 0 ? 'text-amber-400' : 'text-muted-foreground/70')}>
-          {working ? <DotGrid size={compact ? 11 : 13} className="text-primary" />
-            : failures > 0 ? <AlertCircle size={compact ? 11 : 13} />
-            : <Check size={compact ? 11 : 13} />}
+        <span className={cn('shrink-0', working ? 'text-primary' : failures > 0 ? 'text-amber-400' : 'text-muted-foreground/85')}>
+          {working ? <DotGrid size={compact ? 12 : 14} className="text-primary" />
+            : failures > 0 ? <AlertCircle size={compact ? 12 : 14} />
+            : <Check size={compact ? 12 : 14} />}
         </span>
         <span className={cn('min-w-0 flex-1 truncate', compact ? 'text-[11px]' : 'text-[12px]')}>
           <span className="font-medium text-foreground">{working ? 'Working' : 'Activity'}</span>
           {working && latest && (
-            <span className="ml-1.5 text-foreground/80">
+            <span className="ml-1.5 text-foreground/90">
               {latest.label}{latest.detail ? ` · ${latest.detail}` : ''}
             </span>
           )}
@@ -181,7 +181,7 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
         </span>
         <ChevronRight
           size={compact ? 12 : 14}
-          className={cn('shrink-0 text-muted-foreground/50 transition-transform', open && 'rotate-90')}
+          className={cn('shrink-0 text-muted-foreground/70 transition-transform', open && 'rotate-90')}
         />
       </button>
 
@@ -215,9 +215,9 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
             return (
               <div key={`${group.category}:${groupIndex}`} className={cn(groupIndex > 0 && 'pt-0.5')}>
                 {groups.length > 1 && (
-                  <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] tracking-wide text-muted-foreground/50">
+                  <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] tracking-wide text-muted-foreground/75">
                     <span>{CATEGORY_LABEL[group.category]}</span>
-                    <span className="text-muted-foreground/35">{items.length}</span>
+                    <span className="text-muted-foreground/55">{items.length}</span>
                   </div>
                 )}
                 {items.map((item) => (

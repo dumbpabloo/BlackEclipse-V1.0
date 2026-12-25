@@ -33,7 +33,6 @@ import {
   Orbit,
   ScanEye,
   Settings,
-  Sparkles,
   FileText,
   FolderOpen,
   Database,
@@ -93,7 +92,7 @@ const NAME_ICON: Record<string, LucideIcon> = {
 };
 
 function nameIcon(name?: string): LucideIcon {
-  return (name && NAME_ICON[name]) || Sparkles;
+  return (name && NAME_ICON[name]) || Search;
 }
 
 /**

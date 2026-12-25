@@ -5,7 +5,7 @@
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Bookmark, Sparkles } from '@/lib/icons';
+import { Bookmark, MessageSquareText } from '@/lib/icons';
 import { relativeTime } from '@/lib/news/relative-time';
 import type { NewsItem } from '@/components/screens/market-news';
 
@@ -136,7 +136,7 @@ export function NewsDetailDialog({
             onClick={onDiscuss}
             className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 text-xs py-2.5 h-auto rounded-xl font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
           >
-            <Sparkles size={13} /> Discuss
+            <MessageSquareText size={13} /> Discuss
           </Button>
         </div>
       </DialogContent>

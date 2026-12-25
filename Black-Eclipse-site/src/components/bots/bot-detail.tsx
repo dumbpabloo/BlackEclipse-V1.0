@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
 import {
   AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronDown, Copy, Download, Eye, ExternalLink,
-  GitBranch, ListChecks, MoreHorizontal, Pause, Play, Settings, ShieldCheck, Sparkles,
+  Brain, GitBranch, ListChecks, MessageSquareText, MoreHorizontal, Pause, Play, Settings, ShieldCheck,
   SquarePen, Trash2,
 } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
@@ -284,7 +284,7 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
             <InstructionsSection bot={bot} onChanged={onChanged} />
           </SectionBlock>
 
-          <SectionBlock icon={Sparkles} title="Personality & Voice">
+          <SectionBlock icon={MessageSquareText} title="Personality & Voice">
             <PersonalitySection bot={bot} onChanged={onChanged} />
           </SectionBlock>
 
@@ -302,7 +302,7 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
             <CapabilitiesSection bot={bot} />
           </SectionBlock>
 
-          <SectionBlock icon={Sparkles} title={t('bots.detail.memory')}>
+          <SectionBlock icon={Brain} title={t('bots.detail.memory')}>
             <BotMemorySection botId={bot.id} />
           </SectionBlock>
 

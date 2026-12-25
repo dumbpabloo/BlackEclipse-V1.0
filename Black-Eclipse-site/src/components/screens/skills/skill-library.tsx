@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowUpDown, Blocks, FolderGit2, Plus, RefreshCcw, Search, ShieldAlert, Sparkles, User,
+  ArrowUpDown, Blocks, Cpu, FolderGit2, Plus, RefreshCcw, Rocket, Search, ShieldAlert, User,
 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -259,7 +259,7 @@ export function SkillLibrary({
           action={
             skills.length === 0 && onStartHere ? (
               <Button variant="outline" size="sm" className="mt-3 cursor-pointer rounded-xl" onClick={onStartHere}>
-                <Sparkles size={13} className="mr-1" /> Start here
+                <Rocket size={13} className="mr-1" /> Start here
               </Button>
             ) : undefined
           }
@@ -331,7 +331,7 @@ export function SkillLibrary({
                   </span>
                 ) : skill.provenance === "generated" || skill.origin === "learning" ? (
                   <span className="inline-flex items-center gap-1 rounded-md border border-violet-400/30 bg-violet-400/10 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-violet-300">
-                    <Sparkles size={9} /> Generated
+                    <Cpu size={9} /> Generated
                   </span>
                 ) : null}
                 <RiskBadge risk={skill.riskLevel} />
