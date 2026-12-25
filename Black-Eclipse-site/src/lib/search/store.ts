@@ -18,12 +18,6 @@ export interface RecentQuery {
   ts: number;
 }
 
-/** A report artifact opened in the right-side reading dock. */
-export interface ReportView {
-  artifactId: string;
-  title: string;
-}
-
 /** What opened the Canvas, so the chat can show a banner and restore the body. */
 export interface CanvasSource {
   /** The assistant message whose response is open in Canvas. */
@@ -145,8 +139,6 @@ interface CommandStore {
   canvasInlineOpen: boolean;
   /** The content currently shown in the Canvas dock (viewer), if any. */
   canvasView: import('@/lib/canvas/content').CanvasContent | null;
-  /** A report artifact currently shown in the right-side dock, if any. */
-  reportView: ReportView | null;
   /** The message/artifact that opened Canvas (drives the chat banner). */
   canvasSource: CanvasSource | null;
   /**
@@ -197,8 +189,6 @@ interface CommandStore {
     content: import('@/lib/canvas/content').CanvasContent,
     source?: CanvasSource | null,
   ) => void;
-  /** Open a generated report artifact in the right-side dock. */
-  openReport: (artifactId: string, title?: string) => void;
   /** Close the inline chat Canvas pane. */
   closeCanvas: () => void;
   /** Publish a sub-view request for a tab (shell calls this from `apply`). */
@@ -237,7 +227,6 @@ export const useCommandStore = create<CommandStore>((set, get) => ({
   pendingCanvasArtifactId: null,
   canvasInlineOpen: false,
   canvasView: null,
-  reportView: null,
   canvasSource: null,
   pendingSubroute: null,
   subrouteSeq: 0,
@@ -344,7 +333,6 @@ export const useCommandStore = create<CommandStore>((set, get) => ({
     set({
       canvasInlineOpen: true,
       canvasView: null,
-      reportView: null,
       pendingCanvasArtifactId: artifactId ?? null,
       canvasSource: source ?? null,
     }),
@@ -353,25 +341,14 @@ export const useCommandStore = create<CommandStore>((set, get) => ({
     set({
       canvasInlineOpen: true,
       canvasView: content,
-      reportView: null,
       pendingCanvasArtifactId: null,
       canvasSource: source ?? null,
-    }),
-
-  openReport: (artifactId, title) =>
-    set({
-      canvasInlineOpen: true,
-      canvasView: null,
-      pendingCanvasArtifactId: null,
-      reportView: { artifactId, title: title?.trim() || 'Report' },
-      canvasSource: null,
     }),
 
   closeCanvas: () =>
     set({
       canvasInlineOpen: false,
       canvasView: null,
-      reportView: null,
       pendingCanvasArtifactId: null,
       canvasSource: null,
     }),
