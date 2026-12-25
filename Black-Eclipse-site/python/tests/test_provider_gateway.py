@@ -92,7 +92,6 @@ def test_default_registry_has_one_implemented_row_per_real_source():
         "SEC",
         "WEB",
         "CRYPTO",
-        "ALEXANDRIA",
         "FIRECRAWL_SELF_HOSTED",
     }
 
@@ -128,7 +127,7 @@ def test_registry_describe_never_contains_a_secret_value():
 def test_registry_summary_shape():
     summary = build_default_registry().summary()
     assert summary["providerCount"] >= 5
-    assert summary["implementedCount"] == 7
+    assert summary["implementedCount"] == 6
     assert "current_quote" in summary["capabilities"]
 
 

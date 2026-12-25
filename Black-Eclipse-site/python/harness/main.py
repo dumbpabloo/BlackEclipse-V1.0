@@ -192,7 +192,7 @@ class ResearchRunRequest(BaseModel):
     runId: Optional[str] = None
 
 @app.post("/research/mandate")
-def research_mandate(payload: dict[str, Any]) -> dict[str, Any]:
+def research_mandate(payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     """Classify an objective into a typed research mandate (no retrieval)."""
     mandate = parse_mandate(
         str(payload.get("query") or ""),
@@ -203,7 +203,7 @@ def research_mandate(payload: dict[str, Any]) -> dict[str, Any]:
     return {"success": True, "mandate": mandate.model_dump()}
 
 @app.post("/research/run")
-async def research_run(request: ResearchRunRequest) -> JSONResponse:
+async def research_run(request: ResearchRunRequest, _: bool = Depends(require_operator)) -> JSONResponse:
     """Execute the evidence-grounded research flow for one objective.
     Returns the mandate, per-leg coverage, validated claims and the durable
     receipt. A general (unsupported) objective returns `supported=False` so the
@@ -441,7 +441,7 @@ def usage(days: int = 30) -> dict[str, Any]:
 
 
 @app.post("/history/compact")
-async def history_compact(payload: dict[str, Any]) -> dict[str, Any]:
+async def history_compact(payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     """Compact an explicit conversation history (the `/compact` command).
 
     The front door already holds the conversation; this endpoint only derives
@@ -604,7 +604,7 @@ def delete_workflow(workflow_id: str, version: Optional[str] = None, _: bool = D
 
 
 @app.post("/workflows/run")
-async def execute_workflow(request: WorkflowRunRequest) -> JSONResponse:
+async def execute_workflow(request: WorkflowRunRequest, _: bool = Depends(require_operator)) -> JSONResponse:
     """Execute a saved workflow over the EXISTING graph (flag-gated, default off)."""
     from .schemas import ModelSettings as _ModelSettings
     from .schemas import RunInput as _RunInput
@@ -708,7 +708,7 @@ def delete_user_skill(skill_id: str, payload: Optional[dict[str, Any]] = None, _
 
 
 @app.post("/skills/discover")
-def discover_skills(payload: dict[str, Any]) -> dict[str, Any]:
+def discover_skills(payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     results = service.skill_registry.discover(
         query=str(payload.get("query") or ""),
         category=payload.get("category"),
@@ -721,7 +721,7 @@ def discover_skills(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 @app.post("/skills/validate-input")
-def validate_skill_input(payload: dict[str, Any]) -> dict[str, Any]:
+def validate_skill_input(payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     from .skills.runtime import validate_input
 
     skill_id = str(payload.get("skillId") or "")
@@ -734,14 +734,12 @@ def validate_skill_input(payload: dict[str, Any]) -> dict[str, Any]:
 
 @app.post("/skills/{skill_id}/execute")
 async def execute_skill_endpoint(
-    skill_id: str, payload: dict[str, Any], request: Request,
+    skill_id: str, payload: dict[str, Any], request: Request, _: bool = Depends(require_operator),
 ) -> JSONResponse:
-    # Execution is a legitimate NON-operator action (an enabled read-only skill),
-    # so this endpoint is not blanket operator-gated. But the body `operator`
-    # flag widens the actor to the operator permission set, so it may only be
-    # honoured when authorization is PROVEN by transport/token â€” never by the
-    # body alone. A remote caller that sends `{"operator": true}` without proof
-    # is downgraded to the safe read-only actor.
+    # Execution requires a local loopback caller or valid operator token so a
+    # remote unauthenticated caller cannot trigger skills. The body `operator`
+    # flag only widens the actor when authorization is already proven by
+    # transport/token (never by the body alone).
     proven = _is_loopback(request) or _valid_operator_token(request)
     body = {**payload, "skillId": skill_id, "operator": bool(payload.get("operator")) and proven}
     execution = SkillExecutionRequest(**body)
@@ -763,20 +761,20 @@ def get_skill_execution(run_id: str) -> dict[str, Any]:
 
 
 @app.post("/skill-executions/{run_id}/cancel")
-def cancel_skill_execution(run_id: str) -> dict[str, Any]:
+def cancel_skill_execution(run_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     cancelled = service.cancel(run_id)
     return {"success": True, "runId": run_id, "cancelled": cancelled}
 
 
 @app.delete("/skill-executions/{run_id}")
-def cancel_skill_execution_delete(run_id: str) -> dict[str, Any]:
+def cancel_skill_execution_delete(run_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     """DELETE alias matching the retired Next route contract."""
     cancelled = service.cancel(run_id)
     return {"success": True, "cancelled": cancelled}
 
 
 @app.post("/skills/{skill_id}/evaluate")
-def evaluate_skill_endpoint(skill_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def evaluate_skill_endpoint(skill_id: str, payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     from .config.flags import get_bool  # noqa: PLC0415
 
     result = evaluate_skill(

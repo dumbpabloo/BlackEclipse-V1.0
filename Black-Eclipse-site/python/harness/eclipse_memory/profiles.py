@@ -274,6 +274,9 @@ class ProfileRegistry:
                 json.dump(record.to_dict(), handle, indent=2, ensure_ascii=False, default=str)
                 handle.flush()
                 os.fsync(handle.fileno())
+            from .profile_files import ensure_charter_files  # noqa: PLC0415
+
+            ensure_charter_files(record.id, directory=directory)
         except OSError:
             # A projection failure is a diagnostic, never a mutation failure.
             pass

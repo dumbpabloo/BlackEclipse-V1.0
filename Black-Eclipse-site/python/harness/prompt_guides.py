@@ -176,7 +176,25 @@ _BY_KEY = {guide.key: guide for guide in GUIDES}
 
 #: A surface could bind every family at once; this keeps the appended detail
 #: bounded so the answer contract is never buried again.
-MAX_GUIDE_CHARS = 14_000
+MAX_GUIDE_CHARS = 8_000
+
+#: Lightweight intent keywords used ONLY to order already-bound guides when a
+#: query is supplied (never to load a guide for an unbound surface).
+_GUIDE_QUERY_HINTS: dict[str, tuple[str, ...]] = {
+    "skills": ("skill", "/skill", "skills", "install"),
+    "plans": ("plan", "task", "steps", "roadmap"),
+    "delegation": ("subagent", "subagents", "swarm", "delegate", "parallel"),
+    "capability": ("capability", "scaffold", "kit", "build tool"),
+    "ui": ("dashboard", "widget", "page", "layout", "sidebar", "screen", "ui"),
+    "computer": ("desktop", "screen", "window", "click", "app"),
+    "browser": ("browser", "website", "webpage", "login", "url", "scrape"),
+    "chart": ("chart", "plot", "graph", "candlestick", "drawdown", "equity curve"),
+    "chart_tools": ("indicator", "overlay", "pane", "chart tool", "drawing"),
+    "ml": ("ml", "machine learning", "train", "model", "predict", "drift", "experiment"),
+    "quant": ("paper", "literature", "reproduce", "quant", "alpha", "factor", "backtest"),
+    "mcp": ("mcp", "server", "connector", "integration"),
+    "learning": ("learn", "learned", "review", "lesson", "rsl"),
+}
 
 _HEADER = (
     "## Bound-surface guides\n"
@@ -194,18 +212,34 @@ def guide_keys(tools: Optional[Iterable[str]]) -> tuple[str, ...]:
 def apply_bound_guides(
     prompt: str,
     tools: Optional[Iterable[str]],
+    *,
+    query: str = "",
 ) -> str:
     """Append only the guides for this run's bound surface.
 
     Idempotent for a fixed input. Returns the prompt unchanged when no guide
-    applies, so a small surface keeps the byte-identical head.
+    applies, so a small surface keeps the byte-identical head. When `query` is
+    provided, guides relevant to the query are prioritized first within
+    `MAX_GUIDE_CHARS` (a query word can never load a guide for an unbound tool).
     """
     keys = guide_keys(tools)
     if not keys:
         return prompt
+    q = str(query or "").strip().lower()
+    if q:
+        matched = [
+            k for k in keys
+            if any(hint in q for hint in _GUIDE_QUERY_HINTS.get(k, ()))
+        ]
+        # When the query explicitly targets specific bound surfaces, include
+        # only those relevant guides first (and fall back to general order only
+        # if nothing matched, keeping simple chats lean).
+        ordered_keys = tuple(matched) if matched else ()
+    else:
+        ordered_keys = keys
     parts: list[str] = []
     spent = 0
-    for key in keys:
+    for key in ordered_keys:
         guide = _BY_KEY[key]
         if spent + len(guide.text) > MAX_GUIDE_CHARS:
             continue

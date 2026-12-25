@@ -175,13 +175,16 @@ class PaperLedger:
 
     def __init__(self, path: Optional[str] = None) -> None:
         self.path = str(path or _default_path())
-        with self._tx() as db:
+        with self._connect() as db:
             db.executescript(_SCHEMA)
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.path, timeout=15.0)
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA journal_mode = WAL")
+        db.execute("PRAGMA busy_timeout = 15000")
+        db.execute("PRAGMA foreign_keys = ON")
         try:
             yield db
         finally:

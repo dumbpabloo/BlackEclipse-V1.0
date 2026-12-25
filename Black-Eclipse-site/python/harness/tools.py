@@ -59,6 +59,7 @@ def bind_tool_call(call_id: str) -> Iterator[None]:
 
 TIMEOUT_FLOOR_MS = 100
 TIMEOUT_CEILING_MS = 120_000
+LONG_RUNNING_TIMEOUT_CEILING_MS = 900_000
 DEFAULT_TIMEOUT_MS = 20_000
 # The agent-level tool timeout. This is a CEILING, not a blanket override: a
 # tool's own declared `timeout_ms` is authoritative and is only shortened when it
@@ -703,6 +704,22 @@ class ToolRegistry:
 
         _warn_deprecated(self, tool, ctx)
 
+        props = (tool.input_schema or {}).get("properties") if isinstance(tool.input_schema, dict) else None
+        if isinstance(props, dict) and isinstance(arguments, dict):
+            coerced = dict(arguments)
+            for key, val in arguments.items():
+                spec = props.get(key)
+                if isinstance(val, str) and isinstance(spec, dict) and spec.get("type") == "object":
+                    stripped = val.strip()
+                    if stripped.startswith("{") and stripped.endswith("}"):
+                        try:
+                            parsed = json.loads(stripped)
+                            if isinstance(parsed, dict):
+                                coerced[key] = parsed
+                        except Exception:  # noqa: BLE001 - let normal validation report bad JSON
+                            pass
+            arguments = coerced
+
         args_model = _args_model(name, tool.input_schema)
         try:
             validated = args_model(**arguments)
@@ -1017,8 +1034,11 @@ def effective_timeout_ms(
     responsible for bounding itself; the graph additionally caps it at the run's
     remaining deadline.
     """
+    if long_running:
+        raw = int(tool_timeout_ms) if tool_timeout_ms is not None else DEFAULT_TIMEOUT_MS
+        return max(TIMEOUT_FLOOR_MS, min(LONG_RUNNING_TIMEOUT_CEILING_MS, raw))
     tool_ms = _clamp_timeout(tool_timeout_ms if tool_timeout_ms is not None else DEFAULT_TIMEOUT_MS)
-    if long_running or agent_ceiling_ms is None:
+    if agent_ceiling_ms is None:
         return tool_ms
     ceiling = _clamp_timeout(agent_ceiling_ms)
     return min(tool_ms, ceiling)

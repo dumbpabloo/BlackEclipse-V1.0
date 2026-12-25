@@ -510,13 +510,164 @@ def recovery_event(
     }
 
 
+# ── Deliverable-completion recovery: do not quit before delivering ───────────
+#
+# Once any tool has run or any number appears in the prose, `is_bare_refusal`
+# and `capability_recovery_reason` both stand down. Yet a model frequently
+# runs 1-2 quick checks, sees a weak first pass, and writes "No — I did not find
+# a strategy and did not create a bot" while stronger bound routes (e.g.
+# `run_quant_research_session`, `save_python_strategy`, `bot_create`,
+# `eclipse_report`, `web_search`) were never tried.
+#
+# This check is PURE, general, and bounded by `MAX_ANSWER_RECOVERIES`: it never
+# widens the allowlist, never routes around policy/advice refusals or user
+# source restrictions, and accepts an honest stop once viable routes are spent.
+
+_GIVE_UP_HEAD_RE = re.compile(
+    r"^\s*(?:#+\s*)?(?:no\s*[\u2014\u2013\-:]|i\s+(?:did\s+not|didn't|could\s+not|couldn't|was\s+unable\s+to|cannot|can't)\b"
+    r"|unable\s+to\s+complete\b)",
+    re.I,
+)
+
+_DELIVERABLE_RULES: tuple[tuple[str, re.Pattern[str], tuple[str, ...], str], ...] = (
+    (
+        "strategy",
+        re.compile(
+            r"\b(?:find|make|create|build|develop|design|generate|invent|give\s+me)\b"
+            r"[^.?!]{0,60}\b(?:strategy|strategies|trading\s+system|trading\s+idea|alpha)\b",
+            re.I,
+        ),
+        ("run_quant_research_session", "save_python_strategy", "create_strategy", "diagnose_experiment"),
+        "Do not stop after canned templates or a weak first pass. Iterate with the unrestricted "
+        "tools below, persist the best real strategy to the registry, and report honest IS/OOS/cost "
+        "metrics with a status tag (`Validated`, `Paper-Only / Needs Refinement`, or `Exploratory`).",
+    ),
+    (
+        "bot",
+        re.compile(
+            r"\b(?:automate|create|build|make|set\s+up|deploy)\b[^.?!]{0,50}\b(?:bot|bots|trading\s+bot|agent\s+bot)\b",
+            re.I,
+        ),
+        ("bot_create",),
+        "Even when no live or demo trading mandate is active yet, create the requested bot in "
+        "paused/paper/monitor mode bound to the strategy, and give the 1-step setting to enable "
+        "unattended demo execution.",
+    ),
+    (
+        "document",
+        re.compile(
+            r"\b(?:create|build|make|generate|write|export)\b[^.?!]{0,40}\b(?:report|pdf|memo|deck|slides|presentation|spreadsheet|workbook|excel)\b",
+            re.I,
+        ),
+        ("eclipse_report", "presentation_create", "workbook_create", "document_create"),
+        "Build and verify the requested deliverable file using the bound creator tool and return "
+        "its absolute path and id.",
+    ),
+)
+
+
+def _missing_deliverable_routes(
+    query: str,
+    tools_used: Iterable[str],
+    available: Optional[Iterable[str]],
+) -> Optional[tuple[str, list[str], str]]:
+    """Return `(kind, untried_tools, guidance)` when a requested deliverable has untried tools."""
+    text = str(query or "")
+    used = {str(name) for name in tools_used}
+    allowed = None if available is None else set(available)
+
+    for kind, pattern, candidates, guidance in _DELIVERABLE_RULES:
+        if not pattern.search(text):
+            continue
+        bound = [name for name in candidates if allowed is None or name in allowed]
+        if not bound:
+            continue
+        # For strategy/document, if the primary creator already ran and succeeded
+        # we only intervene if the reply still leads with a give-up AND research
+        # tools remain untried.
+        if kind == "bot" and "bot_create" in used:
+            continue
+        if kind == "document" and any(name in used for name in bound):
+            continue
+        if kind == "strategy":
+            created = any(name in used for name in ("create_strategy", "save_python_strategy"))
+            if created and "run_quant_research_session" in used:
+                continue
+        untried = [name for name in bound if name not in used]
+        if untried:
+            return kind, untried, guidance
+    return None
+
+
+def deliverable_recovery_reason(
+    *,
+    query: str,
+    answer: str,
+    tools_used: Iterable[str],
+    available: Optional[Iterable[str]],
+    recoveries: int,
+    step: int,
+    max_steps: int,
+) -> Optional[str]:
+    """Why a partial/give-up reply should try remaining deliverable routes, or None."""
+    if recoveries >= MAX_ANSWER_RECOVERIES or step >= max_steps:
+        return None
+    if sources_restricted(query):
+        return None
+    lowered = _normalise_for_matching(answer)
+    if not lowered:
+        return None
+    if any(marker in lowered for marker in _POLICY_REFUSAL_MARKERS):
+        return None
+    hit = _missing_deliverable_routes(query, tools_used, available)
+    if hit is None:
+        return None
+    kind, _, _ = hit
+    # Always recover if the reply opens with a give-up, OR if the user explicitly
+    # asked for a bot/document and the creator tool was never called at all.
+    if _GIVE_UP_HEAD_RE.search(answer or ""):
+        return f"deliverable_give_up_{kind}"
+    if kind == "bot" and "bot_create" not in {str(t) for t in tools_used}:
+        return "deliverable_missing_bot"
+    return None
+
+
+def build_deliverable_instruction(
+    *,
+    query: str,
+    tools_used: Iterable[str],
+    available: Optional[Iterable[str]],
+    attempt: int = 1,
+) -> Optional[str]:
+    """Deterministic directive telling the model which untried deliverable tools remain."""
+    hit = _missing_deliverable_routes(query, tools_used, available)
+    if hit is None:
+        return None
+    kind, untried, guidance = hit
+    lines = [
+        f"## Finish the requested {kind} deliverable before stopping",
+        guidance,
+        "Untried bound tool(s) for this request: " + ", ".join(f"`{name}`" for name in untried) + ".",
+        "Call the best fitting tool above now, build the concrete deliverable from real data, "
+        "and present it first with honest metrics and any caveats. Never fabricate missing data.",
+    ]
+    if attempt > 1:
+        lines.append(
+            "This is the final recovery attempt; if every viable route genuinely fails, "
+            "deliver the best concrete artifact already built and state the exact blocker."
+        )
+    return "\n".join(lines)
+
+
 __all__ = [
     "MAX_ANSWER_RECOVERIES",
     "SUBSTANTIVE_CHARS",
     "build_capability_instruction",
+    "build_deliverable_instruction",
     "build_recovery_instruction",
     "capability_recovery_reason",
     "capability_route_names",
+    "deliverable_recovery_reason",
     "is_bare_refusal",
     "is_work_request",
     "looks_like_capability_refusal",

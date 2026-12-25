@@ -534,10 +534,11 @@ def build_chat_model(settings: ModelSettings) -> Any:
         # ignores it rather than failing the run.
         if settings.reasoning_effort:
             kwargs["reasoning_effort"] = settings.reasoning_effort
-        # W25: OpenAI-compatible prefix caching accepts a stable cache key. It is
-        # a hint, not an authority: `step.py` drops it once and retries if the
-        # endpoint rejects the field. Never sent for a provider without the knob.
-        if settings.prompt_cache_key:
+        # W25: OpenAI-compatible prefix caching accepts a stable cache key. Only
+        # send it to OpenAI itself by default so third-party / local compatible
+        # gateways don't reject step 1 with 400/422; `step.py` still drops it
+        # once and retries if rejected.
+        if settings.prompt_cache_key and spec.id == "openai":
             extra = dict(kwargs.get("extra_body") or {})
             extra["prompt_cache_key"] = settings.prompt_cache_key
             kwargs["extra_body"] = extra

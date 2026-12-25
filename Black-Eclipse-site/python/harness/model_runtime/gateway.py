@@ -56,6 +56,7 @@ class GatewayRequest:
     usage_anchor_store: Any = None
     anchor_id: str = ""
     history_chars: int = 0
+    deadline: Any = None
 
 
 class _CountingEmitter:
@@ -230,8 +231,14 @@ class ModelGateway:
         async def _invoke(model: Any) -> Any:
             from ..model_stream import ainvoke_streaming  # noqa: PLC0415
 
+            call_timeout = float(req.timeout_s)
+            if req.deadline is not None:
+                remaining = req.deadline.remaining()
+                if remaining <= 0.0:
+                    raise asyncio.TimeoutError()
+                call_timeout = min(call_timeout, remaining)
             return await ainvoke_streaming(
-                model, req.messages, req.timeout_s, counted, req.finalizing,
+                model, req.messages, call_timeout, counted, req.finalizing,
                 first_token_timeout_s=req.first_token_timeout_s,
             )
 
@@ -288,7 +295,11 @@ class ModelGateway:
                 max_run_tokens=req.max_run_tokens,
                 return_result=True,
                 raise_original=True,
-                max_wait_s=min(120.0, float(req.timeout_s or 60.0)),
+                max_wait_s=min(
+                    120.0,
+                    float(req.timeout_s or 60.0),
+                    float(req.deadline.remaining()) if req.deadline is not None else 120.0,
+                ),
                 request_tokens=_estimate_request_tokens(req.messages),
             )
         if not isinstance(result, GatewayResult):

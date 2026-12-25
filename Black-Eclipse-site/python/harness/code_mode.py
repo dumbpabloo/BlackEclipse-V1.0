@@ -221,6 +221,15 @@ CODE_FIRST_KEEP = frozenset({
 #: tools. A strategy is a data artifact, not a file build, and none of these
 #: needs `code.write`.
 CODE_FIRST_KEEP_READS = frozenset({
+    # Core market, fundamentals, web & compute reads so code_mode never hides
+    # everyday research tools while keeping write/effect tools bound.
+    "get_quote", "market_get_quote", "get_ohlcv", "get_historical_prices",
+    "market_get_ohlcv", "get_market_snapshot", "get_market_data",
+    "get_fundamentals", "fundamentals_get_company_profile",
+    "fundamentals_get_financials", "get_financial_statements", "get_news",
+    "web_search", "web_extract", "finance_calc", "finance_metrics",
+    "analysis_run", "portfolio_get",
+    # Strategy research & validation reads
     "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
     "update_strategy", "clone_strategy", "version_strategy", "archive_strategy",
     "save_python_strategy", "diagnose_experiment", "grade_strategy_edge",

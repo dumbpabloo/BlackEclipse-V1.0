@@ -94,7 +94,7 @@ def test_statement_policy_prefers_sec_then_vault_then_web():
         objective="revenue", dataType="financial_statements", instrument="AAA",
     )
     plan = plan_retrieval(request)
-    assert plan.sources == [SEC_FILINGS, STRUCTURED_VAULT, "ALEXANDRIA", WEB], plan.sources
+    assert plan.sources == [SEC_FILINGS, STRUCTURED_VAULT, WEB], plan.sources
 
 
 def test_sec_not_planned_for_non_statement_types():

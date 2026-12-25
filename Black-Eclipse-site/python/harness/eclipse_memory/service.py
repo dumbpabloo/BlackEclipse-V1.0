@@ -757,6 +757,7 @@ class EclipseMemoryService:
         run_scope: Optional[str] = None,
         run_id: Optional[str] = None,
         persist: bool = False,
+        profile_id: Optional[str] = None,
     ) -> Any:
         """Materialize the bounded compact profile over active memories.
 
@@ -776,6 +777,7 @@ class EclipseMemoryService:
             policy=settings,
             persist=persist,
             run_id=run_id,
+            profile_id=profile_id,
         )
 
     def profile_preview(

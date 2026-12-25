@@ -85,13 +85,13 @@ class ChannelService:
                 continue
             if value in (None, ""):
                 continue
-            if self.secretbox.available:
-                try:
-                    self.secretbox.set(kind, key, str(value))
-                    continue
-                except SecretUnavailable:
-                    pass
-            plain[key] = value  # legacy fallback: not encrypted at rest
+            if not self.secretbox.available:
+                raise SecretUnavailable(
+                    self.secretbox.reason
+                    or "encrypted credential vault unavailable; refusing to store secret in plaintext"
+                )
+            self.secretbox.set(kind, key, str(value))
+            continue
         self.store.set_config(kind, enabled=enabled, config=plain)
         self._refresh_provider(kind)
         return self.describe_config(kind)

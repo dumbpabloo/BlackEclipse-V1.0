@@ -110,8 +110,10 @@ class PluginStorage:
         key = "primary"
         if key not in self._sqlite_conns:
             path = plugin_data_dir(self._plugin_id, create=True) / "storage.db"
-            conn = sqlite3.connect(str(path), check_same_thread=False)
+            conn = sqlite3.connect(str(path), check_same_thread=False, timeout=15.0)
             conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA busy_timeout = 15000")
             self._sqlite_conns[key] = conn
         return self._sqlite_conns[key]
 
