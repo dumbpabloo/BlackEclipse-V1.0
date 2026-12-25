@@ -99,6 +99,19 @@ fn parse_vault(raw: Option<&str>) -> VaultRecord {
     }
 }
 
+pub(crate) async fn read_vault_secret(pool: &SqlitePool, name: &str) -> Result<Option<String>, String> {
+    if !is_valid_secret_name(name) {
+        return Err("invalid secret name".to_string());
+    }
+    let vault = read_vault(pool).await;
+    let Some(entry) = vault.secrets.get(name) else {
+        return Ok(None);
+    };
+    let key = crate::connector_secrets::load_key()?;
+    let value = crate::connector_secrets::decrypt_secret_with_key(entry, &key)?;
+    Ok(Some(value))
+}
+
 async fn read_vault(pool: &SqlitePool) -> VaultRecord {
     let row = sqlx::query("SELECT value FROM SystemConfig WHERE key = ?1 LIMIT 1")
         .bind(MCP_SECRETS_CONFIG_KEY)

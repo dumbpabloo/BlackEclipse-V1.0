@@ -139,9 +139,10 @@ jobs:
       - name: Security preflight
         run: node scripts/security-preflight.js
 
-      - name: Decision record + harness size budget
+      - name: Decision record + version sync + harness size budget
         run: |
           node scripts/check-adr-numbers.js
+          node scripts/check-versions.js
           node scripts/size-budget.js
       - name: SLO release gate
         run: node scripts/slo-gate.js
@@ -236,6 +237,29 @@ jobs:
 
       - name: Tests (Python)
         run: node scripts/test-python.js
+
+  rust:
+    name: rust workspace + desktop shell check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: Black-Eclipse-site
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # pinned
+        with:
+          toolchain: "1.99.0"
+
+      - name: Cargo check (be-server workspace)
+        run: cargo check --manifest-path rust/Cargo.toml
+
+      - name: Cargo test (be-server workspace)
+        run: cargo test --manifest-path rust/Cargo.toml
+
+      - name: Cargo check (Tauri desktop shell)
+        run: cargo check --manifest-path desktop/src-tauri/Cargo.toml
 
   # Squash and rebase merges rewrite history: the branch keeps commits `main`
   # never sees, so `main` stops being an ancestor and the next PR is permanently
