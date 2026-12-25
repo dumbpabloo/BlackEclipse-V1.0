@@ -1,154 +1,208 @@
 'use client';
 
-// ── Scheduled jobs panel ──────────────────────────────────────────────────────
-// The Bots workspace's right rail: every bot that runs on a schedule (or once),
-// soonest first. Reads the SAME automation list the workspace uses, so the panel
-// and the bots list can never disagree. Pause/resume go through the real API.
+// ── Scheduled jobs (right-rail Jobs tab) ─────────────────────────────────────
+// Every scheduled job the operator owns, grouped Running / Paused, soonest
+// first. Reads the SAME automation list the workspace uses and mutates through
+// the real API (pause/resume/retry). Monitors live in their own rail tab.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { useT } from '@/lib/i18n';
-import { CalendarDays, ChevronRight, Clock, Pause, Play, Plus } from '@/lib/icons';
+import { CalendarDays, Pause, Play, RefreshCw } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
+import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
 import { useBotsStore } from '@/lib/bots/bots-store';
-import { pauseAutomation, resumeAutomation, type AutomationView } from '@/lib/harness/clients/automation-browser';
-import { formatRelative, scheduleSummary, triggerClass } from '@/lib/bots/state';
+import {
+  isFailingBot,
+  railLastExecution,
+  railNextRunAt,
+} from '@/lib/bots/rail';
+import {
+  executionLabel,
+  formatRelative,
+  isTerminalExecution,
+  scheduleSummary,
+} from '@/lib/bots/state';
+import {
+  pauseAutomation,
+  resumeAutomation,
+  runAutomationNow,
+  type AutomationStatusSummaryView,
+  type AutomationView,
+} from '@/lib/harness/clients/automation-browser';
+import { Button } from '@/components/ui/button';
 
 export interface ScheduledJobsPanelProps {
+  jobs: AutomationView[];
+  statusById: Record<string, AutomationStatusSummaryView>;
   /** Open the New bot dialog (its Advanced section holds the schedule builder). */
   onCreate: () => void;
   onSelectBot: (id: string) => void;
-  /** Collapse the rail to the right edge, when provided. */
-  onCollapse?: () => void;
-  /** Hosted inside a dock that already provides the glass frame (no own card). */
-  bare?: boolean;
 }
 
-export function ScheduledJobsPanel({ onCreate, onSelectBot, onCollapse, bare = false }: ScheduledJobsPanelProps) {
-  const t = useT();
-  useHydrateBotAvatars();
-  const bots = useBotsStore((s) => s.bots);
-  const hydrate = useBotsStore((s) => s.hydrate);
+export function ScheduledJobsPanel({ jobs, statusById, onCreate, onSelectBot }: ScheduledJobsPanelProps) {
   const avatars = useBotAvatarStore((s) => s.avatars);
+  const hydrate = useBotsStore((s) => s.hydrate);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const scheduled = useMemo(
-    () => bots.filter((b) => triggerClass(b.trigger.type) !== 'manual' || Boolean(b.nextRunAt)),
-    [bots],
-  );
+  const grouped = useMemo(() => {
+    const order = (bot: AutomationView) => {
+      const next = railNextRunAt(bot, statusById);
+      const ms = next ? new Date(next).getTime() : Number.POSITIVE_INFINITY;
+      return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+    };
+    const sorted = [...jobs].sort((a, b) => order(a) - order(b));
+    return {
+      running: sorted.filter((bot) => bot.state === 'active'),
+      paused: sorted.filter((bot) => bot.state !== 'active'),
+    };
+  }, [jobs, statusById]);
 
-  const ordered = useMemo(() => {
-    const withNext = scheduled.filter((b) => b.nextRunAt);
-    const rest = scheduled.filter((b) => !b.nextRunAt);
-    withNext.sort((a, b) => new Date(a.nextRunAt ?? 0).getTime() - new Date(b.nextRunAt ?? 0).getTime());
-    return [...withNext, ...rest];
-  }, [scheduled]);
+  const toggle = useCallback(async (bot: AutomationView) => {
+    setBusyId(bot.id);
+    setActionError(null);
+    try {
+      if (bot.state === 'active') await pauseAutomation(bot.id);
+      else await resumeAutomation(bot.id);
+      await hydrate();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'action failed');
+    } finally {
+      setBusyId(null);
+    }
+  }, [hydrate]);
 
-  const toggle = useCallback(
-    async (bot: AutomationView) => {
-      setBusyId(bot.id);
-      setActionError(null);
-      try {
-        if (bot.state === 'active') await pauseAutomation(bot.id);
-        else await resumeAutomation(bot.id);
-        await hydrate();
-      } catch (err) {
-        setActionError(err instanceof Error ? err.message : 'action failed');
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [hydrate],
-  );
+  const retry = useCallback(async (bot: AutomationView) => {
+    setBusyId(bot.id);
+    setActionError(null);
+    try {
+      await runAutomationNow(bot.id);
+      await hydrate();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'retry failed');
+    } finally {
+      setBusyId(null);
+    }
+  }, [hydrate]);
 
-  return (
-    <div className={bare ? 'flex h-full min-h-0 flex-col' : 'glass-card flex h-full min-h-0 flex-col rounded-2xl p-4'}>
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{t('bots.jobsPanel.title')}</h2>
-          <p className="text-[11px] text-muted-foreground">{t('bots.jobsPanel.subtitle')}</p>
-        </div>
+  const renderRow = (bot: AutomationView) => {
+    const last = railLastExecution(bot, statusById);
+    const failing = isFailingBot(bot, statusById);
+    const active = bot.state === 'active';
+    const nextRunAt = railNextRunAt(bot, statusById);
+    const lastAt = last?.finishedAt ?? last?.startedAt ?? null;
+    const failedTerminal = last && isTerminalExecution(last.state)
+      && (last.state === 'failed' || last.state === 'timed_out');
+    let meta: ReactNode;
+    if (failedTerminal) {
+      meta = (
+        <>
+          {scheduleSummary(bot.trigger)} ·{' '}
+          <span className="font-mono text-rose-300">
+            {last?.errorClass || executionLabel(last?.state ?? 'failed')}
+            {lastAt ? ` · ${formatRelative(lastAt)}` : ''}
+          </span>
+        </>
+      );
+    } else if (active) {
+      meta = (
+        <>
+          {scheduleSummary(bot.trigger)}
+          {nextRunAt ? <> · next in <span className="font-mono text-foreground/80">{formatRelative(nextRunAt).replace(/^in /, '')}</span></> : null}
+        </>
+      );
+    } else {
+      meta = <>{scheduleSummary(bot.trigger)} · paused</>;
+    }
+
+    return (
+      <div
+        key={bot.id}
+        className="glass-card-subtle flex items-center gap-2 rounded-xl py-2 pl-2.5 pr-1.5"
+      >
+        <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={28} title={bot.name} />
         <button
           type="button"
-          onClick={onCreate}
-          title={t('bots.jobsPanel.create')}
-          aria-label={t('bots.jobsPanel.create')}
-          className="glass-card-subtle flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+          onClick={() => onSelectBot(bot.id)}
+          className="min-w-0 flex-1 text-left"
+          title={bot.name}
         >
-          <Plus size={14} />
+          <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-foreground">
+            <span className="truncate">{bot.name}</span>
+            <span
+              className={cn(
+                'h-1.5 w-1.5 shrink-0 rounded-full',
+                failing ? 'bg-rose-500' : active ? 'bg-primary' : 'bg-muted-foreground/40',
+              )}
+              aria-label={failing ? 'Failing' : active ? 'Running' : 'Paused'}
+            />
+          </span>
+          <span className="mt-px block truncate text-[10px] text-muted-foreground">{meta}</span>
         </button>
-        {onCollapse && (
-          <button
-            type="button"
-            onClick={onCollapse}
-            title={t('bots.jobsPanel.collapse')}
-            aria-label={t('bots.jobsPanel.collapse')}
-            className="glass-card-subtle flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+        {(failing || failedTerminal) && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+            aria-label="Retry job"
+            title="Retry job"
+            disabled={busyId === bot.id}
+            onClick={() => void retry(bot)}
           >
-            <ChevronRight size={14} />
-          </button>
+            <RefreshCw size={13} />
+          </Button>
         )}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label={active ? 'Pause schedule' : 'Resume schedule'}
+          title={active ? 'Pause schedule' : 'Resume schedule'}
+          disabled={busyId === bot.id}
+          onClick={() => void toggle(bot)}
+        >
+          {active ? <Pause size={13} /> : <Play size={13} />}
+        </Button>
       </div>
+    );
+  };
 
+  return (
+    <div className="flex flex-col gap-2.5">
       {actionError && (
-        <p className="mb-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-2 py-1.5 text-[10px] text-rose-300">
+        <p className="rounded-lg border border-rose-500/30 bg-rose-500/5 px-2 py-1.5 text-[10px] text-rose-300">
           {actionError}
         </p>
       )}
-
-      {ordered.length === 0 ? (
+      {jobs.length === 0 ? (
         <button
           type="button"
           onClick={onCreate}
-          className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/40 px-3 py-6 text-center text-[11px] text-muted-foreground hover:border-border hover:text-foreground"
+          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/15 px-3 py-6 text-center text-[10.5px] text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground"
         >
           <CalendarDays size={18} />
-          {t('bots.jobsPanel.empty')}
-          <span className="font-semibold text-foreground">{t('bots.jobsPanel.create')}</span>
+          No scheduled jobs yet.
+          <span className="font-semibold text-foreground">New schedule</span>
         </button>
       ) : (
-        <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
-          {ordered.map((bot) => (
-            <li key={bot.id}>
-              <div className="glass-card-subtle flex items-center gap-2.5 rounded-xl px-2.5 py-2">
-                <button
-                  type="button"
-                  onClick={() => onSelectBot(bot.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                  title={bot.name}
-                >
-                  <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={28} title={bot.name} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold text-foreground">{bot.name}</span>
-                    <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-                      {scheduleSummary(bot.trigger)}
-                    </span>
-                    <span className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
-                      <Clock size={10} />
-                      {bot.nextRunAt
-                        ? <>{t('bots.nextRun')}: <span className="text-foreground/80">{formatRelative(bot.nextRunAt)}</span></>
-                        : t('bots.jobsPanel.notScheduled')}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === bot.id}
-                  onClick={() => void toggle(bot)}
-                  title={bot.state === 'active' ? t('bots.jobsPanel.pause') : t('bots.jobsPanel.resume')}
-                  aria-label={bot.state === 'active' ? t('bots.jobsPanel.pause') : t('bots.jobsPanel.resume')}
-                  className={cn(
-                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-white/10 hover:text-foreground disabled:opacity-40',
-                  )}
-                >
-                  {bot.state === 'active' ? <Pause size={13} /> : <Play size={13} />}
-                </button>
+        <>
+          {grouped.running.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2 px-0.5 text-[10.5px] font-medium text-muted-foreground/70">
+                Running <span className="h-px flex-1 bg-white/[0.06]" />
               </div>
-            </li>
-          ))}
-        </ul>
+              {grouped.running.map(renderRow)}
+            </div>
+          )}
+          {grouped.paused.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2 px-0.5 text-[10.5px] font-medium text-muted-foreground/70">
+                Paused <span className="h-px flex-1 bg-white/[0.06]" />
+              </div>
+              {grouped.paused.map(renderRow)}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
