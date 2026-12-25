@@ -20,12 +20,15 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { betterSqliteDir, canLoadBetterSqlite } = require("./lib/native-modules");
 
 const ROOT = path.join(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
 const APP_ROOT = path.join(DIST, "BlackEclipse");
-const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const VERSION = pkg.version;
+const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipse-V1.0")
+  .replace(/^git\+/, "")
+  .replace(/\.git$/, "");
 const TARGET = `${process.platform}-${process.arch}`;
 // `--dry-run` builds the staging tree but skips the OS packaging tool
 // (`dpkg-deb`, `codesign`, `hdiutil`). It proves the layout code on a machine
@@ -63,7 +66,9 @@ function buildDeb() {
   const lib = path.join(stage, "usr", "lib", "blackeclipse");
   fs.mkdirSync(lib, { recursive: true });
   copyTree(path.join(APP_ROOT, "app"), path.join(lib, "app"));
-  copyTree(path.join(APP_ROOT, "runtime"), path.join(lib, "runtime"));
+  if (fs.existsSync(path.join(APP_ROOT, "runtime"))) {
+    copyTree(path.join(APP_ROOT, "runtime"), path.join(lib, "runtime"));
+  }
   const shellName = shellBinaryName(); fs.copyFileSync(path.join(APP_ROOT, shellName), path.join(lib, shellName));
   fs.chmodSync(path.join(lib, shellName), 0o755);
 
@@ -125,9 +130,9 @@ function buildDeb() {
       `Architecture: ${process.arch === "arm64" ? "arm64" : "amd64"}`,
       `Installed-Size: ${installedKb}`,
       `Maintainer: BlackEclipse <noreply@blackeclipse.dev>`,
-      `Homepage: https://github.com/blackeclipse/black-eclipse`,
+      `Homepage: ${REPO_HTTPS}`,
       `Description: Local-first market research and trading workspace`,
-      ` Runs entirely on the local machine with a bundled Node and Python runtime.`,
+      ` Runs entirely on the local machine with a native Rust server and Python runtime.`,
       ` No account, no telemetry; data lives in ~/.local/share/BlackEclipse.`,
       "",
     ].join("\n")
@@ -239,19 +244,22 @@ if (!fs.existsSync(APP_ROOT)) {
   process.exit(1);
 }
 
-// A payload without Prisma's nested better-sqlite3 binary still boots and serves
-// HTTP; only this probe catches the broken onboarding database before a .dmg or
-// .deb is produced. Probe with the payload's *bundled* Node, not the machine
-// running the bundler: the binding is ABI-specific and only the shipped runtime
-// decides whether it loads.
+// Node-free Rust desktop layout: verify be-server and dist-spa exist instead of
+// probing a retired Node/better-sqlite3 runtime.
+const beServerName = process.platform === "win32" ? "be-server.exe" : "be-server";
 if (
-  !canLoadBetterSqlite(
-    path.join(APP_ROOT, "runtime", process.platform === "win32" ? "node.exe" : "node"),
-    betterSqliteDir(path.join(APP_ROOT, "app"))
-  )
+  !fs.existsSync(path.join(APP_ROOT, beServerName)) &&
+  !fs.existsSync(path.join(APP_ROOT, "app", beServerName))
 ) {
   console.error(
-    "[bundle] The packaged app cannot open its SQLite database under its bundled Node runtime.\n" +
+    `[bundle] Missing ${beServerName} in ${path.relative(ROOT, APP_ROOT)}.\n` +
+      "Re-run `npm run desktop:package` before bundling."
+  );
+  process.exit(1);
+}
+if (!fs.existsSync(path.join(APP_ROOT, "app", "dist-spa", "index.html"))) {
+  console.error(
+    "[bundle] Missing dist-spa/index.html in packaged app.\n" +
       "Re-run `npm run desktop:package` before bundling."
   );
   process.exit(1);

@@ -159,13 +159,28 @@ function dirMB(dir) {
   return total / (1024 * 1024);
 }
 
-function copyTree(from, to, label) {
+function copyTree(from, to, label, { excludeTop = new Set() } = {}) {
   if (!fs.existsSync(from)) {
     console.log(`  skip ${label} (missing: ${path.relative(ROOT, from)})`);
     return false;
   }
   if (LINK) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
+    if (excludeTop.size) {
+      // Keep skipped names already present in `to` (e.g. the payload's
+      // authoritative python/harness bundle) and link only the rest.
+      fs.mkdirSync(to, { recursive: true });
+      for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+        if (excludeTop.has(entry.name)) continue;
+        const src = path.join(from, entry.name);
+        const dst = path.join(to, entry.name);
+        fs.rmSync(dst, { recursive: true, force: true });
+        if (entry.isDirectory()) fs.symlinkSync(src, dst, "junction");
+        else if (entry.isFile()) fs.copyFileSync(src, dst);
+      }
+      console.log(`  link ${label}`);
+      return true;
+    }
     // `to` is usually a directory created a few lines above; `unlinkSync`
     // cannot remove a directory and failed silently, so the symlink below hit
     // EEXIST and local `--link` packaging could never run. `rmSync` removes the
@@ -183,26 +198,38 @@ function copyTree(from, to, label) {
       const abs = path.resolve(p);
       return abs.length >= 248 && !abs.startsWith("\\\\?\\") ? `\\\\?\\${abs}` : abs;
     };
-    const copyDeep = (src, dst) => {
+    const copyDeep = (src, dst, top = false) => {
       fs.mkdirSync(longPath(dst), { recursive: true });
       for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+        if (top && excludeTop.has(entry.name)) continue;
         const s = path.join(src, entry.name);
         const d = path.join(dst, entry.name);
         if (entry.isDirectory()) copyDeep(s, d);
         else if (entry.isFile()) fs.copyFileSync(longPath(s), longPath(d));
       }
     };
-    copyDeep(from, to);
+    copyDeep(from, to, true);
     console.log(`  copy ${label}`);
   } else {
-    fs.cpSync(from, to, { recursive: true });
+    const filter = excludeTop.size
+      ? (s) => {
+          const rel = path.relative(from, s);
+          return !rel || !excludeTop.has(rel.split(path.sep)[0]);
+        }
+      : undefined;
+    fs.cpSync(from, to, { recursive: true, filter });
     console.log(`  copy ${label}`);
   }
   return true;
 }
 
-if (!fs.existsSync(path.join(PAYLOAD, SERVER_BIN)) || !fs.existsSync(path.join(PAYLOAD, "dist-spa", "index.html"))) {
-  fail("No native desktop payload. Run `npm run desktop:payload` first.");
+const PAYLOAD_HARNESS = path.join(PAYLOAD, "python", "harness", "__init__.py");
+if (
+  !fs.existsSync(path.join(PAYLOAD, SERVER_BIN)) ||
+  !fs.existsSync(path.join(PAYLOAD, "dist-spa", "index.html")) ||
+  !fs.existsSync(PAYLOAD_HARNESS)
+) {
+  fail("No complete native desktop payload. Run `npm run desktop:payload` first.");
 }
 if (!fs.existsSync(SHELL)) {
   fail("No shell binary. Run `npm run desktop:build` first.");
@@ -217,8 +244,12 @@ fs.mkdirSync(APP, { recursive: true });
 // 1. The native payload: be-server binary + built Vite SPA.
 copyTree(PAYLOAD, APP, "payload -> app/");
 
-// 2. The application root the runtime resolves against.
-copyTree(path.join(ROOT, "python"), path.join(APP, "python"), "python/");
+// 2. The application root the runtime resolves against. The payload already
+// carries the authoritative python/harness bundle; copy the rest of the
+// checkout's python/ support tree around it without overwriting harness.
+copyTree(path.join(ROOT, "python"), path.join(APP, "python"), "python/ (harness from payload)", {
+  excludeTop: new Set(["harness"]),
+});
 copyTree(path.join(ROOT, "config"), path.join(APP, "config"), "config/");
 copyTree(path.join(ROOT, "skills"), path.join(APP, "skills"), "skills/");
 copyTree(VENDOR_PY, path.join(APP, "scripts", "vendor", "python"), "vendored python");

@@ -45,6 +45,13 @@ run("security preflight", "node", ["scripts/security-preflight.js"]);
 // harness must stay inside its committed size budget. Both are cheap, both
 // are silent when they pass, and both fail the release gate when they do not.
 run("decision record", "node", ["scripts/check-adr-numbers.js"]);
+run("version sync", "node", ["scripts/check-versions.js"]);
+run("doc encoding", "node", ["scripts/check-mojibake.js"]);
+const { resolvePython } = require("./python-runner");
+const pyBin = resolvePython();
+if (pyBin) {
+  run("silent except ratchet", pyBin, ["scripts/check-silent-excepts.py"]);
+}
 // ADR-088: `main` takes merge commits only. A branch reused after a squash
 // merge looks current but is not - its commits exist on both sides under
 // different SHAs, so the PR can never merge. Catch that before a push.
