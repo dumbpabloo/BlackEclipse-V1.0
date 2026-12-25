@@ -29,6 +29,8 @@ beforeEach(() => {
     view: 'launcher',
     lastContent: 'review',
     width: WORKBENCH_DEFAULT_WIDTH,
+    tabs: [],
+    activeTabId: null,
     hydrated: true,
   });
 });
@@ -71,7 +73,7 @@ describe('workbench panel', () => {
 
   it('hydrates the persisted preference once', () => {
     store.set('be_workbench_v1', JSON.stringify({ open: true, view: 'plugins', width: 444 }));
-    useWorkbenchStore.setState({ hydrated: false, open: false, view: 'launcher' });
+    useWorkbenchStore.setState({ hydrated: false, open: false, view: 'launcher', tabs: [], activeTabId: null });
 
     useWorkbenchStore.getState().hydrate();
 
@@ -79,5 +81,41 @@ describe('workbench panel', () => {
     expect(useWorkbenchStore.getState().view).toBe('plugins');
     expect(useWorkbenchStore.getState().width).toBe(444);
     expect(useWorkbenchStore.getState().lastContent).toBe('plugins');
+  });
+
+  it('keeps multiple views and report artifacts as tabs inside the sidebar', () => {
+    useWorkbenchStore.getState().openView('files');
+    useWorkbenchStore.getState().openReport('art_edge', 'Edge Report');
+    useWorkbenchStore.getState().openView('terminal');
+
+    let state = useWorkbenchStore.getState();
+    expect(state.tabs.map((tab) => tab.id)).toEqual(['files', 'report:art_edge', 'terminal']);
+    expect(state.activeTabId).toBe('terminal');
+    expect(state.view).toBe('terminal');
+
+    useWorkbenchStore.getState().activateTab('report:art_edge');
+    state = useWorkbenchStore.getState();
+    expect(state.view).toBe('report');
+    expect(state.activeTabId).toBe('report:art_edge');
+
+    useWorkbenchStore.getState().closeTab('report:art_edge');
+    state = useWorkbenchStore.getState();
+    expect(state.tabs.map((tab) => tab.id)).toEqual(['files', 'terminal']);
+    expect(state.activeTabId).toBe('terminal');
+    expect(state.view).toBe('terminal');
+
+    useWorkbenchStore.getState().closeTab('terminal');
+    useWorkbenchStore.getState().closeTab('files');
+    state = useWorkbenchStore.getState();
+    expect(state.tabs).toEqual([]);
+    expect(state.activeTabId).toBeNull();
+    expect(state.view).toBe('launcher');
+  });
+
+  it('focuses an existing report tab instead of duplicating it', () => {
+    useWorkbenchStore.getState().openReport('art_same', 'First title');
+    useWorkbenchStore.getState().openReport('art_same', 'Updated title');
+    const state = useWorkbenchStore.getState();
+    expect(state.tabs).toEqual([{ id: 'report:art_same', kind: 'report', artifactId: 'art_same', title: 'Updated title' }]);
   });
 });

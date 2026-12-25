@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent } from 'react';
 import dynamic from '@/lib/compat/next-dynamic';
-import { ArrowLeft, X } from '@/lib/icons';
+import { ArrowLeft, FileJson, ListChecks, Plus, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { canHandleKeyboardEvent } from '@/lib/keyboard';
 import { isWorkbenchShortcut } from '@/lib/shortcuts';
@@ -15,8 +15,10 @@ import {
   useHydrateWorkbench,
   useWorkbenchStore,
   type WorkbenchContent,
+  type WorkbenchTab,
 } from '@/lib/workbench/store';
 import { useBackgroundTasks, type ConversationTitle } from '@/lib/workbench/background-tasks';
+import { ReportArtifactView } from '@/components/screens/canvas/report-artifact-view';
 import { workbenchViewMeta } from './views';
 import { WorkbenchLauncher } from './launcher';
 import { ReviewPanel } from './review-panel';
@@ -54,6 +56,17 @@ const CONTENT: Record<Exclude<WorkbenchContent, 'tasks'>, ComponentType<{ onOpen
   plugins: PluginsPanel,
 };
 
+function tabMeta(tab: WorkbenchTab) {
+  if (tab.kind === 'report') {
+    return { icon: FileJson, label: tab.title, hint: `Report · ${tab.title}` };
+  }
+  if (tab.view === 'tasks') {
+    return { icon: ListChecks, label: 'Background Tasks', hint: 'Live background work' };
+  }
+  const meta = workbenchViewMeta(tab.view);
+  return { icon: meta.icon, label: meta.label, hint: meta.hint };
+}
+
 export function WorkbenchSidebar({
   conversations = [],
   onOpenConversation,
@@ -68,8 +81,12 @@ export function WorkbenchSidebar({
   const open = useWorkbenchStore((s) => s.open);
   const view = useWorkbenchStore((s) => s.view);
   const width = useWorkbenchStore((s) => s.width);
+  const tabs = useWorkbenchStore((s) => s.tabs);
+  const activeTabId = useWorkbenchStore((s) => s.activeTabId);
   const setWidth = useWorkbenchStore((s) => s.setWidth);
   const openView = useWorkbenchStore((s) => s.openView);
+  const activateTab = useWorkbenchStore((s) => s.activateTab);
+  const closeTab = useWorkbenchStore((s) => s.closeTab);
   const back = useWorkbenchStore((s) => s.back);
   const setOpen = useWorkbenchStore((s) => s.setOpen);
   const toggle = useWorkbenchStore((s) => s.toggle);
@@ -105,8 +122,9 @@ export function WorkbenchSidebar({
 
   if (hidden || !open) return null;
 
-  const meta = view === 'launcher' ? null : workbenchViewMeta(view);
-  const showTitle = view === 'tasks' ? 'Background Tasks' : (meta?.label ?? 'Workbench');
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const activeReport = activeTab?.kind === 'report' ? activeTab : null;
+  const showTitle = activeTab ? tabMeta(activeTab).label : 'Workbench';
 
   return (
     <aside
@@ -161,6 +179,63 @@ export function WorkbenchSidebar({
         </button>
       </header>
 
+      {tabs.length > 0 && (
+        <nav
+          role="tablist"
+          aria-label="Workbench tabs"
+          className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border/10 bg-[#070809] px-2 py-1.5"
+        >
+          {tabs.map((tab) => {
+            const meta = tabMeta(tab);
+            const Icon = meta.icon;
+            const active = tab.id === activeTabId && view !== 'launcher';
+            return (
+              <div
+                key={tab.id}
+                className={cn(
+                  'flex shrink-0 items-center rounded-md border text-[10.5px] transition-colors',
+                  active
+                    ? 'border-primary/30 bg-primary/10 text-foreground'
+                    : 'border-border/20 bg-white/[0.02] text-muted-foreground hover:bg-white/[0.05] hover:text-foreground',
+                )}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => activateTab(tab.id)}
+                  title={meta.hint}
+                  className="flex max-w-[180px] cursor-pointer items-center gap-1.5 py-1 pl-2 pr-1 text-left"
+                >
+                  <Icon size={11} className={cn('shrink-0', active ? 'text-primary' : 'opacity-70')} />
+                  <span className="truncate">{meta.label}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => closeTab(tab.id)}
+                  aria-label={`Close ${meta.label}`}
+                  title="Close tab"
+                  className="mr-1 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground/70 hover:bg-white/[0.08] hover:text-foreground"
+                >
+                  <X size={10} />
+                </button>
+              </div>
+            );
+          })}
+          {view !== 'launcher' && (
+            <button
+              type="button"
+              onClick={back}
+              aria-label="Open workbench menu"
+              title="Open workbench menu"
+              className="ml-auto flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+            >
+              <Plus size={12} />
+            </button>
+          )}
+        </nav>
+      )}
+
       <div className="min-h-0 flex-1 bg-[#090A0A]">
         {view === 'launcher' ? (
           <WorkbenchLauncher
@@ -168,6 +243,15 @@ export function WorkbenchSidebar({
             onOpenView={openView}
             onOpenConversation={onOpenConversation}
           />
+        ) : view === 'report' ? (
+          activeReport ? (
+            <div className="h-full min-h-0 overflow-hidden p-2.5">
+              <ReportArtifactView
+                artifactId={activeReport.artifactId}
+                fallbackName={activeReport.title}
+              />
+            </div>
+          ) : null
         ) : view === 'tasks' ? (
           <BackgroundTasksPanel tasks={tasks} onOpenConversation={onOpenConversation} />
         ) : (

@@ -1,16 +1,15 @@
 'use client';
 
-// ── Auto-open generated reports in the right panel ────────────────────────────
-// "Whenever Eclipse generates a report it opens in the right side panel." A run
-// can create its report mid-turn (eclipse_report) or during a background/research
-// flow; this module is the ONE place that classifies report artifacts and asks
-// the shared command store to show the newest one in the Canvas/Report dock.
-// It is client presentation only: the Artifact Center remains the authority, a
-// missing/failed listing never interrupts a run, and the same artifact is never
-// auto-opened twice in one session.
+// ── Auto-open generated reports inside the Workbench sidebar ─────────────────
+// A run can create its report mid-turn (eclipse_report) or during a background
+// / research flow; this module is the ONE place that classifies report
+// artifacts and asks the Workbench store to open the newest one as a tab in the
+// right sidebar. It is client presentation only: the Artifact Center remains
+// the authority, a missing/failed listing never interrupts a run, and the same
+// artifact is never auto-opened twice in one session.
 
 import { listArtifacts, type Artifact } from '@/lib/harness/clients/artifacts-browser';
-import { useCommandStore } from '@/lib/search/store';
+import { useWorkbenchStore } from '@/lib/workbench/store';
 
 /** Producers whose artifacts are reports even when the category is document/office. */
 const REPORT_SOURCE_TOOLS = new Set([
@@ -48,12 +47,12 @@ export function reportArtifactsFor(artifacts: readonly Artifact[]): Artifact[] {
     });
 }
 
-/** Open one report artifact in the right dock (deduped across auto-open calls). */
+/** Open one report artifact as a Workbench tab (deduped across auto-open calls). */
 export function openReportArtifact(artifactId: string, title?: string): void {
   const id = (artifactId ?? '').trim();
   if (!id || openedReports.has(id)) return;
   openedReports.add(id);
-  useCommandStore.getState().openReport(id, title);
+  useWorkbenchStore.getState().openReport(id, title);
 }
 
 /** Look up report artifacts created by one run and open the newest unseen one. */
