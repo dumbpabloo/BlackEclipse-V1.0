@@ -29,6 +29,7 @@ from .strategy import (
     Condition,
     Group,
     IndicatorDecl,
+    LagExpr,
     Operand,
     PositionSizing,
     RiskRules,
@@ -194,6 +195,8 @@ class NodeRegistry:
 # ── Compile helpers ──────────────────────────────────────────────────────────
 
 def _operand(value: Any) -> Optional[Operand]:
+    if isinstance(value, Operand):
+        return value
     if isinstance(value, SeriesRef):
         return Operand(ref=value.key)
     if isinstance(value, Num):
@@ -314,6 +317,29 @@ def _register_builtins(reg: NodeRegistry) -> None:  # noqa: C901 - flat registry
          compile=compile_group,
          config_schema={"combine": {"type": "string", "enum": ["all", "any"]}},
          defaults={"combine": "all"})
+
+    def compile_lag(ctx: CompileContext, n: GraphNode, inputs: dict[str, list[Any]]) -> dict[str, Any]:
+        inner = _operand(_first(inputs, "in"))
+        if inner is None:
+            ctx.error("MISSING_INPUT", "lag node requires an input series", n.id)
+            return {"out": Operand(value=0.0)}
+        try:
+            bars = int(n.config.get("bars", 1))
+        except (TypeError, ValueError):
+            ctx.error("BAD_LAG", "lag bars must be an integer >= 1", n.id, "bars")
+            bars = 1
+        if bars < 1:
+            ctx.error("BAD_LAG", "lag bars must be >= 1", n.id, "bars")
+            bars = 1
+        return {"out": Operand(expr=LagExpr(op="lag", operand=inner, bars=bars))}
+
+    node(type_id="logic.lag", version="1.0.0", title="Lag (Prior Bar)",
+         category="logic",
+         description="Causal shift: evaluates the input series `bars` bars ago (NaN during warm-up).",
+         inputs=[Port("in", T_ANY)], outputs=[Port("out", T_SERIES)],
+         compile=compile_lag,
+         config_schema={"bars": {"type": "integer", "default": 1}},
+         defaults={"bars": 1})
 
     # ── Indicators ───────────────────────────────────────────────────────────
     _MULTI = {

@@ -924,6 +924,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     if raw and raw[0] == "chat":
         from .chat_cli import run_cli as chat_cli
         return chat_cli(raw[1:])
+    if raw and raw[0] in ("quant", "research"):
+        from .quant.cli import run_cli as quant_cli
+        return quant_cli(raw[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
     # The `computer` group owns its own desktop runtime and needs no application
