@@ -205,4 +205,74 @@ def probe_metric_names(*, runs: int = 6) -> set[str]:
     return {name for group in names.values() for name in group}
 
 
-__all__ = ["PROBE_MODEL", "PROBE_PROVIDER", "probe_metric_names", "run_probe"]
+def _percentile(values: list[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    idx = min(len(ordered) - 1, max(0, int(round((pct / 100.0) * (len(ordered) - 1)))))
+    return round(ordered[idx], 2)
+
+
+def run_probe_from_runs(
+    db_path: str | None = None,
+    *,
+    limit: int = 40,
+    p95_budget_ms: float = 120_000.0,
+) -> dict[str, Any]:
+    """Compute honest latency percentiles from real persisted `run.timings` rows.
+
+    Reads the newest `limit` `run.timings` events from `agent-memory.db` instead
+    of synthesizing fake latencies. Returns `status: "NO_DATA"` when no real runs
+    are recorded so callers never mistake an empty DB for a passing SLO.
+    """
+    import json
+    import os
+    import sqlite3
+
+    path = db_path or os.environ.get("AGENT_MEMORY_DB_PATH") or "agent-memory.db"
+    if not os.path.exists(path):
+        return {"status": "NO_DATA", "reason": f"DB not found: {path}", "sloPass": None}
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT runId, data, at FROM HarnessEvent "
+            "WHERE type = 'run.timings' ORDER BY rowid DESC LIMIT ?",
+            (max(1, int(limit)),),
+        ).fetchall()
+    except sqlite3.Error as exc:
+        return {"status": "UNAVAILABLE", "reason": str(exc), "sloPass": None}
+    finally:
+        conn.close()
+    totals: list[float] = []
+    ttfts: list[float] = []
+    first_deltas: list[float] = []
+    for _run_id, raw_data, _at in rows:
+        try:
+            payload = json.loads(raw_data) if isinstance(raw_data, str) else {}
+        except (TypeError, ValueError):
+            continue
+        if isinstance(payload.get("totalMs"), (int, float)):
+            totals.append(float(payload["totalMs"]))
+        if isinstance(payload.get("ttftMs"), (int, float)):
+            ttfts.append(float(payload["ttftMs"]))
+        if isinstance(payload.get("firstDeltaMs"), (int, float)):
+            first_deltas.append(float(payload["firstDeltaMs"]))
+    if not totals:
+        return {"status": "NO_DATA", "reason": "no run.timings events found", "sloPass": None}
+    p95_total = _percentile(totals, 95.0)
+    return {
+        "status": "OK",
+        "source": "real_runs",
+        "sampleCount": len(totals),
+        "p95BudgetMs": p95_budget_ms,
+        "sloPass": p95_total <= p95_budget_ms,
+        "totalMs": {"p50": _percentile(totals, 50.0), "p95": p95_total, "max": round(max(totals), 2)},
+        "ttftMs": {"p50": _percentile(ttfts, 50.0), "p95": _percentile(ttfts, 95.0)},
+        "firstDeltaMs": {"p50": _percentile(first_deltas, 50.0), "p95": _percentile(first_deltas, 95.0)},
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+__all__ = [
+    "PROBE_MODEL", "PROBE_PROVIDER", "probe_metric_names", "run_probe", "run_probe_from_runs",
+]

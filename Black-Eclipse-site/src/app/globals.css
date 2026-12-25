@@ -2840,23 +2840,6 @@ select:-webkit-autofill {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.be-side-kbd {
-  flex-shrink: 0;
-  min-width: 28px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
-  border-radius: 5px;
-  background: transparent;
-  color: var(--be-side-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  line-height: 1;
-}
 .be-side-unread {
   flex-shrink: 0;
   padding: 0 4px;
@@ -2880,11 +2863,6 @@ select:-webkit-autofill {
 }
 .be-side-row[data-active="true"] .be-side-row-icon,
 .be-side-row[aria-current="page"] .be-side-row-icon { color: var(--be-side-text); }
-.be-side-row[data-active="true"] .be-side-kbd,
-.be-side-row[aria-current="page"] .be-side-kbd {
-  color: var(--be-side-muted);
-  border-color: var(--be-side-hairline);
-}
 
 /* Bots panel wrapper (existing panel keeps its search, groups, menus) */
 .be-side-nav .bots-text-scope,

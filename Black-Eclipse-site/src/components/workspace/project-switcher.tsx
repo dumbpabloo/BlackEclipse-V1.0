@@ -464,9 +464,6 @@ export function ProjectSwitcher({
             <Plus size={15} />
           </span>
           <span>Add project</span>
-          <kbd className="ml-auto rounded-[5px] border border-border/40 bg-white/[0.035] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-muted-foreground/60">
-            Ctrl O
-          </kbd>
         </button>
       </div>
     </div>

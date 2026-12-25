@@ -2,10 +2,11 @@
 
 An open-source, agentic AI investment research platform with a Bloomberg-inspired terminal UI. Screen stocks across 25+ world markets, track a portfolio, follow market news, and explore market bubbles — all in a dark, glassmorphic interface.
 
-![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=npm)
-![Tailwind](https://img.shields.io/badge/Tailwind-4-38BDF8?logo=tailwindcss)
+![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri)
+![Rust](https://img.shields.io/badge/Rust-be--server-orange?logo=rust)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 ## Features
@@ -21,31 +22,28 @@ An open-source, agentic AI investment research platform with a Bloomberg-inspire
 ## Architecture at a Glance
 
 ```
-Browser UI ──► Next.js API routes ──► JDDS (SQLite via Prisma)
-                      ▲                     ▲
-                      │                     │ background scheduler (node-cron)
-             in-memory SWR caches     TradingView scanner (whole markets,
-                                      batched) + yfinance Python bridge
-                                      (US etc.) + adaptive fallback chain
+Tauri 2 Desktop Shell (desktop/src-tauri/)
+  └──► Rust be-server (127.0.0.1:3100, Axum)
+         ├──► Vite SPA (dist-spa/)
+         ├──► JDDS (jdds.db, SQLite market-data vault)
+         └──► Python Agent Harness (FastAPI + LangChain + LangGraph, supervised)
 ```
 
-- **JDDS** (`jdds.db`, auto-created on first run) is the single data vault: assets, latest prices, index quotes, news, source health, agent research memory.
-- **Price refresh** runs in-process while the app runs. TradingView-covered markets are synced as one whole-market scan; other markets use a batched [yfinance](https://pypi.org/project/yfinance/) bridge (`scripts/yfinance_bridge.py` — needs Python 3.9+ installed, optional).
-- Markets outside trading hours are skipped automatically (per-market timezone/hours stored in JDDS).
+- **JDDS** (`jdds.db`, auto-created on first run) is the local market-data vault: assets, latest prices, index quotes, news, source health, and research metadata.
+- **Agent runtime** lives in `python/harness/` (FastAPI + LangChain + LangGraph), lazily supervised by `be-server`.
 - **Simulated data is always labeled**: when no real universe has been imported yet the screener falls back to demo values behind a visible `DEMO` banner.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 15 (App Router) |
-| Language | TypeScript |
-| UI | React 19 + Tailwind CSS v4 |
+| Desktop Shell | Tauri 2 (native WebView window) |
+| Front-door Server | Rust (`be-server`, Axum + SQLx) |
+| UI | Vite 6 + React 19 + TypeScript + Tailwind CSS v4 |
 | Components | @base-ui/react (shadcn-style) |
-| DB | SQLite via Prisma + better-sqlite3 (zero-config, file-based) |
-| Charts | Recharts, TradingView widget |
-| Scraping | TradingView scanner API, yfinance bridge, cheerio, Playwright fallbacks |
-| Scheduler | node-cron (in-process) |
+| Agent Runtime | Python 3.12 (FastAPI + LangChain + LangGraph) |
+| DB | SQLite (`jdds.db`, `agent-memory.db`, `eclipse-memory.db`) |
+| Charts | ECharts, Plotly |
 
 ## Getting Started
 
@@ -83,7 +81,7 @@ build, harness, and provider state in one screen.
 | `npm run desktop:dev` | Build and launch the Dev channel (isolated data, port 3101) |
 | `npm run desktop:refresh` | Build, promote, and open the Stable channel (port 3100) |
 | `npm run desktop:doctor` | One-screen window / port / build / harness / provider status |
-| `npm run build` | Production Next build used by the desktop payload |
+| `npm run build` | Build the Vite SPA + Rust `be-server` desktop payload |
 | `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit` |
 | `npm test` | Vitest + Python + eval gates |
 | `npm run check:all` | The full release gate |

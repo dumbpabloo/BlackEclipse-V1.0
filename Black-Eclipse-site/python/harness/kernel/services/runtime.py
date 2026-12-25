@@ -1,7 +1,8 @@
 """Phase 3 runtime seam: services behind ``ECLIPSE_KERNEL``.
 
-Default OFF. When enabled, the kernel owns three services over the existing
-objects:
+Default ON (set ``ECLIPSE_KERNEL=off`` to roll back, or ``shadow`` to validate
+without changing behavior). When enabled, the kernel owns three services over
+the existing objects:
 
 * ``tools``   - global ``ToolRegistry`` plus per-agent/per-run overlays;
 * ``prompt``  - the existing surface resolution plus scoped extra sections;

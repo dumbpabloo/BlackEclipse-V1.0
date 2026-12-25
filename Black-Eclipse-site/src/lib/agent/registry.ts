@@ -493,6 +493,18 @@ async function readWithIdle(
   }
 }
 
+/**
+ * A failure raised AFTER the server already accepted a run (terminal
+ * `client.error` / `client.final.error` or a failed `recoverRun`). Retrying via
+ * `chatOnce` would silently submit a duplicate run from scratch.
+ */
+class StreamRunError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StreamRunError';
+  }
+}
+
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -524,10 +536,12 @@ function announceRuntimeStarting(options: ChatOptions | undefined, elapsedMs: nu
 /**
  * POST the chat turn, riding out a cold runtime boot and a server restart.
  *
- * Only two failures are repeated: a `503 RUNTIME_STARTING` (a boot, not a
- * refusal) and a transport-level `Failed to fetch` (the server was mid-restart,
- * so the request never reached it). Every other status is returned unchanged
- * for the caller to turn into an error.
+ * Only two failures are repeated: a `503 RUNTIME_STARTING` /
+ * `RUNTIME_UNAVAILABLE` (a boot, not a refusal — Rust `be-server` emits
+ * `RUNTIME_UNAVAILABLE` while Python is still booting) and a transport-level
+ * `Failed to fetch` (the server was mid-restart, so the request never reached
+ * it). Every other status is returned unchanged for the caller to turn into an
+ * error.
  */
 async function postChatStream(
   payload: ReturnType<typeof buildPayload>,
@@ -547,7 +561,7 @@ async function postChatStream(
       // Inspect a CLONE: the original body must survive for the caller's error.
       const probe = res.clone();
       const data = (await probe.json().catch(() => ({}))) as { code?: unknown };
-      if (data.code !== 'RUNTIME_STARTING') return res;
+      if (data.code !== 'RUNTIME_STARTING' && data.code !== 'RUNTIME_UNAVAILABLE') return res;
       if (Date.now() - startedAt >= RUNTIME_START_RETRY_BUDGET_MS) return res;
       announceRuntimeStarting(options, Date.now() - startedAt);
       await sleep(retryDelayMs(attempt++), options?.signal);
@@ -646,7 +660,8 @@ async function chatStreaming(messages: ChatMessage[], options?: ChatOptions): Pr
         return await recoverRun(streamRunId, options?.signal);
       } catch (recoverErr) {
         if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-        throw recoverErr instanceof Error ? recoverErr : err;
+        const msg = recoverErr instanceof Error ? recoverErr.message : String(recoverErr ?? err);
+        throw new StreamRunError(msg);
       }
     }
     throw err;
@@ -656,7 +671,7 @@ async function chatStreaming(messages: ChatMessage[], options?: ChatOptions): Pr
   // Prefer the authoritative final text; fall back to the assembled deltas.
   if (finalText) return finalText;
   if (assembled) return assembled;
-  if (streamError) throw new Error(streamError);
+  if (streamError) throw new StreamRunError(streamError);
   return '';
 }
 
@@ -670,9 +685,9 @@ const eclipseAgent: AgentProvider = {
     } catch (err) {
       // A user cancellation is not a failure to recover from.
       if (options?.signal?.aborted) throw err;
-      // A request the server REFUSED cannot be fixed by repeating it (and the
-      // run may not even have started). Only a broken stream is retried.
-      if (err instanceof ChatRequestError) throw err;
+      // A request the server REFUSED, or a run that already ran and failed,
+      // cannot be fixed by silently submitting a duplicate run.
+      if (err instanceof ChatRequestError || err instanceof StreamRunError) throw err;
       // A streaming failure must not lose the run: retry once, one-shot.
       if (options?.onDelta || options?.onStatus || options?.onEvent) {
         return chatOnce(messages, { ...options, onRunId: undefined, resumeRunId: undefined });

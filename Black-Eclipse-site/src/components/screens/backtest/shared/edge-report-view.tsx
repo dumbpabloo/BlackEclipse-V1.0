@@ -93,7 +93,6 @@ export function EdgeReportView({ report, compact = false }: { report: EdgeReport
                 // The figure lives in the Artifact Center; the browser only shows it.
                 // next/image cannot optimise a same-origin API download, so <img> is
                 // the honest choice here.
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={artifactUrl(chart.artifactId)}
                   alt={chart.title}

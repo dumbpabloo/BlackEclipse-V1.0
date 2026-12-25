@@ -331,52 +331,6 @@ def build_default_registry() -> ProviderRegistry:
     )
     registry.register(
         ProviderDescriptor(
-            id="ALEXANDRIA",
-            label="Firecrawl Alexandria (structured financial data, paid credits)",
-            tier="structured",
-            source_name="ALEXANDRIA",
-            capabilities=(
-                CAP_STATEMENTS,
-                CAP_FILINGS,
-                CAP_TRANSCRIPTS,
-                CAP_OWNERSHIP,
-                CAP_SHORT_INTEREST,
-                CAP_DARK_POOL,
-                CAP_ANALYST_RATINGS,
-                CAP_HISTORY,
-                CAP_QUOTE,
-                CAP_PROFILE,
-                CAP_MACRO,
-                CAP_EARNINGS,
-            ),
-            datasets=(
-                "sec_edgar_filings",
-                "sec_13f_ownership",
-                "fiscal_ai_statements",
-                "fiscal_ai_transcripts",
-                "eodhd_global_prices",
-                "finra_short_interest",
-                "finra_dark_pool",
-                "fred_macro",
-            ),
-            credential_ref="FIRECRAWL_API_KEY",
-            configured=None,  # resolved by front-door vault presence merge
-            rate_limit=RateLimitSpec(requests_per_minute=None, concurrency=4, cost_tier="paid"),
-            usage=DataUsagePolicy(
-                license="firecrawl-alexandria-third-party-terms",
-                attribution="Firecrawl Alexandria (upstream provider attributed per call)",
-                redistribution="restricted",
-                storage="unknown",
-                notes=(
-                    "PAID credit-based gateway (discovery is 0 credits; execution consumes team credits). "
-                    "Free native sources (JDDS, SEC XBRL, LIVE_STRUCTURED, FRED CSV) are tried first. "
-                    "Certain providers require org admin acceptance of terms in the Firecrawl dashboard."
-                ),
-            ),
-        )
-    )
-    registry.register(
-        ProviderDescriptor(
             id="FIRECRAWL_SELF_HOSTED",
             label="Firecrawl Self-Hosted (open-source web scraping, free)",
             tier="secondary",
@@ -392,7 +346,7 @@ def build_default_registry() -> ProviderRegistry:
                 storage="unknown",
                 notes=(
                     "FREE self-hosted Docker instance (default http://localhost:3002). "
-                    "Strictly separated from Firecrawl Cloud / Alexandria — zero credits, no API key sent."
+                    "Zero credits, no API key sent to Firecrawl Cloud."
                 ),
             ),
         )

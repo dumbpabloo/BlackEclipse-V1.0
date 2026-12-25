@@ -298,7 +298,6 @@ function LearningNodeCard({
                 className="group flex items-start gap-1.5 rounded-lg px-1.5 py-1 hover:bg-muted/40"
               >
                 {r.thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={r.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" loading="lazy" />
                 ) : (
                   <ListChecks size={13} className="mt-0.5 shrink-0 text-muted-foreground/60" />

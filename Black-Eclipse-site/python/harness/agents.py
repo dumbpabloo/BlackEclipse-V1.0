@@ -403,6 +403,13 @@ ECLIPSE_AGENT = AgentConfig(
         "tool_invoke",
         "read_tool_output",
         "tool_code",
+        # Universal read-only workspace inspection (confined to workspace root;
+        # no write/shell widening). Keeps ordinary chat turns from failing when
+        # a user asks to inspect a file without matching a code-intent regex.
+        "list_directory",
+        "read_file",
+        "search_text",
+        "search_files",
         # C5: one spawn primitive + shared blackboard.
         "spawn", "board_write", "board_read", "board_search",
         # Phase-2 unified retrieval tools

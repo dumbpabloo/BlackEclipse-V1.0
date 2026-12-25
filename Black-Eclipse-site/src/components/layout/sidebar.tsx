@@ -398,8 +398,6 @@ export function Sidebar({
                               >
                                 {unreadCount > 9 ? '9+' : unreadCount}
                               </span>
-                            ) : tab.shortcut ? (
-                              <kbd className="be-side-kbd">{formatShortcutKeys(tab.shortcut)}</kbd>
                             ) : null}
                           </a>
                         );

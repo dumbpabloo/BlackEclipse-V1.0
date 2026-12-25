@@ -215,8 +215,7 @@ _FOLLOW_UPS = (
 _REUSE_TERMS = (
     "reuse", "re-use", "use the model", "use the strategy", "use the factor",
     "existing model", "existing strategy", "existing factor", "same model",
-    "last model", "previous model", "catalog", "models", "strategies",
-    "experiments", "factors",
+    "last model", "previous model", "catalog",
 )
 
 _TRADE_PRECEDENCE = "trade"
@@ -403,7 +402,12 @@ def classify_quant_intent(
     prediction = _prediction_hit(text)
     lookup = _first(text, _LOOKUP_TERMS)
     explain = _first(text, _EXPLAIN_TERMS)
-    reuse = _first(text, _REUSE_TERMS)
+    _negated_reuse = re.search(
+        r"\b(?:do\s+not|don'?t|never|without|no|avoid|stop)\s+(?:re-?using|re-?use|mention(?:ing)?)\b",
+        text,
+        re.IGNORECASE,
+    )
+    reuse = None if _negated_reuse else _first(text, _REUSE_TERMS)
 
     # A short follow-up ("do it", "what about silver?") inherits the prior turn.
     if not (build or strong or prediction) and text.startswith(_FOLLOW_UPS):
@@ -987,52 +991,61 @@ def quant_intent_block(
         # refusal: the model was told to call `list_method_families`/`mine_methods`
         # while the bound schema held only the native strategy engine.
         steps: list[str] = []
-        if _has_tool(available, "list_method_families"):
-            steps.append(
-                "check the method library (`list_method_families`) and recommend "
-                "by asset, horizon, risk, data and regime (`recommend_methods`)"
-                if _has_tool(available, "recommend_methods")
-                else "check the method library (`list_method_families`)"
-            )
         if _has_tool(available, "scan_market_structure"):
             steps.append(
                 "scan the actual series (`scan_market_structure`) and explain what "
                 "the data looks like before proposing anything"
             )
-        if _has_tool(available, "generate_method_hypotheses"):
-            steps.append(
-                "turn the structure into falsifiable hypotheses "
-                "(`generate_method_hypotheses`) — statement, test, acceptance rule, "
-                "invalidation"
-            )
-        if _has_tool(available, "synthesize_method_strategy"):
-            steps.append(
-                "synthesize a valid spec (`synthesize_method_strategy`)"
-                + (
-                    " or compose two methods (`combine_methods`)"
-                    if _has_tool(available, "combine_methods") else ""
-                )
-                + " for something new"
-            )
-        if _has_tool(available, "mine_methods"):
-            steps.append(
-                "run a bounded search (`mine_methods`) with a real trial count and "
-                "IS/OOS evidence, then the normal validation suite"
-            )
         if _has_tool(available, "run_quant_research_session"):
             steps.append(
-                "run the iterative research loop (`run_quant_research_session`) "
-                "using the Alpha Collection, paper/literature context, 2x cost "
-                "stress, and Deflated Sharpe"
+                "run the unrestricted iterative quant research loop "
+                "(`run_quant_research_session`) first — it ideates novel hypotheses "
+                "from market structure and literature, synthesizes custom multi-indicator "
+                "strategies beyond the 5 canned templates, auto-repairs 0-trade rules, "
+                "tests IS/OOS + 2x cost stress, and tracks Deflated Sharpe across trials"
             )
         elif _has_tool(available, "ideate_quant_hypotheses"):
             steps.append(
                 "ideate fresh falsifiable hypotheses (`ideate_quant_hypotheses`) "
                 "grounded in market structure and Alpha Collection / paper research"
             )
+        if _has_tool(available, "create_strategy") or _has_tool(available, "save_python_strategy"):
+            steps.append(
+                "do NOT stop at the 5 canned templates (`ema_cross`, `donchian`, "
+                "`bollinger`, `rsi`, `vol_breakout`). Build and test custom strategies "
+                "with the full declarative DSL (`create_strategy` + `run_backtest`) or "
+                "the unrestricted Python Strategy SDK (`save_python_strategy` + "
+                "`run_python_strategy` for session filters, opening-range breakouts, "
+                "market structure, stateful trailing/partial exits, or custom math). "
+                "Use `diagnose_experiment` to refine weak or 0-trade candidates into v2/v3"
+            )
+        if _has_tool(available, "mine_methods"):
+            steps.append(
+                "optionally check the method library"
+                + (" (`list_method_families`)" if _has_tool(available, "list_method_families") else "")
+                + " and run `mine_methods` or `synthesize_method_strategy` as quick "
+                "baseline benchmarks to compare your custom strategy against — never treat "
+                "the 5 templates as the ceiling"
+            )
+        elif _has_tool(available, "list_method_families"):
+            steps.append(
+                "optionally consult the method library (`list_method_families`) for "
+                "baseline ideas"
+            )
+        if any(_has(_norm(query), p) for p in (
+            "trading bot", "automate", "paper trade", "live trade", "deploy", "schedule",
+        )):
+            steps.append(
+                "persist the best concrete strategy to the registry and create the "
+                "requested bot in paused/paper/monitor mode (`bot_create`) even if no "
+                "live/demo trading mandate is active yet — then state the exact 1-step "
+                "setting to enable unattended demo execution"
+            )
         steps.append(
-            "tell the user, in plain language, HOW to trade it: entry, exit, "
-            "sizing, regime, what would invalidate it, and what is still unproven"
+            "deliver the best real strategy with plain-language trading rules (entry, "
+            "exit, sizing, regime, invalidation), its honest IS/OOS/cost-stress numbers, "
+            "and a clear status label (`Validated`, `Paper-Only / Needs Refinement`, or "
+            "`Exploratory`) — never lead with a bare 'No'"
         )
         letters = "abcdefghij"
         ordered = "\n".join(
@@ -1040,12 +1053,12 @@ def quant_intent_block(
             for index, step in enumerate(steps)
         ).rstrip(";")
         lines.append(
-            "This is a METHOD DISCOVERY turn. The user wants fresh quantitative "
-            "methods they can understand and trade. Do NOT answer from memory or "
-            "recycle remembered past strategies — ground in real data, the Alpha "
-            "Collection, or research papers first. Work in this order:\n" + ordered + "\n"
-            "Never present a method card, a recommendation or a mined candidate as "
-            "a validated edge. Discovery produces candidates; evidence promotes them."
+            "This is a QUANT RESEARCH / DISCOVERY turn. Act as an unrestricted quant "
+            "researcher: do NOT answer from memory, do NOT recycle saved strategies, and "
+            "do NOT stop after canned templates lose. Work in this order:\n" + ordered + "\n"
+            "Always deliver a concrete, saved, runnable strategy (and bot if asked) with "
+            "honest measured metrics — never fabricate profitability, and never leave the "
+            "user empty-handed."
         )
     elif intent.kind == "financial_model":
         lines.append(
@@ -1117,11 +1130,12 @@ def quant_intent_block(
         )):
             lines.append(
                 "Strategy-to-Bot handoff: create, validate, and backtest the strategy first "
-                "so it is persisted in the strategy registry; then offer to bind it to a "
-                "scheduled trading bot (`run_strategy`) under a demo/paper mandate. Live "
-                "order execution always requires explicit operator consent in Trading Bots."
+                "so it is persisted in the strategy registry; then create the requested "
+                "trading bot (`bot_create`, e.g. `run_strategy`) in paused/paper/monitor "
+                "mode even if no live/demo mandate exists yet. Live order execution always "
+                "requires explicit operator consent in Trading Bots."
             )
-        else:
+        if not (_has_tool(available, "create_strategy") or _has_tool(available, "run_backtest")):
             lines.append(
                 "State plainly which native strategy tool is missing from this run, "
                 "and give the closest answer the bound tools support. Do not use a "

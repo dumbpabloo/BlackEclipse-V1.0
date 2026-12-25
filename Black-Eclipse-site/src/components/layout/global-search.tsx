@@ -834,7 +834,6 @@ const RowButton = memo(function RowButton({
   const label =
     row.type === 'action' ? row.label : row.type === 'recent' ? row.text : row.title;
   const subtitle = row.type === 'result' || row.type === 'command' ? row.subtitle : null;
-  const shortcut = row.type === 'command' ? row.shortcut : undefined;
   const onSelect = row.onSelect;
   // Rows with a real destination render as anchors so Ctrl/Cmd/middle-click
   // opens them in a new browser tab. Plain clicks stay in-page (and close the
@@ -933,11 +932,6 @@ const RowButton = memo(function RowButton({
         >
           <X size={13} />
         </button>
-      )}
-      {shortcut && (
-        <kbd className="shrink-0 rounded-md border border-border/60 bg-accent/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/70">
-          {shortcut}
-        </kbd>
       )}
       {selected && row.type !== 'recent' && <CornerDownLeft size={13} className="shrink-0 text-muted-foreground/50" />}
     </>

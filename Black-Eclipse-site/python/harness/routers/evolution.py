@@ -860,9 +860,46 @@ def activate_surface_state(
         snapshot=context["snapshot"].to_dict(),
         base=context["base"].to_dict(),
     )
+    # Keep PromptLabBinding in sync so `apply_runtime_prompt_binding` applies
+    # activated Prompt Lab winners immediately on live chat runs.
+    candidate_row = _store().get_candidate(str(state.get("candidateId") or "")) or {}
+    prompt_meta = (candidate_row.get("surfaceConfig") or {}).get("promptLabMeta")
+    binding = None
+    if isinstance(prompt_meta, dict) and prompt_meta.get("targetId") and prompt_meta.get("variantText"):
+        try:
+            from ..persistence import now_iso  # noqa: PLC0415
+            from ..self_improvement.prompt_lab import (  # noqa: PLC0415
+                PromptLabStore,
+                PromptVariantBinding,
+            )
+
+            binding_scope = str(prompt_meta.get("bindingScope") or "")
+            if not binding_scope or binding_scope.startswith("prompt-lab:"):
+                binding_scope = (
+                    f"agent:{context['scope']}"
+                    if context["scope"] and not context["scope"].startswith("prompt-lab:")
+                    else "global"
+                )
+            binding = PromptLabStore(service.store).save_binding(PromptVariantBinding(
+                targetId=str(prompt_meta["targetId"]),
+                scope=binding_scope,
+                variantId=str(prompt_meta.get("variantId") or activation.get("id") or target_id),
+                activationState="active",
+                evidenceRunIds=tuple(
+                    x for x in [str(state.get("acceptedRunId") or "")] if x
+                ),
+                rollbackTo=str(activation.get("id") or ""),
+                activatedBy="operator",
+                activatedAt=now_iso(),
+                target=dict(prompt_meta.get("target") or {}),
+                variantText=str(prompt_meta["variantText"]),
+            ))
+        except Exception:  # noqa: BLE001 - activation remains recorded even if binding sync fails
+            binding = None
     return {
         "success": True,
         "activation": activation,
+        "binding": binding,
         "state": store.get_state(target_id),
         "preview": {
             "scope": context["scope"],
@@ -902,6 +939,31 @@ def rollback_surface_activation(
         activation = store.rollback_activation(activation_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # Atomically roll back any PromptLabBinding tied to this activation.
+    try:
+        from ..self_improvement.prompt_lab import (  # noqa: PLC0415
+            PromptLabStore,
+            PromptVariantBinding,
+        )
+
+        pl_store = PromptLabStore(service.store, ensure_schema=False)
+        for existing in pl_store.list_bindings():
+            if existing.activationState == "active" and existing.rollbackTo == activation_id:
+                pl_store.save_binding(PromptVariantBinding(
+                    targetId=existing.targetId,
+                    scope=existing.scope,
+                    variantId=existing.variantId,
+                    variantVersion=existing.variantVersion,
+                    activationState="rolled_back",
+                    evidenceRunIds=existing.evidenceRunIds,
+                    rollbackTo=existing.rollbackTo,
+                    activatedBy=existing.activatedBy,
+                    activatedAt=existing.activatedAt,
+                    target=existing.target,
+                    variantText=existing.variantText,
+                ))
+    except Exception:  # noqa: BLE001 - rollback of activation must not fail
+        pass
     return {"success": True, "activation": activation}
 
 
@@ -1271,12 +1333,21 @@ async def rsl_config(
 
 
 @router.post("/evolution/rsl/tick")
-async def rsl_tick(_: bool = Depends(require_operator)) -> dict[str, Any]:
+async def rsl_tick(
+    body: Optional[dict[str, Any]] = None,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
     """Run one bounded conductor tick now (operator-triggered)."""
     loop = getattr(service, "_rsl_loop", None)
     if loop is None:
         raise HTTPException(status_code=503, detail="RSL loop unavailable")
-    return {"success": True, **await loop.tick()}
+    model_settings = None
+    injected = (body or {}).get("modelSettings") if isinstance(body, dict) else None
+    if isinstance(injected, dict) and injected.get("provider") and injected.get("model"):
+        from ..self_improvement.proposer_model import model_settings_from_env  # noqa: PLC0415
+
+        model_settings = model_settings_from_env(injected=injected)
+    return {"success": True, **await loop.tick(model_settings=model_settings)}
 
 
 @router.post("/evolution/rsl/climb/pause")

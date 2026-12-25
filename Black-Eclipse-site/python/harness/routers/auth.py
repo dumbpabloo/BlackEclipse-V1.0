@@ -210,40 +210,51 @@ def _db_path() -> Path:
     override = os.environ.get("HARNESS_AUTH_DB")
     if override:
         return Path(override)
-    return Path.cwd() / ".black-eclipse" / "auth.db"
+    base = os.environ.get("BE_DATA_DIR")
+    if base:
+        return Path(base) / ".black-eclipse" / "auth.db"
+    return Path(__file__).resolve().parents[3] / ".black-eclipse" / "auth.db"
+
+
+_INITIALIZED_AUTH_DBS: set[str] = set()
 
 
 def _connect() -> sqlite3.Connection:
     path = _db_path()
-    if str(path) != ":memory:":
+    key = str(path)
+    if key != ":memory:":
         path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path), timeout=5)
+    conn = sqlite3.connect(key, timeout=5)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS AuthUser (
-          id         TEXT PRIMARY KEY,
-          username   TEXT NOT NULL UNIQUE,
-          password   TEXT NOT NULL,
-          scope      TEXT NOT NULL,
-          role       TEXT NOT NULL DEFAULT 'operator',
-          createdAt  TEXT NOT NULL,
-          disabled   INTEGER NOT NULL DEFAULT 0
-        );
-        CREATE TABLE IF NOT EXISTS AuthSession (
-          id          TEXT PRIMARY KEY,
-          userId      TEXT NOT NULL,
-          tokenHash   TEXT NOT NULL,
-          createdAt   TEXT NOT NULL,
-          expiresAt   TEXT NOT NULL,
-          lastSeenAt  TEXT,
-          FOREIGN KEY (userId) REFERENCES AuthUser(id) ON DELETE CASCADE
-        );
-        CREATE INDEX IF NOT EXISTS idx_auth_session_user ON AuthSession(userId);
-        """
-    )
+    if key == ":memory:" or key not in _INITIALIZED_AUTH_DBS:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS AuthUser (
+              id         TEXT PRIMARY KEY,
+              username   TEXT NOT NULL UNIQUE,
+              password   TEXT NOT NULL,
+              scope      TEXT NOT NULL,
+              role       TEXT NOT NULL DEFAULT 'operator',
+              createdAt  TEXT NOT NULL,
+              disabled   INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS AuthSession (
+              id          TEXT PRIMARY KEY,
+              userId      TEXT NOT NULL,
+              tokenHash   TEXT NOT NULL,
+              createdAt   TEXT NOT NULL,
+              expiresAt   TEXT NOT NULL,
+              lastSeenAt  TEXT,
+              FOREIGN KEY (userId) REFERENCES AuthUser(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_auth_session_user ON AuthSession(userId);
+            """
+        )
+        if key != ":memory:":
+            _INITIALIZED_AUTH_DBS.add(key)
     return conn
 
 
@@ -384,6 +395,10 @@ def _host_name(request: Request) -> str:
 
 
 def _is_local_request(request: Request) -> bool:
+    client = request.client
+    client_host = (client.host if client else "") or ""
+    if client_host not in _LOOPBACK_HOSTS and client_host != "testclient":
+        return False
     return _host_name(request) in _LOOPBACK_HOSTS | {"blackeclipse"}
 
 
@@ -434,6 +449,12 @@ async def auth_login(request: Request) -> JSONResponse:
     creds = await _credentials(request)
     if not creds:
         return _bad(400, "A username and password are required.", "AUTH_BAD_REQUEST")
+    if _signing_key() is None:
+        return _bad(
+            503,
+            "Authentication signing secret is not configured (set HARNESS_AUTH_SECRET to at least 16 characters).",
+            "AUTH_MISCONFIGURED",
+        )
     conn = _connect()
     try:
         user = _authenticate(conn, creds["username"], creds["password"])

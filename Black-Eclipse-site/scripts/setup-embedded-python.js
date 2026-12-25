@@ -10,6 +10,7 @@
 // falls back to the system python3 (no vendoring needed).
 
 const { execSync } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const https = require("https");
@@ -20,26 +21,66 @@ const GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py";
 const VENDOR_DIR = path.join(__dirname, "vendor", "python");
 const PYTHON_EXE = path.join(VENDOR_DIR, "python.exe");
 const MARKER = path.join(VENDOR_DIR, ".ready");
+const MAX_REDIRECTS = 5;
 
 const log = (m) => console.log(`[py] ${m}`);
 
-function download(url, dest) {
+function sha256File(filePath) {
+  const hash = crypto.createHash("sha256");
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest("hex");
+}
+
+function verifyChecksum(filePath, expectedHex, label) {
+  const actual = sha256File(filePath);
+  if (!expectedHex) {
+    return actual;
+  }
+  const normalized = expectedHex.trim().toLowerCase();
+  if (actual !== normalized) {
+    try { fs.unlinkSync(filePath); } catch { /* ignore */ }
+    throw new Error(`SHA-256 mismatch for ${label}: expected ${normalized}, got ${actual}`);
+  }
+  log(`verified SHA-256 for ${label} (${actual.slice(0, 12)}...)`);
+  return actual;
+}
+
+function download(url, dest, redirects = 0) {
   return new Promise((resolve, reject) => {
-    const file = fs.createWriteStream(dest);
-    https
-      .get(url, (res) => {
-        if (res.statusCode !== 200) {
-          reject(new Error(`HTTP ${res.statusCode} for ${url}`));
-          res.resume();
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") {
+      reject(new Error(`Refusing non-HTTPS download URL: ${url}`));
+      return;
+    }
+    const req = https.get(parsed, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        res.resume();
+        if (redirects >= MAX_REDIRECTS) {
+          reject(new Error(`Too many redirects while downloading ${url}`));
           return;
         }
-        res.pipe(file);
-        file.on("finish", () => file.close(() => resolve(dest)));
-      })
-      .on("error", (err) => {
-        fs.unlinkSync(dest);
+        const nextUrl = new URL(res.headers.location, parsed).toString();
+        download(nextUrl, dest, redirects + 1).then(resolve, reject);
+        return;
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+        return;
+      }
+      const file = fs.createWriteStream(dest);
+      res.pipe(file);
+      file.on("finish", () => file.close(() => resolve(dest)));
+      file.on("error", (err) => {
+        file.close();
+        try { fs.unlinkSync(dest); } catch { /* ignore */ }
         reject(err);
       });
+    });
+    req.on("error", (err) => {
+      try { fs.unlinkSync(dest); } catch { /* ignore */ }
+      reject(err);
+    });
   });
 }
 
@@ -64,6 +105,30 @@ async function install() {
   fs.mkdirSync(VENDOR_DIR, { recursive: true });
   const zip = path.join(VENDOR_DIR, "embed.zip");
   await download(EMBED_URL, zip);
+  const expectedEmbedSha = process.env.BE_PYTHON_EMBED_SHA256 || "";
+  if (expectedEmbedSha) {
+    verifyChecksum(zip, expectedEmbedSha, path.basename(EMBED_URL));
+  } else {
+    // Verify against the official SPDX sidecar published alongside the zip.
+    const spdxPath = path.join(VENDOR_DIR, "embed.spdx.json");
+    try {
+      await download(`${EMBED_URL}.spdx.json`, spdxPath);
+      const spdx = JSON.parse(fs.readFileSync(spdxPath, "utf8"));
+      const pkg = (spdx.packages || []).find((p) =>
+        (p.downloadLocation || "").includes(`python-${VERSION}-embed-amd64.zip`)
+      );
+      const checksum = ((pkg && pkg.checksums) || []).find(
+        (c) => String(c.algorithm || "").toUpperCase() === "SHA256"
+      );
+      if (checksum && checksum.checksumValue) {
+        verifyChecksum(zip, checksum.checksumValue, path.basename(EMBED_URL));
+      } else {
+        throw new Error("Official SPDX metadata did not contain a SHA256 checksum");
+      }
+    } finally {
+      try { fs.unlinkSync(spdxPath); } catch { /* ignore */ }
+    }
+  }
 
   log("extracting...");
   // tar (libarchive, ships with Windows 10+ / macOS / Linux) extracts the zip.

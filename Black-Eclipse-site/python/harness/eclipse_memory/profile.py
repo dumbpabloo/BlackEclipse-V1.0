@@ -217,6 +217,7 @@ def build_profile(
     persist: bool = False,
     run_id: Optional[str] = None,
     memory_version: Optional[int] = None,
+    profile_id: Optional[str] = None,
 ) -> ProfileSnapshot:
     """Materialize a bounded profile snapshot from active memories.
 
@@ -330,6 +331,20 @@ def build_profile(
             snapshot.snapshot_id = snapshot_id
         except Exception:  # noqa: BLE001 - metadata persistence must not break a run
             snapshot.snapshot_id = ""
+        # Keep human-readable USER.md / MEMORY.md projections fresh (best-effort,
+        # never fails the run if filesystem is read-only; never pollutes the repo
+        # profile dir during pytest unless BLACK_ECLIPSE_PROFILES_ROOT is set).
+        try:
+            import logging  # noqa: PLC0415
+            import os  # noqa: PLC0415
+
+            if not os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("BLACK_ECLIPSE_PROFILES_ROOT"):
+                from .profile_files import sync_memory_markdown  # noqa: PLC0415
+                from .profiles import DEFAULT_PROFILE_ID  # noqa: PLC0415
+
+                sync_memory_markdown(snapshot, profile_id or DEFAULT_PROFILE_ID)
+        except OSError as exc:
+            logging.getLogger(__name__).debug("profile markdown sync skipped: %s", exc)
     return snapshot
 
 
