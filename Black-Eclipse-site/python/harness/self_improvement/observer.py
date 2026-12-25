@@ -74,7 +74,17 @@ def observe_run(
     Every non-off mode runs this same deterministic pass; candidate execution is
     introduced in a later RSL phase, not here.
     """
-    settings = config or RSLConfig.from_env()
+    if config is not None:
+        settings = config
+    else:
+        settings = RSLConfig.from_env()
+        if run_store is not None:
+            try:
+                from .runtime_settings import RuntimeSettingsStore  # noqa: PLC0415
+
+                settings = RuntimeSettingsStore(run_store).load_rsl_config(settings)
+            except Exception:  # noqa: BLE001 - settings lookup must not break observation
+                pass
     result: dict[str, Any] = {
         "mode": settings.mode,
         "runId": run_id,
