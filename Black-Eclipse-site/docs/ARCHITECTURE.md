@@ -92,8 +92,10 @@ introduce a second router. Untouched legacy defaults migrate to assigned keys,
 while customized assignments and disabled sections are preserved.
 
 The sidebar has four top-level modes — **Terminal** (market tools),
-**Agentic**, **Bots** and **Graph Studio** — selected by a switcher at the top
-of the menu and by **Alt+T / Alt+A / Alt+B / Alt+G**. The active mode lives in
+**Agentic**, **Bots** and **Graph Studio** — selected by a four-up tab row at
+the top of the menu (all four always visible) and by **Alt+T / Alt+A / Alt+B / Alt+G**.
+Mode tabs, job-based page groups, saved pages and chat history share one scroll
+column; the mode tabs and page groups scroll away as chats fill the rail. The active mode lives in
 the sidebar store (`mode`) and is **per shell**: each browser tab/window keeps
 its own choice in `sessionStorage`, so switching to Bots in one tab never drags
 another open tab out of its mode. The switcher, keyboard dispatch and

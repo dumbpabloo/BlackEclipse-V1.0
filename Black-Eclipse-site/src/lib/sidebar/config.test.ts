@@ -1,5 +1,5 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultSidebarConfig, loadSidebarConfig, saveSidebarConfig, shortcutTab, DEFAULT_SIDEBAR_SECTIONS, SIDEBAR_CONFIG_KEY, navGroupsFor, modeForTab, NAV_GROUPS, PANEL_MODES, isNavGroup } from './config';
+import { defaultSidebarConfig, loadSidebarConfig, saveSidebarConfig, shortcutTab, DEFAULT_SIDEBAR_SECTIONS, SIDEBAR_CONFIG_KEY, navGroupsFor, modeForTab, NAV_GROUPS, PANEL_MODES, isNavGroup, groupSidebarSections, type NavGroup } from './config';
 
 const memory = new Map<string, string>();
 
@@ -286,6 +286,50 @@ describe('nav groups (Terminal / Agentic)', () => {
   it('treats Bots as its own mode with no static nav section', () => {
     expect(modeForTab('bots')).toBe('bots');
     expect(DEFAULT_SIDEBAR_SECTIONS.some((s) => s.id === 'bots')).toBe(false);
+  });
+});
+
+describe('job-based sidebar groups', () => {
+  type GroupMode = Exclude<NavGroup, 'bots'>;
+  // Mirrors Sidebar.tsx: a non-bots mode shows its own sections, and Agentic
+  // additionally owns the shared ChatBot item. Terminal and Graph no longer
+  // repeat Eclipse Agent now that all four modes are always visible.
+  const idsForMode = (mode: GroupMode) =>
+    DEFAULT_SIDEBAR_SECTIONS
+      .filter((s) => s.group === mode || (mode === 'agentic' && s.group === 'both'))
+      .map((s) => ({ id: s.id }));
+
+  it('assigns every visible section to exactly one group in every non-bots mode', () => {
+    for (const mode of ['terminal', 'agentic', 'graph'] as const) {
+      const items = idsForMode(mode);
+      const groups = groupSidebarSections(items, mode);
+      expect(groups.some((g) => g.id === 'more'), `${mode} has ungrouped sections`).toBe(false);
+      const groupedIds = groups.flatMap((g) => g.items.map((i) => i.id));
+      expect(groupedIds.slice().sort()).toEqual(items.map((i) => i.id).sort());
+      expect(new Set(groupedIds).size).toBe(items.length);
+    }
+  });
+
+  it('keeps Markets → Research → Operate order and the saved order inside each group', () => {
+    const items = ['journal', 'charts', 'alerts', 'home', 'portfolio'].map((id) => ({ id: id as never }));
+    const groups = groupSidebarSections(items, 'terminal');
+    expect(groups.map((g) => g.id)).toEqual(['markets', 'research', 'operate']);
+    // The user's saved order wins inside a group (charts before home, journal before portfolio).
+    expect(groups[0].items.map((i) => i.id)).toEqual(['charts', 'home']);
+    expect(groups[1].items.map((i) => i.id)).toEqual(['journal', 'portfolio']);
+    expect(groups[2].items.map((i) => i.id)).toEqual(['alerts']);
+  });
+
+  it('omits empty groups and never drops a future unassigned section', () => {
+    const groups = groupSidebarSections(
+      [{ id: 'charts' as never }, { id: 'not-grouped' as never }],
+      'terminal',
+    );
+    expect(groups.map((g) => g.id)).toEqual(['markets', 'more']);
+    expect(groups[1].items.map((i) => i.id)).toEqual(['not-grouped']);
+    // A section that does not belong to the mode still is not dropped; an empty list yields no groups.
+    expect(groupSidebarSections([{ id: 'chat' as never }], 'graph').map((g) => g.id)).toEqual(['more']);
+    expect(groupSidebarSections([], 'graph')).toEqual([]);
   });
 });
 

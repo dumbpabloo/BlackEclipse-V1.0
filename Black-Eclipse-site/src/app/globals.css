@@ -2464,11 +2464,15 @@ html.dark {
 }
 
 ::selection {
-  background: rgb(var(--brand-rgb) / 0.26);
+  /* Opaque on purpose: Chromium paints one highlight rect per line and
+   * adjacent rects overlap by a device pixel, so a translucent tint
+   * composites twice into bright seams. Mixing against --background keeps
+   * the same tint while overlapping rects paint one flat colour. */
+  background: color-mix(in srgb, rgb(var(--brand-rgb)) 26%, var(--background));
   color: var(--foreground);
 }
 html:not(.dark) ::selection {
-  background: rgb(var(--brand-rgb) / 0.18);
+  background: color-mix(in srgb, rgb(var(--brand-rgb)) 18%, var(--background));
   color: var(--foreground);
 }
 
@@ -2614,4 +2618,436 @@ select:-webkit-autofill {
   .goal-dot,
   .goal-live-ring,
   .goal-pause-attention { animation: none; opacity: 1; transform: none; }
+}
+
+/* ── Grouped ledger sidebar ──────────────────────────────────────────────────
+ * The left rail is one scroll column (mode tabs → page groups → saved pages →
+ * chat history). Header and utility footer stay fixed. Colour comes from the
+ * foreground ramp so dark, light, glass and no-glass themes all keep contrast;
+ * the lime accent is reserved for active edges/icons and the live dot. */
+.be-sidebar {
+  --be-side-row-hover: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+  --be-side-row-active-bg: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  --be-side-row-active-ring: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+  --be-side-row-active-top: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --be-side-hairline: color-mix(in srgb, var(--foreground) 6.5%, transparent);
+  --be-side-hairline-strong: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --be-side-text: color-mix(in srgb, var(--foreground) 79%, transparent);
+  --be-side-text-hover: color-mix(in srgb, var(--foreground) 93%, transparent);
+  --be-side-text-active: color-mix(in srgb, var(--foreground) 88%, transparent);
+  --be-side-muted: color-mix(in srgb, var(--foreground) 52%, transparent);
+  --be-side-dim: color-mix(in srgb, var(--foreground) 38%, transparent);
+}
+.be-side-header {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+}
+.be-side-wordmark {
+  height: 28px;
+  width: auto;
+  max-width: 190px;
+  flex-shrink: 0;
+  object-fit: contain;
+  display: block;
+  color: var(--foreground);
+  user-select: none;
+}
+.be-side-logo { height: 28px; }
+.be-side-icon-btn {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--be-side-muted);
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-icon-btn:hover {
+  background: var(--be-side-row-hover);
+  color: var(--foreground);
+}
+.be-side-icon-btn[data-active="true"] {
+  background: var(--be-side-row-active-bg);
+  color: var(--foreground);
+}
+.be-side-icon-btn:focus-visible,
+.be-side-mode:focus-visible,
+.be-side-ghead:focus-visible,
+.be-side-row:focus-visible,
+.be-side-newchat:focus-visible,
+.be-side-broker:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.be-side-hide {
+  color: var(--be-side-muted);
+  opacity: 0.9;
+}
+.be-side-hide:hover { opacity: 1; }
+
+.be-side-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  /* Thumb stays invisible until Sidebar's onScroll handler adds .is-scrolling. */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.be-side-scroll.is-scrolling {
+  scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent) transparent;
+}
+.be-side-scroll::-webkit-scrollbar { width: 6px; }
+.be-side-scroll::-webkit-scrollbar-track { background: transparent; }
+.be-side-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 6px;
+}
+.be-side-scroll.is-scrolling::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+.be-side-content { padding: 8px 8px 12px; }
+
+/* Four-up mode icons — no labels. The active mode is carried by the lime icon
+ * alone; hover adds a quiet surface step. They scroll away with the page groups. */
+.be-side-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0 4px 6px;
+}
+.be-side-mode {
+  position: relative;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--be-side-muted);
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-mode svg {
+  color: var(--be-side-muted);
+  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-mode:hover {
+  background: var(--be-side-row-hover);
+  color: var(--foreground);
+}
+.be-side-mode:hover svg { color: var(--be-side-text-hover); }
+.be-side-mode[aria-selected="true"] { background: transparent; color: var(--primary); }
+.be-side-mode[aria-selected="true"] svg { color: var(--primary); }
+.be-side-mode[aria-selected="true"]:hover { background: var(--be-side-row-hover); }
+.be-side-mode-dot {
+  position: absolute;
+  top: 7px;
+  right: 11px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--destructive);
+}
+
+/* Collapsible page groups */
+.be-side-nav { display: block; }
+.be-side-group + .be-side-group { margin-top: 12px; }
+.be-side-ghead {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--be-side-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-ghead:hover { color: var(--be-side-text-hover); }
+.be-side-ghead svg {
+  flex-shrink: 0;
+  color: var(--be-side-dim);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-ghead[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.be-side-gcount {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--be-side-muted);
+}
+.be-side-rows { display: flex; flex-direction: column; gap: 3px; }
+.be-side-rows[hidden] { display: none; }
+
+/* Page rows */
+.be-side-row {
+  position: relative;
+  width: 100%;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--be-side-text);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 450;
+  line-height: 1.2;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-row-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--be-side-muted);
+  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-row-label {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.be-side-kbd {
+  flex-shrink: 0;
+  min-width: 28px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--be-side-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+.be-side-unread {
+  flex-shrink: 0;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--destructive);
+}
+.be-side-row:hover {
+  background: var(--be-side-row-hover);
+  color: var(--foreground);
+}
+.be-side-row:hover .be-side-row-icon { color: var(--be-side-text-hover); }
+.be-side-row[data-active="true"],
+.be-side-row[aria-current="page"] {
+  background: var(--be-side-row-active-bg);
+  color: var(--be-side-text-active);
+  font-weight: 500;
+  box-shadow: none;
+}
+.be-side-row[data-active="true"] .be-side-row-icon,
+.be-side-row[aria-current="page"] .be-side-row-icon { color: var(--be-side-text); }
+.be-side-row[data-active="true"] .be-side-kbd,
+.be-side-row[aria-current="page"] .be-side-kbd {
+  color: var(--be-side-muted);
+  border-color: var(--be-side-hairline);
+}
+
+/* Bots panel wrapper (existing panel keeps its search, groups, menus) */
+.be-side-nav .bots-text-scope,
+.be-side-content > .bots-text-scope { padding-top: 2px; }
+
+/* Chat history — the existing panel re-skinned for the single rail scroll */
+.be-side-content > .be-side-chats { margin-top: 12px; }
+.be-side-chead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 1px 0 2px;
+}
+.be-side-chead-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--be-side-muted);
+  white-space: nowrap;
+}
+.be-side-chead .be-side-gcount { margin-left: 0; }
+.be-side-newchat {
+  margin-left: auto;
+  flex-shrink: 0;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-newchat:hover {
+  border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.be-side-chatsearch {
+  height: 34px;
+  border: 1px solid var(--be-side-hairline);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--background) 26%, transparent);
+  box-shadow: none;
+}
+html:not(.dark) .be-side-chatsearch { background: color-mix(in srgb, var(--foreground) 3%, transparent); }
+.be-side-chatsearch:focus-within { border-color: var(--be-side-hairline-strong); }
+.be-side-chatlist {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+.be-side-chatrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--be-side-text);
+  font-size: 13px;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-chatrow:hover {
+  background: var(--be-side-row-hover);
+  color: var(--foreground);
+}
+.be-side-chatrow[data-active="true"] {
+  background: var(--be-side-row-active-bg);
+  border-color: transparent;
+  color: var(--be-side-text-active);
+  box-shadow: none;
+}
+.be-side-chatrow[data-selected="true"] {
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--be-side-text-active);
+}
+.be-side-chatrow:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.be-side-chat-meta {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--be-side-muted);
+}
+
+/* Fixed utility footer */
+.be-side-foot {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 16px;
+  border-top: 1px solid var(--be-side-hairline);
+  background: color-mix(in srgb, var(--background) 22%, transparent);
+}
+.be-side-broker {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--be-side-muted);
+  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.be-side-broker:hover { color: var(--foreground); }
+.be-side-broker-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+.be-side-broker-dot[data-connected="true"] { background: var(--primary); }
+.be-side-broker-dot[data-connected="false"] { background: #f59e0b; }
+.be-side-broker-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--foreground) 79%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.be-side-broker:hover .be-side-broker-name { color: var(--foreground); }
+.be-side-broker-state {
+  font-size: 11.5px;
+  color: var(--be-side-muted);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .be-side-icon-btn,
+  .be-side-mode,
+  .be-side-ghead,
+  .be-side-ghead svg,
+  .be-side-row,
+  .be-side-row-icon,
+  .be-side-newchat,
+  .be-side-chatrow,
+  .be-side-broker { transition: none; }
 }
