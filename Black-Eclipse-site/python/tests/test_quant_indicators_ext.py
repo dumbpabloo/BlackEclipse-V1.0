@@ -28,10 +28,12 @@ def test_donchian_bounds():
     out = ind.compute_one(ind.IndicatorSpec("donchian", {"period": 3}), RAMP)
     upper = out["donchian_3_upper"]
     lower = out["donchian_3_lower"]
-    assert np.isnan(upper[1]) and np.isnan(lower[1])
-    assert upper[2] == 3 and lower[2] == 1
-    assert upper[4] == 5 and lower[4] == 3
-    assert out["donchian_3_middle"][4] == 4
+    # Donchian uses the PRIOR `period` bars (so a bar can break the channel):
+    # index 2 lacks 3 prior bars, index 3 sees bars 0..2, index 4 sees 1..3.
+    assert np.isnan(upper[2]) and np.isnan(lower[2])
+    assert upper[3] == 3 and lower[3] == 1
+    assert upper[4] == 4 and lower[4] == 2
+    assert out["donchian_3_middle"][4] == 3
 
 
 def test_williams_r_and_stochastic_on_ramp():

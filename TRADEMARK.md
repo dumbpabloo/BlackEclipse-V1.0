@@ -3,7 +3,8 @@
 **BlackEclipse** and the Black Eclipse name, wordmark, and logo are marks of
 **Rafay Ghauri** ("the Project").
 
-The code in this repository is licensed under **MIT** (see [`LICENSE`](LICENSE)).
+The original source in this repository is licensed under **MIT** (see
+[`LICENSE`](LICENSE)) unless a file or directory states otherwise.
 **That code licence does not grant any right to the name or the logo.**
 
 ## What this means in practice

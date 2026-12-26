@@ -70,9 +70,10 @@ class ChannelService:
 
         Sensitive values (tokens, passwords, signing secrets) are moved into the
         encrypted vault; only their NAME is retained elsewhere. A non-sensitive
-        value stays in the config JSON. If the vault is unavailable, a sensitive
-        value falls back to the config JSON (zero-config preserved) — logged, and
-        surfaced honestly by `secretsEncrypted`.
+        value stays in the config JSON. If the vault is unavailable, saving a
+        sensitive value is refused (`SecretUnavailable`, fail closed) rather than
+        writing it to the config JSON in plaintext; a previously stored legacy
+        literal is still read by `secret_value` and reported by `secretsEncrypted`.
         """
         if kind not in CHANNEL_KINDS:
             raise ValueError(f"unknown channel kind: {kind}")

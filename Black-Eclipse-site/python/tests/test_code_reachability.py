@@ -77,7 +77,12 @@ def test_a_finance_turn_binds_no_change_or_execute_tool() -> None:
     assert "code_edit" not in allowed
     assert "workspace_revert" not in allowed
     assert "command_run" not in allowed
-    assert not (READ_TOOLS & allowed)
+    # The universal read-only workspace inspection stays available on a finance
+    # turn, but no code-change/execute tool does. (python_env_* and scaffold_kit
+    # are pre-existing ECLIPSE_AGENT tools that refuse without a workspace-bound
+    # code profile.)
+    assert not ({"code_edit", "command_run", "workspace_revert", "write_file",
+                 "create_file", "delete_file", "apply_diff"} & allowed)
     # The finance agent's own tools are still present.
     assert "market_get_quote" in allowed
     assert "research_search" in allowed

@@ -373,9 +373,13 @@ def register_market_intel_tools(registry: Any) -> None:
     ))
 
 
+MARKET_INTEL_TOOLS = ("market_intel_snapshot",)
+
+
 __all__ = [
     "ADANOS_SENTIMENT_URL",
     "DEFAULT_INTEL_MAX_AGE_SECONDS",
+    "MARKET_INTEL_TOOLS",
     "MarketIntelStore",
     "NEWS_CATEGORIES",
     "fetch_adanos_sentiment",

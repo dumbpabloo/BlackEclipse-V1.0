@@ -12,7 +12,7 @@
 // 40 columns, 20 k text chars. Bulk/scheduled acquisition is a different,
 // deliberately unbuilt capability — this is one page, one request, one answer.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet, validateOutboundUrl, OutboundError } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 import type { DataBridgeResult } from "./data-bridge-types";

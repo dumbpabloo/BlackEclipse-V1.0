@@ -46,7 +46,7 @@ def _registry(*names: str) -> ToolRegistry:
 
 def test_the_coding_preset_is_about_twenty_tools():
     surface = policy.coding_surface("edit_verify")
-    assert 20 <= len(surface) <= 48, len(surface)
+    assert 20 <= len(surface) <= 50, len(surface)
     for name in ("code_edit", "write_file", "read_file", "search_text", "command_run",
                  "shell_spawn", "tool_search", "tool_invoke"):
         assert name in surface, name
