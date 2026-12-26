@@ -29,8 +29,8 @@ def _settings(provider="openai", api_style=None):
 def test_the_role_follows_the_provider():
     assert context_role("openai") == "developer"
     assert context_role("custom", api_style="responses") == "developer"
-    assert context_role("anthropic") == "system"
-    assert context_role("glm") == "system"
+    assert context_role("anthropic") == "user"
+    assert context_role("glm") == "user"
     assert context_role("openrouter") == "user"
     assert context_role("custom") == "user"
     assert context_role("ollama", kind="openai") == "user"
@@ -47,7 +47,7 @@ def test_build_context_message_constructs_the_right_message():
 
 def test_model_context_role_reads_the_catalog_and_explicit_style():
     assert model_context_role(_settings("openai")) == "developer"
-    assert model_context_role(_settings("anthropic")) == "system"
+    assert model_context_role(_settings("anthropic")) == "user"
     assert model_context_role(_settings("openrouter")) == "user"
     assert model_context_role(_settings("custom", api_style="responses")) == "developer"
     assert context_channel_name(_settings("openai")) == "openai:developer"
@@ -69,7 +69,7 @@ def test_the_run_message_keeps_the_slot_and_changes_only_the_role():
         history_messages=[HumanMessage(content="q1")], profile_block="", skill_manifest="",
         lesson_manifest="", memory_block="", dropped_block="", runtime_context="CTX",
     )
-    assert isinstance(anthropic[-2], SystemMessage)
+    assert isinstance(anthropic[-2], HumanMessage)
     assert anthropic[-2].content == "CTX"
 
     gateway = _assemble_run_messages(
@@ -105,10 +105,14 @@ def test_assembly_puts_the_cacheable_layers_before_history():
         runtime_context="RUNTIME",
     )
     texts = [str(getattr(m, "content", "")) for m in messages]
-    assert texts.index("PROFILE") < texts.index("HISTORY")
-    assert texts.index("SKILLS") < texts.index("HISTORY")
-    assert texts.index("LESSONS") < texts.index("HISTORY")
-    assert texts.index("HISTORY") < texts.index("DROPPED")
-    assert texts.index("DROPPED") < texts.index("RUNTIME")
+    head = texts[0]
+    assert isinstance(messages[0], SystemMessage)
+    assert "PROFILE" in head
+    assert "SKILLS" in head
+    assert "LESSONS" in head
+    assert "MEMORY" in head
+    assert head.index("SYSTEM") < head.index("PROFILE") < head.index("SKILLS") < head.index("LESSONS") < head.index("MEMORY")
+    assert texts.index("HISTORY") < next(i for i, t in enumerate(texts) if "DROPPED" in t)
+    assert next(i for i, t in enumerate(texts) if "DROPPED" in t) < texts.index("RUNTIME")
     assert texts[-1] == "hello"  # the user turn is last
 

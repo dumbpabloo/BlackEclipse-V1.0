@@ -67,8 +67,42 @@ def test_autoland_applies_when_checks_pass_and_the_undo_restores(repo):
     assert result["rolledBack"] is False
     assert target.read_text(encoding="utf-8") == "print('world')\n"
     assert result["rollbackId"]
+    assert result["landing"]["buildRequired"] is True
 
     promotion.rollback_promotion(result["rollbackId"], checkout_root=repo)
+    assert target.read_text(encoding="utf-8") == "print('hello')\n"
+
+
+def test_autoland_rejects_broken_python_syntax_before_touching_checkout(repo):
+    runtime_file = repo / "python" / "harness" / "sample.py"
+    _write(runtime_file, "OK = True\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "add runtime file"], cwd=repo, check=True)
+    ws = worktree.allocate(base_revision="HEAD")
+    _write(ws.root / "python" / "harness" / "sample.py", "def broken(:\n")
+    store = _Store([{
+        "id": ws.id, "root": str(ws.root), "strategy": ws.strategy,
+        "baseRevision": ws.base_revision, "releasedAt": None, "runId": "run-syntax",
+        "checkoutRoot": str(repo),
+    }])
+    result = autoland.autoland(
+        "run-syntax", code_store=store, checkout_root=repo,
+        verify=lambda files, root: {"ok": True},
+    )
+    assert result["ok"] is False and result["applied"] is False
+    assert result["checks"]["failed"] == ["syntax"]
+    assert runtime_file.read_text(encoding="utf-8") == "OK = True\n"
+
+
+def test_autoland_refuses_authority_paths(repo, monkeypatch):
+    from harness.code import selfhost
+    from harness.code.selfhost import SelfHostError
+
+    monkeypatch.setattr(selfhost, "AUTHORITY_PATHS", ("src/app.py",))
+    target, store = _prepare(repo, "run-auth")
+    with pytest.raises(SelfHostError) as info:
+        autoland.autoland("run-auth", code_store=store, checkout_root=repo)
+    assert info.value.code == "SELFHOST_AUTHORITY_REFUSED"
     assert target.read_text(encoding="utf-8") == "print('hello')\n"
 
 

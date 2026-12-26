@@ -69,6 +69,14 @@ class AnthropicAdapter(ProviderAdapter):
         try:
             if hasattr(model, "thinking"):
                 model.thinking = {"type": "enabled", "budget_tokens": budget}
+                # Anthropic requires temperature == 1 (or unset) and max_tokens > budget_tokens
+                # whenever extended thinking is enabled.
+                if hasattr(model, "temperature"):
+                    model.temperature = 1
+                current_max = getattr(model, "max_tokens", None)
+                if not isinstance(current_max, int) or current_max <= budget:
+                    if hasattr(model, "max_tokens"):
+                        model.max_tokens = budget + 4096
         except Exception:  # noqa: BLE001
             return model
         return model

@@ -64,6 +64,22 @@ async def trading_brokers(_: bool = Depends(require_operator)) -> dict[str, Any]
     return {"available": True, "brokers": _brokers().kinds()}
 
 
+@router.get("/trading/ccxt/exchanges")
+async def trading_ccxt_exchanges(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..trade.adapters.ccxt_adapter import (  # noqa: PLC0415
+        CcxtAdapter,
+        list_supported_exchanges,
+    )
+
+    available, reason = CcxtAdapter.availability()
+    exchanges = list_supported_exchanges() if available else []
+    return {
+        "available": bool(available),
+        "unavailableReason": None if available else reason,
+        "exchanges": exchanges,
+    }
+
+
 @router.get("/trading/connections")
 async def trading_connections(_: bool = Depends(require_operator)) -> dict[str, Any]:
     return {"available": True, "connections": _brokers().list_connections()}

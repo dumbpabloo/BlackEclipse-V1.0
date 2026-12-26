@@ -283,7 +283,7 @@ _register(GitOp(
     summary="Local branches with tracking.",
 ))
 _register(GitOp(
-    "branch_list_remote", lambda a, exe: _build(exe, "branch", "-r", "--format=%(refname:short)%00%(objectname)"),
+    "branch_list_remote", lambda a, exe: _build(exe, "branch", "-r", "--format=%(refname:short)%00%(objectname)%00%(symref)"),
     summary="Remote branches.",
 ))
 _register(GitOp(

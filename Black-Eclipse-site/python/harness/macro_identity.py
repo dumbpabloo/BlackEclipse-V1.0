@@ -13,7 +13,12 @@ source is attempted.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
+
+# Matches standard FRED series codes (e.g. DCOILBRENTEU, DCOILWTICO, GDPC1,
+# BAMLH0A0HYM2, T10Y2Y) when the caller passes an explicit uppercase FRED id.
+_FRED_ID_RE = re.compile(r"^[A-Z][A-Z0-9_]{2,24}$")
 
 # Canonical series identities. geography + institution + measure + adjustment +
 # frequency; `sourceId` names the TS source family that serves it.
@@ -37,6 +42,19 @@ _SERIES: list[dict[str, Any]] = [
     {"id": "US:FRED:T10YIE", "geography": "US", "institution": "FRED", "measure": "breakeven_inflation_10y", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "T10YIE"},
     {"id": "US:FRED:DTWEXBGS", "geography": "US", "institution": "FRED", "measure": "broad_dollar_index", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "DTWEXBGS"},
     {"id": "US:FRED:VIXCLS", "geography": "US", "institution": "FRED", "measure": "equity_volatility_index", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "VIXCLS"},
+    {"id": "US:FRED:GDPC1", "geography": "US", "institution": "FRED", "measure": "gdp_real", "adjustment": "sa", "frequency": "quarterly", "sourceId": "fred-analytics", "providerSeries": "GDPC1"},
+    {"id": "US:FRED:T10Y2Y", "geography": "US", "institution": "FRED", "measure": "yield_curve_10y_2y", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "T10Y2Y"},
+    {"id": "US:FRED:PAYEMS", "geography": "US", "institution": "FRED", "measure": "nonfarm_payrolls", "adjustment": "sa", "frequency": "monthly", "sourceId": "fred-analytics", "providerSeries": "PAYEMS"},
+    {"id": "US:FRED:PCEPI", "geography": "US", "institution": "FRED", "measure": "pce_headline", "adjustment": "sa", "frequency": "monthly", "sourceId": "fred-analytics", "providerSeries": "PCEPI"},
+    {"id": "US:FRED:PCEPILFE", "geography": "US", "institution": "FRED", "measure": "pce_core", "adjustment": "sa", "frequency": "monthly", "sourceId": "fred-analytics", "providerSeries": "PCEPILFE"},
+    {"id": "US:FRED:INDPRO", "geography": "US", "institution": "FRED", "measure": "industrial_production", "adjustment": "sa", "frequency": "monthly", "sourceId": "fred-analytics", "providerSeries": "INDPRO"},
+    {"id": "US:FRED:M2SL", "geography": "US", "institution": "FRED", "measure": "m2_money_supply", "adjustment": "sa", "frequency": "monthly", "sourceId": "fred-analytics", "providerSeries": "M2SL"},
+    {"id": "US:FRED:BAMLH0A0HYM2", "geography": "US", "institution": "FRED", "measure": "high_yield_oas", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "BAMLH0A0HYM2"},
+    {"id": "WLD:FRED:DCOILWTICO", "geography": "WLD", "institution": "FRED", "measure": "wti_crude_spot", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "DCOILWTICO"},
+    {"id": "WLD:FRED:DCOILBRENTEU", "geography": "WLD", "institution": "FRED", "measure": "brent_crude_spot", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "DCOILBRENTEU"},
+    {"id": "US:FRED:DHHNGSP", "geography": "US", "institution": "FRED", "measure": "henry_hub_natgas", "adjustment": "nsa", "frequency": "daily", "sourceId": "fred-analytics", "providerSeries": "DHHNGSP"},
+    {"id": "US:FRED:GASREGW", "geography": "US", "institution": "FRED", "measure": "us_regular_gasoline", "adjustment": "nsa", "frequency": "weekly", "sourceId": "fred-analytics", "providerSeries": "GASREGW"},
+    {"id": "WLD:FRED:PCOPPUSDM", "geography": "WLD", "institution": "FRED", "measure": "copper_global_price", "adjustment": "nsa", "frequency": "monthly", "sourceId": "fred-analytics", "providerSeries": "PCOPPUSDM"},
     {"id": "EA:ECB:DEPOSIT", "geography": "EA", "institution": "ECB", "measure": "ecb_deposit_facility_rate", "adjustment": "nsa", "frequency": "daily", "sourceId": "ecb", "providerSeries": "deposit"},
     {"id": "EA:ECB:MRR", "geography": "EA", "institution": "ECB", "measure": "ecb_main_refinancing_rate", "adjustment": "nsa", "frequency": "daily", "sourceId": "ecb", "providerSeries": "mrr"},
     {"id": "WLD:WORLDBANK:GDP", "geography": "WLD", "institution": "WorldBank", "measure": "gdp_nominal", "adjustment": "nsa", "frequency": "annual", "sourceId": "worldbank", "providerSeries": "NY.GDP.MKTP.CD"},
@@ -139,6 +157,25 @@ def resolve_macro_series(series_id: str, geography: Optional[str] = None) -> dic
                 "candidates": [s["id"] for s in scoped],
             }
         return {"ok": True, "identity": scoped[0]}
+
+    # Explicit uppercase FRED series identifier (e.g. DCOILBRENTEU, WPU0561) not
+    # in the generic-measure table: pass directly to FRED's keyless CSV feed
+    # instead of falsely rejecting it as AMBIGUOUS.
+    if _FRED_ID_RE.match(raw) and raw.lower() not in _GENERIC_MEASURE_FAMILIES:
+        inferred_geo = geo or "US"
+        return {
+            "ok": True,
+            "identity": {
+                "id": f"{inferred_geo}:FRED:{raw}",
+                "geography": inferred_geo,
+                "institution": "FRED",
+                "measure": raw.lower(),
+                "adjustment": "unknown",
+                "frequency": "unknown",
+                "sourceId": "fred-analytics",
+                "providerSeries": raw,
+            },
+        }
 
     # Unknown id with a known geography: pass through, never route to US by default.
     if geo:

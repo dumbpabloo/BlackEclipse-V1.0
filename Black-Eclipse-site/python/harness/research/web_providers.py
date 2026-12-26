@@ -325,6 +325,136 @@ class SearchProviderRegistry:
 _GLOBAL: Optional[SearchProviderRegistry] = None
 
 
+class KeylessWebSearchProvider:
+    """Zero-config Python keyless web/news search fallback.
+
+    Runs ONLY after `BridgeSearchProvider` fails or returns empty (priority 50).
+    Queries DuckDuckGo Lite with browser-grade headers and falls back to
+    Wikipedia OpenSearch so general/macro/exchange research never stalls with
+    "no configured provider" when no paid search API key is set.
+    """
+
+    capabilities = ("search",)
+    _BROWSER_HEADERS = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+
+    def __init__(self, *, name: str = "keyless_web_fallback") -> None:
+        self.name = name
+
+    def available(self) -> bool:
+        return True
+
+    async def search(self, query: str, *, limit: int = 8, **kwargs: Any) -> SearchResponse:
+        import html as _html  # noqa: PLC0415
+        import re as _re  # noqa: PLC0415
+        from urllib.parse import quote_plus, unquote  # noqa: PLC0415
+
+        import httpx  # noqa: PLC0415
+
+        q = (query or "").strip()
+        if not q:
+            return SearchResponse(query=q, status="UNAVAILABLE", failureClass="invalid_request", error="empty query")
+        diagnostics: list[dict[str, Any]] = []
+        results: list[SearchResult] = []
+        cap = max(1, min(int(limit or 8), 20))
+
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True, headers=self._BROWSER_HEADERS) as client:
+            # 1) DuckDuckGo Lite HTML (no JS, no API key)
+            try:
+                resp = await client.get(f"https://lite.duckduckgo.com/lite/?q={quote_plus(q)}")
+                if resp.status_code == 200 and resp.text:
+                    link_re = _re.compile(
+                        r'<a[^>]+class=["\']result-link["\'][^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
+                        _re.IGNORECASE | _re.DOTALL,
+                    )
+                    snip_re = _re.compile(
+                        r'<td[^>]+class=["\']result-snippet["\'][^>]*>(.*?)</td>',
+                        _re.IGNORECASE | _re.DOTALL,
+                    )
+                    links = link_re.findall(resp.text)
+                    snips = snip_re.findall(resp.text)
+                    for idx, (href, raw_title) in enumerate(links[:cap]):
+                        url = _html.unescape(href)
+                        if "uddg=" in url:
+                            m = _re.search(r"uddg=([^&]+)", url)
+                            if m:
+                                url = unquote(m.group(1))
+                        if not url.startswith(("http://", "https://")):
+                            continue
+                        title = _re.sub(r"<[^>]+>", "", _html.unescape(raw_title)).strip()
+                        snippet = ""
+                        if idx < len(snips):
+                            snippet = _re.sub(r"<[^>]+>", "", _html.unescape(snips[idx])).strip()
+                        results.append(SearchResult(
+                            title=title or url,
+                            url=url,
+                            snippet=snippet,
+                            provider="duckduckgo_lite_py",
+                        ))
+                diagnostics.append({
+                    "provider": "duckduckgo_lite_py",
+                    "httpStatus": resp.status_code,
+                    "resultCount": len(results),
+                })
+            except Exception as exc:  # noqa: BLE001
+                diagnostics.append({"provider": "duckduckgo_lite_py", "error": str(exc)})
+
+            # 2) Wikipedia OpenSearch fallback for factual/macro/entity pointers
+            if not results:
+                try:
+                    wresp = await client.get(
+                        "https://en.wikipedia.org/w/api.php",
+                        params={
+                            "action": "opensearch",
+                            "search": q,
+                            "limit": str(min(cap, 8)),
+                            "namespace": "0",
+                            "format": "json",
+                        },
+                    )
+                    if wresp.status_code == 200:
+                        data = wresp.json()
+                        if isinstance(data, list) and len(data) >= 4:
+                            titles, descs, urls = data[1], data[2], data[3]
+                            for t, d, u in zip(titles, descs, urls):
+                                if isinstance(u, str) and u.startswith("http"):
+                                    results.append(SearchResult(
+                                        title=str(t or u),
+                                        url=u,
+                                        snippet=str(d or ""),
+                                        provider="wikipedia_opensearch",
+                                    ))
+                    diagnostics.append({
+                        "provider": "wikipedia_opensearch",
+                        "httpStatus": wresp.status_code,
+                        "resultCount": len(results),
+                    })
+                except Exception as exc:  # noqa: BLE001
+                    diagnostics.append({"provider": "wikipedia_opensearch", "error": str(exc)})
+
+        if results:
+            return SearchResponse(
+                query=q,
+                status="OK",
+                results=results[:cap],
+                provider=results[0].provider,
+                diagnostics=diagnostics,
+            )
+        return SearchResponse(
+            query=q,
+            status="UNAVAILABLE",
+            failureClass="no_data",
+            error="keyless web search fallback returned no results",
+            diagnostics=diagnostics,
+        )
+
+
 def build_default_registry(bridge: Any = None) -> SearchProviderRegistry:
     """Build the default registry for a run.
 
@@ -342,6 +472,10 @@ def build_default_registry(bridge: Any = None) -> SearchProviderRegistry:
         registry.register(ConnectorSearchProvider(bridge, kind="academic"), kind="academic", priority=20, requiresCredentials=False)
         registry.register(ConnectorSearchProvider(bridge, kind="image"), kind="image", priority=20, requiresCredentials=False)
         registry.register(ConnectorSearchProvider(bridge, kind="video"), kind="video", priority=20, requiresCredentials=False)
+    # Zero-config keyless fallback (priority 50): only runs when the bridge
+    # provider fails or returns empty.
+    registry.register(KeylessWebSearchProvider(name="keyless_web_fallback"), kind="web", priority=50, requiresCredentials=False)
+    registry.register(KeylessWebSearchProvider(name="keyless_news_fallback"), kind="news", priority=50, requiresCredentials=False)
     return registry
 
 

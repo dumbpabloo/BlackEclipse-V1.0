@@ -14,39 +14,39 @@ Two rules shape it:
   app has a light mode, and a chart that is unreadable in light mode is a
   broken chart — not a cosmetic detail.
 
-The palette below is the app's default CATEGORICAL set: six distinct hues that
-read on both the dark and the light surface. Market direction keeps the
-conventional green / red pair. A greyscale ("Black & white") palette is still
-available in Settings › General › Charts.
+The palette below is the app's default CATEGORICAL fallback: six distinct,
+low-chroma hues that read on both the dark and the light surface. Chart colors
+normally FOLLOW the active app theme — the browser passes the theme's curated
+ramp (or a manual Settings › Charts override) via `ChartSpec.seriesColors` /
+`upColor` / `downColor`, and `resolve_theme()` applies it. Market direction
+keeps the conventional green / red pair, softened to sit on the frosted card.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Optional
+from dataclasses import dataclass, field, replace
+from typing import Any, Optional, Sequence
 
-#: The categorical series palette — the app's default chart colours. It matches
-#: the browser's DEFAULT_CHART_PALETTE so a static export (the PNG fallback and
-#: the Artifact Center copy) is drawn with the same colours the live figure
-#: shows. A greyscale palette is still one click away in Settings › General ›
-#: Charts ("Black & white"); the browser recolours the live figure from that
-#: saved palette, and this default is what a fresh install draws with.
+#: The categorical fallback palette — "Soft Plotly": the app's default when no
+#: theme palette is supplied. It mirrors the browser's theme-derived defaults
+#: (Eclipse lime) closely enough that a direct engine call (agent `python_chart`
+#: tool, export without a palette) never falls back to stock high-chroma Plotly.
 SERIES_COLORS: tuple[str, ...] = (
-    "#636EFA",  # Plotly blue
-    "#EF553B",  # Plotly coral red
-    "#00CC96",  # Plotly emerald
-    "#AB63FA",  # Plotly purple
-    "#FFA15A",  # Plotly orange
-    "#19D3F3",  # Plotly cyan
-    "#FF6692",  # Plotly pink
-    "#B6E880",  # Plotly lime
-    "#FF97FF",  # Plotly magenta
-    "#FECB52",  # Plotly gold
+    "#A9D95C",  # soft lime (Eclipse brand)
+    "#5FB09A",  # sea teal
+    "#6DA4CC",  # steel sky
+    "#D9B25E",  # muted amber
+    "#D68370",  # soft coral
+    "#8E8FD6",  # periwinkle
+    "#C97F9B",  # dusty rose
+    "#86A86F",  # moss
+    "#C4A98A",  # sand
+    "#7E93A8",  # slate
 )
 
-#: Market direction: clean institutional green / red pair.
-UP_COLOR = "#26a69a"
-DOWN_COLOR = "#ef5350"
+#: Market direction: softened green / red pair (readable on the frosted card).
+UP_COLOR = "#6FB89E"
+DOWN_COLOR = "#D98585"
 
 
 @dataclass(frozen=True)
@@ -161,6 +161,28 @@ def get_theme(name: Optional[str]) -> ChartTheme:
     return THEMES.get(str(name), DARK_THEME)
 
 
+def resolve_theme(
+    name: Optional[str],
+    *,
+    series_colors: Optional[Sequence[str]] = None,
+    up_color: Optional[str] = None,
+    down_color: Optional[str] = None,
+) -> ChartTheme:
+    """The named base theme with the spec's palette overrides applied.
+
+    A chart spec may carry the active app theme's chart palette (`seriesColors`)
+    and direction colors (`upColor` / `downColor`). Missing/empty values keep
+    the base theme, so direct engine callers behave exactly as before.
+    """
+    theme = get_theme(name)
+    palette = tuple(series_colors) if series_colors else theme.palette
+    up = up_color or theme.up
+    down = down_color or theme.down
+    if palette == theme.palette and up == theme.up and down == theme.down:
+        return theme
+    return replace(theme, palette=palette, up=up, down=down)
+
+
 __all__ = [
     "ChartTheme",
     "DARK_THEME",
@@ -170,4 +192,5 @@ __all__ = [
     "THEMES",
     "UP_COLOR",
     "get_theme",
+    "resolve_theme",
 ]

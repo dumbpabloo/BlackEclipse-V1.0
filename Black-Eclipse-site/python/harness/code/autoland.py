@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from . import promotion
+from . import promotion, selfhost
 
 
 def _default_verify(files: list[str], root: Path, *, full: bool) -> dict[str, Any]:
@@ -38,13 +38,52 @@ def autoland(
 ) -> dict[str, Any]:
     """Apply, verify, and keep or undo in one call.
 
-    Returns `{ok, applied, rolledBack, rollbackId, preview, checks}`. A failed
-    check is not an error: the change is already rolled back, and the caller can
-    show the failing check to the user. A verify callback that raises is treated
-    the same way (the exception is reported, the change is still reverted).
+    Returns `{ok, applied, rolledBack, rollbackId, preview, checks, landing}`. A
+    failed check is not an error: the change is already rolled back, and the
+    caller can show the failing check to the user. Authority-path changes are
+    refused BEFORE any file is touched (`SelfHostError`), and broken Python
+    syntax is rejected in preflight before touching the checkout.
     """
     preview = promotion.build_preview(run_id, code_store=code_store, checkout_root=checkout_root)
     files = [str(item.get("path") or "") for item in (preview.get("files") or [])]
+    verdict = selfhost.classify_landing(files)
+    if verdict.refused:
+        raise selfhost.SelfHostError(
+            "SELFHOST_AUTHORITY_REFUSED",
+            "Eclipse won't change its own approval or policy code in a running app.",
+        )
+    syntax_errors = selfhost.preflight_python_syntax(preview)
+    if syntax_errors:
+        first = syntax_errors[0]
+        return {
+            "ok": False,
+            "applied": False,
+            "rolledBack": False,
+            "rollbackId": None,
+            "preview": promotion.public_preview(preview),
+            "landing": verdict.to_dict(),
+            "checks": {
+                "ok": False,
+                "failed": ["syntax"],
+                "error": f"Syntax error in {first['path']} (line {first.get('line')}): {first['message']}",
+                "syntaxErrors": syntax_errors,
+            },
+        }
+    boot = selfhost.preflight_python_boot(preview)
+    if not boot.get("ok"):
+        return {
+            "ok": False,
+            "applied": False,
+            "rolledBack": False,
+            "rollbackId": None,
+            "preview": promotion.public_preview(preview),
+            "landing": verdict.to_dict(),
+            "checks": {
+                "ok": False,
+                "failed": ["shadow_boot"],
+                "error": str(boot.get("error") or "Shadow import failed"),
+            },
+        }
     root = Path(checkout_root or preview.get("checkoutRoot") or ".")
     result = promotion.apply_promotion(preview)
     rollback_id = str(result.get("rollbackId") or "")
@@ -67,6 +106,7 @@ def autoland(
             "rolledBack": undone,
             "rollbackId": rollback_id,
             "preview": promotion.public_preview(preview),
+            "landing": verdict.to_dict(),
             "checks": checks,
         }
     return {
@@ -75,6 +115,7 @@ def autoland(
         "rolledBack": False,
         "rollbackId": rollback_id,
         "preview": promotion.public_preview(preview),
+        "landing": verdict.to_dict(),
         "checks": checks,
         "promotion": result,
     }

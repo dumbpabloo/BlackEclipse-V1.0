@@ -194,6 +194,73 @@ def default_triggers() -> tuple[list[FailureTrigger], list[FeedbackTrigger]]:
     )
 
 
+def opportunities_from_skills(
+    skill_store: Any,
+    *,
+    min_executions: int = 3,
+    min_failure_rate: float = 0.25,
+    policy: Optional[OpportunityPolicy] = None,
+    window: str = "",
+) -> TriggerResult:
+    """Create inert `skill_instruction` opportunities for underperforming learned skills."""
+    result = TriggerResult()
+    if skill_store is None:
+        return result
+    try:
+        skills = skill_store.list_skills() or []
+    except Exception:  # noqa: BLE001 - unreadable skill store yields no opportunities
+        return result
+    for skill in skills:
+        skill_id = str(skill.get("id") or "")
+        if not skill_id.startswith("learned."):
+            continue
+        try:
+            executions = skill_store.list_executions(skill_id, limit=50) or []
+        except Exception:  # noqa: BLE001
+            continue
+        total = len(executions)
+        if total < max(1, int(min_executions)):
+            result.ignored.append({
+                "targetId": f"skill.{skill_id}",
+                "reason": "skill_executions_floor_not_met",
+                "observed": total,
+                "required": int(min_executions),
+            })
+            continue
+        failed = sum(
+            1 for row in executions
+            if str(row.get("status") or "").strip().lower() not in ("completed", "ok", "passed", "success")
+        )
+        failure_rate = failed / total
+        if failure_rate < float(min_failure_rate):
+            continue
+        base_text = str(skill.get("instructions") or skill.get("description") or f"Execute {skill_id}.")[:4000]
+        target = PromptTarget(
+            id=f"skill.{skill_id}",
+            kind="skill_instruction",
+            slot="skill_instruction",
+            baseText=base_text,
+            description=f"Auto-detected regression on learned skill {skill_id} ({failed}/{total} failed).",
+        )
+        signals = OptimizationSignals(
+            volumePerWeek=float(total),
+            headroom=round(min(1.0, failure_rate), 4),
+            measurability=0.85,
+            risk=0.2,
+            confidence=round(min(0.95, 0.5 + total * 0.05), 4),
+            estimatedCostUsd=1.0,
+        )
+        result.opportunities.append(evaluate_opportunity(
+            target,
+            "skill_regression",
+            f"skill_fail:{skill_id}:{failed}/{total}",
+            signals,
+            policy=policy,
+            window=window,
+        ))
+    return result
+
+
 __all__ = [
     "FailureTrigger",
     "FeedbackTrigger",
@@ -201,4 +268,5 @@ __all__ = [
     "default_triggers",
     "opportunities_from_failures",
     "opportunities_from_feedback",
+    "opportunities_from_skills",
 ]

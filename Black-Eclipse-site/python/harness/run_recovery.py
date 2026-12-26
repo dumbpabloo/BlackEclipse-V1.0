@@ -61,15 +61,77 @@ def _has_checkpoint(db: Any, run_id: str) -> bool:
     return row is not None
 
 
+def runtime_pid(runtime_id: Optional[str]) -> Optional[int]:
+    """Extract the OS PID from a `runtimeId` (`<env>:<pid>:<port>:<nonce>`)."""
+    if not runtime_id:
+        return None
+    parts = str(runtime_id).split(":")
+    if len(parts) < 2:
+        return None
+    try:
+        pid = int(parts[1])
+        return pid if pid > 0 else None
+    except ValueError:
+        return None
+
+
+def pid_is_alive(pid: int) -> bool:
+    """Return True if an OS process with `pid` is still running."""
+    if pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "nt":
+        try:
+            import ctypes  # noqa: PLC0415
+
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+            if not handle:
+                return False
+            try:
+                exit_code = ctypes.c_ulong()
+                if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                    return False
+                return int(exit_code.value) == STILL_ACTIVE
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:  # noqa: BLE001 - fail-open: assume alive if OS query fails
+            return True
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def _lease_is_live(db: Any, run_id: str) -> bool:
-    """Whether a live runtime currently owns this run (do not touch it)."""
+    """Whether a live runtime currently owns this run (do not touch it).
+
+    Checks both lease expiry AND OS liveness of the owning PID when `runtimeId`
+    is present: if the previous Python process crashed 20s ago, its 60s lease
+    still has 40s left on the clock, so checking PID liveness lets the new
+    process reconcile/recover the orphaned run immediately instead of hanging
+    until the stall watchdog fires 5 minutes later.
+    """
     try:
         row = db.execute(
-            "SELECT expiresAtMs FROM RunLease WHERE runId = ?", (run_id,)
+            "SELECT runtimeId, expiresAtMs FROM RunLease WHERE runId = ?", (run_id,)
         ).fetchone()
     except Exception:  # noqa: BLE001 - no lease table means no live owner
         return False
-    return bool(row and int(row["expiresAtMs"]) >= int(time.time() * 1000))
+    if not row or int(row["expiresAtMs"]) < int(time.time() * 1000):
+        return False
+    owner_pid = runtime_pid(row["runtimeId"] if "runtimeId" in row.keys() else None)
+    if owner_pid is not None and not pid_is_alive(owner_pid):
+        return False
+    return True
 
 
 def fail_orphaned_runs(

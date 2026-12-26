@@ -191,4 +191,62 @@ async def market_stream_unsubscribe(
     return {"removed": await manager.unsubscribe(subscription_id)}
 
 
+# ── Pre-computed read-only Market-Intel snapshots (operator-gated) ──────────
+@router.get("/market/intel/overview")
+async def market_intel_overview(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..market.intel_snapshots import get_default_intel_store
+
+    return get_default_intel_store().get_overview()
+
+
+@router.get("/market/intel/macro-signals")
+async def market_intel_macro_signals(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..market.intel_snapshots import get_default_intel_store
+
+    return get_default_intel_store().get_latest("macro_signals")
+
+
+@router.get("/market/intel/etf-flows")
+async def market_intel_etf_flows(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..market.intel_snapshots import get_default_intel_store
+
+    return get_default_intel_store().get_latest("etf_flows")
+
+
+@router.get("/market/intel/news")
+async def market_intel_news(
+    category: Optional[str] = None,
+    limit: int = 20,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..market.intel_snapshots import get_default_intel_store
+
+    return get_default_intel_store().get_news(category=category, limit=limit)
+
+
+@router.get("/market/intel/stocks/{symbol}/latest")
+async def market_intel_stock_latest(
+    symbol: str,
+    include_sentiment: bool = False,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..market.intel_snapshots import fetch_adanos_sentiment, get_default_intel_store
+
+    payload = get_default_intel_store().get_latest("stock_analysis", scope_key=symbol)
+    if include_sentiment:
+        payload["adanos_sentiment"] = await fetch_adanos_sentiment(symbol)
+    return payload
+
+
+@router.get("/market/intel/stocks/{symbol}/history")
+async def market_intel_stock_history(
+    symbol: str,
+    limit: int = 20,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..market.intel_snapshots import get_default_intel_store
+
+    return get_default_intel_store().get_history("stock_analysis", scope_key=symbol, limit=limit)
+
+
 __all__ = ["router"]

@@ -23,13 +23,21 @@ _DEVELOPER_PROVIDERS = frozenset({"openai", "azure-openai", "azure"})
 _SYSTEM_PROVIDERS = frozenset({"anthropic", "glm", "zhipu", "z-ai", "zai"})
 
 
-def context_role(provider: str, *, kind: str = "", api_style: str = "") -> str:
+def context_role(provider: str, *, kind: str = "", api_style: str = "", model: str = "") -> str:
     """`developer` | `system` | `user` for this provider's runtime context."""
     clean = str(provider or "").strip().lower()
     style = str(api_style or "").strip().lower()
     provider_kind = str(kind or "").strip().lower()
-    if provider_kind == "anthropic" or clean in _SYSTEM_PROVIDERS:
-        return "system"
+    model_lower = str(model or "").strip().lower()
+    # Mid-conversation SystemMessages crash ChatAnthropic ("multiple non-consecutive
+    # system messages") and are rejected/misplaced by Gemini; ride as a user turn.
+    if provider_kind in ("anthropic", "google") or clean in _SYSTEM_PROVIDERS:
+        return "user"
+    # Legacy OpenAI/Azure models reject role="developer".
+    if clean in _DEVELOPER_PROVIDERS and model_lower and any(
+        model_lower.startswith(p) for p in ("gpt-3.5", "gpt-4-", "gpt-4 ")
+    ):
+        return "user"
     # The native Responses API is an OpenAI protocol and accepts `developer`.
     if style == "responses" or clean in _DEVELOPER_PROVIDERS:
         return "developer"

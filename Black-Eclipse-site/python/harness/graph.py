@@ -259,15 +259,14 @@ def resolve_agent(request: RunRequest) -> AgentConfig:
         return agent_config_from_preset(preset)
 
 
-DEFAULT_CHAT_MAX_STEPS = 24
-CHAT_MAX_STEPS_CEILING = 32
+DEFAULT_CHAT_MAX_STEPS = 36
+CHAT_MAX_STEPS_CEILING = 48
 #: A deep quantitative cycle (catalog -> data -> build -> validate -> robustness
 #: -> artifact) needs more than the ordinary chat navigation budget. The step
-#: ceiling is the same; the TOOL-CALL budget is the real bind: a strategy build
-#: reached the 48-call chat limit at step 22 with steps still available, so it
-#: never called validate/create/backtest.
-DEEP_QUANT_MAX_STEPS = 36  # +4: room for up to 2 answer-truncation continuations past the 32-step plan
-DEEP_QUANT_MAX_TOOL_CALLS = 64
+#: ceiling is raised alongside the tool-call budget so complex strategy builds
+#: finish visualization and report deliverables instead of cutting off mid-way.
+DEEP_QUANT_MAX_STEPS = 48
+DEEP_QUANT_MAX_TOOL_CALLS = 80
 #: The ordinary chat turn's WALL CLOCK. The preset's `runTimeoutMs` is the
 #: per-MODEL-CALL budget; using it as the whole-run deadline made every real
 #: research turn (8-20 steps, multi-second tools) exceed 120s and fail with
@@ -692,28 +691,13 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
                     update={"prompt_cache_key": _plan.cache_key}
                 )
             elif _provider in ("google", "gemini"):
-                from .model_runtime.google_cache import create_google_cache  # noqa: PLC0415
-
-                _prefix = "\n\n".join(
-                    s.content for s in _plan.segments
-                    if s.id in ("system_policy", "agent_identity", "tool_schemas",
-                                "profile_snapshot", "repo_map", "skill_manifest",
-                                "lesson_manifest")
-                    and s.content
-                )
-                _cache = create_google_cache(
-                    api_key=str(resolution.settings.api_key or ""),
-                    model=str(resolution.settings.model or ""),
-                    content=_prefix,
-                )
-                if _cache.ok:
-                    resolution.settings = resolution.settings.model_copy(
-                        update={"cached_content": _cache.name}
-                    )
+                # Gemini rejects cachedContent when GenerateContent also sends
+                # system_instruction or tools/tool_config (which Eclipse always binds).
+                # Skip explicit caching when tools are active to avoid HTTP 400.
                 emitter.emit_sync("prompt.cache.explicit", {
                     "provider": _provider,
-                    "created": _cache.ok,
-                    "reason": _cache.reason,
+                    "created": False,
+                    "reason": "skipped_with_bound_tools",
                 })
         except Exception as _exc:  # noqa: BLE001 - a hint must never break a run
             log.debug("suppressed non-fatal error at graph.py:%d: %s", 718, _exc)
@@ -1119,11 +1103,27 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # calls from the conversation's momentum (observed hallucinating a
         # `terminal` tool that does not exist). Unbinding tools is necessary but
         # not sufficient: also tell it, in-band, that this is the answer turn.
-        model_messages = (
-            [*state["messages"], HumanMessage(content=_FINALIZE_INSTRUCTION)]
-            if finalizing
-            else state["messages"]
+        _wrapup_soon = (
+            not finalizing
+            and max_steps >= 6
+            and step == max_steps - 2
         )
+        if finalizing:
+            model_messages = [*state["messages"], HumanMessage(content=_FINALIZE_INSTRUCTION)]
+        elif _wrapup_soon:
+            model_messages = [
+                *state["messages"],
+                HumanMessage(
+                    content=(
+                        "[Step budget notice] You have 2 steps remaining before finalization. "
+                        "Stop open-ended exploration now and use these last steps to produce "
+                        "any requested charts, visualizations, or report deliverables, then deliver "
+                        "the complete answer."
+                    )
+                ),
+            ]
+        else:
+            model_messages = state["messages"]
 
         def _fallback_build(settings: Any) -> Any:
             """Build a fallback model through the runtime, preserving tools."""
@@ -3006,21 +3006,33 @@ def _assemble_run_messages(
             )
         except Exception:  # noqa: BLE001 - a channel mapping must never break a run
             context_message = SystemMessage(content=runtime_context)
+    leading_system_parts = [
+        part
+        for part in (
+            system_prompt,
+            profile_block,
+            skill_manifest,
+            lesson_manifest,
+            memory_block,
+        )
+        if part
+    ]
+    merged_system = "\n\n".join(leading_system_parts)
+    dropped_message: Optional[BaseMessage] = None
+    if dropped_block:
+        dropped_message = HumanMessage(
+            content=f"[Earlier conversation context summary]\n{dropped_block}"
+        )
     return [
-        # L0 static.
-        SystemMessage(content=system_prompt),
-        # L1 project.
-        *([SystemMessage(content=profile_block)] if profile_block else []),
-        # L2 capability.
-        *([SystemMessage(content=skill_manifest)] if skill_manifest else []),
-        *([SystemMessage(content=lesson_manifest)] if lesson_manifest else []),
-        *([SystemMessage(content=memory_block)] if memory_block else []),
+        # L0-L2 consolidated into one leading system message so Anthropic,
+        # Gemini, and strict chat providers never reject multiple system turns.
+        SystemMessage(content=merged_system),
         # L3 history.
         *history_messages,
         # L4 turn: the dropped-context note explains the history that was cut, so
         # it belongs next to the remaining history; then the volatile run context
         # and the user message.
-        *([SystemMessage(content=dropped_block)] if dropped_block else []),
+        *([dropped_message] if dropped_message is not None else []),
         *([context_message] if context_message is not None else []),
         HumanMessage(content=_user_content(request)),
     ]

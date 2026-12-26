@@ -345,6 +345,13 @@ class AgenticService:
         from .ui_tools import register_native_ui_tools  # noqa: PLC0415
 
         register_native_ui_tools(self.registry)
+        # Agent-verified visual pipeline: visual_preview -> visual_render.
+        try:
+            from .visuals.tools import register_visual_tools  # noqa: PLC0415
+
+            register_visual_tools(self.registry)
+        except Exception:  # noqa: BLE001 - never block boot
+            log.warning("visual tools unavailable", exc_info=True)
         # Round 5 / C3: the full-text handle pager and the read-only discovery /
         # dispatch pair. Registered on the ONE registry so validation,
         # permission and the effect authorizer apply unchanged.

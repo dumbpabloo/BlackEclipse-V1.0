@@ -234,6 +234,7 @@ _SUFFIX_TO_MARKET: dict[str, str] = {
     ".tw": "TW", ".two": "TW", ".ks": "KR", ".kq": "KR",
     ".t": "JP", ".jp": "JP", ".hk": "HK",
     ".ss": "CN", ".sz": "CN", ".in": "IN", ".ns": "IN", ".bo": "IN",
+    ".ka": "PK", ".psx": "PK",
     ".si": "SG", ".kl": "MY", ".ax": "AU", ".nz": "AU",
     ".bk": "TH", ".jk": "ID", ".vn": "VN",
     ".l": "UK", ".lse": "UK", ".de": "DE", ".f": "DE", ".etr": "DE",

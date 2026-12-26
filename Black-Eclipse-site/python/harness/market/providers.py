@@ -378,7 +378,35 @@ def default_providers() -> list[ProviderDescriptor]:
             notes="Opt-in only: token + per-feature switches, all off by default, "
                   "explicit-source only, never part of free fallback chains.",
         ),
+        ProviderDescriptor(
+            id="ccxt", label="CCXT (100+ crypto exchanges, optional)",
+            capabilities=("quote", "ohlcv", "historical", "orderbook", "trades",
+                          "funding", "open_interest"),
+            asset_types=("crypto",),
+            realtime=True, historical=True, streaming=True,
+            rate_limit=RateLimit(concurrency=4, cost_tier="free"),
+            intervals=("1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"),
+            adjustments=False, timeliness="realtime", entitlement="keyless",
+            upstream=None,
+            notes="Optional (`pip install ccxt`). Public REST + `ccxt.pro` WebSocket "
+                  "streams via `ccxt:<exchange_id>`. Use `ccxt_upstream()` so "
+                  "`ccxt:binance` maps to upstream `binance` for independent verification.",
+        ),
     ]
 
 
-__all__ = ["CAPABILITIES", "ProviderDescriptor", "RateLimit", "default_providers"]
+def ccxt_upstream(provider_id: str) -> Optional[str]:
+    """Map ``ccxt:<exchange_id>`` to its underlying venue lineage.
+
+    Ensures ``market.verification`` treats ``ccxt:bybit`` and ``ccxt:okx`` as
+    independent venues while never double-counting ``ccxt:binance`` alongside
+    native ``binance``.
+    """
+    raw = str(provider_id or "").strip().lower()
+    if not raw.startswith("ccxt:"):
+        return None
+    venue = raw[len("ccxt:"):].strip()
+    return venue or None
+
+
+__all__ = ["CAPABILITIES", "ProviderDescriptor", "RateLimit", "ccxt_upstream", "default_providers"]

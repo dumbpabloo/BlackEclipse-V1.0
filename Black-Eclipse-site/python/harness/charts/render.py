@@ -24,7 +24,7 @@ import warnings
 from typing import Any, Optional
 
 from .spec import Candle, ChartPoint, ChartSeries, ChartSpec
-from .theme import ChartTheme, get_theme
+from .theme import ChartTheme, resolve_theme
 
 #: The refusal codes the renderer reports. Stable and testable.
 CHART_RENDER_UNAVAILABLE = "CHART_RENDER_UNAVAILABLE"
@@ -903,7 +903,12 @@ def _render_figure(spec: ChartSpec, theme: ChartTheme, plt: Any) -> tuple[bytes,
 
 def _render_chart_with_interaction_inprocess(spec: ChartSpec) -> tuple[bytes, Optional[dict[str, Any]]]:
     plt = _pyplot()
-    theme = get_theme(spec.theme)
+    theme = resolve_theme(
+        spec.theme,
+        series_colors=spec.series_colors,
+        up_color=spec.up_color,
+        down_color=spec.down_color,
+    )
     kind = spec.kind
     png, axes = _render_figure(spec, theme, plt)
     interaction = None
@@ -945,7 +950,12 @@ def render_chart(spec: ChartSpec) -> bytes:
     """
     return render_chart_with_interaction(spec)[0]
     plt = _pyplot()
-    theme = get_theme(spec.theme)
+    theme = resolve_theme(
+        spec.theme,
+        series_colors=spec.series_colors,
+        up_color=spec.up_color,
+        down_color=spec.down_color,
+    )
     kind = spec.kind
     axes_used: Any = None
 

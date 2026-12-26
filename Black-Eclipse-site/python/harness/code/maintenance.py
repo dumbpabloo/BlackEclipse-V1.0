@@ -218,9 +218,21 @@ def _emit(payload: dict[str, Any]) -> None:
 # ── The real runner (operator-run; the policy above is what is tested) ───────
 
 
+def _resolve_argv(argv: list[str]) -> list[str]:
+    """Resolve Windows `.cmd`/`.bat` shims (`npm`, `npx`) without a shell."""
+    import shutil  # noqa: PLC0415
+
+    if not argv:
+        return []
+    exe = shutil.which(argv[0]) or argv[0]
+    if os.name == "nt" and str(exe).lower().endswith((".cmd", ".bat")):
+        return ["cmd", "/c", str(exe), *argv[1:]]
+    return [str(exe), *argv[1:]]
+
+
 def _run(argv: list[str], cwd: Path, timeout_s: int = 1_800) -> subprocess.CompletedProcess:
     return subprocess.run(
-        argv, cwd=str(cwd), capture_output=True, text=True,
+        _resolve_argv(argv), cwd=str(cwd), capture_output=True, text=True,
         timeout=timeout_s, shell=False,
     )
 
@@ -241,7 +253,7 @@ def _spawn(argv: list[str], cwd: Path) -> None:
     else:
         kwargs["start_new_session"] = True
     subprocess.Popen(
-        argv, cwd=str(cwd), stdin=subprocess.DEVNULL,
+        _resolve_argv(argv), cwd=str(cwd), stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs,
     )
 
@@ -255,11 +267,12 @@ def _probe(url: str) -> bool:
 
 
 def _wait_healthy(profile: str, timeout_s: int = 180) -> bool:
-    app_port = 3100 if profile == "prod" else 3000
-    harness_port = 8766 if profile == "prod" else 8765
+    app_port = int(os.environ.get("BE_PORT") or (3100 if profile == "prod" else 3000))
+    harness_port = int(os.environ.get("HARNESS_PORT") or (8766 if profile == "prod" else 8765))
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
-        if (_probe(f"http://127.0.0.1:{app_port}/")
+        if ((_probe(f"http://127.0.0.1:{app_port}/api/health")
+                or _probe(f"http://127.0.0.1:{app_port}/"))
                 and _probe(f"http://127.0.0.1:{harness_port}/health")):
             return True
         time.sleep(2.0)
@@ -280,7 +293,9 @@ def execute(
     state = {"stopped": False}
 
     def stop_builder() -> None:
-        _run(["node", "scripts/kill-port.js", profile], repo, 120)
+        kill_script = repo / "scripts" / "kill-port.js"
+        if kill_script.is_file():
+            _run(["node", "scripts/kill-port.js", profile], repo, 120)
         state["stopped"] = True
 
     def apply(value: dict[str, Any]) -> dict[str, Any]:
@@ -302,7 +317,7 @@ def execute(
         return True
 
     def restart() -> None:
-        _spawn(["npm", "run", "up" if profile == "prod" else "dev"], repo)
+        _spawn(["npm", "run", "desktop:live" if profile == "prod" else "desktop:dev"], repo)
 
     def health() -> bool:
         return _wait_healthy(profile)

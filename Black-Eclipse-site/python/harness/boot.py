@@ -102,6 +102,12 @@ async def _deferred_warmers(service: Any) -> None:
 
 async def _boot() -> None:
     """Start every subsystem exactly once. Never a boot blocker."""
+    try:
+        import faulthandler  # noqa: PLC0415
+
+        faulthandler.enable(all_threads=True)
+    except Exception:  # noqa: BLE001 - best-effort crash diagnostics
+        pass
     _t = time.monotonic()
 
     def _mark(step: str) -> None:

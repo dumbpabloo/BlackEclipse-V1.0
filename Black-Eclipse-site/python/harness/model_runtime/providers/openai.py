@@ -92,10 +92,21 @@ async def probe_openai_models(settings: Any) -> list[str]:
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"could not reach {base_url}/models: {exc}") from exc
 
-    headers = {}
+    headers: dict[str, str] = {}
     api_key = getattr(settings, "api_key", None)
+    header_name = (getattr(settings, "api_key_header", None) or "").strip()
+    header_prefix = getattr(settings, "api_key_prefix", None) or ""
     if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
+        if header_name and header_name.lower() != "authorization":
+            headers[header_name] = f"{header_prefix}{api_key}"
+        else:
+            headers["Authorization"] = f"Bearer {api_key}"
+    extra_headers = getattr(settings, "extra_headers", None)
+    if isinstance(extra_headers, dict):
+        for k, v in extra_headers.items():
+            name = str(k).strip().lower()
+            if name and name not in ("authorization", "host", "content-length", "cookie") and isinstance(v, str) and v.strip():
+                headers[name] = v.strip()
     first_error: Optional[str] = None
     async with httpx.AsyncClient(timeout=8.0) as client:
         for url in model_list_urls(base_url):
@@ -185,7 +196,11 @@ class OpenCodeAdapter(OpenAICompatibleAdapter):
 
     async def discover_models(self, settings) -> list[str]:  # type: ignore[override]
         url = opencode_models_url(getattr(settings, "base_url", None))
-        headers = {}
+        headers = {
+            "x-opencode-session": (getattr(settings, "session_id", None) or "").strip()
+            or "black-eclipse-discover",
+            "user-agent": "BlackEclipse/1.0",
+        }
         api_key = getattr(settings, "api_key", None)
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"

@@ -27,7 +27,7 @@ with a message that names the missing part.
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -63,6 +63,8 @@ ChartKind = Literal[
 ]
 
 ChartTheme = Literal["eclipse-dark", "eclipse-light"]
+#: A `#rrggbb` chart colour (series palette / direction overrides).
+HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 
 #: The maximum points one series may carry. A chart is a picture, not a data
 #: dump: past this size the picture stops being readable and the render stops
@@ -229,6 +231,14 @@ class ChartSpec(BaseModel):
     show_points: bool = False
     #: The palette family. Dark matches the app's default surface.
     theme: ChartTheme = "eclipse-dark"
+    #: The active app theme's categorical series colors (or a manual Settings ›
+    #: Charts override), used wherever a series/mark has no explicit color.
+    #: Empty keeps the engine's built-in palette.
+    series_colors: list[HexColor] = Field(default_factory=list, max_length=24)
+    #: The active theme's candle / waterfall direction colors. Absent keeps the
+    #: built-in softened green / red pair.
+    up_color: Optional[HexColor] = None
+    down_color: Optional[HexColor] = None
     #: How the VALUE axis is written. The engine draws numbers; a chart whose
     #: values are percents or dollars says so here rather than leaving the
     #: reader to guess what `0.25` means.

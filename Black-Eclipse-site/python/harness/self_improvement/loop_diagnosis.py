@@ -20,7 +20,7 @@ from . import proposer
 
 
 async def diagnose_loop(
-    loop: Any, *, limit: int = 8, persist: bool = True,
+    loop: Any, *, limit: int = 8, persist: bool = True, model_settings: Any = None,
 ) -> dict[str, Any]:
     """Read failures, diagnose, validate, and optionally persist one child."""
     if not loop.config.diagnose:
@@ -33,7 +33,7 @@ async def diagnose_loop(
         loop.eval_store.list_failures(limit=cap)
         if loop.eval_store is not None else []
     )
-    diagnosis = await diagnosis_mod.diagnose(failures=failures)
+    diagnosis = await diagnosis_mod.diagnose(failures=failures, settings=model_settings)
     candidate = diagnosis.to_candidate({
         "id": new_candidate_id(),
         "observedCount": len(failures),

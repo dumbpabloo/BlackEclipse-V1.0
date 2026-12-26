@@ -61,6 +61,7 @@ from .triggers import (
     default_triggers,
     opportunities_from_failures,
     opportunities_from_feedback,
+    opportunities_from_skills,
 )
 from .validator import PromptValidation, validate_candidate_text, validate_snapshot_authority
 
@@ -104,6 +105,7 @@ __all__ = [
     "SkillRunner",
     "opportunities_from_failures",
     "opportunities_from_feedback",
+    "opportunities_from_skills",
     "score_bucket",
     "session_from_dict",
     "TriggerResult",

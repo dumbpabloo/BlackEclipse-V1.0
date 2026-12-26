@@ -50,7 +50,13 @@ def _new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:16]}"
 
 
-def _dec(value: Any, name: str, *, positive: bool = False) -> Decimal:
+def _dec(
+    value: Any,
+    name: str,
+    *,
+    positive: bool = False,
+    non_negative: bool = False,
+) -> Decimal:
     if isinstance(value, bool) or value is None or value == "":
         raise PaperError("INVALID_NUMBER", f"{name} must be a number")
     try:
@@ -61,7 +67,23 @@ def _dec(value: Any, name: str, *, positive: bool = False) -> Decimal:
         raise PaperError("INVALID_NUMBER", f"{name} must be a finite number")
     if positive and out <= 0:
         raise PaperError("INVALID_NUMBER", f"{name} must be positive")
+    if non_negative and out < 0:
+        raise PaperError("INVALID_NUMBER", f"{name} cannot be negative")
     return out
+
+
+def _validate_market_lot_size(symbol: str, side: str, qty: Decimal) -> None:
+    """Enforce market-specific lot-size rules (e.g. China A-shares 100-share buy lots)."""
+    if side == "buy" and symbol.endswith((".SH", ".SZ")):
+        if qty != int(qty) or int(qty) % 100 != 0:
+            lower = max(100, (int(qty) // 100) * 100)
+            upper = ((int(qty) // 100) + 1) * 100
+            raise PaperError(
+                "INVALID_LOT_SIZE",
+                f"China A-share buys ({symbol}) must be multiples of 100 shares (got {qty})",
+                400,
+                {"symbol": symbol, "lotSize": 100, "suggestions": [lower, upper]},
+            )
 
 
 def _f(value: Decimal) -> float:
@@ -167,7 +189,49 @@ CREATE TABLE IF NOT EXISTS PaperReconciliation (
   recomputed   TEXT NOT NULL,
   createdAt    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS PaperSettlement (
+  settlementId  TEXT PRIMARY KEY,
+  accountId     TEXT NOT NULL,
+  market        TEXT NOT NULL DEFAULT 'polymarket',
+  symbol        TEXT NOT NULL,
+  tokenId       TEXT NOT NULL DEFAULT '',
+  outcome       TEXT NOT NULL DEFAULT '',
+  resolvedPrice REAL NOT NULL,
+  quantity      REAL NOT NULL,
+  realizedPnl   REAL NOT NULL DEFAULT 0,
+  sourceUrl     TEXT NOT NULL DEFAULT '',
+  settledAt     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_paper_settlement_account ON PaperSettlement(accountId, settledAt);
 """
+
+_ADDITIVE_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("PaperOrder", "market", "TEXT NOT NULL DEFAULT 'equity'"),
+    ("PaperOrder", "tokenId", "TEXT NOT NULL DEFAULT ''"),
+    ("PaperOrder", "outcome", "TEXT NOT NULL DEFAULT ''"),
+    ("PaperFill", "market", "TEXT NOT NULL DEFAULT 'equity'"),
+    ("PaperFill", "tokenId", "TEXT NOT NULL DEFAULT ''"),
+    ("PaperFill", "outcome", "TEXT NOT NULL DEFAULT ''"),
+    ("PaperPosition", "market", "TEXT NOT NULL DEFAULT 'equity'"),
+    ("PaperPosition", "tokenId", "TEXT NOT NULL DEFAULT ''"),
+    ("PaperPosition", "outcome", "TEXT NOT NULL DEFAULT ''"),
+)
+
+
+def _normalize_market(value: Optional[str]) -> str:
+    text = str(value or "equity").strip().lower()
+    return text or "equity"
+
+
+def _canonical_symbol(symbol: str, market: str, outcome: str) -> str:
+    raw = str(symbol or "").strip()
+    if market == "polymarket":
+        # Preserve slug/conditionId casing while isolating Yes/No outcomes in the PK.
+        out = str(outcome or "").strip()
+        if out and not raw.upper().endswith(":" + out.upper()):
+            return f"{raw}:{out.upper()}"
+        return raw
+    return raw.upper()
 
 
 class PaperLedger:
@@ -177,6 +241,14 @@ class PaperLedger:
         self.path = str(path or _default_path())
         with self._connect() as db:
             db.executescript(_SCHEMA)
+            self._ensure_additive_columns(db)
+
+    @staticmethod
+    def _ensure_additive_columns(db: sqlite3.Connection) -> None:
+        for table, column, ddl in _ADDITIVE_COLUMNS:
+            existing = {r["name"] for r in db.execute(f"PRAGMA table_info({table})").fetchall()}
+            if column not in existing:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -238,10 +310,50 @@ class PaperLedger:
             "SELECT * FROM PaperPosition WHERE accountId=? ORDER BY symbol", (account_id,)
         ).fetchall()
         return [
-            {"symbol": r["symbol"], "quantity": float(r["quantity"]),
-             "avgCost": float(r["avgCost"]), "updatedAt": r["updatedAt"]}
+            {
+                "symbol": r["symbol"],
+                "quantity": float(r["quantity"]),
+                "avgCost": float(r["avgCost"]),
+                "market": r["market"] if "market" in r.keys() else "equity",
+                "tokenId": r["tokenId"] if "tokenId" in r.keys() else "",
+                "outcome": r["outcome"] if "outcome" in r.keys() else "",
+                "updatedAt": r["updatedAt"],
+            }
             for r in rows
         ]
+
+    def list_open_positions(
+        self,
+        *,
+        market: Optional[str] = None,
+        account_id: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if market:
+            clauses.append("market=?")
+            params.append(_normalize_market(market))
+        if account_id:
+            clauses.append("accountId=?")
+            params.append(account_id)
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as db:
+            rows = db.execute(
+                f"SELECT * FROM PaperPosition{where} ORDER BY accountId, symbol", params
+            ).fetchall()
+            return [
+                {
+                    "accountId": r["accountId"],
+                    "symbol": r["symbol"],
+                    "quantity": float(r["quantity"]),
+                    "avgCost": float(r["avgCost"]),
+                    "market": r["market"],
+                    "tokenId": r["tokenId"],
+                    "outcome": r["outcome"],
+                    "updatedAt": r["updatedAt"],
+                }
+                for r in rows
+            ]
 
     def get_account(self, account_id: str) -> dict[str, Any]:
         with self._connect() as db:
@@ -326,14 +438,19 @@ class PaperLedger:
                      order_type: str = "market", limit_price: Optional[float] = None,
                      stop_price: Optional[float] = None, price: Optional[float] = None,
                      commission: float = 0.0, idempotency_key: Optional[str] = None,
-                     time_in_force: str = "gtc") -> dict[str, Any]:
-        sym = str(symbol or "").strip().upper()
+                     time_in_force: str = "gtc", market: str = "equity",
+                     token_id: str = "", outcome: str = "") -> dict[str, Any]:
+        mkt = _normalize_market(market)
+        tok = str(token_id or "").strip()
+        out = str(outcome or "").strip()
+        sym = _canonical_symbol(symbol, mkt, out)
         if not sym:
             raise PaperError("INVALID_ORDER", "symbol is required")
         s = str(side or "").strip().lower()
-        if s not in ("buy", "sell"):
-            raise PaperError("INVALID_ORDER", "side must be buy or sell")
+        if s not in ("buy", "sell", "short", "cover"):
+            raise PaperError("INVALID_ORDER", "side must be buy, sell, short or cover")
         qty = _dec(quantity, "quantity", positive=True)
+        _validate_market_lot_size(sym, s, qty)
         kind = str(order_type or "market").strip().lower()
         if kind not in ("market", "limit", "stop"):
             raise PaperError("INVALID_ORDER", "orderType must be market, limit or stop")
@@ -369,10 +486,10 @@ class PaperLedger:
                 status = "pending"
                 reason = "PRICE_UNAVAILABLE"
             elif kind == "limit" and not (
-                    exec_price <= limit if s == "buy" else exec_price >= limit):
+                    exec_price <= limit if s in ("buy", "cover") else exec_price >= limit):
                 reason = "CONDITION_NOT_MET"
             elif kind == "stop" and not (
-                    exec_price >= stop if s == "buy" else exec_price <= stop):
+                    exec_price >= stop if s in ("buy", "cover") else exec_price <= stop):
                 reason = "CONDITION_NOT_MET"
             else:
                 ready = True
@@ -388,25 +505,42 @@ class PaperLedger:
                         "SELECT * FROM PaperPosition WHERE accountId=?", (account_id,)
                     ).fetchall()
                 }
+                held, avg = positions.get(sym, (_ZERO, _ZERO))
+                # Opposite-side position guard: never flip long<->short in one order.
+                if s == "buy" and held < _ZERO:
+                    raise PaperError(
+                        "OPPOSITE_SIDE_OPEN",
+                        f"cannot buy {sym} while holding a short position ({held}); cover first",
+                        409,
+                        {"symbol": sym, "held": _f(held), "side": s},
+                    )
+                if s == "short" and held > _ZERO:
+                    raise PaperError(
+                        "OPPOSITE_SIDE_OPEN",
+                        f"cannot short {sym} while holding a long position ({held}); sell first",
+                        409,
+                        {"symbol": sym, "held": _f(held), "side": s},
+                    )
                 notional = exec_price * qty
                 if s == "buy":
                     cost = notional + fee
                     if cash < cost:
                         status, reason = "rejected", "INSUFFICIENT_CASH"
                     else:
-                        held, avg = positions.get(sym, (_ZERO, _ZERO))
                         new_qty = held + qty
                         new_avg = (held * avg + notional + fee) / new_qty
                         cash -= cost
                         status, filled_qty = "filled", qty
                         db.execute(
-                            "INSERT INTO PaperPosition (accountId,symbol,quantity,avgCost,updatedAt)"
-                            " VALUES (?,?,?,?,?) ON CONFLICT(accountId,symbol) DO UPDATE SET"
-                            " quantity=excluded.quantity, avgCost=excluded.avgCost, updatedAt=excluded.updatedAt",
-                            (account_id, sym, _f(new_qty), _f(new_avg), now),
+                            "INSERT INTO PaperPosition (accountId,symbol,quantity,avgCost,market,tokenId,outcome,updatedAt)"
+                            " VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(accountId,symbol) DO UPDATE SET"
+                            " quantity=excluded.quantity, avgCost=excluded.avgCost,"
+                            " market=excluded.market, tokenId=CASE WHEN excluded.tokenId!='' THEN excluded.tokenId ELSE PaperPosition.tokenId END,"
+                            " outcome=CASE WHEN excluded.outcome!='' THEN excluded.outcome ELSE PaperPosition.outcome END,"
+                            " updatedAt=excluded.updatedAt",
+                            (account_id, sym, _f(new_qty), _f(new_avg), mkt, tok, out, now),
                         )
-                else:
-                    held, avg = positions.get(sym, (_ZERO, _ZERO))
+                elif s == "sell":
                     if held < qty:
                         status, reason = "rejected", "INSUFFICIENT_POSITION"
                     else:
@@ -426,6 +560,47 @@ class PaperLedger:
                                 " WHERE accountId=? AND symbol=?",
                                 (_f(remaining), now, account_id, sym),
                             )
+                elif s == "short":
+                    # Reserve 100% notional collateral + fee for simulated shorting.
+                    collateral = notional + fee
+                    if cash < collateral:
+                        status, reason = "rejected", "INSUFFICIENT_CASH"
+                    else:
+                        abs_held = abs(held)
+                        new_abs = abs_held + qty
+                        new_avg = (abs_held * avg + notional - fee) / new_abs
+                        cash -= collateral
+                        status, filled_qty = "filled", qty
+                        db.execute(
+                            "INSERT INTO PaperPosition (accountId,symbol,quantity,avgCost,market,tokenId,outcome,updatedAt)"
+                            " VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(accountId,symbol) DO UPDATE SET"
+                            " quantity=excluded.quantity, avgCost=excluded.avgCost,"
+                            " market=excluded.market, tokenId=CASE WHEN excluded.tokenId!='' THEN excluded.tokenId ELSE PaperPosition.tokenId END,"
+                            " outcome=CASE WHEN excluded.outcome!='' THEN excluded.outcome ELSE PaperPosition.outcome END,"
+                            " updatedAt=excluded.updatedAt",
+                            (account_id, sym, _f(-new_abs), _f(new_avg), mkt, tok, out, now),
+                        )
+                else:  # cover
+                    abs_held = abs(held) if held < _ZERO else _ZERO
+                    if abs_held < qty:
+                        status, reason = "rejected", "INSUFFICIENT_POSITION"
+                    else:
+                        realized = (avg - exec_price) * qty - fee
+                        # Release entry collateral plus realized PnL.
+                        cash += (avg * qty) + realized
+                        remaining_abs = abs_held - qty
+                        status, filled_qty = "filled", qty
+                        if remaining_abs <= _ZERO:
+                            db.execute(
+                                "DELETE FROM PaperPosition WHERE accountId=? AND symbol=?",
+                                (account_id, sym),
+                            )
+                        else:
+                            db.execute(
+                                "UPDATE PaperPosition SET quantity=?, updatedAt=?"
+                                " WHERE accountId=? AND symbol=?",
+                                (_f(-remaining_abs), now, account_id, sym),
+                            )
                 if status == "filled":
                     db.execute(
                         "UPDATE PaperAccount SET cash=?, realizedPnl=realizedPnl+?, updatedAt=?"
@@ -434,22 +609,23 @@ class PaperLedger:
                     )
                     db.execute(
                         "INSERT INTO PaperFill (fillId,orderId,accountId,symbol,side,quantity,"
-                        "price,commission,notional,realizedPnl,createdAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        "price,commission,notional,realizedPnl,market,tokenId,outcome,createdAt)"
+                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (_new_id("pfill"), order_id, account_id, sym, s, _f(qty),
-                         _f(exec_price), _f(fee), _f(notional), _f(realized), now),
+                         _f(exec_price), _f(fee), _f(notional), _f(realized), mkt, tok, out, now),
                     )
 
             db.execute(
                 "INSERT INTO PaperOrder (orderId,accountId,symbol,side,quantity,orderType,"
                 "limitPrice,stopPrice,timeInForce,status,reason,idempotencyKey,"
-                "filledQuantity,filledPrice,commission,createdAt,updatedAt)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "filledQuantity,filledPrice,commission,market,tokenId,outcome,createdAt,updatedAt)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (order_id, account_id, sym, s, _f(qty), kind,
                  _f(limit) if limit is not None else None,
                  _f(stop) if stop is not None else None, tif, status, reason, key,
                  _f(filled_qty),
                  _f(exec_price) if status == "filled" else None,
-                 _f(fee) if status == "filled" else 0.0, now, now),
+                 _f(fee) if status == "filled" else 0.0, mkt, tok, out, now, now),
             )
             row = db.execute("SELECT * FROM PaperOrder WHERE orderId=?", (order_id,)).fetchone()
             return self._order_payload(db, row)
@@ -474,6 +650,9 @@ class PaperLedger:
             "filledQuantity": float(row["filledQuantity"]),
             "filledPrice": row["filledPrice"],
             "commission": float(row["commission"]),
+            "market": row["market"] if "market" in row.keys() else "equity",
+            "tokenId": row["tokenId"] if "tokenId" in row.keys() else "",
+            "outcome": row["outcome"] if "outcome" in row.keys() else "",
             "fills": [
                 {"fillId": f["fillId"], "quantity": float(f["quantity"]),
                  "price": float(f["price"]), "commission": float(f["commission"]),
@@ -532,7 +711,9 @@ class PaperLedger:
     def mark(self, account_id: str, prices: dict[str, Any]) -> dict[str, Any]:
         clean: dict[str, Decimal] = {}
         for sym, raw in (prices or {}).items():
-            clean[str(sym).strip().upper()] = _dec(raw, f"prices[{sym}]", positive=True)
+            # Zero is a valid quote for worthless expired options or losing
+            # resolved prediction-market outcomes; only negative values are invalid.
+            clean[str(sym).strip().upper()] = _dec(raw, f"prices[{sym}]", non_negative=True)
         with self._tx() as db:
             account = self._account_row(db, account_id)
             positions = self._positions(db, account_id)
@@ -545,7 +726,14 @@ class PaperLedger:
                 )
             values = _ZERO
             for p in positions:
-                values += _dec(p["quantity"], "quantity") * clean[p["symbol"]]
+                q = _dec(p["quantity"], "quantity")
+                px = clean[p["symbol"]]
+                if q >= _ZERO:
+                    values += q * px
+                else:
+                    # Short position equity: entry collateral + (avg - mark) * |qty|
+                    avg = _dec(p["avgCost"], "avgCost")
+                    values += (Decimal("2") * avg - px) * abs(q)
             cash = _dec(account["cash"], "cash")
             nav = cash + values
             peak_row = db.execute(
@@ -604,7 +792,7 @@ class PaperLedger:
                     cash -= price * qty + fee
                     new_qty = held + qty
                     positions[sym] = (new_qty, (held * avg + price * qty + fee) / new_qty)
-                else:
+                elif f["side"] == "sell":
                     cash += price * qty - fee
                     realized += (price - avg) * qty - fee
                     remaining = held - qty
@@ -612,6 +800,21 @@ class PaperLedger:
                         positions.pop(sym, None)
                     else:
                         positions[sym] = (remaining, avg)
+                elif f["side"] == "short":
+                    abs_held = abs(held)
+                    new_abs = abs_held + qty
+                    cash -= price * qty + fee
+                    positions[sym] = (-new_abs, (abs_held * avg + price * qty - fee) / new_abs)
+                else:  # cover
+                    abs_held = abs(held)
+                    step_realized = (avg - price) * qty - fee
+                    realized += step_realized
+                    cash += (avg * qty) + step_realized
+                    remaining_abs = abs_held - qty
+                    if remaining_abs <= _ZERO:
+                        positions.pop(sym, None)
+                    else:
+                        positions[sym] = (-remaining_abs, avg)
             recomputed_positions = {
                 sym: {"quantity": _f(q), "avgCost": _f(a)}
                 for sym, (q, a) in sorted(positions.items())
@@ -661,6 +864,114 @@ class PaperLedger:
                 {"reconcileId": r["reconcileId"], "ok": bool(r["ok"]),
                  "differences": json.loads(r["differences"]), "stored": json.loads(r["stored"]),
                  "recomputed": json.loads(r["recomputed"]), "createdAt": r["createdAt"]}
+                for r in rows
+            ]
+
+    # ── prediction / expiry settlements ──────────────────────────────────────
+    def settle_position(
+        self,
+        account_id: str,
+        *,
+        symbol: str,
+        resolved_price: float,
+        source_url: str = "",
+    ) -> dict[str, Any]:
+        """Atomically settle an open position at a resolved price (including 0.0)."""
+        settle_px = _dec(resolved_price, "resolved_price", non_negative=True)
+        now = _now()
+        with self._tx() as db:
+            account = self._account_row(db, account_id)
+            pos = db.execute(
+                "SELECT * FROM PaperPosition WHERE accountId=? AND symbol=?",
+                (account_id, symbol),
+            ).fetchone()
+            if pos is None:
+                pos = db.execute(
+                    "SELECT * FROM PaperPosition WHERE accountId=? AND UPPER(symbol)=UPPER(?)",
+                    (account_id, symbol),
+                ).fetchone()
+            if pos is None:
+                raise PaperError("POSITION_NOT_FOUND", f"no open position {symbol!r}", 404)
+
+            sym = pos["symbol"]
+            held = _dec(pos["quantity"], "quantity")
+            avg = _dec(pos["avgCost"], "avgCost")
+            mkt = pos["market"] if "market" in pos.keys() else "polymarket"
+            tok = pos["tokenId"] if "tokenId" in pos.keys() else ""
+            out = pos["outcome"] if "outcome" in pos.keys() else ""
+            cash = _dec(account["cash"], "cash")
+
+            abs_qty = abs(held)
+            notional = settle_px * abs_qty
+            if held >= _ZERO:
+                close_side = "sell"
+                realized = (settle_px - avg) * abs_qty
+                cash += notional
+            else:
+                close_side = "cover"
+                realized = (avg - settle_px) * abs_qty
+                cash += (avg * abs_qty) + realized
+
+            order_id = _new_id("psettle_ord")
+            settlement_id = _new_id("psettle")
+            db.execute("DELETE FROM PaperPosition WHERE accountId=? AND symbol=?", (account_id, sym))
+            db.execute(
+                "UPDATE PaperAccount SET cash=?, realizedPnl=realizedPnl+?, updatedAt=?"
+                " WHERE accountId=?",
+                (_f(cash), _f(realized), now, account_id),
+            )
+            db.execute(
+                "INSERT INTO PaperFill (fillId,orderId,accountId,symbol,side,quantity,"
+                "price,commission,notional,realizedPnl,market,tokenId,outcome,createdAt)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (_new_id("pfill"), order_id, account_id, sym, close_side, _f(abs_qty),
+                 _f(settle_px), 0.0, _f(notional), _f(realized), mkt, tok, out, now),
+            )
+            db.execute(
+                "INSERT INTO PaperSettlement (settlementId,accountId,market,symbol,tokenId,"
+                "outcome,resolvedPrice,quantity,realizedPnl,sourceUrl,settledAt)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (settlement_id, account_id, mkt, sym, tok, out, _f(settle_px),
+                 _f(abs_qty), _f(realized), str(source_url or ""), now),
+            )
+            return {
+                "settlementId": settlement_id,
+                "accountId": account_id,
+                "market": mkt,
+                "symbol": sym,
+                "tokenId": tok,
+                "outcome": out,
+                "resolvedPrice": _f(settle_px),
+                "quantity": _f(abs_qty),
+                "realizedPnl": _f(realized),
+                "cashAfter": _f(cash),
+                "sourceUrl": str(source_url or ""),
+                "settledAt": now,
+                "mode": "paper",
+                "simulation": True,
+            }
+
+    def list_settlements(self, account_id: str) -> list[dict[str, Any]]:
+        with self._connect() as db:
+            self._account_row(db, account_id)
+            rows = db.execute(
+                "SELECT * FROM PaperSettlement WHERE accountId=? ORDER BY settledAt DESC",
+                (account_id,),
+            ).fetchall()
+            return [
+                {
+                    "settlementId": r["settlementId"],
+                    "accountId": r["accountId"],
+                    "market": r["market"],
+                    "symbol": r["symbol"],
+                    "tokenId": r["tokenId"],
+                    "outcome": r["outcome"],
+                    "resolvedPrice": float(r["resolvedPrice"]),
+                    "quantity": float(r["quantity"]),
+                    "realizedPnl": float(r["realizedPnl"]),
+                    "sourceUrl": r["sourceUrl"],
+                    "settledAt": r["settledAt"],
+                }
                 for r in rows
             ]
 

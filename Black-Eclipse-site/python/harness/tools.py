@@ -523,6 +523,8 @@ class ToolDefinition:
 
 
 def _args_model(name: str, schema: dict[str, Any]) -> type[BaseModel]:
+    from pydantic import Field as _PydanticField
+
     properties = schema.get("properties", {}) or {}
     required = set(schema.get("required", []) or [])
     type_map = {
@@ -530,17 +532,26 @@ def _args_model(name: str, schema: dict[str, Any]) -> type[BaseModel]:
         "number": float,
         "integer": int,
         "boolean": bool,
-        "object": dict,
-        "array": list,
+        "object": dict[str, Any],
+        "array": list[Any],
     }
     fields: dict[str, Any] = {}
     for prop, spec in properties.items():
+        if not isinstance(spec, dict):
+            spec = {}
         declared = spec.get("type", "string")
         # A JSON-Schema union type (`["string", "object"]`) means the argument can
         # be more than one shape (e.g. a browser target is a ref or an object), so
         # accept any — the handler validates the concrete shape itself.
         if isinstance(declared, list):
             py_type: Any = Any
+        elif str(declared) == "array":
+            item_spec = spec.get("items")
+            item_declared = item_spec.get("type") if isinstance(item_spec, dict) else None
+            if isinstance(item_declared, str) and item_declared in type_map:
+                py_type = list[type_map[item_declared]]  # type: ignore[valid-type]
+            else:
+                py_type = list[Any]
         else:
             py_type = type_map.get(str(declared), Any)
         enum = spec.get("enum")
@@ -549,10 +560,13 @@ def _args_model(name: str, schema: dict[str, Any]) -> type[BaseModel]:
             from typing import Literal
 
             py_type = Literal[tuple(enum)]  # type: ignore[valid-type]
+        desc = spec.get("description")
         if prop in required:
-            fields[prop] = (py_type, ...)
+            field_info = _PydanticField(..., description=desc) if desc else ...
+            fields[prop] = (py_type, field_info)
         else:
-            fields[prop] = (Optional[py_type], None)
+            field_info = _PydanticField(default=None, description=desc) if desc else None
+            fields[prop] = (Optional[py_type], field_info)
     if not fields:
         fields["_unused"] = (Optional[str], None)
     return create_model(f"{name}_args", **fields)  # type: ignore[call-overload]

@@ -102,9 +102,9 @@ def maybe_start_goal(service: Any, request: Any) -> Optional[dict[str, Any]]:
     # demand provenance evidence the bot-creation result cannot carry, so the
     # scheduler retried the same prompt in the background and emitted duplicate
     # approval cards long after the chat turn finished.
-    from .quant_intent import is_automation_authoring_turn  # noqa: PLC0415
+    from .quant_intent import is_automation_authoring_turn, is_visual_authoring_turn  # noqa: PLC0415
 
-    if is_automation_authoring_turn(query):
+    if is_automation_authoring_turn(query) or is_visual_authoring_turn(query):
         return None
     try:
         intake = intake_goal(query)

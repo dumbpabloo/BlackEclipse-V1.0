@@ -125,6 +125,26 @@ def test_task_dispatched_runs_are_never_wrapped_again(service):
     assert service.tasks.list_tasks(limit=10) == []
 
 
+def test_inline_visual_authoring_stays_a_single_chat_turn(service):
+    # Published inline visuals are thread artifacts, not workspace code
+    # deliverables: the CODE goal verifier can never see them, so wrapping the
+    # turn only spawned failing/blocked duplicate task runs.
+    for prompt in (
+        "Build an interactive HTML dashboard comparing NVDA and AMD",
+        "Use visual_preview then visual_render to publish a card",
+        "Create a small interactive HTML Position Size Calculator",
+        "build a dashboard comparing NVDA vs AMD",
+        "make an interactive position-size calculator",
+        "show a mermaid sequence diagram of the flow",
+    ):
+        assert maybe_start_goal(service, _request(prompt)) is None
+    assert service.tasks.list_tasks(limit=10) == []
+    # A real code deliverable still becomes a durable CODE task.
+    assert maybe_start_goal(
+        service, _request("build an interactive dashboard app in the repo with tests")
+    ) is not None
+
+
 def test_settlement_completes_only_with_passing_evidence(service):
     request = _request("build a small greeting app with tests")
     started = maybe_start_goal(service, request)

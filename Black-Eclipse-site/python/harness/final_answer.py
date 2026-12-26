@@ -308,9 +308,10 @@ async def finish_turn(
                 tool_errors=int(state.get("tool_errors", 0) or 0),
             )
             return continued
-        if truncation_reason == "unterminated_answer" and final_text.strip():
-            # Heuristic-only (provider did not report length/max_tokens): deliver
-            # the usable answer instead of hard-failing the whole run.
+        if truncation_reason == "unterminated_answer" and len(final_text.strip()) >= 200:
+            # Heuristic-only (provider did not report length/max_tokens) and the
+            # answer is substantial: deliver the usable answer instead of
+            # hard-failing the whole run.
             pass
         else:
             message = (

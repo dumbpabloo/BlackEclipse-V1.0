@@ -46,10 +46,10 @@ MAX_RESULT_CHARS = 20_000
 #: answer budget. The result coming back is still MAX_RESULT_CHARS.
 MAX_BRIDGE_DATA_CHARS = 8_000_000
 MAX_TOOL_CALLS = 200
-# Raised to match the analysis sandbox's headroom: large attached datasets are
-# read and computed over inside Code Mode, so the old 120 s / 60 CPU s / 768 MB
-# caps were too tight for multi-year OHLCV backtests.
-DEFAULT_TIMEOUT_S = int((os.environ.get("HARNESS_CODE_MODE_TIMEOUT_S") or "300").strip() or 300)
+# Bounded default (90 s) prevents runaway scripts (e.g. recursive filesystem
+# walks or unthrottled loops) from stalling a turn for 5 minutes. Callers can
+# still pass an explicit `timeout_s` up to `MAX_TIMEOUT_S` for heavy backtests.
+DEFAULT_TIMEOUT_S = int((os.environ.get("HARNESS_CODE_MODE_TIMEOUT_S") or "90").strip() or 90)
 MAX_TIMEOUT_S = 600
 DEFAULT_MEMORY_MB = int((os.environ.get("HARNESS_CODE_MODE_MEMORY_MB") or "4096").strip() or 4096)
 #: Per-bridged-call bounds inside a Code Mode program. Without these a single

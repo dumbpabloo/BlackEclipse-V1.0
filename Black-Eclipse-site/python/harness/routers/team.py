@@ -278,3 +278,63 @@ async def status(_: Any = Depends(require_operator)) -> dict[str, Any]:
         "status": {"runs": len(runs), "active": len([r for r in runs if r.status.value in
                                                       ("PLANNING", "RUNNING", "REVIEWING", "REPAIRING")])},
     }
+
+
+class AutoFormBotBody(BaseModel):
+    botId: str
+    returnPct30d: float = 0.0
+    tradeCount30d: int = 0
+    strategyCount30d: int = 0
+    qualityScoreAvg: float = 0.0
+    primaryMarket: str = ""
+
+
+class AutoFormBody(BaseModel):
+    bots: list[AutoFormBotBody]
+    assignmentMode: str = "heterogeneous"
+    teamSize: int = 4
+    missionKey: str = "default"
+    requiredRoles: Optional[list[str]] = None
+
+
+@router.post("/team/auto-form")
+async def auto_form_teams(body: AutoFormBody, _: Any = Depends(require_operator)) -> dict[str, Any]:
+    from ..trading_team.matching import BotFeature, form_team_groups
+
+    features = [
+        BotFeature(
+            bot_id=b.botId,
+            return_pct_30d=b.returnPct30d,
+            trade_count_30d=b.tradeCount30d,
+            strategy_count_30d=b.strategyCount30d,
+            quality_score_avg=b.qualityScoreAvg,
+            primary_market=b.primaryMarket,
+        )
+        for b in body.bots
+    ]
+    teams = form_team_groups(
+        features,
+        assignment_mode=body.assignmentMode,
+        team_size=body.teamSize,
+        mission_key=body.missionKey,
+        required_roles=body.requiredRoles,
+    )
+    return {"success": True, "teams": teams, "count": len(teams)}
+
+
+@router.get("/team/reputation/leaderboard")
+async def team_reputation_leaderboard(
+    limit: int = 50, _: Any = Depends(require_operator)
+) -> dict[str, Any]:
+    from ..trading_team.reputation import BotReputationStore
+
+    return {"success": True, "leaderboard": BotReputationStore().leaderboard(limit=limit)}
+
+
+@router.get("/team/notices/{bot_id}")
+async def team_bot_unread_notices(
+    bot_id: str, _: Any = Depends(require_operator)
+) -> dict[str, Any]:
+    from ..trading_team.reputation import BotReputationStore
+
+    return {"success": True, "botId": bot_id, **BotReputationStore().peek_unread_summary(bot_id)}

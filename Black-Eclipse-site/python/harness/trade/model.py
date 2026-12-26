@@ -50,6 +50,7 @@ KIND_GATEIO = "gateio"
 KIND_BITSTAMP = "bitstamp"
 KIND_COINCHECK = "coincheck"
 KIND_BITFINEX = "bitfinex"
+KIND_CCXT = "ccxt"
 
 
 class ConnectionMode(str, Enum):
@@ -86,6 +87,8 @@ ALLOWED_CONFIG_KEYS: frozenset[str] = frozenset({
     "keyVersion",
     # India brokers: Dhan's exchange segment and order validity.
     "exchangeSegment", "validity",
+    # Generic CCXT adapter: venue id, optional testnet flag, and market type.
+    "exchangeId", "sandbox", "defaultType",
     # US brokers: Schwab/tastytrade asset class and tastytrade User-Agent.
     "assetType", "userAgent",
     # Terminal launch policy: new connections default autoLaunchTerminal to true

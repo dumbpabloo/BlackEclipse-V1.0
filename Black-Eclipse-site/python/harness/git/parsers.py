@@ -386,15 +386,36 @@ def parse_worktrees(raw: str) -> list[dict[str, Any]]:
 # ── Branch list ──────────────────────────────────────────────────────────────────
 
 def parse_branches(raw: str) -> list[dict[str, Any]]:
-    """Parse the branch `--format=…%00…` output into branch records."""
+    """Parse the branch `--format=…%00…` output into branch records.
+
+    Local listing emits five NUL-separated fields (name, sha, HEAD marker,
+    upstream, track). Remote listing emits two (name, sha) plus an optional
+    symbolic-ref field (skipped so `origin/HEAD` does not appear as a branch).
+    A remote record without the marker fields is still a real branch.
+    """
     out: list[dict[str, Any]] = []
     for line in raw.splitlines():
         if not line.strip():
             continue
         parts = line.split("\x00")
-        if len(parts) < 4:
+        if len(parts) < 2:
             continue
-        name, sha, head_marker, upstream = parts[0], parts[1], parts[2], parts[3]
+        name, sha = parts[0], parts[1]
+        if len(parts) < 4:
+            # Remote listing: name, sha, [symref]. Skip symbolic refs so
+            # `origin/HEAD` does not appear as a branch.
+            if len(parts) >= 3 and parts[2].strip():
+                continue
+            out.append({
+                "name": name,
+                "sha": sha,
+                "current": False,
+                "upstream": None,
+                "ahead": 0,
+                "behind": 0,
+            })
+            continue
+        head_marker, upstream = parts[2], parts[3]
         track = parts[4] if len(parts) > 4 else ""
         record: dict[str, Any] = {
             "name": name,

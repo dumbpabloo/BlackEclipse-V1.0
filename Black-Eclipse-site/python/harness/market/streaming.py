@@ -246,6 +246,7 @@ class MarketStreamManager:
     ) -> None:
         self.provider = provider
         self._connect_override = connect
+        self._ccxt_client_factory: Optional[Callable[[str], Any]] = None
         self._on_event = on_event
         # Read-only TS bridge, used ONLY to resolve a keyed provider's socket
         # config (URL/token). Bound per run by the service, like the gateway.
@@ -356,6 +357,44 @@ class MarketStreamManager:
                 # resets the counter (see `subscribe`).
                 self.state = "backoff"
                 await asyncio.sleep(1.0)
+                continue
+            ccxt_exchange = None
+            if self._connect_override is None:
+                from .ccxt_streaming import parse_ccxt_provider, run_ccxt_stream  # noqa: PLC0415
+
+                ccxt_exchange = parse_ccxt_provider(self.provider)
+            if ccxt_exchange is not None:
+                self.state = "connecting"
+
+                async def _emit(ev: MarketDataEvent) -> None:
+                    self.state = "connected"
+                    if await self._validate(ev):
+                        await self._publish(ev)
+
+                try:
+                    self.state = "connected"
+                    await run_ccxt_stream(
+                        ccxt_exchange,
+                        symbols,
+                        events,
+                        self._stop,
+                        _emit,
+                        client_factory=self._ccxt_client_factory,
+                    )
+                    if self._stop.is_set():
+                        break
+                except ImportError:
+                    self.state = "unavailable"
+                    return
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 - a drop is a reconnect, not a crash
+                    pass
+                self._reconnect_attempts += 1
+                self.state = "reconnecting"
+                self.metrics["reconnects"] += 1
+                await asyncio.sleep(_jittered(min(cfg.stream_reconnect_max_s, backoff), cfg.stream_backoff_jitter))
+                backoff = min(cfg.stream_reconnect_max_s, backoff * 2)
                 continue
             url = await self._stream_url(symbols, events)
             self.state = "connecting"

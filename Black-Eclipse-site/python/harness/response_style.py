@@ -347,11 +347,14 @@ _MODULES: tuple[DesignModule, ...] = (
             "come from `learning_path_build` and carry its `pathId` so progress "
             "persists. Prefer fewer, meaningful inputs over a wall of sliders. "
             "An `interactive` block is a bare illustration/app inline in the chat: "
-            "paint its canvas with `var(--eclipse-surface)` (or transparent) and "
-            "use `var(--eclipse-fg)`, `var(--eclipse-muted)`, `var(--eclipse-border)` "
-            "and `var(--eclipse-accent)` so it matches the host theme; do not wrap "
-            "it in its own page background, card frame, title header or footer "
-            "disclaimer (the host shows a minimal illustrative label itself)."
+            "paint its canvas with `var(--eclipse-surface)` (or transparent) and use the host theme tokens "
+            "`var(--eclipse-bg)`, `var(--eclipse-card)`, `var(--eclipse-fg)`, `var(--eclipse-muted)`, "
+            "`var(--eclipse-border)`, `var(--eclipse-primary)`/`var(--eclipse-accent)`, "
+            "`var(--eclipse-chart-1)`..`var(--eclipse-chart-5)`, `var(--eclipse-radius)`, "
+            "`var(--eclipse-font-sans)`/`var(--eclipse-font-mono)`; do not wrap it in its own page "
+            "background, card frame, title header or footer disclaimer (the host shows a minimal "
+            "illustrative label itself). Links open in the real browser on click; `Eclipse.ask(text)` "
+            "sends a follow-up and Escape exits full page."
         ),
         examples=(
             (

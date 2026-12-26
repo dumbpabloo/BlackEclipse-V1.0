@@ -16,6 +16,13 @@ The engine computes; the library records. Nothing here invents a result.
 
 from __future__ import annotations
 
+from .blueprints import (
+    blueprint_families,
+    check_blueprint_data_availability,
+    get_blueprint,
+    get_blueprints_attribution,
+    list_blueprints,
+)
 from .diagnostics import analyze_structure
 from .hypotheses import generate_hypotheses
 from .library import get_method_card, list_method_families, recommend_methods
@@ -27,12 +34,17 @@ from .synthesize import build_strategy, build_combination
 
 __all__ = [
     "analyze_structure",
+    "blueprint_families",
     "build_combination",
     "build_strategy",
+    "check_blueprint_data_availability",
     "fetch_literature_context",
     "generate_hypotheses",
+    "get_blueprint",
+    "get_blueprints_attribution",
     "get_method_card",
     "ideate_hypotheses_llm",
+    "list_blueprints",
     "list_method_families",
     "mine_methods",
     "recommend_methods",

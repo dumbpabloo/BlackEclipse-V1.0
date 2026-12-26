@@ -68,15 +68,27 @@ def _parse_age_seconds(ts: Optional[str], now: Optional[float] = None) -> Option
 
 
 class MarketCache:
-    """Per-capability TTL cache with an explicit-freshness guard."""
+    """Per-capability TTL cache with an explicit-freshness guard and failure cooldowns."""
 
-    def __init__(self, max_entries: int = 1024) -> None:
+    def __init__(
+        self,
+        max_entries: int = 1024,
+        *,
+        failure_base_cooldown_s: float = 300.0,
+        failure_max_cooldown_s: float = 21600.0,
+    ) -> None:
         self._entries: dict[str, _Entry] = {}
         self._inflight: dict[str, asyncio.Future[Any]] = {}
+        self._failures: dict[str, dict[str, float]] = {}
         self._max_entries = max_entries
+        self._failure_base_cooldown_s = max(1.0, float(failure_base_cooldown_s))
+        self._failure_max_cooldown_s = max(
+            self._failure_base_cooldown_s, float(failure_max_cooldown_s)
+        )
         self.hits = 0
         self.misses = 0
         self.stale_skips = 0
+        self.cooldown_skips = 0
 
     @staticmethod
     def key_for(capability: str, params: dict[str, Any]) -> str:
@@ -185,17 +197,89 @@ class MarketCache:
         finally:
             self._inflight.pop(key, None)
 
+    # ── per-symbol exponential-backoff failure cooldowns ─────────────────────
+    @staticmethod
+    def failure_key(
+        symbol: str,
+        market: str = "",
+        token_id: str = "",
+        outcome: str = "",
+    ) -> str:
+        return "|".join(
+            part.strip().upper() if i < 2 else part.strip()
+            for i, part in enumerate((symbol or "", market or "", token_id or "", outcome or ""))
+        )
+
+    def record_failure(
+        self,
+        symbol: str,
+        *,
+        market: str = "",
+        token_id: str = "",
+        outcome: str = "",
+        now: Optional[float] = None,
+    ) -> float:
+        """Record a quote/fetch failure and return the cooldown duration (seconds)."""
+        ts = time.time() if now is None else float(now)
+        key = self.failure_key(symbol, market, token_id, outcome)
+        prior = self._failures.get(key)
+        count = int(prior["count"]) + 1 if prior else 1
+        cooldown_s = min(
+            self._failure_max_cooldown_s,
+            self._failure_base_cooldown_s * (2 ** min(count - 1, 6)),
+        )
+        self._failures[key] = {
+            "count": float(count),
+            "retry_after": ts + cooldown_s,
+            "last_failed_at": ts,
+        }
+        return cooldown_s
+
+    def failure_retry_after(
+        self,
+        symbol: str,
+        *,
+        market: str = "",
+        token_id: str = "",
+        outcome: str = "",
+        now: Optional[float] = None,
+    ) -> float:
+        """Seconds remaining before retrying a previously failed symbol (0 if ready)."""
+        ts = time.time() if now is None else float(now)
+        key = self.failure_key(symbol, market, token_id, outcome)
+        state = self._failures.get(key)
+        if not state:
+            return 0.0
+        remaining = max(0.0, state["retry_after"] - ts)
+        if remaining > 0.0:
+            self.cooldown_skips += 1
+        return remaining
+
+    def clear_failure(
+        self,
+        symbol: str,
+        *,
+        market: str = "",
+        token_id: str = "",
+        outcome: str = "",
+    ) -> None:
+        key = self.failure_key(symbol, market, token_id, outcome)
+        self._failures.pop(key, None)
+
     def stats(self) -> dict[str, Any]:
         return {
             "entries": len(self._entries),
             "hits": self.hits,
             "misses": self.misses,
             "staleSkips": self.stale_skips,
+            "cooldownSkips": self.cooldown_skips,
+            "activeFailureCooldowns": len(self._failures),
             "inflight": len(self._inflight),
         }
 
     def clear(self) -> None:
         self._entries.clear()
+        self._failures.clear()
 
 
 __all__ = ["MarketCache"]

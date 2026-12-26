@@ -27,6 +27,12 @@ def install_paper_layer(service: Any) -> Optional[PaperLedger]:
         from .shadow_tools import register_shadow_tools
 
         register_shadow_tools(service.registry)
+        try:
+            from ..trade_learning.signal_quality import register_signal_quality_tools
+
+            register_signal_quality_tools(service.registry)
+        except Exception:  # noqa: BLE001 - optional tool family
+            log.debug("signal quality tools unavailable", exc_info=True)
         return ledger
     except Exception:  # noqa: BLE001 - never block boot
         service.paper_ledger = None

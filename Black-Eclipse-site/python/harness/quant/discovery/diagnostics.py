@@ -262,22 +262,26 @@ def _candidate_families(structure: str, metrics: dict[str, Any],
                            "reason": reason})
 
     if structure == "trending":
-        add("trend_ema_cross", 0.9, "persistent structure in the sample")
-        add("trend_donchian_breakout", 0.8, "breakout frequency supports channel entries")
-        add("momentum_cross_sectional", 0.5, "if a universe is available")
+        add("trend_ema_cross", 0.85, "persistent structure in the sample")
+        add("volatility_breakout", 0.8, "volatility-normalized trend continuation avoids static-channel whipsaws")
+        add("momentum_cross_sectional", 0.7, "time-series or cross-sectional volatility-scaled momentum")
+        add("trend_donchian_breakout", 0.55, "baseline channel breakout benchmark only")
     elif structure == "mean_reverting":
         add("mean_reversion_bollinger", 0.9, "negative autocorrelation / low variance ratio")
-        add("mean_reversion_rsi", 0.7, "exhaustion entries fit a reverting series")
-        add("pairs_cointegration", 0.5, "if a linked asset exists")
+        add("mean_reversion_rsi", 0.75, "exhaustion entries fit a reverting series")
+        add("pairs_cointegration", 0.6, "if a linked asset exists")
     elif structure == "volatility_clustered":
-        add("volatility_breakout", 0.9, "volatility clusters; trade the expansion")
-        add("trend_ema_cross", 0.5, "expansions often have direction")
+        add("volatility_breakout", 0.9, "volatility clusters; trade regime-filtered expansion or vol-target sizing")
+        add("mean_reversion_bollinger", 0.65, "post-spike mean reversion inside vol clusters")
+        add("trend_ema_cross", 0.55, "expansions often carry directional follow-through")
     elif structure == "drifting":
-        add("trend_ema_cross", 0.6, "sample-wide drift, but verify persistence")
-        add("low_volatility", 0.4, "if this is a cross-section")
+        add("low_volatility", 0.7, "steady drift favors risk-managed / vol-targeted exposure")
+        add("trend_ema_cross", 0.6, "sample-wide drift, verify persistence out-of-sample")
+        add("seasonality_calendar", 0.5, "check overnight vs intraday or calendar premium")
     else:
-        add("trend_ema_cross", 0.3, "weak prior; test, do not assume")
-        add("mean_reversion_bollinger", 0.3, "weak prior; test, do not assume")
+        add("volatility_breakout", 0.45, "weak prior; test vol-conditioned and session-split ideas")
+        add("mean_reversion_bollinger", 0.4, "weak prior; test, do not assume")
+        add("trend_ema_cross", 0.35, "weak prior; test as a baseline only")
 
     if seasonality.get("available") and abs(
             (seasonality.get("strongest") or {}).get("mean", 0.0)) > 0:

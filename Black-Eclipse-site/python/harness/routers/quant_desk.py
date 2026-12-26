@@ -375,6 +375,73 @@ async def get_method(method_id: str, symbol: Optional[str] = None,
         raise _http(exc) from exc
 
 
+# ── 101-Strategy Blueprints (reference catalog, MIT attribution) ────────────
+
+@router.get("/quant/blueprints")
+async def list_strategy_blueprints(
+    _: bool = Depends(require_operator),
+    family: Optional[str] = None,
+    taxonomyFamily: Optional[str] = None,
+    origin: Optional[str] = None,
+    effect: Optional[str] = None,
+    query: Optional[str] = None,
+    includeExperimental: bool = True,
+    availableSeries: Optional[str] = None,
+    onlyReady: bool = False,
+) -> dict:
+    try:
+        from ..quant.discovery.blueprints import (  # noqa: PLC0415
+            blueprint_families,
+            get_blueprints_attribution,
+            list_blueprints,
+        )
+        avail = (
+            [s.strip() for s in availableSeries.split(",") if s.strip()]
+            if availableSeries is not None
+            else None
+        )
+        items = list_blueprints(
+            family=family,
+            taxonomy_family=taxonomyFamily,
+            origin=origin,
+            effect=effect,
+            query=query,
+            include_experimental=includeExperimental,
+            available_series=avail,
+            only_ready=onlyReady,
+        )
+        return {
+            "count": len(items),
+            "families": blueprint_families(),
+            "attribution": get_blueprints_attribution(),
+            "blueprints": items,
+        }
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+@router.get("/quant/blueprints/{blueprint_key}")
+async def get_strategy_blueprint(
+    blueprint_key: str,
+    availableSeries: Optional[str] = None,
+    _: bool = Depends(require_operator),
+) -> dict:
+    try:
+        from ..quant.discovery.blueprints import (  # noqa: PLC0415
+            check_blueprint_data_availability,
+            get_blueprint,
+        )
+        bp = get_blueprint(blueprint_key)
+        if availableSeries is not None:
+            avail = [s.strip() for s in availableSeries.split(",") if s.strip()]
+            bp["dataAvailability"] = check_blueprint_data_availability(
+                blueprint_key, available_series=avail
+            )
+        return bp
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
 @router.post("/quant/methods/recommend")
 async def recommend(body: MethodRecommendBody, _: bool = Depends(require_operator)) -> dict:
     try:
