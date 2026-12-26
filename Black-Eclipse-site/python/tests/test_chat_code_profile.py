@@ -30,6 +30,7 @@ EXPECTED = (
     'workspace_docs',
     # Phase 22 / S1: the project's own rules (read-only, context only).
     'project_rules',
+    'eclipse_diagnostics',
     'workspace_diff',
     'workspace_revert',
     'command_run',
@@ -368,7 +369,10 @@ EXPECTED = (
     # UI Engineering: app-surface introspection must survive the code profile —
     # a QA turn phrased with "repository"/"tabs" is classified as code, and the
     # agent still needs `ui_get_application_map` to answer where something lives.
-) + tuple(BROWSER_TOOLS) + tuple(COMPUTER_TOOLS) + tuple(UI_TOOLS) + tuple(NATIVE_UI_TOOL_NAMES)
+) + tuple(BROWSER_TOOLS) + tuple(COMPUTER_TOOLS) + tuple(UI_TOOLS) + tuple(NATIVE_UI_TOOL_NAMES) + (
+    # Interactive Response Engine tools appended to the chat code profile.
+    'visual_preview', 'visual_render',
+)
 
 
 def _registry() -> ToolRegistry:

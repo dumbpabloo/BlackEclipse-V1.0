@@ -191,6 +191,8 @@ _POLICY_REFUSAL_MARKERS = (
     "cannot provide investment advice", "can't provide investment advice",
     "provide investment advice",
     "cannot give investment advice", "can't give investment advice",
+    "personalised investment advice", "personalized investment advice",
+    "personal investment advice", "cannot give advice", "can't give advice",
     "cannot provide financial advice", "can't provide financial advice",
     "cannot give financial advice", "can't give financial advice",
     "can't guarantee", "cannot guarantee",

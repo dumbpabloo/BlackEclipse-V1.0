@@ -283,13 +283,11 @@ DEFAULT_CHAT_RUN_TIMEOUT_S = 1200.0
 def chat_step_budget(agent: AgentConfig, request: Any) -> int:
     """The model-step budget for one run (QA Round 1, Q5).
 
-    The ordinary chat agent defaults to 24 steps: 8 was too tight for a
-    multi-tool navigation turn, and 12 was too tight for a request that carries
-    several deliverables (fetch → compute → chart → report → widget): the run
-    spent its budget on the data work and never produced the file or the
-    widget. An operator can override with `ECLIPSE_CHAT_MAX_STEPS` (clamped
-    1..32). An
-    EXPLICIT per-run `agent` config wins over both — the caller asked for it.
+    The ordinary chat agent defaults to 36 steps (ceiling 48): 8/12 was too
+    tight for a multi-tool navigation turn and a request carrying several
+    deliverables. An operator can override with `ECLIPSE_CHAT_MAX_STEPS`
+    (clamped 1..48). An EXPLICIT per-run `agent` config wins over both — the
+    caller asked for it. A deep quant/strategy turn floors at 48 steps.
     """
     base = int(agent.maxSteps or 8)
     explicit = getattr(request, "agent", None) is not None
