@@ -83,12 +83,11 @@ def fuzzy_terms(request: str) -> list[str]:
 def needs_semantic_review(request: str, named_indicators: list[str]) -> bool:
     """Should the model be asked at all?
 
-    No: the request named indicators (the string check already decided), or it
-    described nothing specific. Yes: it describes behaviour the names cannot
-    cover.
+    True whenever the request describes behavioural structure (`fuzzy_terms`)
+    that indicator-name matching alone cannot verify — including mixed requests
+    like "buy the pullback to rising EMA(20) after a gap fill". Pure indicator
+    requests ("RSI below 30") have no fuzzy terms and stay deterministic.
     """
-    if named_indicators:
-        return False
     return bool(fuzzy_terms(request))
 
 
