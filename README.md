@@ -14,11 +14,11 @@ Ask it to value a company, screen markets, backtest a strategy, or brief your wa
 
 <br />
 
-[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Download for macOS](.github/assets/download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg)
+[![Download for Windows](.github/assets/button-download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe)&nbsp;&nbsp;&nbsp;&nbsp;[![Download for macOS](.github/assets/button-download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg)
 
 <br />
 
-[![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
+[![Join the Discord](.github/assets/button-join-discord.svg)](https://discord.gg/vR6MPAYcuW)
 
 <br />
 
