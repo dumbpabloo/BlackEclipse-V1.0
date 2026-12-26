@@ -305,10 +305,97 @@ jobs:
         timeout-minutes: 10
         run: node scripts/desktop-python-test.js --app dist/BlackEclipse/app
 
+      # --- Windows code signing (SignPath Foundation, opt-in) -----------------
+      # Enable after SignPath approval by setting repository secret
+      # SIGNPATH_API_TOKEN and secret/variable SIGNPATH_ORGANIZATION_ID.
+      # Optional repository variables:
+      #   SIGNPATH_PROJECT_SLUG              (default: black-eclipse)
+      #   SIGNPATH_SIGNING_POLICY_SLUG       (default: release-signing)
+      #   SIGNPATH_BINARIES_ARTIFACT_CONFIG  (default: windows-binaries)
+      #   SIGNPATH_INSTALLER_ARTIFACT_CONFIG (default: windows-installer)
+      # Without those secrets, these steps are skipped and the build stays
+      # unsigned — matching how macOS notarisation (C5) is gated below.
+      - name: Check SignPath configuration
+        id: signpath
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ secrets.SIGNPATH_ORGANIZATION_ID || vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if ($env:SIGNPATH_API_TOKEN -and $env:SIGNPATH_ORGANIZATION_ID) {
+            "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "SignPath Windows code signing: enabled"
+          } else {
+            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "SignPath Windows code signing: skipped (set SIGNPATH_API_TOKEN and SIGNPATH_ORGANIZATION_ID to enable)"
+          }
+
+      - name: Stage unsigned Windows binaries for SignPath
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        working-directory: Black-Eclipse-site
+        shell: pwsh
+        run: |
+          $stage = "dist\signpath-in\binaries"
+          Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$stage\app" | Out-Null
+          Copy-Item "dist\BlackEclipse\Black Eclipse.exe" "$stage\Black Eclipse.exe"
+          Copy-Item "dist\BlackEclipse\app\be-server.exe" "$stage\app\be-server.exe"
+
+      - name: Upload unsigned Windows binaries for SignPath
+        id: upload-unsigned-binaries
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-windows-binaries-${{ github.run_id }}-${{ github.run_attempt }}
+          path: Black-Eclipse-site/dist/signpath-in/binaries
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Sign Windows binaries with SignPath
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID || vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'black-eclipse' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_BINARIES_ARTIFACT_CONFIG || 'windows-binaries' }}
+          github-artifact-id: ${{ steps.upload-unsigned-binaries.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: Black-Eclipse-site/dist/signpath-out/binaries
+
+      - name: Apply signed Windows binaries
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        working-directory: Black-Eclipse-site
+        shell: pwsh
+        run: |
+          $out = "dist\signpath-out\binaries"
+          Get-ChildItem -Path $out -Filter *.zip -File | ForEach-Object {
+            Expand-Archive -Path $_.FullName -DestinationPath $out -Force
+          }
+          $shellExe = Get-ChildItem -Path $out -Recurse -Filter "Black Eclipse.exe" -File | Select-Object -First 1
+          $serverExe = Get-ChildItem -Path $out -Recurse -Filter "be-server.exe" -File | Select-Object -First 1
+          if (-not $shellExe -or -not $serverExe) {
+            throw "SignPath output missing expected signed binaries under $out"
+          }
+          Copy-Item $shellExe.FullName "dist\BlackEclipse\Black Eclipse.exe" -Force
+          Copy-Item $serverExe.FullName "dist\BlackEclipse\app\be-server.exe" -Force
+          foreach ($bin in @("dist\BlackEclipse\Black Eclipse.exe", "dist\BlackEclipse\app\be-server.exe")) {
+            $sig = Get-AuthenticodeSignature -FilePath $bin
+            Write-Host "Signature ($bin): $($sig.Status) - $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne "Valid") {
+              throw "Expected valid Authenticode signature on $bin, got $($sig.Status)"
+            }
+          }
+          Remove-Item -Recurse -Force "dist\signpath-in", "dist\signpath-out" -ErrorAction SilentlyContinue
+
       - name: Build the Windows installers
         if: matrix.os == 'windows-latest'
         working-directory: Black-Eclipse-site
         shell: bash
+        env:
+          BE_INSTALLER_SIGNED: ${{ steps.signpath.outputs.enabled == 'true' && '1' || '0' }}
         run: |
           npm run desktop:installer
           # The offline edition compresses every pack as well (~1 GB), which is
@@ -324,6 +411,67 @@ jobs:
           # build rather than publish a release whose button 404s.
           test -f dist/BlackEclipse-Setup.exe
           echo "stable download alias present: $(ls -lh dist/BlackEclipse-Setup.exe | awk '{print $5}')"
+
+      - name: Stage unsigned Windows installer for SignPath
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        working-directory: Black-Eclipse-site
+        shell: pwsh
+        run: |
+          $stage = "dist\signpath-in\installer"
+          Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Get-ChildItem -Path "dist" -Filter "BlackEclipse-Setup-*.exe" -File | ForEach-Object {
+            Copy-Item $_.FullName (Join-Path $stage $_.Name)
+          }
+
+      - name: Upload unsigned Windows installer for SignPath
+        id: upload-unsigned-installer
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-windows-installer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: Black-Eclipse-site/dist/signpath-in/installer
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Sign Windows installer with SignPath
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID || vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'black-eclipse' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIG || 'windows-installer' }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: Black-Eclipse-site/dist/signpath-out/installer
+
+      - name: Apply signed Windows installer and recompute checksums
+        if: matrix.os == 'windows-latest' && steps.signpath.outputs.enabled == 'true'
+        working-directory: Black-Eclipse-site
+        shell: pwsh
+        run: |
+          $out = "dist\signpath-out\installer"
+          Get-ChildItem -Path $out -Filter *.zip -File | ForEach-Object {
+            Expand-Archive -Path $_.FullName -DestinationPath $out -Force
+          }
+          $signed = Get-ChildItem -Path $out -Recurse -Filter "BlackEclipse-Setup-*.exe" -File
+          if (-not $signed) {
+            throw "SignPath output missing signed BlackEclipse-Setup-*.exe under $out"
+          }
+          foreach ($f in $signed) {
+            $dest = Join-Path "dist" $f.Name
+            Copy-Item $f.FullName $dest -Force
+            $sig = Get-AuthenticodeSignature -FilePath $dest
+            Write-Host "Signature ($dest): $($sig.Status) - $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne "Valid") {
+              throw "Expected valid Authenticode signature on $dest, got $($sig.Status)"
+            }
+          }
+          Remove-Item -Recurse -Force "dist\signpath-in", "dist\signpath-out" -ErrorAction SilentlyContinue
+          node scripts/desktop-installer.js --rehash-only
+      # -----------------------------------------------------------------------
 
       - name: Build the Linux package
         if: matrix.os == 'ubuntu-latest'
@@ -438,18 +586,8 @@ jobs:
           echo "installer files: $count"
           test "$count" -gt 0
 
-      # A tag release MUST carry the build archive: the signed manifest has a
-      # `builds` entry pointing at it, and without it every checkout falls back to
-      # checkout + build (which a dirty tree blocks). v0.4.33 shipped that way
-      # because `release-build` was cancelled and this step still went green.
-      # Only tag pushes are checked, so the documented macOS/Linux backfill
-      # dispatches (which build one platform and no archive) still work.
-      - name: Require the release build archive
-        if: ${{ inputs.upload_release }}
-        run: |
-          count=$(find artifacts -type f -name 'BlackEclipse-Build-*.zip' | wc -l)
-          echo "build archives: $count"
-          test "$count" -gt 0
+      # Check the advertised macOS asset below instead of the retired Next.js
+      # BlackEclipse-Build-*.zip archive (removed in ADR-091).
 
       # The README has a macOS button now, so a tag release must carry the .dmg
       # or that button 404s. If the macOS job failed, warn instead of blocking:

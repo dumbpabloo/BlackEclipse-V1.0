@@ -1419,6 +1419,7 @@ a kind without execution is read-only.
 | `bitget` | Bitget v2 | `credentials` | `live` | `crypto`, `derivatives` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `bitstamp` | Bitstamp v2 | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `bybit` | Bybit (unified) | `credentials` | `live` | `crypto`, `derivatives` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `ccxt` | CCXT (100+ crypto exchanges) | `credentials` | `demo`, `live` | `crypto`, `derivatives` | `account`, `orders`, `positions`, `quote` | no (read-only) | no — optional package `ccxt` is not installed (`pip install ccxt`) |
 | `coinbase` | Coinbase Exchange | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `coincheck` | Coincheck | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `cqg` | CQG (futures gateway) | `bridge` | `demo`, `live` | `cfd`, `futures`, `fx`, `metals`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |

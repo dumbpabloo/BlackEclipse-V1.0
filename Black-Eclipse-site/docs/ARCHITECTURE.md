@@ -370,9 +370,11 @@ Two mechanisms:
       its blur — the `theme-glass-active` rules shipped broken this way once and are
       now standard-property only. **User themes** are saved
       by name into `be_theme_presets_v1` (save / rename / update / delete) and can be
-      exported/imported as JSON. A saved preset also captures the chart/heatmap
-      palette in effect (via `bridge.ts`), and re-applying it restores both the
-      theme and chart colors.
+      exported/imported as JSON. Charts follow the active theme by default (see
+      `chart-theme-palettes.ts`): shipped presets carry curated low-chroma ramps and
+      custom themes get an accent-anchored ramp. A saved preset still captures the
+      chart/heatmap palette in effect (via `bridge.ts`); re-applying restores a
+      custom chart palette only when it differs from the preset's theme-derived ramp.
       A preset is **holistic**: it also carries an optional partial
       `background` snapshot (`ThemePreset.background` / `UserThemePreset.background`,
       validated by `normalizePresetBackground` in `backgrounds.ts`). This is what
@@ -522,11 +524,15 @@ Two mechanisms:
       default market, refresh, currency, timezone, the destructive-clear
       confirmation and the Background card; the remaining tabs are the
       theme/customization surface.
-      The `bridge.ts` helper derives the native chart palette from the theme: on
-      explicit user edits it persists (`syncChartPaletteFromTheme`) and during
-      preview it overlays without persisting (`previewChartPaletteFromTheme`),
-      never on hydration, so a separately-saved chart palette survives reload. The
-      categorical series palette is always preserved across theme edits. The
+      The `bridge.ts` helper resolves the chart palette a theme implies
+      (`resolveThemeChartPalette`): curated ramps per shipped preset (Eclipse, Ocean,
+      Midnight, Solar, Crimson, Bloomberg, Mono, Paper…) and an accent-anchored auto
+      ramp from `primary` for custom themes. The theme store pushes that palette into
+      `chart-palette-store` on hydrate, commit and preview; the chart palette store's
+      `override` flag keeps any explicit Settings › Charts palette (or legacy saved
+      chart edit) winning over the theme until the user picks "Follow app theme"
+      (persisted as `be_chart_palette_follow_v1`). The categorical series palette is
+      no longer decoupled: it changes with the theme unless overridden. The
       shipped brand lives in
       `public/branding/` (`FAVICON.svg` mark, `LOGO-WORDMARK.svg` lockup), exported
       as `BRAND_MARK_SRC` / `BRAND_WORDMARK_SRC` from `tokens.ts`. They are the
@@ -822,27 +828,30 @@ USD value an estimate.
 
 ## Background workers
 
-All in-process, all started from `src/instrumentation.ts`:
+All in-process in the native `be-server` (the old Next `instrumentation.ts`
+pipeline was retired with the desktop cutover):
 
 | Worker | Cadence | Source |
 |---|---|---|
-| Price refresh | configurable, default 15 min | `src/lib/scraper/scheduler.ts` |
-| Universe sync | daily | `src/lib/scraper/scheduler.ts` |
-| News ingest | default 5 min | `src/lib/news/ingest.ts` |
-| News alert scan | after each news ingest (opt-in) | `src/lib/news/alert-scan.ts` |
-| Boot warm-up | once, prod-only by default | `src/lib/scraper/scheduler.ts` |
-| Alert monitor | polling loop | `src/lib/alerts/alertMonitor.ts` |
-| Dataset refresh | per-dataset, min 5 min | `src/lib/connectors/refresh-scheduler.ts` |
-| Investor Eye ingest | default 10 min | `src/lib/investor-eye/scheduler.ts` |
+| Price refresh | configurable, default 15 min | `rust/crates/be-server/src/background_tasks.rs` |
+| Universe sync | daily | `rust/crates/be-server/src/background_tasks.rs` |
+| News ingest | default 5 min | `rust/crates/be-server/src/news_ingest.rs` |
+| News alert scan | after each news ingest (opt-in) | legacy `src/lib/news/alert-scan.ts` (not ported; policy default off) |
+| Boot warm-up | one-shot legacy; not ported | legacy `src/lib/scraper/scheduler.ts` |
+| Alert monitor | per-watch polling, resumed at boot | `rust/crates/be-server/src/alert_engine.rs` |
+| Dataset refresh | per-dataset, min 5 min | `rust/crates/be-server/src/background_tasks.rs` |
+| Investor Eye ingest | default 10 min | `rust/crates/be-server/src/investor_ingest.rs` |
+| Workflow schedules | 60 s tick | `rust/crates/be-server/src/workflow_schedules.rs` |
+| Journal broker auto-sync | opt-in links, default 5 min | `rust/crates/be-server/src/background_tasks.rs` |
+| Rolling JDDS backup | daily (`VACUUM INTO`) | `rust/crates/be-server/src/background_tasks.rs` |
 
-They coordinate through mutex flags (`isRunning`, `syncBusy`, `warmUpBusy`) so
-two heavy SQLite write storms never run at once. This is not incidental — running
-them concurrently is what used to freeze the API.
+They coordinate through atomic/mutex flags so two heavy SQLite write storms
+never run at once. This is not incidental — running them concurrently is what
+used to freeze the API.
 
-They are all kicked off from `runBackgroundBootTasks()` AFTER
-`instrumentation.register()` resolves, so boot readiness (and the first page
-load) never waits on a heavy job — `register()` itself awaits only the
-deployment-exposure log and the LLM-config flag the client reads.
+They are spawned from `be-server/src/main.rs` after JDDS opens with boot grace
+delays, so server readiness (and the first page load) never waits on a heavy
+job.
 
 **A first run defers the heavy half.** `runBackgroundBootTasks()` first runs the
 cheap essentials (US universe, stored provider keys, one-time journal demo) and
