@@ -86,7 +86,7 @@ def dedupe(events):
 
 
 def parse_fomc(html, url):
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(html, "html.parser")
     meetings = []
     for panel in soup.select(".panel"):
         heading = select_one_text(panel, "h4")
@@ -141,7 +141,7 @@ def parse_fomc(html, url):
 
 
 def parse_bls(html, url, meta):
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(html, "html.parser")
     events = []
     for row in soup.select("table.release-list tbody tr"):
         cells = row.find_all("td")
@@ -178,7 +178,7 @@ def parse_bls(html, url, meta):
 
 
 def parse_bea(html, url):
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(html, "html.parser")
     events = []
     for table in soup.select("#release-schedule-table"):
         year_text = select_one_text(table, "thead th")
@@ -219,7 +219,7 @@ def parse_bea(html, url):
 
 
 def parse_ecb(html, url):
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(html, "html.parser")
     events = []
     for dt in soup.select("dl dt"):
         date_text = dt.get_text().strip()
@@ -257,7 +257,7 @@ def parse_ecb(html, url):
 
 
 def parse_boe(html, url):
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(html, "html.parser")
     events = []
     for heading in soup.select("h2"):
         heading_text = squash(heading.get_text())
@@ -297,7 +297,7 @@ def parse_boe(html, url):
 
 
 def parse_boj(html, url):
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(html, "html.parser")
     events = []
     for heading in soup.select("h2[id]"):
         ym = re.match(r"^(20\d{2})$", heading.get_text().strip())
@@ -354,7 +354,7 @@ def parse_boj(html, url):
 
 
 def parse_census(html, url):
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(html, "html.parser")
     events = []
     for table in soup.select("table"):
         first_row = table.find("tr")

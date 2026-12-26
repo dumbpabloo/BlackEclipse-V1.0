@@ -13,7 +13,7 @@
 // zero-result search from a transport/timeout/block/HTTP/parse failure. Nothing
 // is fabricated: an unparseable page yields no page and a diagnostic.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { inflateSync } from "node:zlib";
 import { safeGet, validateOutboundUrl, OutboundError } from "@/lib/connectors/security";
 import {

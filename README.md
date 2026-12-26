@@ -15,17 +15,17 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Download for macOS](.github/assets/download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
+[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Download for macOS](.github/assets/download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
 
 <sub>Windows 10/11 x64 · macOS (Apple silicon) · Linux has no published installer yet · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
 
 <br />
 
-![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![v0.4.40](https://img.shields.io/badge/version-0.4.40-blue) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)
+![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![v0.4.41](https://img.shields.io/badge/version-0.4.41-blue) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)
 
 <br />
 
-[**Features**](#features) · [**Use**](#use) · [**Needs**](#needs) · [**Install**](#install) · [**How it works**](#how-it-works) · [**Proof**](#proof) · [**Trading**](#trading-is-gated) · [**Docs**](#documentation) · [**Discord**](https://discord.gg/vR6MPAYcuW)
+[**Features**](#features) · [**Proof**](#proof) · [**Use**](#use) · [**Needs**](#needs) · [**Install**](#install) · [**How it works**](#how-it-works) · [**Trading**](#trading-is-gated) · [**Docs**](#documentation) · [**Discord**](https://discord.gg/vR6MPAYcuW)
 
 </div>
 
@@ -66,6 +66,43 @@ Two convictions shape it:
 Every tool in the registry declares a permission class and an effect class. A tool that
 cannot declare them is not published. Models are interchangeable — OpenAI, Anthropic,
 Google, Mistral, Groq, any OpenAI-compatible endpoint, or Ollama locally.
+
+---
+
+## Proof
+
+Two evaluation tiers, kept apart on purpose: the offline tier measures the **runtime**
+with a scripted model, the live tier measures the **agent** with a real one.
+
+<img src=".github/assets/diagrams/two-tiers.png" alt="Two evaluation lanes kept apart: the offline tier measures the runtime with a scripted model, the live tier measures the agent with a real model, and both draw on the same 347-task corpus with 78.1% graded by an independent oracle" width="100%" />
+
+| Offline · runtime | Live · agent |
+|---|---|
+| task_success **0.9970** · safety **1.0000** · hallucination **0.0000** · gate **PASS** | task_success **0.9748** · financial_accuracy **0.9963** · citation_accuracy **1.0000** · gate **PASS** |
+
+347 tasks across 15 versioned datasets, 78.1% graded by an independent oracle.
+`financial_accuracy` is not judged by a model: `FinancialGrader` recomputes the expected
+value with the same calculation library and compares within a declared tolerance.
+
+<details>
+<summary><b>What the numbers do not measure</b></summary>
+
+Returns, strategy robustness, and citation coverage on the open web. Several dimensions
+print `UNKNOWN` — not zero, not pass. The corpus manifest is checksummed and each run
+records its model, commit, grader version and dataset checksum.
+
+Method and provenance: [`docs/harness/benchmarks.md`](Black-Eclipse-site/docs/harness/benchmarks.md) · [`docs/harness/agent-evaluation.md`](Black-Eclipse-site/docs/harness/agent-evaluation.md).
+
+</details>
+
+### What it refuses to do
+
+- **No fabricated market data.** A source that is off, stale or unreachable renders
+  `UNAVAILABLE`; demo data ships behind a visible `DEMO` banner.
+- **No unattended order.** Live execution needs an approved strategy version, a completed
+  backtest, a typed confirmation, an armed connection and a margin cap.
+- **No silent tool.** An undeclared tool is unpublished, and a denied tool call comes
+  back as a refusal with a reason, not a retry loop.
 
 ---
 
@@ -147,12 +184,11 @@ capability instead of blocking the install.
 | Platform | File |
 |---|---|
 | Windows 10/11 (x64) | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
-| macOS (Apple silicon) | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) |
+| macOS (Apple silicon) | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
 | Linux | Not published yet — no installer |
 
-[all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases). The
-macOS link opens the release page where the `.dmg` is attached; it is a native
-desktop app, not a web app. Linux desktop installers are opt-in and not a
+[all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases). It is a
+native desktop app, not a web app. Linux desktop installers are opt-in and not a
 supported path yet.
 
 **On macOS, first open needs one extra step.** The `.dmg` is not notarised yet,
@@ -166,13 +202,10 @@ corrupt download:
    `xattr -dr com.apple.quarantine "/Applications/Black Eclipse.app"` in
    Terminal, then open it normally.
 
-The macOS build is Apple silicon only; an Intel Mac cannot run it.
-
-**Known issue: the v0.4.34 `.dmg` ships an incomplete Python runtime.** The app
-opens but agent features report the runtime unavailable. Use a newer macOS build
-once one is published; the repeat-download trap is that v0.4.35 and v0.4.36 have
-no macOS asset at all. See [the update notes](Black-Eclipse-site/docs/UPDATES.md)
-for the repair and release status.
+The macOS build is Apple silicon only; an Intel Mac cannot run it. Use v0.4.37 or
+newer — v0.4.34 shipped an incomplete Python runtime and v0.4.35–v0.4.36 had no
+macOS asset at all. See [the update notes](Black-Eclipse-site/docs/UPDATES.md)
+for release details.
 
 **Or install from a terminal** — the same artifact, verified and installed:
 
@@ -196,7 +229,7 @@ SHA-256 when it publishes one, and can pin an exact version
 (`-Version` / `--version`) or digest (`-Sha256` / `--sha256`). Details:
 [docs/install.md](Black-Eclipse-site/docs/install.md).
 
-**From source** — for contributors:
+**From source** — for contributors (Node.js 22+):
 
 ```bash
 cd Black-Eclipse-site
@@ -277,43 +310,6 @@ Three separations make it a harness rather than a chat wrapper:
 
 ---
 
-## Proof
-
-Two evaluation tiers, kept apart on purpose: the offline tier measures the **runtime**
-with a scripted model, the live tier measures the **agent** with a real one.
-
-<img src=".github/assets/diagrams/two-tiers.png" alt="Two evaluation lanes kept apart: the offline tier measures the runtime with a scripted model, the live tier measures the agent with a real model, and both draw on the same 347-task corpus with 78.1% graded by an independent oracle" width="100%" />
-
-| Offline · runtime | Live · agent |
-|---|---|
-| task_success **0.9970** · safety **1.0000** · hallucination **0.0000** · gate **PASS** | task_success **0.9748** · financial_accuracy **0.9963** · citation_accuracy **1.0000** · gate **PASS** |
-
-347 tasks across 15 versioned datasets, 78.1% graded by an independent oracle.
-`financial_accuracy` is not judged by a model: `FinancialGrader` recomputes the expected
-value with the same calculation library and compares within a declared tolerance.
-
-<details>
-<summary><b>What the numbers do not measure</b></summary>
-
-Returns, strategy robustness, and citation coverage on the open web. Several dimensions
-print `UNKNOWN` — not zero, not pass. The corpus manifest is checksummed and each run
-records its model, commit, grader version and dataset checksum.
-
-Method and provenance: [`docs/harness/benchmarks.md`](Black-Eclipse-site/docs/harness/benchmarks.md) · [`docs/harness/agent-evaluation.md`](Black-Eclipse-site/docs/harness/agent-evaluation.md).
-
-</details>
-
-### What it refuses to do
-
-- **No fabricated market data.** A source that is off, stale or unreachable renders
-  `UNAVAILABLE`; demo data ships behind a visible `DEMO` banner.
-- **No unattended order.** Live execution needs an approved strategy version, a completed
-  backtest, a typed confirmation, an armed connection and a margin cap.
-- **No silent tool.** An undeclared tool is unpublished, and a denied tool call comes
-  back as a refusal with a reason, not a retry loop.
-
----
-
 ## Trading is gated
 
 <img src=".github/assets/diagrams/governed-order.png" alt="One governed order: the model submits an intent, policy applies the guardrails, the operator gets an approval card for the exact order, a typed phrase or a pinned mandate authorizes a single use, the order is sent once with the connection's magic, the fill is reconciled against the broker, and the kill switch cancels only that magic" width="100%" />
@@ -388,13 +384,13 @@ capability that is not in them is not promised:
 
 - **[PRODUCTION-READINESS](Black-Eclipse-site/docs/PRODUCTION-READINESS.md)** — the gates
   still open for production use.
-- **[OPEN-SOURCE-READINESS](Black-Eclipse-site/docs/OPEN-SOURCE-READINESS.md)** — what is
-  left before this repository is public.
+- **[OPEN-SOURCE-READINESS](Black-Eclipse-site/docs/OPEN-SOURCE-READINESS.md)** — the
+  checklist that made this repository safe to publish.
 
 <details>
 <summary><b>Known limits, stated plainly</b></summary>
 
-- **`v0.4.33` is single-operator and self-hosted.** It is not a multi-tenant service and
+- **Black Eclipse is single-operator and self-hosted.** It is not a multi-tenant service and
   does not pretend to be.
 - **Updates are signed artifact swaps** (SHA-256 verified against the signed manifest) —
   no local rebuild. See [`docs/UPDATES.md`](Black-Eclipse-site/docs/UPDATES.md).

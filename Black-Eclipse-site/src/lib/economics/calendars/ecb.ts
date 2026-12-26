@@ -4,7 +4,7 @@
 // "Day 1" is excluded so the decision day (Day 2, press conference) is the
 // event date.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 import { isoDate, dedupe, type OfficialEvent } from "./types";
