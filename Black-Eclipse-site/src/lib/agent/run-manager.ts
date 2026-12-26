@@ -572,6 +572,15 @@ class RunManager {
         this.emit(run, true);
         break;
       }
+      case 'visual_published': {
+        const existing = t.visuals ?? [];
+        const nextVisual = event.visual;
+        t.visuals = existing.some((v) => v.attachmentId === nextVisual.attachmentId)
+          ? existing.map((v) => (v.attachmentId === nextVisual.attachmentId ? nextVisual : v))
+          : [...existing, nextVisual];
+        this.emit(run, true);
+        break;
+      }
       case 'ui_tool_call_start':
       case 'ui_tool_call_args':
       case 'ui_tool_call_end':
@@ -1020,7 +1029,11 @@ class RunManager {
    * Reattach to a run that is still executing after a reload/switch. One
    * recovery per conversation; a terminal record is discarded.
    */
-  reattach(chatId: string | null | undefined, onTurn?: (turn: AssistantTurn) => void): void {
+  reattach(
+    chatId: string | null | undefined,
+    onTurn?: (turn: AssistantTurn) => void,
+    seedText?: (runId: string) => string | undefined,
+  ): void {
     if (!chatId) return;
     const key = keyFor(chatId, this.tabId);
     if (this.runs.has(key)) return;
@@ -1044,6 +1057,11 @@ class RunManager {
     };
     run.turn.status = 'streaming';
     run.turn.runId = record.runId;
+    // Deltas are transient, so a replayed stream only carries durable events.
+    // Carry the narration already on screen into the live turn; the next delta
+    // continues after it instead of replacing it with a blank transcript.
+    const seeded = seedText?.(record.runId);
+    if (seeded) run.turn.text = seeded;
     bindRunChat(record.runId, chatId);
     this.runs.set(key, run);
     this.setSnapshot(run);

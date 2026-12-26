@@ -224,8 +224,8 @@ async function readLLMConfigRaw(): Promise<LLMConfig> {
       model = process.env.OLLAMA_MODEL || "llama3.1";
       apiKey = process.env.OLLAMA_API_KEY || "ollama";
     } else if (process.env.ANTHROPIC_API_KEY) {
-      baseUrl = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
-      model = process.env.OPENAI_MODEL || "gpt-4o-mini";
+      baseUrl = process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com";
+      model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514";
       apiKey = process.env.ANTHROPIC_API_KEY;
     } else if (process.env.OPENAI_API_KEY) {
       baseUrl = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";

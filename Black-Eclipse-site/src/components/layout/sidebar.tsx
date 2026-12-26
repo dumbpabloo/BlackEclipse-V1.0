@@ -12,6 +12,7 @@ import {
   Network,
   GitBranch,
   PanelLeft,
+  BarChart3,
   type LucideIcon,
 } from '@/lib/icons';
 import { useSidebarConfigStore, useHydrateSidebarConfig } from '@/lib/sidebar/store';
@@ -47,6 +48,10 @@ export type { ChatFolder, Conversation } from '@/lib/chat/chat-organization';
 // them out of the shell's first-load bundle; each loads on first open.
 const SidebarGraphDialog = dynamic(
   () => import('@/components/layout/sidebar-graph-dialog').then((m) => m.SidebarGraphDialog),
+  { ssr: false },
+);
+const SidebarAnalyticsDialog = dynamic(
+  () => import('@/components/layout/sidebar-analytics-dialog').then((m) => m.SidebarAnalyticsDialog),
   { ssr: false },
 );
 
@@ -121,7 +126,8 @@ export function Sidebar({
   queuedCounts,
 }: SidebarProps) {
   const prefetchSettings = useSettingsPrefetch();
-  // Quick launcher in the footer: the relation/skills graph browser.
+  // Quick launchers in the footer: analytics usage sheet and graph browser.
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   // Collapsed nav groups, keyed by `${mode}:${groupId}`. Session-scoped: the
   // component stays mounted while the sidebar is hidden, so the state survives
@@ -430,14 +436,23 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Fixed utility footer: broker status, graph relations, settings. */}
+      {/* Fixed utility footer: one T3-style icon row — broker, analytics, graph, settings. */}
       <div className="be-side-foot">
         <SidebarBrokerButton variant="status" />
         <button
           type="button"
+          onClick={() => setAnalyticsOpen(true)}
+          aria-label={t('sidebar.analytics')}
+          data-tip={t('sidebar.analytics')}
+          className="be-side-icon-btn"
+        >
+          <BarChart3 size={16} />
+        </button>
+        <button
+          type="button"
           onClick={() => setGraphOpen(true)}
-          title={t('sidebar.graphHint')}
           aria-label={t('sidebar.graph')}
+          data-tip={t('sidebar.graph')}
           className="be-side-icon-btn"
         >
           <Network size={16} />
@@ -449,13 +464,14 @@ export function Sidebar({
           onFocus={prefetchSettings}
           data-active={activeTab === 'settings' ? 'true' : undefined}
           className="be-side-icon-btn"
-          title={t('sidebar.openSettings')}
           aria-label={t('sidebar.openSettings')}
+          data-tip={t('sidebar.openSettings')}
         >
           <Settings size={16} />
         </button>
       </div>
 
+      {analyticsOpen && <SidebarAnalyticsDialog open onOpenChange={setAnalyticsOpen} />}
       {graphOpen && <SidebarGraphDialog open onOpenChange={setGraphOpen} />}
     </div>
   );

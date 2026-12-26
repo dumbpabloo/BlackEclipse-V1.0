@@ -3,6 +3,10 @@ import {
   ActivityRendererRegistry,
   ContextStore,
   FrontendToolRegistry,
+  MCP_CSP_MAX_DOMAIN_LENGTH,
+  MCP_CSP_MAX_DOMAINS,
+  MCP_HEIGHT_MAX,
+  MCP_HEIGHT_MIN,
   MCP_SANDBOX_FLAGS,
   ToolRendererRegistry,
   WILDCARD_TOOL_NAME,
@@ -10,6 +14,10 @@ import {
   buildMcpSandboxHTML,
   denyDangerousSchemes,
   describeUiError,
+  mcpAppCsp,
+  readMcpAppHeight,
+  readMcpAppMessageText,
+  sanitizeCspDomains,
   eclipseFrontendTools,
   getExecutingToolCallIds,
   partialJSONParse,
@@ -120,6 +128,117 @@ describe('MCP double-sandbox utilities', () => {
     expect(html).toContain('https://api.example.com');
     expect(html).not.toContain('javascript:bad');
     expect(html).toContain('ui/notifications/sandbox-proxy-ready');
+    // The proxy never accepts wider sandbox flags from a message.
+    expect(html).not.toContain('msg.params.sandbox');
+    expect(html).toContain("inner.setAttribute('sandbox', 'allow-scripts allow-forms')");
+    // Inner widgets can only forward JSON-RPC 2.0 objects.
+    expect(html).toContain("out.jsonrpc !== '2.0'");
+    // The outer proxy scrubs Tauri IPC before any inner document exists.
+    expect(html).toContain('window.__TAURI_INTERNALS__=undefined');
+    expect(html).toContain('window.__TAURI__=undefined');
+    // A post-load navigation removes the inner frame, stops forwarding, and
+    // notifies the host so any pending prompt is dismissed and a Reload notice
+    // can be shown.
+    expect(html).toContain("inner.addEventListener('load'");
+    expect(html).toContain('stopInner()');
+    expect(html).toContain('ui/notifications/sandbox-inner-stopped');
+  });
+
+  it('builds a valid locked-down CSP and allowlists declared domains', () => {
+    const locked = mcpAppCsp();
+    expect(locked).toContain("default-src 'none'");
+    expect(locked).toContain("connect-src 'none'");
+    expect(locked).toContain('img-src data: blob:');
+    expect(locked).toContain("object-src 'none'");
+    expect(locked).toContain("base-uri 'none'");
+    expect(locked).toContain("form-action 'none'");
+    expect(locked).not.toContain("'none' https://");
+
+    const allowed = mcpAppCsp(['https://api.example.com', 'https://api.example.com', 'not a url']);
+    expect(allowed).toContain('connect-src https://api.example.com');
+    expect(allowed).toContain('script-src \'unsafe-inline\' https://api.example.com');
+    expect(allowed).not.toContain("connect-src 'none'");
+    expect(allowed).not.toContain('not a url');
+
+    // Wildcard subdomains and encrypted WebSocket origins are valid; wss stays
+    // out of fetch directives that only understand https.
+    const ws = mcpAppCsp(['https://*.example.com', 'wss://stream.example.com']);
+    expect(ws).toContain('connect-src https://*.example.com wss://stream.example.com');
+    expect(ws).toContain("script-src 'unsafe-inline' https://*.example.com");
+    expect(ws).not.toContain("script-src 'unsafe-inline' https://*.example.com wss://stream.example.com");
+
+    // Plaintext and loopback/private hosts are rejected.
+    const blocked = [
+      'http://example.com',
+      'ws://example.com',
+      'http://127.0.0.1:3100',
+      'ws://127.0.0.1:8767',
+      'https://localhost:3100',
+      'https://*.localhost',
+      'https://127.0.0.1',
+      'https://127.0.0.1.nip.io',
+      'https://0.0.0.0',
+      'https://10.0.0.5',
+      'https://192.168.1.5',
+      'https://169.254.1.1',
+      'https://172.16.0.1',
+      'https://172.31.255.255',
+      'https://[::1]',
+      'https://user:pass@example.com',
+      'https://example.com:99999',
+      // Non-canonical IPv4 spellings and local/mDNS/single-label hosts.
+      'https://0177.0.0.1',
+      'https://2130706433',
+      'https://0x7f000001',
+      'https://0',
+      'https://127.1',
+      'https://10.1',
+      'https://intranet',
+      'https://box.local',
+      'https://printer.internal',
+      'wss://localhost:8767',
+      'https://example.com:0',
+      // Commas act as CSP policy separators.
+      'https://example.com/a,b',
+    ];
+    expect(sanitizeCspDomains(blocked)).toEqual([]);
+    expect(mcpAppCsp(blocked)).toContain("connect-src 'none'");
+
+    // Public 172.x outside the private range is not blocked by the prefix check.
+    expect(sanitizeCspDomains(['https://172.32.0.1', 'https://8.8.8.8'])).toEqual([
+      'https://172.32.0.1',
+      'https://8.8.8.8',
+    ]);
+    // Public alternate IPv4 spellings are canonicalized by WHATWG URL parsing.
+    expect(sanitizeCspDomains(['https://134744072', 'https://EXAMPLE.com:0443/v1'])).toEqual([
+      'https://8.8.8.8',
+      'https://example.com:443/v1',
+    ]);
+  });
+
+  it('caps declared CSP domains by count and length', () => {
+    const many = Array.from({ length: MCP_CSP_MAX_DOMAINS + 5 }, (_, i) => `https://d${i}.example.com`);
+    expect(sanitizeCspDomains(many)).toHaveLength(MCP_CSP_MAX_DOMAINS);
+    const long = `https://${'a'.repeat(MCP_CSP_MAX_DOMAIN_LENGTH)}.example.com`;
+    expect(sanitizeCspDomains([long])).toEqual([]);
+  });
+
+  it('validates MCP app heights and message payloads', () => {
+    expect(readMcpAppHeight(10)).toBe(MCP_HEIGHT_MIN);
+    expect(readMcpAppHeight(9999)).toBe(MCP_HEIGHT_MAX);
+    expect(readMcpAppHeight(420.6)).toBe(421);
+    expect(readMcpAppHeight('420')).toBeNull();
+    expect(readMcpAppHeight(Number.NaN)).toBeNull();
+
+    expect(readMcpAppMessageText({ role: 'user', content: [{ type: 'text', text: ' hi ' }] })).toBe('hi');
+    expect(readMcpAppMessageText({ role: 'user', content: [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }] }))
+      .toBe('a\nb');
+    expect(readMcpAppMessageText({ text: 'legacy' })).toBe('legacy');
+    expect(readMcpAppMessageText({ text: 'x'.repeat(10_000) })).toHaveLength(4_000);
+    expect(readMcpAppMessageText({ role: 'assistant', content: [{ type: 'text', text: 'no' }] })).toBeNull();
+    expect(readMcpAppMessageText({ content: [{ type: 'image', data: 'x' }] })).toBeNull();
+    expect(readMcpAppMessageText({ content: [] })).toBeNull();
+    expect(readMcpAppMessageText({ text: '   ' })).toBeNull();
   });
 });
 

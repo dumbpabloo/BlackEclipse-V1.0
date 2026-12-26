@@ -1,40 +1,33 @@
 // ── Theme → chart palette bridge ─────────────────────────────────────────────
-// Charts are DECOUPLED from the theme. A user's chart colours come from the
-// shipped categorical default (or their explicit Settings › Charts edits, or a
-// preset that carries its own `chartPalette`), and an ambient theme edit never
-// recolours a chart. These helpers are the single seam the customization flow
-// calls; they normalise the palette and deliberately ignore the theme's colors,
-// so charts keep their own colours unless the user asked for a change.
+// Charts FOLLOW the active app theme by default: shipped presets get curated
+// ramps (`chart-theme-palettes.ts`), custom themes get an accent-anchored ramp.
+// An explicit chart palette chosen in Settings › Charts (or a user preset that
+// carries a custom chart palette) still wins — see the chart palette store's
+// `override` flag.
 //
-// Called only on explicit user customization, never on hydration, so a
-// separately-saved chart palette is not clobbered on page load.
+// These helpers are the single seam the customization flow calls; theme
+// previews overlay the draft theme's derived palette without persisting it.
 
 'use client';
 
-import {
-  DEFAULT_CHART_PALETTE,
-  normalizeChartPalette,
-  type ChartPalette,
-} from '@/lib/chart-palette';
+import { normalizeChartPalette, type ChartPalette } from '@/lib/chart-palette';
 import { useChartPaletteStore } from '@/lib/chart-palette-store';
+import { resolveThemeChartPalette } from '@/lib/chart-theme-palettes';
 import type { EclipseTheme } from './tokens';
 
-/**
- * The chart palette a theme implies — which is the palette already in effect.
- * The theme is intentionally ignored: charts keep their shipped categorical (or
- * the user's own) colours when a theme is applied or previewed.
- */
+/** The chart palette a theme implies: curated for shipped presets, else derived. */
 export function chartPaletteFromTheme(
-  _theme: EclipseTheme,
-  base: ChartPalette = DEFAULT_CHART_PALETTE,
+  theme: EclipseTheme,
+  _base: ChartPalette = normalizeChartPalette(null),
 ): ChartPalette {
-  return normalizeChartPalette(base);
+  return normalizeChartPalette(resolveThemeChartPalette(theme));
 }
 
-/** Persist the chart palette a theme implies (explicit user action). */
+/** Persist the theme's palette as the active palette and follow the theme again. */
 export function syncChartPaletteFromTheme(theme: EclipseTheme): void {
   const store = useChartPaletteStore.getState();
-  store.setPalette(chartPaletteFromTheme(theme, store.palette));
+  store.setThemePalette(chartPaletteFromTheme(theme));
+  store.followTheme();
 }
 
 /**
@@ -43,8 +36,7 @@ export function syncChartPaletteFromTheme(theme: EclipseTheme): void {
  * the user edits, then revert on discard.
  */
 export function previewChartPaletteFromTheme(theme: EclipseTheme): void {
-  const store = useChartPaletteStore.getState();
-  store.setPreview(chartPaletteFromTheme(theme, store.palette));
+  useChartPaletteStore.getState().setPreview(chartPaletteFromTheme(theme));
 }
 
 /** Drop the preview overlay, restoring the saved chart palette. */

@@ -205,6 +205,8 @@ function HeatmapPreview({ colors }: { colors: HeatmapColors }) {
 export function ChartSettingsPanel() {
   const palette = useChartPalette();
   const { setSection, setSeriesColor, setPalette, resetSection, storageAvailable } = useChartPaletteStore();
+  const override = useChartPaletteStore((s) => s.override);
+  const followTheme = useChartPaletteStore((s) => s.followTheme);
 
   const matchesCandles = (colors: CandleColors) => JSON.stringify(palette.candles) === JSON.stringify(colors);
   const matchesLines = (colors: LineColors) => JSON.stringify(palette.lines) === JSON.stringify(colors);
@@ -217,7 +219,11 @@ export function ChartSettingsPanel() {
           <IconBadge icon={ChartNoAxesCombined} size="sm" />
           <h2 id="chart-settings-title" className="text-lg font-semibold">Charts</h2>
         </div>
-        <p className="text-xs text-muted-foreground mt-2 leading-relaxed">Customize chart colors per widget type. Changes apply instantly and save locally in this browser on this device, without an account or server setup.</p>
+        <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+          {override
+            ? "Charts use a custom palette. Choose “Follow app theme” to let charts match your active theme again."
+            : "Charts currently follow your app theme (curated per-theme ramps, or derived from your brand color). Editing any color below switches to a custom chart palette."}
+        </p>
         <p className="text-xs text-muted-foreground mt-2 leading-relaxed">Charts render with the native Eclipse engine; theme tokens apply to the chart, drawings and axes.</p>
       </div>
       {!storageAvailable && <p role="status" className="text-xs text-destructive">Browser storage is unavailable. Colors apply for this session but may not survive a reload.</p>}
@@ -277,8 +283,11 @@ export function ChartSettingsPanel() {
         <h3 className="text-sm font-medium">All chart colors</h3>
         <p className="text-xs text-muted-foreground">Apply a coordinated look across every chart section at once.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" className="rounded-xl cursor-pointer" onClick={() => { setPalette({ candles: CANDLE_PRESETS[0].colors, lines: LINE_PRESETS[0].colors, heatmap: HEATMAP_PRESETS[0].colors }); }}>
-            <RotateCcw />Reset everything
+          <Button variant="outline" size="sm" className="rounded-xl cursor-pointer" aria-pressed={!override} onClick={() => { followTheme(); }}>
+            <RotateCcw />Follow app theme
+          </Button>
+          <Button variant="ghost" size="sm" className="rounded-xl cursor-pointer" onClick={() => { setPalette({ candles: CANDLE_PRESETS[0].colors, lines: LINE_PRESETS[0].colors, heatmap: HEATMAP_PRESETS[0].colors }); }}>
+            Eclipse defaults
           </Button>
         </div>
       </div>

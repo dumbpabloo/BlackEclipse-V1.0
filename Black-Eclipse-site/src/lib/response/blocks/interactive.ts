@@ -15,6 +15,10 @@
 // contract.ts — see blocks/model3d.ts for the circular-init reason).
 
 import { z } from 'zod';
+import {
+  INTERACTIVE_MAX_HEIGHT as CONTRACT_MAX_HEIGHT,
+  INTERACTIVE_MIN_HEIGHT as CONTRACT_MIN_HEIGHT,
+} from '../../interactive/height';
 
 const shortString = z.string().max(500);
 const idString = z.string().min(1).max(120);
@@ -22,8 +26,8 @@ const idString = z.string().min(1).max(120);
 /** Assembled `html + css + js` ceiling. Large enough for a real mini-app, small
  *  enough that a message stays readable and the frame stays cheap. */
 export const MAX_INTERACTIVE_BYTES = 200_000;
-export const MIN_INTERACTIVE_HEIGHT = 240;
-export const MAX_INTERACTIVE_HEIGHT = 900;
+export const MIN_INTERACTIVE_HEIGHT = CONTRACT_MIN_HEIGHT;
+export const MAX_INTERACTIVE_HEIGHT = CONTRACT_MAX_HEIGHT;
 export const MAX_INTERACTIVE_BARS = 5000;
 
 /** The only ranges/intervals the host will forward to `/api/price-history`. */

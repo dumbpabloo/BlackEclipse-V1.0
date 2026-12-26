@@ -518,6 +518,8 @@ export interface AssistantTurn {
    * (runtime `response.plan`). Absent for runs that did not emit one.
    */
   responsePlan?: ResponsePlan;
+  /** Agent-published inline visuals (`visual.published` from `visual_render`). */
+  visuals?: import('@/types/chat').VisualRenderRef[];
   /** Out-of-band Intelligent UI: progressive native tool-call cards. */
   uiToolCalls?: import('@/lib/ui-runtime').StreamedToolCall[];
   /** Out-of-band Intelligent UI: declarative activity surfaces. */

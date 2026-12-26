@@ -13,6 +13,7 @@ import {
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { SectionHeader } from './settings-ui';
+import { SettingsToggle as Toggle } from '@/components/settings/primitives';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DEFAULT_SIDEBAR_SECTIONS, SHORTCUT_OPTIONS, type NavGroup, type SidebarSectionDef } from '@/lib/sidebar/config';
@@ -28,27 +29,6 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 const DEF_BY_ID = new Map<string, SidebarSectionDef>(DEFAULT_SIDEBAR_SECTIONS.map((s) => [s.id, s]));
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center border rounded-full transition-colors cursor-pointer",
-        checked ? "bg-primary/25 border-primary/50" : "bg-muted/60 border-border"
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-3.5 w-3.5 transform rounded-full shadow-sm transition-transform",
-          checked ? "translate-x-[18px] bg-primary" : "translate-x-[2px] bg-muted-foreground/70"
-        )}
-      />
-    </button>
-  );
-}
 
 export function SidebarSettingsPanel() {
   const config = useSidebarConfigStore((s) => s.config);

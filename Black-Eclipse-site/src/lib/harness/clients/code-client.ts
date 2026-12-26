@@ -557,6 +557,7 @@ export interface PromotionApproval {
 export interface PromotionLanding {
   restartRequired: boolean;
   buildRequired: boolean;
+  nativeBuildRequired?: boolean;
   authorities: string[];
 }
 

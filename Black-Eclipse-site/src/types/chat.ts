@@ -77,6 +77,34 @@ export interface MessageAttachment {
  * load unchanged. A missing status means "a finished turn with no metadata",
  * which is exactly how older assistant messages should read.
  */
+export type VisualProvenance = 'jdds_verified' | 'computed' | 'illustrative' | 'mcp_external';
+
+export interface VisualHeightSample {
+  width: number;
+  height: number;
+}
+
+export interface VisualRenderRef {
+  attachmentId: string;
+  title: string;
+  height: number;
+  heights?: VisualHeightSample[];
+  provenance: VisualProvenance;
+  dataSources?: string[];
+  hasTextSidecar?: boolean;
+  url?: string;
+}
+
+export interface McpAppRef {
+  attachmentId: string;
+  serverId: string;
+  toolName: string;
+  resourceUri: string;
+  title?: string;
+  initialHeight?: number;
+  permissions?: Array<'camera' | 'microphone' | 'geolocation' | 'clipboardWrite'>;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant';
@@ -222,6 +250,10 @@ export interface Message {
   uiSharedState?: Record<string, unknown>;
   /** Contextual follow-up suggestions emitted by `ui.suggestions`. */
   uiSuggestions?: string[];
+  /** Durable inline visuals published by `visual_render`. */
+  visuals?: VisualRenderRef[];
+  /** External MCP App snapshots attached to this turn. */
+  mcpApps?: McpAppRef[];
   /** A recoverable failure on this turn. */
   error?: TurnError;
   /** User rating on an assistant turn, if given. Persisted with the message. */

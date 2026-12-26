@@ -18,6 +18,7 @@ import {
   PinOff,
   Plus,
   Search,
+  SquarePen,
   Trash2,
   X,
 } from '@/lib/icons';
@@ -533,9 +534,14 @@ export function ChatHistoryPanel({
               {visibleIds.length > 0 && (
                 <IconBtn title={t('sidebar.select')} onClick={() => setSelecting(true)}><ListChecks size={12} /></IconBtn>
               )}
-              <button type="button" onClick={onNewChat} title={t('sidebar.newChat')} className="be-side-newchat">
-                <Plus size={12} />
-                {t('sidebar.newChat')}
+              <button
+                type="button"
+                onClick={onNewChat}
+                aria-label={t('sidebar.newChat')}
+                data-tip={t('sidebar.newChat')}
+                className="be-side-newchat"
+              >
+                <SquarePen size={14} />
               </button>
             </>
           )}

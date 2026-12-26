@@ -204,6 +204,12 @@ export interface ChartSpec {
   volumeColors?: Array<string | null>;
   /** Draw the value axis on a log scale. */
   logScale?: boolean;
+  /** The active theme's chart palette (series colors) for the engine's default slots. */
+  seriesColors?: string[];
+  /** The active theme's candle / waterfall up color. */
+  upColor?: string;
+  /** The active theme's candle / waterfall down color. */
+  downColor?: string;
   width?: number;
   height?: number;
 }

@@ -138,6 +138,7 @@ export function RslControlPanel({
   const [tickError, setTickError] = useState<string | null>(null);
   const [scanningOpps, setScanningOpps] = useState(false);
   const [scanSummary, setScanSummary] = useState<string | null>(null);
+  const [presetBusy, setPresetBusy] = useState(false);
   const [states, setStates] = useState<EvolutionHarnessStates | null>(null);
   const [statesError, setStatesError] = useState<string | null>(null);
   const [promotingId, setPromotingId] = useState<string | null>(null);
@@ -568,6 +569,74 @@ export function RslControlPanel({
       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border/30 bg-background/20 px-2 py-1.5 text-[10px] text-muted-foreground">
         <span>Active bindings: <strong className="text-foreground">{activations.filter((a) => !a.rolledBackAt).length}</strong></span>
         <span>Config: <strong className="text-foreground">{status?.configSource ?? "env"}</strong></span>
+        <div className="flex items-center gap-1">
+          <span>Preset:</span>
+          {(["off", "observe", "auto"] as const).map((preset) => {
+            const label = preset === "off" ? "Off" : preset === "observe" ? "Observe" : "Supervised";
+            const active = status?.mode === preset;
+            return (
+              <button
+                key={preset}
+                type="button"
+                disabled={presetBusy}
+                onClick={async () => {
+                  setPresetBusy(true);
+                  try {
+                    const payload =
+                      preset === "off"
+                        ? { mode: "off", autonomy: "off" }
+                        : preset === "observe"
+                          ? { mode: "observe", autonomy: "observe" }
+                          : {
+                              mode: "auto",
+                              autonomy: "supervised",
+                              archive: true,
+                              memory: true,
+                              significance: true,
+                            };
+                    const res = await fetch("/api/evolution/rsl/config", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(payload),
+                    });
+                    if (res.ok) await loadStatus();
+                  } finally {
+                    setPresetBusy(false);
+                  }
+                }}
+                className={cn(
+                  "rounded border px-1.5 py-0.5 text-[10px] transition disabled:opacity-50",
+                  active
+                    ? "border-foreground/50 bg-accent text-foreground font-medium"
+                    : "border-border/40 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          disabled={scanningOpps}
+          onClick={async () => {
+            setScanningOpps(true);
+            setScanSummary(null);
+            try {
+              const res = await fetch("/api/evolution/mined-tasks/from-feedback", { method: "POST" });
+              const data = await res.json() as { createdCount?: number; deduplicatedCount?: number; detail?: string };
+              if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+              setScanSummary(`Mined ${data.createdCount ?? 0} task${(data.createdCount ?? 0) === 1 ? "" : "s"} (${data.deduplicatedCount ?? 0} dupes)`);
+            } catch (err) {
+              setScanSummary(err instanceof Error ? err.message : "Mining failed");
+            } finally {
+              setScanningOpps(false);
+            }
+          }}
+          className="rounded border border-border/50 px-2 py-0.5 text-[10px] text-foreground hover:bg-accent disabled:opacity-50"
+        >
+          Mine feedback tasks
+        </button>
         <button
           type="button"
           disabled={scanningOpps}

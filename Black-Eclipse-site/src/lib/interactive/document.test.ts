@@ -150,6 +150,63 @@ describe('interactive document composer', () => {
     expect(html.indexOf('__TAURI_INTERNALS__=undefined')).toBeLessThan(html.indexOf('window.Eclipse='));
   });
 
+  it('forwards the extended host theme tokens as --eclipse-* variables', () => {
+    const html = composeInteractiveDocument({
+      html: '<p>x</p>',
+      nonce: 'n13',
+      context: {
+        theme: 'light',
+        background: '#f2f2f4',
+        card: '#ffffff',
+        primary: '#047857',
+        chart1: '#047857',
+        chart5: '#f59e0b',
+        radius: '0.6rem',
+        fontSans: 'system-ui, sans-serif',
+        fontMono: 'monospace',
+      },
+    });
+    for (const name of [
+      '--eclipse-bg',
+      '--eclipse-card',
+      '--eclipse-primary',
+      '--eclipse-chart-1',
+      '--eclipse-chart-5',
+      '--eclipse-radius',
+      '--eclipse-font-sans',
+      '--eclipse-font-mono',
+      '--eclipse-surface',
+    ]) {
+      expect(html).toContain(name);
+    }
+    expect(html).toContain('var(--eclipse-font-sans,');
+    expect(html).toContain('font-family:var(--eclipse-font-mono,');
+  });
+
+  it('bridges external links and Escape/passive navigation events to the host', () => {
+    const html = composeInteractiveDocument({ html: '<p>x</p>', nonce: 'n14' });
+    expect(html).toContain('openLink:function(url)');
+    expect(html).toContain("action:'open-link'");
+    expect(html).toContain('eclipse:escape');
+    expect(html).toContain('eclipse:closed');
+    expect(html).toContain("addEventListener('pagehide'");
+    expect(html).toContain("matches('a[href]')");
+    expect(html).toContain('hasModal()');
+    expect(html).toContain("addEventListener('click',handleLinkActivation,true)");
+    expect(html).toContain("addEventListener('auxclick',handleLinkActivation,true)");
+    expect(html).toContain('document.fullscreenElement');
+    expect(html).toContain("url.protocol!=='http:'&&url.protocol!=='https:'");
+    // Modifier/middle clicks are intercepted rather than falling through, and
+    // malformed URLs are explicitly inert too.
+    expect(html).not.toContain("event.button!==0||event.metaKey");
+    expect(html).toContain("event.type==='auxclick'&&event.button!==1");
+    expect(html).toContain('catch(err){event.preventDefault();return;}');
+    // Root scrollHeight is measured, and the root no longer stretches to the
+    // frame height (so a widget can shrink back to its intrinsic content).
+    expect(html).toContain('root.scrollHeight>root.clientHeight');
+    expect(html).not.toContain('min-height:100%');
+  });
+
   it('jsonForScript neutralizes line separators and angle brackets', () => {
     const encoded = jsonForScript({ a: '<x>', b: '\u2028' });
     expect(encoded).toContain('\\u003cx\\u003e');

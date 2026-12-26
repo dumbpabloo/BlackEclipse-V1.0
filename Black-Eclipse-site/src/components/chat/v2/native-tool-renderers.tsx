@@ -18,6 +18,7 @@ import {
   type EclipseChartSeries,
 } from '@/components/charts/eclipse-chart';
 import { ResponseView } from '@/components/response/response-view';
+import { EclipseVisualFrame, type VisualProvenance } from '@/components/visuals';
 import { finalizeResponse } from '@/lib/response/finalize';
 import { eclipseToolRenderers, type ToolRenderProps } from '@/lib/ui-runtime';
 
@@ -82,6 +83,49 @@ function makeFallbackBlockRenderer(blockType: string, label: string) {
   };
 }
 
+function VisualRenderToolRenderer({ status, args, result }: ToolRenderProps<Record<string, unknown>, unknown>) {
+  const title = typeof args.title === 'string' ? args.title : 'Visual';
+  if (status === 'inProgress') {
+    return <StreamingPlaceholder label="Visual" title={title} />;
+  }
+  let parsed: Record<string, unknown> | null = null;
+  if (typeof result === 'string') {
+    try {
+      parsed = JSON.parse(result) as Record<string, unknown>;
+    } catch {
+      parsed = null;
+    }
+  } else if (result && typeof result === 'object') {
+    parsed = result as Record<string, unknown>;
+  }
+  const ref = (parsed?.visualRender ?? null) as Record<string, unknown> | null;
+  const id = typeof ref?.attachmentId === 'string' ? ref.attachmentId : null;
+  const url = typeof ref?.url === 'string' ? ref.url : null;
+  if (!id || !url) return null;
+  const provenance =
+    ref?.provenance === 'jdds_verified' ||
+    ref?.provenance === 'computed' ||
+    ref?.provenance === 'illustrative' ||
+    ref?.provenance === 'mcp_external'
+      ? (ref.provenance as VisualProvenance)
+      : 'computed';
+  return (
+    <EclipseVisualFrame
+      id={id}
+      title={typeof ref?.title === 'string' ? ref.title : title}
+      url={url}
+      initialHeight={typeof ref?.height === 'number' ? ref.height : 420}
+      heights={Array.isArray(ref?.heights) ? (ref.heights as Array<{ width: number; height: number }>) : undefined}
+      provenance={provenance}
+      dataSources={
+        Array.isArray(ref?.dataSources)
+          ? ref.dataSources.filter((s): s is string => typeof s === 'string')
+          : undefined
+      }
+    />
+  );
+}
+
 let registered = false;
 
 export function registerNativeUiToolRenderers(): void {
@@ -94,4 +138,5 @@ export function registerNativeUiToolRenderers(): void {
   eclipseToolRenderers.register('show_diagram', makeFallbackBlockRenderer('flow', 'Diagram'));
   eclipseToolRenderers.register('show_calculator', makeFallbackBlockRenderer('simulation', 'Calculator'));
   eclipseToolRenderers.register('show_media', makeFallbackBlockRenderer('gallery', 'Media'));
+  eclipseToolRenderers.register('visual_render', VisualRenderToolRenderer);
 }

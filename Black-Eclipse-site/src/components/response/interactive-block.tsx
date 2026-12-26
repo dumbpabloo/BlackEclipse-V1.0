@@ -43,15 +43,19 @@ import {
 import type { InteractiveBlock as InteractiveBlockData } from '@/lib/response/blocks/interactive';
 import { appUrl } from '@/lib/response/share';
 import { saveDownloadViaShell } from '@/lib/desktop/download';
+import { openExternal } from '@/lib/desktop/external';
+import { useThemeStore } from '@/lib/theme/store';
+import {
+  clampInteractiveHeight,
+  INTERACTIVE_MAX_HEIGHT as MAX_HEIGHT,
+  INTERACTIVE_MIN_HEIGHT as MIN_HEIGHT,
+} from '@/lib/interactive/height';
 import { InteractiveFrame } from './interactive-frame';
 import {
   INTERACTIVE_SOURCE_PARTS,
   InteractiveSourceEditor,
   type InteractiveSourcePart,
 } from './interactive-source-editor';
-
-const MIN_HEIGHT = 240;
-const MAX_HEIGHT = 900;
 
 // ── Local source editing ────────────────────────────────────────────────────
 // The card shows the app's OWN parts (html/css/js), not the composed document
@@ -112,8 +116,7 @@ function writeStoredSource(key: string, value: StoredSource): void {
 }
 
 function clampHeight(value: number | undefined): number {
-  if (!Number.isFinite(value)) return 420;
-  return Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(value as number)));
+  return clampInteractiveHeight(value ?? NaN, 420);
 }
 
 function makeNonce(): string {
@@ -169,6 +172,7 @@ export function InteractiveBlock({
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState(false);
   const [context, setContext] = useState<InteractiveContext>(readHostInteractiveContext);
   const [intersecting, setIntersecting] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
@@ -193,32 +197,52 @@ export function InteractiveBlock({
   const sectionRef = useRef<HTMLElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const dragHeightRef = useRef(height);
-
-  // The document is composed with the context at mount; later theme/motion
-  // changes are pushed live over postMessage so the app is not remounted.
-  const initialContext = useRef(context).current;
+  // A remembered manual height means the reader already sized this card.
+  const userResizedRef = useRef(readStoredHeight(storageKey) !== null);
+  // Latest resolved tokens for the next composed document (reload/full-page).
+  // Live theme changes still travel by postMessage without remounting the app.
+  const contextRef = useRef(context);
+  contextRef.current = context;
 
   const dataKey = useMemo(() => JSON.stringify(block.data ?? null), [block.data]);
   const datasetKey = block.dataset ? JSON.stringify(block.dataset) : '';
+  // Re-read tokens when the theme store applies a custom/preview theme; the
+  // root attribute observer below catches class/style writes from other stores
+  // (chart palette, background, reduced motion) without watching all of <head>.
+  const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
 
-  // Follow the host theme + reduced-motion preference.
+  const refreshContext = useCallback(() => {
+    const next = readHostInteractiveContext();
+    setContext((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, []);
+
+  // Theme-store writes (including live preview drags) only re-read tokens; the
+  // observers/listeners below are not torn down and recreated on each change.
+  useEffect(() => {
+    refreshContext();
+  }, [activeTheme, refreshContext]);
+
+  // Follow root class/style writes from other stores + reduced-motion/focus.
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const update = () => setContext(readHostInteractiveContext());
-    const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    refreshContext();
+    const observer = new MutationObserver(refreshContext);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    });
     const motion =
       typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
         : null;
-    motion?.addEventListener?.('change', update);
-    window.addEventListener('focus', update);
+    motion?.addEventListener?.('change', refreshContext);
+    window.addEventListener('focus', refreshContext);
     return () => {
       observer.disconnect();
-      motion?.removeEventListener?.('change', update);
-      window.removeEventListener('focus', update);
+      motion?.removeEventListener?.('change', refreshContext);
+      window.removeEventListener('focus', refreshContext);
     };
-  }, []);
+  }, [refreshContext]);
 
   // Pause the app when the tab is hidden.
   useEffect(() => {
@@ -268,13 +292,15 @@ export function InteractiveBlock({
         css: applied.css,
         js: applied.js,
         data: block.data,
-        context: initialContext,
+        context: contextRef.current,
         nonce,
       }),
-    // `dataKey` is the stable serialization of `block.data`; `initialContext`
-    // is captured once on purpose (live updates use postMessage).
+    // `dataKey` is the stable serialization of `block.data`; `contextRef`
+    // supplies the latest tokens whenever a reload/full-page remount composes
+    // a fresh document. `full` is included so entering/exiting full page never
+    // paints with tokens from an earlier theme switch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [applied, dataKey, nonce],
+    [applied, dataKey, nonce, full],
   );
 
   // A different card must not inherit the previous card's edits.
@@ -283,6 +309,11 @@ export function InteractiveBlock({
     const base = { html: block.html, css: block.css ?? '', js: block.js ?? '' };
     setSource(next?.draft ?? base);
     setApplied(next?.applied ?? base);
+    setReady(false);
+    setStopped(false);
+    setRuntimeError(null);
+    userResizedRef.current = readStoredHeight(storageKey) !== null;
+    setHeight(readStoredHeight(storageKey) ?? clampHeight(block.height));
     // `block` is the model's source for this seed, so only the seed matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed]);
@@ -299,6 +330,7 @@ export function InteractiveBlock({
     writeStoredSource(seed, { draft: source, applied: source });
     setNonce(makeNonce());
     setReady(false);
+    setStopped(false);
     setRuntimeError(null);
   }, [source, seed]);
 
@@ -312,20 +344,43 @@ export function InteractiveBlock({
     }
     setNonce(makeNonce());
     setReady(false);
+    setStopped(false);
     setRuntimeError(null);
   }, [original, seed]);
+
+  const onFrameReady = useCallback(() => {
+    setReady(true);
+    setStopped(false);
+  }, []);
+
+  const onFrameStopped = useCallback(() => {
+    setReady(false);
+    setStopped(true);
+  }, []);
+
+  const exitFull = useCallback(() => setFull(false), []);
+
+  const openVisualLink = useCallback((url: string) => {
+    if (openExternal(url)) return;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }, []);
 
   const dirty = !sameSource(applied, source);
   const edited = !sameSource(applied, original);
 
   const onResize = useCallback((next: number) => {
+    // Once the reader drags/keys a height, auto-fit must not overwrite it.
+    if (userResizedRef.current) return;
     setHeight((current) => (Math.abs(current - next) > 2 ? next : current));
   }, []);
+
+  const ignoreResize = useCallback(() => undefined, []);
 
   const reload = useCallback(() => {
     setNonce(makeNonce());
     setReloadKey((key) => key + 1);
     setReady(false);
+    setStopped(false);
     setRuntimeError(null);
     setHeight(readStoredHeight(storageKey) ?? clampHeight(block.height));
     if (block.dataset) {
@@ -385,6 +440,7 @@ export function InteractiveBlock({
   const beginResize = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       event.preventDefault();
+      userResizedRef.current = true;
       const startY = event.clientY;
       const startHeight = height;
       dragHeightRef.current = startHeight;
@@ -410,6 +466,7 @@ export function InteractiveBlock({
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       event.preventDefault();
+      userResizedRef.current = true;
       const next = Math.max(
         MIN_HEIGHT,
         Math.min(MAX_HEIGHT, height + (event.key === 'ArrowDown' ? 24 : -24)),
@@ -422,6 +479,7 @@ export function InteractiveBlock({
 
   const resetHeight = useCallback(() => {
     const next = clampHeight(block.height);
+    userResizedRef.current = false;
     setHeight(next);
     try {
       globalThis.localStorage?.removeItem(storageKey);
@@ -472,6 +530,23 @@ export function InteractiveBlock({
           Ask Eclipse to fix
         </button>
       )}
+    </div>
+  ) : null;
+
+  const stoppedNotice = stopped ? (
+    <div
+      role="status"
+      className="flex items-center gap-2 border-y border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] text-amber-200/90"
+    >
+      <AlertTriangle size={13} className="shrink-0" />
+      <span className="min-w-0 flex-1">The app navigated away and was stopped.</span>
+      <button
+        type="button"
+        onClick={reload}
+        className="shrink-0 rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium text-amber-100 transition-colors hover:bg-amber-400/20"
+      >
+        Reload
+      </button>
     </div>
   ) : null;
 
@@ -555,7 +630,7 @@ export function InteractiveBlock({
             <Link2 size={12} />
             <span className="hidden sm:inline">{shared ? 'Copied' : 'Share'}</span>
           </button>
-          <button type="button" onClick={() => setFull(false)} title="Exit full page" aria-label="Exit full page" className={iconButton}>
+          <button type="button" onClick={exitFull} title="Exit full page" aria-label="Exit full page" className={iconButton}>
             <Minimize2 size={12} />
             <span className="hidden sm:inline">Exit</span>
           </button>
@@ -569,24 +644,30 @@ export function InteractiveBlock({
         )}
 
         {errorBanner}
+        {stoppedNotice}
 
         <div className="relative min-h-0 flex-1">
-          <InteractiveFrame
-            key={`full-${reloadKey}`}
-            srcDoc={doc}
-            title={title}
-            height="100%"
-            nonce={nonce}
-            envelope={envelope}
-            context={context}
-            onScreen={onScreen}
-            visible={ready}
-            onResize={onResize}
-            onReady={() => setReady(true)}
-            onError={setRuntimeError}
-            onAsk={onFollowup}
-          />
-          {loading ? marketOverlay : !ready ? skeleton : null}
+          {stopped ? null : (
+            <InteractiveFrame
+              key={`full-${reloadKey}`}
+              srcDoc={doc}
+              title={title}
+              height="100%"
+              nonce={nonce}
+              envelope={envelope}
+              context={context}
+              onScreen={onScreen}
+              visible={ready}
+              onResize={ignoreResize}
+              onReady={onFrameReady}
+              onError={setRuntimeError}
+              onAsk={onFollowup}
+              onOpenLink={openVisualLink}
+              onEscape={exitFull}
+              onStopped={onFrameStopped}
+            />
+          )}
+          {loading ? marketOverlay : !ready && !stopped ? skeleton : null}
         </div>
 
         {block.caption && (
@@ -653,24 +734,29 @@ export function InteractiveBlock({
       )}
 
       {errorBanner}
+      {stoppedNotice}
 
-      <div className="relative w-full" style={{ height }}>
-        <InteractiveFrame
-          key={reloadKey}
-          srcDoc={doc}
-          title={title}
-          height={height}
-          nonce={nonce}
-          envelope={envelope}
-          context={context}
-          onScreen={onScreen}
-          visible={ready}
-          onResize={onResize}
-          onReady={() => setReady(true)}
-          onError={setRuntimeError}
-          onAsk={onFollowup}
-        />
-        {loading ? marketOverlay : !ready ? skeleton : null}
+      <div className="relative w-full" style={stopped ? undefined : { height }}>
+        {stopped ? null : (
+          <InteractiveFrame
+            key={reloadKey}
+            srcDoc={doc}
+            title={title}
+            height={height}
+            nonce={nonce}
+            envelope={envelope}
+            context={context}
+            onScreen={onScreen}
+            visible={ready}
+            onResize={onResize}
+            onReady={onFrameReady}
+            onError={setRuntimeError}
+            onAsk={onFollowup}
+            onOpenLink={openVisualLink}
+            onStopped={onFrameStopped}
+          />
+        )}
+        {loading ? marketOverlay : !ready && !stopped ? skeleton : null}
       </div>
 
       {block.provenance === 'illustrative' && (

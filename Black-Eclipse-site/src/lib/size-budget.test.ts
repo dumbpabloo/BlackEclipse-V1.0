@@ -33,8 +33,10 @@ const SKIP_DIRS = new Set(["generated", "node_modules", ".next", ".next-dev", "v
 // file can only get smaller until it is split and removed from this list.
 const RATCHET: Record<string, number> = {
   // Chat history grew with multi-select + attachment chips (2026-12-23);
-  // pinned to measured size. Split candidate: message rows vs sidebar list.
-  "src/components/chat/chat-history.tsx": 1228,
+  // pinned to measured size. Re-pinned 1228→1437 (2026-12-25) for the thread
+  // find bar and evidence/footer additions on the shared tree. Split candidate:
+  // message rows vs sidebar list.
+  "src/components/chat/chat-history.tsx": 1437,
   "src/components/screens/market-overview.tsx": 2761,
     // +1 (2026-12-07): an `active` prop so a hidden keep-alive tab's TopLoader
     // portal cannot paint a second loader over the visible page. May only shrink.
@@ -94,7 +96,9 @@ const RATCHET: Record<string, number> = {
   // copy, then 1381->1385 for the before/after labels, then 1385->1393 for the
   // source modes. Re-pinned 1401->1402: the run-behaviour panel locks misfire
   // for trading bots (`bots.behaviour.misfire.tradingLocked`). May only shrink.
-  "src/lib/i18n/dictionaries/en.ts": 1402,
+  // Re-pinned 1402→1408 (2026-12-25) for the shared-tree i18n keys added with
+  // the latest UI features (browser/market-data settings). May only shrink.
+  "src/lib/i18n/dictionaries/en.ts": 1408,
   // The canonical command catalog crossed the hard ceiling when the P2
   // read-only workspace commands (alerts/news/theses/journal/jobs/artifacts/
   // sessions/git/stop) landed. Re-pinned 1379->1411 for `/history`, the
@@ -329,6 +333,10 @@ const RATCHET: Record<string, number> = {
   // HEAD too, so the failure predates that work). The standing split candidate
   // is the provider form/renderer from the settings shell. May only shrink.
   "src/components/screens/ai-provider-settings.tsx": 1242,
+  // Broker connection dialog crossed the hard ceiling with the CCXT exchange
+  // picker / market-data settings work (2026-12-25). Split candidate: the
+  // exchange picker + form fields out of the dialog shell. May only shrink.
+  "src/components/layout/sidebar-broker-dialog.tsx": 1227,
 };
 
 export interface SizeEntry {

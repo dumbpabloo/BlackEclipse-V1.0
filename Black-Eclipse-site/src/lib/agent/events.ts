@@ -15,6 +15,7 @@ import type {
 import { coerceChangeDiagnostics, coerceResponsePlan, sourceLabel, toolLabel } from './response-model';
 import { coerceToolCard } from './tool-cards';
 import type { CapabilityEventPhase } from '@/lib/harness/capability-types';
+import type { VisualProvenance, VisualRenderRef } from '@/types/chat';
 import { refusalKey } from '@/lib/i18n/refusal-copy';
 
 /**
@@ -122,6 +123,8 @@ export type HarnessUiEvent =
    * (runtime `response.plan`). Display-only — it never changes the answer.
    */
   | { kind: 'response_plan'; plan: ResponsePlan }
+  /** An agent-published inline visual (`visual.published` from `visual_render`). */
+  | { kind: 'visual_published'; visual: VisualRenderRef }
   /** Out-of-band Intelligent UI events (AG-UI-aligned). */
   | { kind: 'ui_tool_call_start'; toolCallId: string; name: string; messageId?: string }
   | { kind: 'ui_tool_call_args'; toolCallId: string; delta: string }
@@ -885,10 +888,67 @@ export function normalizeHarnessEvent(
     return { kind: 'ui_suggestions', suggestions };
   }
 
+  if (event === 'visual.published') {
+    const visual = coerceVisualRenderRef(payload.visualRender);
+    return visual ? { kind: 'visual_published', visual } : null;
+  }
+
   const status = STATUS_BY_EVENT[event];
   if (status) return { kind: 'status', status };
 
   return null;
+}
+
+const VISUAL_PROVENANCES: ReadonlySet<VisualProvenance> = new Set([
+  'jdds_verified',
+  'computed',
+  'illustrative',
+  'mcp_external',
+]);
+
+/** Narrow a `visual.published` reference; URL is mandatory because it is the iframe src. */
+function coerceVisualRenderRef(value: unknown): VisualRenderRef | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const attachmentId = str(record.attachmentId);
+  const title = str(record.title);
+  const height = num(record.height);
+  const url = str(record.url);
+  if (!attachmentId || !title || height == null || !url) return null;
+  const rawProvenance = record.provenance;
+  const provenance: VisualProvenance =
+    typeof rawProvenance === 'string' && VISUAL_PROVENANCES.has(rawProvenance as VisualProvenance)
+      ? (rawProvenance as VisualProvenance)
+      : 'computed';
+  const heights = Array.isArray(record.heights)
+    ? record.heights.flatMap((entry) => {
+        if (Array.isArray(entry) && entry.length === 2) {
+          const width = num(entry[0]);
+          const h = num(entry[1]);
+          return width != null && h != null ? [{ width, height: h }] : [];
+        }
+        if (entry && typeof entry === 'object') {
+          const sample = entry as Record<string, unknown>;
+          const width = num(sample.width);
+          const h = num(sample.height);
+          return width != null && h != null ? [{ width, height: h }] : [];
+        }
+        return [];
+      })
+    : undefined;
+  const dataSources = Array.isArray(record.dataSources)
+    ? record.dataSources.filter((item): item is string => typeof item === 'string')
+    : undefined;
+  return {
+    attachmentId,
+    title,
+    height,
+    provenance,
+    url,
+    ...(heights && heights.length > 0 ? { heights } : {}),
+    ...(dataSources && dataSources.length > 0 ? { dataSources } : {}),
+    ...(record.hasTextSidecar === true ? { hasTextSidecar: true } : {}),
+  };
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   isPaperKind,
 } from "@/lib/harness/broker-credentials";
 import type { BrokerKind } from "@/lib/harness/clients/trading-client";
+import { CcxtExchangePicker } from "@/components/layout/ccxt-exchange-picker";
 
 export type BrokerKindId = string;
 
@@ -67,6 +68,12 @@ export function ConnectionForm({
   setBrokerAccountId,
   quoteAsset,
   setQuoteAsset,
+  exchangeId = "",
+  setExchangeId,
+  defaultType = "spot",
+  setDefaultType,
+  sandbox = false,
+  setSandbox,
   magic,
   setMagic,
   maxMargin,
@@ -112,6 +119,12 @@ export function ConnectionForm({
   setBrokerAccountId: (value: string) => void;
   quoteAsset: string;
   setQuoteAsset: (value: string) => void;
+  exchangeId?: string;
+  setExchangeId?: (value: string) => void;
+  defaultType?: string;
+  setDefaultType?: (value: string) => void;
+  sandbox?: boolean;
+  setSandbox?: (value: boolean) => void;
   magic: string;
   setMagic: (value: string) => void;
   maxMargin: string;
@@ -310,6 +323,17 @@ export function ConnectionForm({
         )}
         {isRest && (
           <>
+            {kind === "ccxt" && setExchangeId && setDefaultType && setSandbox && (
+              <CcxtExchangePicker
+                exchangeId={exchangeId}
+                setExchangeId={setExchangeId}
+                defaultType={defaultType}
+                setDefaultType={setDefaultType}
+                sandbox={sandbox}
+                setSandbox={setSandbox}
+                inputClass={inputClass}
+              />
+            )}
             <label className="col-span-2 space-y-1">
               <span className="text-[10px] tracking-normal text-muted-foreground">
                 {isMoomoo
@@ -454,6 +478,14 @@ export function ConnectionForm({
             <>
               Offline paper book with the same preview/submit/cancel surface. Live connectivity for
               this venue needs partner credentials and is refused here.
+            </>
+          ) : kind === "ccxt" ? (
+            <>
+              Connect any exchange supported by <span className="font-medium text-foreground">CCXT</span>{" "}
+              (100+ venues including Hyperliquid, Phemex, HTX &amp; Poloniex). Leave API keys blank for
+              public quotes/symbol info, or use a <span className="font-medium text-foreground">read-only</span>{" "}
+              key for balances, positions and order history. Keys are encrypted in your local vault and
+              never sent to the model. Order execution stays off by default for safety.
             </>
           ) : (
             <>

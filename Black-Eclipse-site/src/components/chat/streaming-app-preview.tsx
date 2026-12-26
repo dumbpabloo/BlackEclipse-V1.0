@@ -1,6 +1,6 @@
 'use client';
 
-// ── StreamingAppPreview — watch the app being written ────────────────────────
+// ── StreamingAppPreview — watch the app being written ───────────────────────
 //
 // While an ```html / ```svg / ```eclipse-app fence is still streaming, render a
 // sandboxed preview of what has arrived so far. Updates are debounced (450 ms)
@@ -10,14 +10,19 @@
 // No dataset is requested here: the directive may still be half-written, and a
 // live preview must never imply data it does not have.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { composeInteractiveDocument } from '@/lib/interactive/document';
 import { readHostInteractiveContext } from '@/lib/interactive/host-context';
 import { staticDatasetEnvelope } from '@/lib/interactive/dataset';
+import { openExternal } from '@/lib/desktop/external';
 import { InteractiveFrame } from '@/components/response/interactive-frame';
 import { cn } from '@/lib/utils';
 
-const PREVIEW_NONCE = 'streaming-preview';
+function makePreviewNonce(): string {
+  const cryptoApi = globalThis.crypto as Crypto | undefined;
+  if (cryptoApi?.randomUUID) return cryptoApi.randomUUID().replace(/-/g, '');
+  return `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+}
 
 export function StreamingAppPreview({
   source,
@@ -28,6 +33,7 @@ export function StreamingAppPreview({
   language: string;
   compact: boolean;
 }) {
+  const [nonce] = useState(makePreviewNonce);
   const [committed, setCommitted] = useState(source);
   const [ready, setReady] = useState(false);
   const [height, setHeight] = useState(340);
@@ -48,11 +54,18 @@ export function StreamingAppPreview({
   );
 
   const doc = useMemo(
-    () => composeInteractiveDocument({ html, nonce: PREVIEW_NONCE, context: readHostInteractiveContext() }),
-    [html],
+    () => composeInteractiveDocument({ html, nonce, context: readHostInteractiveContext() }),
+    [html, nonce],
   );
   const envelope = useMemo(() => staticDatasetEnvelope(), []);
   const context = useMemo(() => readHostInteractiveContext(), []);
+
+  const openVisualLink = useCallback((url: string) => {
+    if (openExternal(url)) return;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }, []);
+
+  const onStopped = useCallback(() => setReady(false), []);
 
   return (
     <section className={cn('relative w-full', compact ? 'my-1' : 'my-2')}>
@@ -61,13 +74,15 @@ export function StreamingAppPreview({
           srcDoc={doc}
           title="Live app preview"
           height={height}
-          nonce={PREVIEW_NONCE}
+          nonce={nonce}
           envelope={envelope}
           context={context}
           onScreen
           visible={ready}
           onResize={(next) => setHeight(Math.max(240, Math.min(520, next)))}
           onReady={() => setReady(true)}
+          onOpenLink={openVisualLink}
+          onStopped={onStopped}
         />
         {!ready && (
           <div className="pointer-events-none absolute inset-0 animate-pulse bg-accent/10" />

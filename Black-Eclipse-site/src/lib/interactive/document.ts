@@ -19,7 +19,7 @@
 // variables; inner accents stay theirs.
 const BASE_CSS = `
 *,*::before,*::after{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
+html,body{margin:0}
 html,body{
   background:var(--eclipse-surface,transparent)!important;
   color-scheme:var(--eclipse-scheme,normal);
@@ -43,13 +43,14 @@ html{
 }
 ::-webkit-scrollbar-corner{background:transparent}
 body{
-  font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font:13px/1.45 var(--eclipse-font-sans, ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif);
   color:var(--eclipse-fg,inherit);
   background:var(--eclipse-surface,transparent)!important;
   -webkit-font-smoothing:antialiased;padding:12px;
   overscroll-behavior:contain;
 }
 button,input,select,textarea{font:inherit}
+code,kbd,pre,samp{font-family:var(--eclipse-font-mono, ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}
 /* Off-screen pause: CSS animation work stops while the card is out of view. */
 html[data-eclipse-visible="false"] *,
 html[data-eclipse-visible="false"] *::before,
@@ -88,6 +89,31 @@ export interface InteractiveContext {
   muted?: string;
   border?: string;
   accent?: string;
+  /** Extended host tokens (all optional so older callers keep working). */
+  background?: string;
+  card?: string;
+  cardForeground?: string;
+  popover?: string;
+  popoverForeground?: string;
+  secondary?: string;
+  secondaryForeground?: string;
+  mutedSurface?: string;
+  primary?: string;
+  primaryForeground?: string;
+  accentSurface?: string;
+  accentSurfaceForeground?: string;
+  destructive?: string;
+  destructiveForeground?: string;
+  input?: string;
+  ring?: string;
+  chart1?: string;
+  chart2?: string;
+  chart3?: string;
+  chart4?: string;
+  chart5?: string;
+  radius?: string;
+  fontSans?: string;
+  fontMono?: string;
 }
 
 export interface ComposeInteractiveInput {
@@ -168,6 +194,7 @@ export function extractBodySource(html: string): string {
  *   Eclipse.context         → { theme, reducedMotion, locale } (live)
  *   Eclipse.visible         → false while the card is off-screen
  *   Eclipse.onVisibility(fn)→ subscribe to that flag
+ *   Eclipse.openLink(url)   → ask the host to open an http(s) link externally
  * `window.ECLIPSE_DATA` holds static, user-supplied constants.
  */
 function bootstrapScript(nonce: string, data: unknown, context: InteractiveContext): string {
@@ -190,7 +217,7 @@ function applyContext(next){
     else{document.documentElement.removeAttribute('data-theme');}
   }catch(err){}
   try{
-    var palette={surface:'--eclipse-surface',foreground:'--eclipse-fg',muted:'--eclipse-muted',border:'--eclipse-border',accent:'--eclipse-accent'};
+    var palette={surface:'--eclipse-surface',foreground:'--eclipse-fg',muted:'--eclipse-muted',border:'--eclipse-border',accent:'--eclipse-accent',background:'--eclipse-bg',card:'--eclipse-card',cardForeground:'--eclipse-card-fg',popover:'--eclipse-popover',popoverForeground:'--eclipse-popover-fg',secondary:'--eclipse-secondary',secondaryForeground:'--eclipse-secondary-fg',mutedSurface:'--eclipse-muted-bg',primary:'--eclipse-primary',primaryForeground:'--eclipse-primary-fg',accentSurface:'--eclipse-accent-surface',accentSurfaceForeground:'--eclipse-accent-surface-fg',destructive:'--eclipse-destructive',destructiveForeground:'--eclipse-destructive-fg',input:'--eclipse-input',ring:'--eclipse-ring',chart1:'--eclipse-chart-1',chart2:'--eclipse-chart-2',chart3:'--eclipse-chart-3',chart4:'--eclipse-chart-4',chart5:'--eclipse-chart-5',radius:'--eclipse-radius',fontSans:'--eclipse-font-sans',fontMono:'--eclipse-font-mono'};
     for(var key in palette){
       var value=CONTEXT[key];
       if(value){document.documentElement.style.setProperty(palette[key],String(value));}
@@ -249,6 +276,12 @@ window.Eclipse={
     post({type:'eclipse:action',nonce:NONCE,action:'ask',prompt:text});
     return true;
   },
+  openLink:function(url){
+    var text=typeof url==='string'?url.trim():'';
+    if(!text||text.length>2048||!/^https?:\\/\\//i.test(text))return false;
+    post({type:'eclipse:action',nonce:NONCE,action:'open-link',url:text});
+    return true;
+  },
   onData:function(fn){
     listeners.push(fn);
     if(pending){try{fn(pending);}catch(err){console.error(err);}}
@@ -285,13 +318,60 @@ window.addEventListener('unhandledrejection',function(event){
   if(isHostIpcNoise(message))return;
   post({type:'eclipse:error',nonce:NONCE,message:message});
 });
-// Report the content height so the card can fit the app (the host clamps it).
+// Links never navigate the sandbox away from the widget. A trusted click on an
+// http(s) link (including Ctrl/Cmd/Shift/Alt and middle clicks) asks the host to
+// open it in the real browser; the host also requires frame focus and transient
+// user activation. Every other non-same-page-hash scheme is inert.
+function handleLinkActivation(event){
+  if(!event.isTrusted||event.defaultPrevented)return;
+  if(event.type==='click'&&event.button!==0)return;
+  if(event.type==='auxclick'&&event.button!==1)return;
+  var path=event.composedPath?event.composedPath():[];
+  var link=null;
+  for(var i=0;i<path.length;i++){var node=path[i];if(node&&typeof node.matches==='function'&&node.matches('a[href]')){link=node;break;}}
+  if(!link)return;
+  var href=link.getAttribute('href');
+  if(!href)return;
+  var url;
+  try{url=new URL(href,document.baseURI);}catch(err){event.preventDefault();return;}
+  if(url.href.split('#')[0]===location.href.split('#')[0])return;
+  event.preventDefault();
+  if(url.protocol!=='http:'&&url.protocol!=='https:')return;
+  post({type:'eclipse:action',nonce:NONCE,action:'open-link',url:url.href});
+}
+document.addEventListener('click',handleLinkActivation,true);
+document.addEventListener('auxclick',handleLinkActivation,true);
+// Let Escape leave a host full-page view even while focus sits inside the frame.
+// Register during capture and forward after the page's own bubble listeners, so
+// a widget can consume Escape for its own modal/fullscreen state first.
+function hasModal(){
+  try{return !!document.querySelector(':modal');}catch(err){return false;}
+}
+document.addEventListener('keydown',function(event){
+  if(!event.isTrusted||event.key!=='Escape'||event.isComposing||event.repeat||document.fullscreenElement||hasModal())return;
+  var forward=function(bubbled){
+    if(bubbled!==event||event.defaultPrevented||event.cancelBubble)return;
+    post({type:'eclipse:escape',nonce:NONCE});
+  };
+  window.addEventListener('keydown',forward);
+  setTimeout(function(){window.removeEventListener('keydown',forward);});
+},true);
+// A navigation replaces this document. Tell the host so it stops sending state
+// into a page that no longer holds the nonce (the host also watches load events).
+window.addEventListener('pagehide',function(event){
+  if(!event.isTrusted)return;
+  post({type:'eclipse:closed',nonce:NONCE});
+},true);
+// Report the content height so the card can fit the app (the host clamps it and
+// ignores oscillation).
 var lastHeight=0;
 var sizeQueued=false;
 function reportSize(){
   sizeQueued=false;
   try{
-    var h=Math.ceil((document.body&&document.body.scrollHeight)||0);
+    var root=document.documentElement;
+    var boxHeight=root?root.getBoundingClientRect().height:0;
+    var h=Math.ceil(root&&root.scrollHeight>root.clientHeight?Math.max(root.scrollHeight,boxHeight):(boxHeight||(document.body&&document.body.scrollHeight)||0));
     if(h>0&&Math.abs(h-lastHeight)>4){lastHeight=h;post({type:'eclipse:resize',nonce:NONCE,height:h});}
   }catch(err){}
 }

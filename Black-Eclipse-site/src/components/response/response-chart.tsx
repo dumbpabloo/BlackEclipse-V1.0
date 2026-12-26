@@ -33,6 +33,7 @@ import { fetchMlFigure, fetchQuantFigure, hydrateChartBlock } from '@/lib/respon
 import { registerChartArtifact, unregisterChart } from '@/lib/response/chart-registry';
 import { Code, Loader2, Maximize2, Minimize2, X } from '@/lib/icons';
 import { useThemeStore } from '@/lib/theme/store';
+import { useChartPalette } from '@/lib/chart-palette-store';
 import { generateChartSource } from '@/lib/harness/clients/notebook-client';
 import { NotebookCellView } from '@/components/chat/notebook-cell';
 import { useNotebook } from '@/components/chat/notebook-provider';
@@ -92,6 +93,9 @@ export function ResponseChart({ block, height = 260, className, focusable = true
   // dark chart on a light app.
   const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
   const chartTheme = activeTheme.scheme === 'light' ? 'eclipse-light' : 'eclipse-dark';
+  // The engine draws with the active chart palette (theme-derived or the
+  // user's manual override) so the PNG/Plotly figure and downloads match the app.
+  const chartPalette = useChartPalette();
 
   // The block is a fresh object on every render in most callers, so the work is
   // keyed on its CONTENT, not its identity.
@@ -133,6 +137,15 @@ export function ResponseChart({ block, height = 260, className, focusable = true
             setState({ status: 'empty', message: 'No data series available to chart.' });
             return;
           }
+          plan = {
+            ...plan,
+            spec: {
+              ...plan.spec,
+              seriesColors: chartPalette.lines.series,
+              upColor: chartPalette.candles.up,
+              downColor: chartPalette.candles.down,
+            },
+          };
           const warning = chartSpecWarning(plan.spec);
           if (warning) {
             setState({ status: 'error', message: warning });
@@ -179,7 +192,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blockKey, retryNonce, chartTheme]);
+  }, [blockKey, retryNonce, chartTheme, chartPalette]);
 
   useEffect(() => {
     if (!chartId) return;

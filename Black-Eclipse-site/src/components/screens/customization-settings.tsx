@@ -40,7 +40,7 @@ import {
   chartPaletteFromTheme,
 } from "@/lib/theme";
 import { useChartPaletteStore } from "@/lib/chart-palette-store";
-import type { ChartPalette } from "@/lib/chart-palette";
+import { palettesEqual, type ChartPalette } from "@/lib/chart-palette";
 import { useAuroraPaletteStore } from "@/lib/aurora/store";
 import { auroraFromColors } from "@/lib/theme";
 import type { AuroraPalette } from "@/lib/aurora-sentiment";
@@ -54,6 +54,7 @@ import { ChartSettingsPanel } from "./chart-settings";
 import { ChatbotPageSettings } from "./chatbot-page-settings";
 import { PreviewLauncher } from "./customization-preview";
 import { SubSection, Toggle } from "./settings-ui";
+import { useOptionalSettingsContext } from "@/components/settings/settings-context";
 import { AppWideThemePresets } from "./app-wide-theme-presets";
 import { PresetTile, ThemePreview, rgbTriplet } from "./theme-preview";
 
@@ -253,7 +254,13 @@ function ImageField({
   );
 }
 
-export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.ReactNode } = {}) {
+export function CustomizationSettingsPanel({
+  generalTab,
+  initialTab,
+}: {
+  generalTab?: React.ReactNode;
+  initialTab?: string;
+} = {}) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
   const setLocale = useLocaleStore((s) => s.setLocale);
@@ -285,7 +292,21 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
   const previewAurora = useAuroraPaletteStore((s) => s.preview);
   const cancelAuroraPreview = useAuroraPaletteStore((s) => s.cancelPreview);
 
-  const [tab, setTab] = useState<CustomTab>(generalTab ? "general" : "theme");
+  const settingsCtx = useOptionalSettingsContext();
+  const validTabs: CustomTab[] = ["general", "theme", "glass", "aurora", "charts", "chatbot", "access"];
+  const resolvedInitial =
+    initialTab && validTabs.includes(initialTab as CustomTab)
+      ? (initialTab as CustomTab)
+      : generalTab
+        ? "general"
+        : "theme";
+  const [tab, setTab] = useState<CustomTab>(resolvedInitial);
+  useEffect(() => {
+    if (initialTab && validTabs.includes(initialTab as CustomTab)) {
+      setTab(initialTab as CustomTab);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTab, settingsCtx?.navNonce]);
   const [draft, setDraft] = useState<EclipseTheme>(theme);
   // When a saved preset carried its own chart/heatmap palette, hold it here so
   // Apply restores that exact palette (including custom series colors) instead
@@ -331,10 +352,16 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
       // matches the theme before Apply; a manual edit cancels it.
       if (pendingAurora) previewAurora(pendingAurora);
       else cancelAuroraPreview();
-      const base = useChartPaletteStore.getState().palette;
-      // A preset with its own chart palette previews that exact palette;
-      // otherwise derive market colors from the draft theme.
-      setChartPreview(pendingChartPalette ?? chartPaletteFromTheme(draft, base));
+      if (pendingChartPalette) {
+        // A selected preset with its own custom chart palette previews that exact palette.
+        setChartPreview(pendingChartPalette);
+      } else if (useChartPaletteStore.getState().override) {
+        // The user pinned manual chart colors — they win over the draft theme.
+        setChartPreview(null);
+      } else {
+        // Otherwise derive the chart palette from the draft theme.
+        setChartPreview(chartPaletteFromTheme(draft));
+      }
     } else {
       cancelPreview();
       cancelBackgroundPreview();
@@ -371,10 +398,11 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
     // Restore the preset's backdrop AND clear the preview flag in one step:
     // setPrefs persists and supersedes the preview.
     applyPreset(draft, pendingBackground ?? undefined, pendingAurora ?? undefined);
-    // A preset's captured palette wins; otherwise derive from the theme onto
-    // whatever chart colors are currently saved.
-    const base = useChartPaletteStore.getState().palette;
-    setChartPalette(pendingChartPalette ?? chartPaletteFromTheme(draft, base));
+    // A preset's custom chart palette wins; otherwise charts keep following
+    // the active theme (any previous manual chart override is dropped).
+    const store = useChartPaletteStore.getState();
+    if (pendingChartPalette) store.setPalette(pendingChartPalette);
+    else store.followTheme();
     setPendingChartPalette(null);
     setPendingBackground(null);
     setPendingAurora(null);
@@ -420,10 +448,16 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
   const selectUserPreset = (id: string) => {
     const preset = userPresets.find((p) => p.id === id);
     if (!preset) return;
-    setPendingChartPalette(preset.chartPalette ?? null);
+    const next = normalizeTheme(preset.theme);
+    // Only a preset whose saved chart palette differs from its theme-derived
+    // palette carries a manual chart override; otherwise keep following the theme.
+    const derived = chartPaletteFromTheme(next);
+    setPendingChartPalette(
+      preset.chartPalette && !palettesEqual(preset.chartPalette, derived) ? preset.chartPalette : null,
+    );
     setPendingBackground(preset.background ?? null);
     setPendingAurora(preset.aurora ?? null);
-    setDraft(normalizeTheme(preset.theme));
+    setDraft(next);
   };
 
   const handleSavePreset = () => {
