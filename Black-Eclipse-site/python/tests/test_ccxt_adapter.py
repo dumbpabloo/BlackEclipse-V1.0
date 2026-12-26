@@ -1,4 +1,4 @@
-"""Unit tests for the optional read-only CCXT broker adapter."""
+"""Unit tests for the optional CCXT broker adapter (reads + approval-gated execution)."""
 
 from __future__ import annotations
 
@@ -138,7 +138,7 @@ def test_registry_and_config_keys() -> None:
     assert "defaultType" in ALLOWED_CONFIG_KEYS
     kind = get_kind(KIND_CCXT)
     assert kind.id == "ccxt"
-    assert kind.execution is False
+    assert kind.execution is True
     assert isinstance(make_adapter("ccxt", {"exchangeId": "hyperliquid"}), CcxtAdapter)
 
 
@@ -336,10 +336,11 @@ def test_execution_guardrails_allowlist_and_stop_refusal(
 def test_ccxt_provider_descriptor_and_upstream() -> None:
     import importlib.util
     import sys
+    from pathlib import Path
 
     spec = importlib.util.spec_from_file_location(
         "ccxt_providers_check",
-        "harness/market/providers.py",
+        Path(__file__).resolve().parents[1] / "harness" / "market" / "providers.py",
     )
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)

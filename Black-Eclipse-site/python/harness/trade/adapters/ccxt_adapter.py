@@ -7,9 +7,11 @@ signing/REST module per venue.
 Design & safety invariants:
   * **Optional dependency.** `ccxt` is imported lazily. When it is not
     installed, `availability()` returns `(False, ...)` and boot is unaffected.
-  * **Read-only (`BrokerAdapter`).** This adapter reports `account`,
-    `positions`, `orders`, `quote`, `symbol_info`, and `deals_since`. It does
-    not implement order execution (`execution=False` in the registry).
+  * **Read + approval-gated execution (`TradingAdapter`).** This adapter
+    reports `account`, `positions`, `orders`, `quote`, `symbol_info`, and
+    `deals_since`, and implements `submit_order` / `cancel_order` through the
+    same single-use approval chain as the native exchange adapters
+    (`execution=True` in the registry).
   * **Keyless public mode works.** When `credentialRef` is omitted, `probe()`,
     `quote()`, and `symbol_info()` still work against public endpoints; private
     reads refuse honestly with `CCXT_AUTH_REQUIRED`.
