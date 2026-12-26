@@ -245,7 +245,7 @@ async def test_surface_candidate_uses_the_measured_path_and_counts_an_attempt(st
     })
     calls = []
 
-    async def fake_surface(store_arg, row, *, config, eval_store=None):
+    async def fake_surface(store_arg, row, *, config, eval_store=None, **kwargs):
         calls.append((row["id"], config.mode))
         return {
             "ok": True, "passed": True, "benchmark": "MEASURED",

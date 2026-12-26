@@ -75,7 +75,7 @@ class _Loop:
             "budgetExhausted": False,
         }
 
-    async def tick(self) -> dict:
+    async def tick(self, *, model_settings=None) -> dict:
         self.ticks += 1
         return {"mode": self.config.mode, "processed": []}
 
