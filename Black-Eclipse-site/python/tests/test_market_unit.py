@@ -218,7 +218,8 @@ def test_router_orders_and_breaker():
 
     inst = CanonicalInstrument(instrument_id="CRYPTO:BTCUSDT", symbol="BTCUSDT", asset_type="crypto")
     order = router.provider_order("orderbook", inst)
-    assert order == ("binance",)
+    assert order[0] == "binance"
+    assert "ccxt" in order  # generic exchange fallback for crypto orderbooks
     assert router.allow("binance")
     router.record_failure("binance")
     router.record_failure("binance")

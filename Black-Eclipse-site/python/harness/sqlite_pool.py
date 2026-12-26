@@ -44,6 +44,38 @@ def _is_locked_error(exc: sqlite3.OperationalError) -> bool:
     return "locked" in msg or "busy" in msg
 
 
+class _PoolConnection:
+    """Stable sqlite3.Connection-shaped proxy over a ThreadLocalConnections pool.
+
+    Stores cache `store._db`; keeping the proxy stable across pool.close()
+    generations means those references transparently reconnect instead of
+    holding a closed raw connection after a lifespan restart.
+    """
+
+    __slots__ = ("_pool",)
+
+    def __init__(self, pool: "ThreadLocalConnections") -> None:
+        object.__setattr__(self, "_pool", pool)
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._pool._current(), name)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        setattr(self._pool._current(), name, value)
+
+    def __enter__(self) -> sqlite3.Connection:
+        return self._pool._current().__enter__()
+
+    def __exit__(self, *exc: object) -> object:
+        return self._pool._current().__exit__(*exc)
+
+    def __iter__(self) -> Iterator[object]:
+        return iter(self._pool._current())
+
+    def __repr__(self) -> str:
+        return repr(self._pool._current())
+
+
 class ThreadLocalConnections:
     """A pool of one SQLite connection per live thread for a single database file."""
 
@@ -56,6 +88,7 @@ class ThreadLocalConnections:
         self._lock = threading.Lock()
         self._write_lock = threading.RLock()
         self._generation = 0
+        self._proxy = _PoolConnection(self)
 
     def _connect(self) -> sqlite3.Connection:
         # `isolation_level=None` = autocommit; `timeout` is the busy timeout for
@@ -88,14 +121,22 @@ class ThreadLocalConnections:
                 pass
         return db
 
-    @property
-    def db(self) -> sqlite3.Connection:
+    def _current(self) -> sqlite3.Connection:
         cached = getattr(self._local, "entry", None)
         db = cached[1] if cached is not None and cached[0] == self._generation else None
         if db is None:
             db = self._connect()
             self._local.entry = (self._generation, db)
         return db
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        # Return a stable proxy, never the raw connection: many stores cache
+        # `store._db` at construction, and a raw connection would be closed by
+        # lifespan shutdown then fail on the next lifespan. The proxy resolves
+        # the current thread's live connection on every attribute access, so a
+        # cached reference reconnects cleanly after close().
+        return self._proxy  # type: ignore[return-value]
 
     @contextmanager
     def write_tx(self) -> Iterator[sqlite3.Connection]:

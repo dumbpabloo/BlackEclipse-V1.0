@@ -2,7 +2,7 @@
 // Uses rotating User-Agents and graceful failure classification.
 
 import axios from "axios";
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import type { FetchResult, Quote } from "../types";
 import { toErrorLike } from "../types";
 

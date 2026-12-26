@@ -5,7 +5,7 @@
 // Situation, PPI, JOLTS, ECI, Real Earnings, Import/Export Prices and
 // Productivity & Costs — and never invents a date when a page is unavailable.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 import { MONTHS, MONTHS_SHORT, isoDate, dedupe, type OfficialEvent } from "./types";
