@@ -85,7 +85,9 @@ import { useSidebarConfigStore } from '@/lib/sidebar/store';
 import { useWorkbenchStore, useHydrateWorkbench } from '@/lib/workbench/store';
 import { UpdateButton } from '@/components/layout/update-button';
 import { NotificationCenter } from '@/components/layout/notification-center';
+import { MacTrafficLights } from '@/components/layout/mac-traffic-lights';
 import { DotGrid } from '@/components/ui/ascii-loader';
+import { isMacPlatform } from '@/lib/desktop/platform';
 
 interface TabMeta {
   label: string;
@@ -237,6 +239,7 @@ export function DesktopTabBar({
   const bootTab = useRef(activeTab);
   const bootId = useRef('boot');
   const [desktop, setDesktop] = useState(false);
+  const [isMac, setIsMac] = useState(false);
   const [restored, setRestored] = useState(false);
   const { tabs, activeId, split } = useDesktopTabs();
   const setTabs = desktopTabs.setTabs;
@@ -309,6 +312,7 @@ export function DesktopTabBar({
   useEffect(() => {
     if (!hasDesktopShell()) return;
     setDesktop(true);
+    setIsMac(isMacPlatform());
     const stored = readStoredTabs();
     let nextTabs: DesktopTab[] = desktopTabs.getSnapshot().tabs;
     let nextActive = desktopTabs.getSnapshot().activeId;
@@ -767,7 +771,11 @@ export function DesktopTabBar({
   return (
     <div
       data-be-drag=""
-      className={cn('desktop-tab-bar relative z-30 h-10 w-full shrink-0 select-none items-stretch pl-2', hidden ? 'hidden' : 'flex')}
+      className={cn(
+        'desktop-tab-bar relative z-30 h-10 w-full shrink-0 select-none items-stretch',
+        isMac ? 'pl-3' : 'pl-2',
+        hidden ? 'hidden' : 'flex',
+      )}
       onMouseDown={(event) => {
         if (event.button !== 0 || !isChromeTarget(event.target)) return;
         beginWindowDrag();
@@ -777,6 +785,11 @@ export function DesktopTabBar({
         windowAction('toggle-maximize');
       }}
     >
+      {isMac && (
+        <MacTrafficLights
+          onAction={(action) => windowAction(action)}
+        />
+      )}
       {/* Offered whenever the menu is NOT visible — hidden (Ctrl+B) or focus
           mode (Ctrl+Alt+X) — so there is always a way back. An open sidebar
           hides itself with its own header chevron, so two toggles never sit
@@ -1051,33 +1064,38 @@ export function DesktopTabBar({
             Terminal view, and Ctrl/Cmd + ` still opens it directly. Order is
             fixed so the bell never shifts. */}
         <NotificationCenter />
-        <button
-          type="button"
-          aria-label="Minimize window"
-          title="Minimize"
-          onClick={() => windowAction('minimize')}
-          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
-        >
-          <Minus size={14} />
-        </button>
-        <button
-          type="button"
-          aria-label="Maximize or restore window"
-          title="Maximize / restore"
-          onClick={() => windowAction('toggle-maximize')}
-          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
-        >
-          <Square size={10} />
-        </button>
-        <button
-          type="button"
-          aria-label="Close window"
-          title="Close"
-          onClick={() => windowAction('close')}
-          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-[#e81123] hover:bg-[#e81123] hover:text-white"
-        >
-          <X size={14} />
-        </button>
+        {/* macOS draws its traffic lights at the left of the strip instead. */}
+        {!isMac && (
+          <>
+            <button
+              type="button"
+              aria-label="Minimize window"
+              title="Minimize"
+              onClick={() => windowAction('minimize')}
+              className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
+            >
+              <Minus size={14} />
+            </button>
+            <button
+              type="button"
+              aria-label="Maximize or restore window"
+              title="Maximize / restore"
+              onClick={() => windowAction('toggle-maximize')}
+              className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
+            >
+              <Square size={10} />
+            </button>
+            <button
+              type="button"
+              aria-label="Close window"
+              title="Close"
+              onClick={() => windowAction('close')}
+              className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-[#e81123] hover:bg-[#e81123] hover:text-white"
+            >
+              <X size={14} />
+            </button>
+          </>
+        )}
       </div>
 
       {contextMenu && contextTab && createPortal(
