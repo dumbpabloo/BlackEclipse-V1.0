@@ -23,7 +23,9 @@ def test_prompt_stays_an_answer_brief():
     # earlier raise needs the same justification, not silent drift.
     # 2026-12-23: raised to 23k / 3,700 words for the progress-line rule and the
     # attachment/trading guidance already in the prompt.
-    assert len(PROMPT) <= 23_000, f"base prompt grew to {len(PROMPT)} chars"
+    # 2026-12-26: raised to 23.7k for the analytical-framing/retrieval-escalation
+    # guidance (renamed Fiduciary block + multi-route public-source escalation).
+    assert len(PROMPT) <= 23_700, f"base prompt grew to {len(PROMPT)} chars"
     assert len(PROMPT.split()) <= 3_700, "base prompt grew past its word budget"
 
 
@@ -51,7 +53,7 @@ def test_prompt_keeps_the_honesty_and_authority_markers():
         "conversation history",
         "UNAVAILABLE",
         "SIMULATED",
-        "fiduciary",
+        "not a licensed financial advisor",
     ):
         assert marker.lower() in PROMPT.lower(), f"honesty marker missing: {marker}"
     assert "run instructions" not in PROMPT

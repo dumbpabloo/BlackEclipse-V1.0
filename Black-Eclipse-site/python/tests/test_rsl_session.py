@@ -72,7 +72,7 @@ async def test_the_conductor_runs_a_surface_session_in_auto_mode(store, monkeypa
 
     called: list[str] = []
 
-    async def fake_session():
+    async def fake_session(*, live=False, model_settings=None):
         called.append("session")
         return {"winner": "lesson-1", "staged": {"staged": True}, "variants": [1]}
 

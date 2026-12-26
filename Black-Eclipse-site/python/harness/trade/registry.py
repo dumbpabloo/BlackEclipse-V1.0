@@ -836,15 +836,15 @@ def _register_builtins() -> None:
             modes=("demo", "live"),
             asset_classes=("crypto", "derivatives"),
             capabilities=("account", "positions", "orders", "quote"),
-            execution=False,
-            execution_modes=(),
+            execution=True,
+            execution_modes=("demo", "live"),
             notes=(
-                "Optional generic read-only adapter powered by `ccxt` (`pip install ccxt`). "
+                "Optional generic adapter powered by `ccxt` (`pip install ccxt`). "
                 "Supports 100+ CEXs, DEXs, and prediction markets via `exchangeId` "
                 "(e.g. `hyperliquid`, `phemex`, `htx`, `poloniex`). Keyless public mode "
                 "works for `probe`, `quote`, and `symbol_info`; add `credentialRef` "
-                "(`KEY:SECRET[:PASSPHRASE]` or JSON) for private reads. Read-only in this "
-                "phase (`execution=False`)."
+                "(`KEY:SECRET[:PASSPHRASE]` or JSON) for private reads and approval-gated "
+                "order submit/cancel."
             ),
         ),
         CcxtAdapter,

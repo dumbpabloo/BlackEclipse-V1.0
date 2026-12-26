@@ -31,8 +31,10 @@ def test_long_running_tool_ignores_agent_ceiling():
     # A normal tool is shortened by the agent ceiling …
     assert effective_timeout_ms(180_000, 30_000) == 30_000
     # … a long-running tool keeps its own declared budget.
-    assert effective_timeout_ms(180_000, 30_000, long_running=True) == 120_000  # clamped to global ceiling
+    assert effective_timeout_ms(180_000, 30_000, long_running=True) == 180_000
     assert effective_timeout_ms(60_000, 30_000, long_running=True) == 60_000
+    # Clamped only to the long-running global ceiling (15 minutes).
+    assert effective_timeout_ms(1_200_000, 30_000, long_running=True) == 900_000
 
 
 def test_research_query_is_registered_long_running():

@@ -218,6 +218,16 @@ _REUSE_TERMS = (
     "last model", "previous model", "catalog",
 )
 
+# Catalog inventory questions ("what models do we have", "list my strategies")
+# are reuse/catalog turns. Kept as a targeted pattern instead of bare plural
+# nouns so discovery phrasing ("find strategies") is not misread as reuse.
+_CATALOG_QUERY_RE = re.compile(
+    r"\b(?:what|which)\s+(?:models?|experiments?|factors?)\b"
+    r"|\b(?:list|show(?:\s+me)?)\s+(?:my\s+|all\s+|the\s+|our\s+)?"
+    r"(?:models?|strategies|experiments?|factors?)\b",
+    re.IGNORECASE,
+)
+
 _TRADE_PRECEDENCE = "trade"
 
 
@@ -408,6 +418,8 @@ def classify_quant_intent(
         re.IGNORECASE,
     )
     reuse = None if _negated_reuse else _first(text, _REUSE_TERMS)
+    if reuse is None and not _negated_reuse and _CATALOG_QUERY_RE.search(text):
+        reuse = "catalog"
 
     # A short follow-up ("do it", "what about silver?") inherits the prior turn.
     if not (build or strong or prediction) and text.startswith(_FOLLOW_UPS):
@@ -459,12 +471,12 @@ def classify_quant_intent(
     # A reuse/catalog request is quantitative even without a build verb: the
     # model should look up what exists before doing anything new.
     if reuse and not build and (
-        model or _has(text, "catalog")
+        model or _has(text, "catalog") or reuse == "catalog"
         or reuse in ("models", "strategies", "experiments", "factors")
     ):
         kind = _kind(text, build=False)
         if kind == "analysis" and (
-            _has(text, "catalog")
+            _has(text, "catalog") or reuse == "catalog"
             or reuse in ("models", "strategies", "experiments", "factors")
         ):
             kind = "model"
@@ -669,7 +681,9 @@ def strategy_recovery_instruction(
             "This is a FRESH STRATEGY DISCOVERY request and the native engine is bound. "
             "Do NOT recycle old saved strategies or answer from memory. Start by scanning "
             "market structure, searching the Alpha Collection or research papers, and "
-            f"testing candidates with deterministic backtests ({chain}). If an input is "
+            f"testing candidates with deterministic backtests ({chain}). These are "
+            "read-only data tools: they do NOT need `code.write`, a workspace or "
+            "`scaffold_kit`; never use `scaffold_kit` for a trading strategy. If an input is "
             "genuinely missing, ask ONE short question and name it; otherwise report the "
             "real tool result or UNAVAILABLE with the exact tool error."
         )

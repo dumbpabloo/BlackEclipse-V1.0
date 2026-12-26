@@ -227,8 +227,9 @@ def test_a_coding_graph_turn_gets_boundaries_and_no_finance_tools(monkeypatch, t
 
 
 def test_the_prompt_is_small_and_has_no_duplicate_rule():
-    # 23.1k after the attachments/tool_code guidance additions (2026-12-23).
-    assert len(PROMPT) <= 23_100
+    # 23.1k after the attachments/tool_code guidance additions (2026-12-23);
+    # 23.7k after the analytical-framing/retrieval-escalation guidance (2026-12-26).
+    assert len(PROMPT) <= 23_700
     assert len(PROMPT.split()) <= 3_700
     sentences = [
         re.sub(r"\s+", " ", part).strip()
