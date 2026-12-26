@@ -117,11 +117,23 @@ def resolve_public_endpoint(
         literal = None
 
     if literal is not None:
-        if not allow_private and not is_public_address(str(literal)):
-            raise EndpointBlocked(
-                "PRIVATE_ADDRESS",
-                f"{host} is a private/loopback/link-local address",
+        if not is_public_address(str(literal)):
+            # Link-local (cloud metadata), multicast, reserved and unspecified
+            # addresses are NEVER a legitimate local model server, even when
+            # `allow_private` is on. Only loopback/private unicast is allowed
+            # by explicit local opt-in.
+            local_ok = (
+                allow_private
+                and not literal.is_link_local
+                and not literal.is_multicast
+                and not literal.is_reserved
+                and not literal.is_unspecified
             )
+            if not local_ok:
+                raise EndpointBlocked(
+                    "PRIVATE_ADDRESS",
+                    f"{host} is a private/loopback/link-local address",
+                )
         return ResolvedEndpoint(url=raw, host=host, port=parts.port, addresses=(str(literal),))
 
     if resolver is None:
