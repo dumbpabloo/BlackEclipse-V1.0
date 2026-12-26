@@ -329,10 +329,7 @@ _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     # quant datasets root; the handler validates the path/attachment.
     "register_local_dataset",
     "save_python_strategy",
-    # A heuristic signal-quality score is a local write to the user's own
-    # SignalQualityStore (no network, no broker, no workspace effect). It was
-    # advertised to ECLIPSE_AGENT but had no admitting layer, so every call
-    # fell through to the MCP approver and was refused.
+    # Local heuristic write to the user's own SignalQualityStore (no network/broker).
     "signal_quality_score",
 })
 
