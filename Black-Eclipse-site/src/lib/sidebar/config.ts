@@ -86,7 +86,7 @@ export interface SidebarNavGroupDef {
 
 export const SIDEBAR_NAV_GROUPS: Record<'terminal' | 'agentic' | 'graph', SidebarNavGroupDef[]> = {
   terminal: [
-    { id: 'markets', labelKey: 'sidebar.group.markets', ids: ['home', 'charts', 'discovery', 'news', 'heatmap', 'economics'] },
+    { id: 'markets', labelKey: 'sidebar.group.markets', ids: ['chat', 'home', 'charts', 'discovery', 'news', 'heatmap', 'economics'] },
     { id: 'research', labelKey: 'sidebar.group.research', ids: ['strategy-studio', 'investor-eye', 'portfolio', 'journal'] },
     { id: 'operate', labelKey: 'sidebar.group.operate', ids: ['dashboard', 'alerts'] },
   ],
@@ -94,7 +94,7 @@ export const SIDEBAR_NAV_GROUPS: Record<'terminal' | 'agentic' | 'graph', Sideba
     { id: 'workspace', labelKey: 'sidebar.group.workspace', ids: ['chat', 'skills', 'memory', 'artifacts'] },
   ],
   graph: [
-    { id: 'workspace', labelKey: 'sidebar.group.workspace', ids: ['overview', 'tables'] },
+    { id: 'workspace', labelKey: 'sidebar.group.workspace', ids: ['chat', 'overview', 'tables'] },
   ],
 };
 
@@ -130,6 +130,14 @@ export function groupSidebarSections<T extends { id: AppTab }>(
     out.push({ id: 'more', labelKey: 'sidebar.group.more', items: leftovers });
   }
   return out;
+}
+
+/** Whether a sidebar section is listed in a top-level mode. Shared `both`
+ *  sections (Eclipse Agent) stay visible in every non-bots mode so the agent
+ *  leads Terminal, Agentic and Workflows alike; Bots has its own panel. */
+export function sectionInNavMode(def: SidebarSectionDef, mode: NavGroup): boolean {
+  if (mode === 'bots') return false;
+  return def.group === 'both' || def.group === mode;
 }
 
 /** The modes a section is listed under. */
