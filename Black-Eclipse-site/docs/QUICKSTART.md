@@ -1,7 +1,7 @@
 ---
 title: Quickstart
 status: Current
-last-verified: 2026-11-16
+last-verified: 2026-12-26
 ---
 
 # Quickstart
@@ -18,9 +18,9 @@ know what you are looking at.
 
 | Requirement | Notes |
 |---|---|
-| Node.js 20+ | Enforced by `package.json` `engines` |
+| Node.js 22+ | Enforced by `package.json` `engines` |
 | npm | The repo uses npm and a committed `package-lock.json` |
-| Python 3.9+ *(optional)* | Enables the `yfinance` bridge for markets TradingView covers poorly. The app runs without it. |
+| Python 3.12 *(provisioned for you)* | `npm install` sets up the agent runtime; no system Python is required |
 
 ## Run it
 
@@ -37,7 +37,7 @@ npm run desktop:refresh  # build + promote + open STABLE (port 3100)
 **While you are iterating, use `npm run desktop:live`.** The window serves an
 immutable pinned build, so a `src/` edit is invisible until `desktop:refresh`
 rebuilds, promotes and reopens the app. Live mode relaunches the same window
-against `next dev`, so every save hot-reloads it — no build per change. The
+against the Vite dev server, so every save hot-reloads it — no build per change. The
 launcher prepares the channel itself: it bridges the installed shell to this
 checkout on first use and builds the Dev shell if it is missing. Leave live mode
 with `desktop:refresh` (Stable) or `desktop:dev`.
@@ -137,7 +137,7 @@ Because of steps 4–7, the first minute can look sparse and then fill in.
 | Script | What it does |
 |---|---|
 | `npm run desktop:dev` | Build/pin the Dev payload and launch the **Dev window** (3101) |
-| `npm run desktop:live` | Relaunch the window on `next dev` — hot reload on every save (`-- --channel dev` for Dev) |
+| `npm run desktop:live` | Relaunch the window against the Vite dev server - hot reload on every save (`-- --channel dev` for Dev) |
 | `npm run desktop:refresh` | Build if needed, promote, reopen **Stable** (3100) |
 | `npm run desktop:promote` | Stage + validate the current build, make it Stable, restart |
 | `npm run desktop:rollback` | Switch Stable back to the previous release |
@@ -201,17 +201,16 @@ in [`../README.md`](../README.md) is authoritative; in short:
   programmatic access to mutating endpoints. Without it, only same-origin
   browser requests and localhost can mutate state.
 - `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OLLAMA_BASE_URL` — power the real
-  agent. Without any of them, a built-in **mock** provider answers. Keys can also
-  be set from the in-app Settings screen.
+  agent. Without any of them, an agent run fails honestly with a
+  provider-unavailable error — it never falls back to a fake answer. Keys can
+  also be set from the in-app Settings screen.
 - `BE_WARMUP=1` — opt into the dev boot warm-up so prices are pre-fetched.
 - `NEXT_PUBLIC_AGENTATION=1` — opt into the Agentation visual-feedback toolbar.
   It is **off by default because it claims global single-letter keys** (`L`, `P`,
   `H`, `C`, `X`, `S`), which would shadow the app's own keyboard shortcuts.
 - `CONNECTOR_SECRET_KEY` — base64 32-byte key for encrypting operator
-  data-source credentials. **Required on hosted/serverless deploys.** Locally it
-  is optional: a gitignored `.connector-key` is generated on first use.
-- `NEXT_PUBLIC_LLM_CONFIGURED` — set by `instrumentation.ts`; tells the client
-  whether a real LLM exists so it can pick the right provider.
+  data-source credentials. Locally it is optional: a gitignored `.connector-key`
+  is generated on first use.
 - `HARNESS_RSL_MODE` — the Recursive Self-Improvement Loop is **off** by
   default. Set `observe`, `propose`, `verify` or `auto` and restart to enable
   it. `auto` proposes and verifies; it still never lands a change. Follow the
