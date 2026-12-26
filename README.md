@@ -18,15 +18,13 @@ Ask it to value a company, screen markets, backtest a strategy, or brief your wa
 
 <br />
 
-[![Join the Discord](.github/assets/button-join-discord.svg)](https://discord.gg/vR6MPAYcuW)
-
-<br />
-
 <sub>Windows 10/11 x64 · macOS (Apple silicon) · Linux has no published installer yet · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
 
 <br />
 
-![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)
+[![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases) [![downloads](https://img.shields.io/github/downloads/dumbpabloo/BlackEclipse-V1.0/total?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases) [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](Black-Eclipse-site/docs/QUICKSTART.md) [![platform Windows · macOS](https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS-16181a?style=flat-square)](#needs)
+
+[![discord join](https://img.shields.io/badge/discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/vR6MPAYcuW) [![stars](https://img.shields.io/github/stars/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/stargazers) [![forks](https://img.shields.io/github/forks/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/forks) [![issues closed](https://img.shields.io/github/issues-closed/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/issues?q=is%3Aissue+is%3Aclosed) [![last commit](https://img.shields.io/github/last-commit/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/commits/main)
 
 <br />
 
