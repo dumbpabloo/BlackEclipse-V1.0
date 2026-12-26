@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="740" viewBox="0 0 1000 740" role="img" aria-label="How Eclipse Agent works: six-step circular loop Ask, Research, Test, Break, Improve, Output. Bad or missing data stops at UNAVAILABLE; nothing works ends in honest REJECTED." font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <rect x="0.5" y="0.5" width="999" height="739" rx="16" fill="#070a07" stroke="#1f2421" stroke-width="1"/>
+<defs>
+      <marker id="ah-a" viewBox="0 0 10 8" markerWidth="9" markerHeight="7" refX="8.2" refY="4" orient="auto">
+        <path d="M0,0.6 L9.4,4 L0,7.4 Z" fill="#b4ff42"/>
+      </marker>
+      <marker id="ahg-a" viewBox="0 0 10 8" markerWidth="8" markerHeight="6" refX="8" refY="4" orient="auto">
+        <path d="M0,0.8 L8.6,4 L0,7.2 Z" fill="#7d8590"/>
+      </marker>
+      <marker id="ahr-a" viewBox="0 0 10 8" markerWidth="8" markerHeight="6" refX="8" refY="4" orient="auto">
+        <path d="M0,0.8 L8.6,4 L0,7.2 Z" fill="#ff6b6b"/>
+      </marker>
+    </defs>
+<circle cx="500" cy="372" r="196" fill="none" stroke="#1d2614" stroke-width="1"/>
+<circle cx="500" cy="372" r="148" fill="none" stroke="#131a0f" stroke-width="1" stroke-dasharray="2 6"/>
+<path d="M 354.3 240.9 A 196 196 0 0 1 459.2 180.3" fill="none" stroke="#b4ff42" stroke-width="1.7" stroke-linecap="round" opacity="0.9" marker-end="url(#ah-a)"/>
+<path d="M 540.8 180.3 A 196 196 0 0 1 645.7 240.9" fill="none" stroke="#b4ff42" stroke-width="1.7" stroke-linecap="round" opacity="0.9" marker-end="url(#ah-a)"/>
+<path d="M 686.4 311.4 A 196 196 0 0 1 686.4 432.6" fill="none" stroke="#b4ff42" stroke-width="1.7" stroke-linecap="round" opacity="0.9" marker-end="url(#ah-a)"/>
+<path d="M 645.7 503.1 A 196 196 0 0 1 540.8 563.7" fill="none" stroke="#b4ff42" stroke-width="1.7" stroke-linecap="round" opacity="0.9" marker-end="url(#ah-a)"/>
+<path d="M 459.2 563.7 A 196 196 0 0 1 354.3 503.1" fill="none" stroke="#b4ff42" stroke-width="1.7" stroke-linecap="round" opacity="0.9" marker-end="url(#ah-a)"/>
+<path d="M 313.6 432.6 A 196 196 0 0 1 313.6 311.4" fill="none" stroke="#b4ff42" stroke-width="1.7" stroke-linecap="round" opacity="0.9" marker-end="url(#ah-a)"/>
+<g>
+      <circle cx="330.3" cy="274.0" r="24" fill="#10160a" stroke="#5f7d25" stroke-width="1.5"/>
+      <g transform="translate(318.3 262.0)" fill="none" stroke="#d9f7a3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 5.5h16v11H11l-4.5 3.5v-3.5H4z"/>
+      <path d="M12 9.2v4"/><circle cx="12" cy="8.4" r="0.4" fill="#d9f7a3"/>
+    </g>
+    </g>
+<text x="250.0" y="194.0" text-anchor="middle" font-size="15" font-weight="600" fill="#f4f5f2">Ask</text>
+<text x="250.0" y="212.0" text-anchor="middle" font-size="12.5" fill="#8b918d">A question or a strategy.</text>
+<text x="250.0" y="228.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Pick a lane: quick, audit or lab.</text>
+<g>
+      <circle cx="500.0" cy="176.0" r="24" fill="#10160a" stroke="#5f7d25" stroke-width="1.5"/>
+      <g transform="translate(488.0 164.0)" fill="none" stroke="#d9f7a3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10.5" cy="10.5" r="5.7"/>
+      <path d="M15 15l4.6 4.6"/>
+      <path d="M8.2 10.5h4.6M10.5 8.2v4.6"/>
+    </g>
+    </g>
+<text x="500.0" y="78.0" text-anchor="middle" font-size="15" font-weight="600" fill="#f4f5f2">Research</text>
+<text x="500.0" y="96.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Real data as of your date.</text>
+<text x="500.0" y="112.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Bad data stops at UNAVAILABLE.</text>
+<g>
+      <circle cx="669.7" cy="274.0" r="24" fill="#10160a" stroke="#5f7d25" stroke-width="1.5"/>
+      <g transform="translate(657.7 262.0)" fill="none" stroke="#d9f7a3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9.2 3.5h5.6M10.2 3.5v5.3L5.4 17a2 2 0 0 0 1.7 3h9.8a2 2 0 0 0 1.7-3l-4.8-8.2V3.5"/>
+      <path d="M8 14.5h8"/>
+    </g>
+    </g>
+<text x="752.0" y="194.0" text-anchor="middle" font-size="15" font-weight="600" fill="#f4f5f2">Test</text>
+<text x="752.0" y="212.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Train and validation only.</text>
+<text x="752.0" y="228.0" text-anchor="middle" font-size="12.5" fill="#8b918d">The final holdout stays locked.</text>
+<g>
+      <circle cx="669.7" cy="470.0" r="24" fill="#10160a" stroke="#5f7d25" stroke-width="1.5"/>
+      <g transform="translate(657.7 458.0)" fill="none" stroke="#d9f7a3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3.5l7 2.8v5.4c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6.3z"/>
+      <path d="M12 8v4.4"/><path d="M12 15.7h.01"/>
+    </g>
+    </g>
+<text x="752.0" y="520.0" text-anchor="middle" font-size="15" font-weight="600" fill="#f4f5f2">Break</text>
+<text x="752.0" y="538.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Try to break it: lookahead bias,</text>
+<text x="752.0" y="554.0" text-anchor="middle" font-size="12.5" fill="#8b918d">doubled costs and risk stress.</text>
+<g>
+      <circle cx="500.0" cy="568.0" r="24" fill="#10160a" stroke="#5f7d25" stroke-width="1.5"/>
+      <g transform="translate(488.0 556.0)" fill="none" stroke="#d9f7a3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19.5 6.6a4.6 4.6 0 0 1-5.9 5.9l-6.9 6.9a2 2 0 0 1-2.8-2.8l6.9-6.9a4.6 4.6 0 0 1 5.9-5.9l-2.7 2.7 2.8 2.8z"/>
+    </g>
+    </g>
+<text x="500.0" y="642.0" text-anchor="middle" font-size="15" font-weight="600" fill="#f4f5f2">Improve</text>
+<text x="500.0" y="660.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Fix what broke and test again.</text>
+<text x="500.0" y="676.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Nothing works? Honest REJECTED.</text>
+<g>
+      <circle cx="330.3" cy="470.0" r="24" fill="#10160a" stroke="#5f7d25" stroke-width="1.5"/>
+      <g transform="translate(318.3 458.0)" fill="none" stroke="#d9f7a3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3.5h8l4 4v13H6z"/>
+      <path d="M14 3.5v4h4"/>
+      <path d="M9 12.2h6M9 15.6h6"/><path d="M9 8.8h2.4"/>
+    </g>
+    </g>
+<text x="250.0" y="520.0" text-anchor="middle" font-size="15" font-weight="600" fill="#f4f5f2">Output</text>
+<text x="250.0" y="538.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Release gate checks real URLs</text>
+<text x="250.0" y="554.0" text-anchor="middle" font-size="12.5" fill="#8b918d">and numbers. Brief + run card ship.</text>
+<text x="58" y="330" text-anchor="start" font-size="11.5" font-weight="400" fill="#7d8590">your question</text>
+<path d="M 156 326 C 214 322 260 304 306 284" fill="none" stroke="#7d8590" stroke-width="1.2" stroke-dasharray="4 5" opacity="0.85" marker-end="url(#ahg-a)"/>
+<g>
+      <rect x="62.0" y="19.0" width="182.4" height="24" rx="12" fill="#251316" stroke="#6b2a30" stroke-width="1"/>
+      <text x="153.2" y="35.5" text-anchor="middle" font-size="11.5" fill="#ff8d85">bad data → UNAVAILABLE</text>
+    </g>
+<path d="M 262 32 C 336 92 402 132 484 151" fill="none" stroke="#7d8590" stroke-width="1.2" stroke-dasharray="4 5" opacity="0.85" marker-end="url(#ahg-a)"/>
+<path d="M 526 580 C 604 652 650 664 704 662" fill="none" stroke="#ff6b6b" stroke-width="1.2" stroke-dasharray="4 5" opacity="0.85" marker-end="url(#ahr-a)"/>
+<g>
+      <rect x="712.0" y="651.0" width="196.8" height="24" rx="12" fill="#251316" stroke="#6b2a30" stroke-width="1"/>
+      <text x="810.4" y="667.5" text-anchor="middle" font-size="11.5" fill="#ff8d85">nothing works → REJECTED</text>
+    </g>
+<text x="900" y="380" text-anchor="end" font-size="11.5" font-weight="400" fill="#7d8590">passed → locked final holdout</text>
+<text x="500" y="364" text-anchor="middle" font-size="32" font-weight="700" letter-spacing="-0.5" fill="#f4f5f2">Eclipse Agent</text>
+<g>
+          <rect x="407.0" y="386.0" width="61.0" height="24" rx="12" fill="#141c0c" stroke="#35491b" stroke-width="1"/>
+          <text x="437.5" y="402.0" text-anchor="middle" font-size="11.5" font-weight="500" fill="#cdf48a">Quick</text>
+        </g>
+<g>
+          <rect x="476.0" y="386.0" width="61.0" height="24" rx="12" fill="#141c0c" stroke="#35491b" stroke-width="1"/>
+          <text x="506.5" y="402.0" text-anchor="middle" font-size="11.5" font-weight="500" fill="#cdf48a">Audit</text>
+        </g>
+<g>
+          <rect x="545.0" y="386.0" width="48.0" height="24" rx="12" fill="#141c0c" stroke="#35491b" stroke-width="1"/>
+          <text x="569.0" y="402.0" text-anchor="middle" font-size="11.5" font-weight="500" fill="#cdf48a">Lab</text>
+        </g>
+<text x="500" y="440.0" text-anchor="middle" font-size="12.5" fill="#8b918d">One loop from question to checked output.</text>
+<text x="500" y="457.0" text-anchor="middle" font-size="12.5" fill="#8b918d">Every answer keeps its evidence and run card.</text>
+</svg>
