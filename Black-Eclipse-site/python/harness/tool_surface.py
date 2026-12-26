@@ -259,7 +259,13 @@ def register_tool_surface_tools(registry: Any) -> None:
         handler=_invoke,
         permission="read",
         risk="low",
-        timeout_ms=120_000,
+        # The inner `target.execute(...)` enforces the invoked tool's OWN
+        # timeout_ms and long_running ceiling. Marking the dispatcher wrapper
+        # `long_running=True` with a 300s ceiling ensures invoking a legitimate
+        # long-running research tool (e.g. `run_quant_research_session`) is not
+        # prematurely killed at the agent's 30s default ceiling.
+        timeout_ms=300_000,
+        long_running=True,
     ))
 
 

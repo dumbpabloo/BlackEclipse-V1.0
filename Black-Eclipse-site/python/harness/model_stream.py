@@ -302,8 +302,12 @@ def message_text(message: Any) -> str:
     if isinstance(content, list):
         parts = []
         for block in content:
-            if isinstance(block, dict) and block.get("type") == "text":
-                parts.append(block.get("text", ""))
+            if isinstance(block, dict):
+                btype = block.get("type")
+                if btype in ("text", "output_text") or (btype is None and "text" in block):
+                    text_val = block.get("text", "")
+                    if isinstance(text_val, str):
+                        parts.append(text_val)
             elif isinstance(block, str):
                 parts.append(block)
         return "".join(parts)

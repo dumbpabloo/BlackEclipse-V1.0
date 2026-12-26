@@ -182,7 +182,7 @@ class BrowserManager:
         ))
         if not decision.provider:
             self.telemetry.record_provider_failure(
-                requested or "none", code="BROWSER_PROVIDER_UNAVAILABLE",
+                provider or "none", code="BROWSER_PROVIDER_UNAVAILABLE",
             )
             raise BrowserUnavailable(
                 decision.rationale, code="BROWSER_PROVIDER_UNAVAILABLE",

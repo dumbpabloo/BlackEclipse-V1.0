@@ -185,10 +185,16 @@ _CAPABILITY_REFUSAL_MARKERS = (
 )
 
 #: A refusal about ADVICE or authority. Recovery must never route around it.
+#: Do NOT include the prompt's own required disclaimer phrases ("not a guarantee",
+#: "personalized advice") here — otherwise obeying the prompt disables recovery.
 _POLICY_REFUSAL_MARKERS = (
-    "investment advice", "financial advice", "personalised advice",
-    "personalized advice", "not a guarantee", "can't guarantee",
-    "cannot guarantee", "not able to give advice", "not able to provide advice",
+    "cannot provide investment advice", "can't provide investment advice",
+    "provide investment advice",
+    "cannot give investment advice", "can't give investment advice",
+    "cannot provide financial advice", "can't provide financial advice",
+    "cannot give financial advice", "can't give financial advice",
+    "can't guarantee", "cannot guarantee",
+    "not able to give advice", "not able to provide advice",
 )
 
 #: A work request asks the agent to ACT, not to answer a lookup.

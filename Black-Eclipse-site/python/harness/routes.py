@@ -113,6 +113,7 @@ LAZY_GROUPS: dict[str, list[_SPEC]] = {
     "sources": [("sources", "router")],
     "provenance": [("provenance", "router")],
     "video": [("video", "router")],
+    "visuals": [("visuals", "router")],
     "capabilities": [("capabilities", "router")],
 }
 

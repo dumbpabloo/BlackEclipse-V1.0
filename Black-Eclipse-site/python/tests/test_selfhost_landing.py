@@ -142,3 +142,43 @@ def test_a_frontend_change_can_be_build_verified() -> None:
     out = guarded_land(_preview(["src/app/page.tsx"]), apply=f.apply, verify=f.verify)
     assert out["buildRequired"] is True and out["verified"] is True
     assert f.restarted == 0  # a frontend change does not restart the Python runtime
+
+
+
+def test_preflight_python_boot_catches_import_error(tmp_path) -> None:
+    pkg = tmp_path / "python" / "harness"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "bad_import.py").write_text("import definitely_missing_pkg_xyz_123\n", encoding="utf-8")
+    out = selfhost.preflight_python_boot({
+        "worktreeRoot": str(tmp_path),
+        "files": [{"path": "python/harness/bad_import.py", "op": "overwrite"}],
+    })
+    assert out["ok"] is False
+    assert "definitely_missing_pkg_xyz_123" in out["error"]
+
+
+def test_preflight_python_boot_passes_clean_module(tmp_path) -> None:
+    pkg = tmp_path / "python" / "harness"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "good_mod.py").write_text("VALUE = 42\n", encoding="utf-8")
+    out = selfhost.preflight_python_boot({
+        "worktreeRoot": str(tmp_path),
+        "files": [{"path": "python/harness/good_mod.py", "op": "overwrite"}],
+    })
+    assert out["ok"] is True
+    assert "harness.good_mod" in out["checked"]
+
+
+def test_eclipse_diagnostics_tool_handles_offline_front_door() -> None:
+    from types import SimpleNamespace
+    from harness.code.diagnostics_tool import eclipse_diagnostics_tool
+
+    ctx = SimpleNamespace(callback_base_url="http://127.0.0.1:1")
+    text, data = eclipse_diagnostics_tool(
+        {"source": "all", "limit": 5, "includeCapabilityGaps": False}, ctx,
+    )
+    assert data["status"] == "ok"
+    assert data["liveUnavailable"] is True
+    assert "unavailable" in text.lower()

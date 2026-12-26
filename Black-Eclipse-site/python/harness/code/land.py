@@ -122,7 +122,7 @@ def _norm(path: str) -> str:
     return text
 
 
-def _default_checks(*, frontend: bool) -> list[LandCheck]:
+def _default_checks(*, frontend: bool, rust: bool = False) -> list[LandCheck]:
     checks = [
         LandCheck("typecheck", "Typecheck", "command", ("npx", "tsc", "--noEmit"), timeout_s=600),
         LandCheck("tests", "Tests", "command", ("npm", "run", "test"), timeout_s=1_800),
@@ -132,8 +132,14 @@ def _default_checks(*, frontend: bool) -> list[LandCheck]:
     ]
     if frontend:
         checks.append(LandCheck(
-            "build", "Build the app", "command", ("npm", "run", "build"),
+            "build", "Build the app", "command", ("npm", "run", "vite:build"),
             timeout_s=1_200, when="frontend",
+        ))
+    if rust:
+        checks.append(LandCheck(
+            "rust", "Rust tests", "command",
+            ("cargo", "test", "--manifest-path", "rust/Cargo.toml", "--quiet"),
+            timeout_s=1_200, when="rust",
         ))
     return checks
 
@@ -260,6 +266,72 @@ def _detect_checks(root: Path) -> tuple[list[LandCheck], list[str]]:
     return checks, warnings
 
 
+def targeted_test_checks(
+    files: list[str] | tuple[str, ...], root: Optional[Path],
+) -> list[LandCheck]:
+    """Derive fast, change-scoped test checks for Quick verification (`full=False`).
+
+    Maps touched Python modules to matching `python/tests/test_*<stem>*.py` files
+    and touched TypeScript files to sibling `*.test.ts(x)` files. Pure, bounded.
+    """
+    if root is None:
+        return []
+    base = Path(root)
+    py_tests: list[str] = []
+    ts_tests: list[str] = []
+    seen_py: set[str] = set()
+    seen_ts: set[str] = set()
+    py_tests_dir = base / "python" / "tests"
+
+    for raw in files:
+        rel = _norm(raw)
+        if rel.startswith("python/tests/") and rel.endswith(".py"):
+            if rel not in seen_py and (base / rel).is_file():
+                seen_py.add(rel)
+                py_tests.append(rel)
+        elif rel.startswith("python/harness/") and rel.endswith(".py") and py_tests_dir.is_dir():
+            stem = Path(rel).stem
+            if stem and stem != "__init__":
+                for candidate in sorted(py_tests_dir.glob(f"test_*{stem}*.py"))[:3]:
+                    cand_rel = _norm(str(candidate.relative_to(base)))
+                    if cand_rel not in seen_py:
+                        seen_py.add(cand_rel)
+                        py_tests.append(cand_rel)
+        elif rel.startswith("src/") and (rel.endswith(".ts") or rel.endswith(".tsx")):
+            p = base / rel
+            if ".test." in p.name:
+                if rel not in seen_ts and p.is_file():
+                    seen_ts.add(rel)
+                    ts_tests.append(rel)
+            elif p.parent.is_dir():
+                for candidate in sorted(p.parent.glob("*.test.ts*"))[:2]:
+                    cand_rel = _norm(str(candidate.relative_to(base)))
+                    if cand_rel not in seen_ts:
+                        seen_ts.add(cand_rel)
+                        ts_tests.append(cand_rel)
+
+    checks: list[LandCheck] = []
+    if py_tests:
+        import sys  # noqa: PLC0415
+
+        vendored = base / "scripts" / "vendor" / "python" / (
+            "python.exe" if os.name == "nt" else "bin/python3"
+        )
+        py_exe = str(vendored) if vendored.is_file() else sys.executable
+        checks.append(LandCheck(
+            "targeted_py", "Targeted Python tests", "command",
+            (py_exe, "-m", "pytest", *py_tests[:8], "-q"),
+            timeout_s=300,
+        ))
+    if ts_tests:
+        checks.append(LandCheck(
+            "targeted_ts", "Targeted UI tests", "command",
+            ("npx", "vitest", "run", *ts_tests[:8]),
+            timeout_s=300,
+        ))
+    return checks
+
+
 def plan_land_checks(files: list[str] | tuple[str, ...], root: Optional[Path] = None) -> LandPlan:
     """The ordered checks for a set of changed files. Pure.
 
@@ -269,9 +341,13 @@ def plan_land_checks(files: list[str] | tuple[str, ...], root: Optional[Path] = 
     """
     changed = tuple(_norm(path) for path in files if str(path or "").strip())
     frontend = any(path.startswith("src/") for path in changed)
+    rust = any(path.startswith("rust/") for path in changed)
     overrides, warnings = _load_overrides(root)
     if overrides is not None:
-        checks = [check for check in overrides if check.when != "frontend" or frontend]
+        checks = [
+            check for check in overrides
+            if (check.when != "frontend" or frontend) and (check.when != "rust" or rust)
+        ]
         return LandPlan(changed, tuple(checks), "project", tuple(warnings))
     if root is not None and not _is_harness_repo(Path(root)):
         detected, detected_warnings = _detect_checks(Path(root))
@@ -281,7 +357,7 @@ def plan_land_checks(files: list[str] | tuple[str, ...], root: Optional[Path] = 
             changed, (), "none",
             tuple(warnings + ["No checks found for this project; add .black-eclipse/land.json."]),
         )
-    return LandPlan(changed, tuple(_default_checks(frontend=frontend)), "defaults", tuple(warnings))
+    return LandPlan(changed, tuple(_default_checks(frontend=frontend, rust=rust)), "defaults", tuple(warnings))
 
 
 def docs_obligation(changed: list[str] | tuple[str, ...]) -> tuple[bool, str]:
@@ -390,4 +466,5 @@ __all__ = [
     "docs_obligation",
     "plan_land_checks",
     "run_land_plan",
+    "targeted_test_checks",
 ]

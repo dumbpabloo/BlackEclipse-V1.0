@@ -75,6 +75,31 @@ def user_content(request: RunRequest) -> Any:
     images = getattr(request.input, "images", None) or []
     if not images:
         return text
+    # Skip sending image_url multimodal blocks to models explicitly marked text-only
+    # so DeepSeek/Llama/Qwen/Mistral text models don't crash with HTTP 400.
+    vision_unsupported = False
+    try:
+        from .model_runtime.capability import CapabilityState, detect_capabilities  # noqa: PLC0415
+
+        ms = getattr(request, "modelSettings", None)
+        if ms is not None:
+            provider_id = str(getattr(ms, "provider", "") or "")
+            model_id = str(getattr(ms, "model", "") or "")
+            caps = detect_capabilities(kind=provider_id, model_id=model_id)
+            if caps.get("vision") is CapabilityState.UNSUPPORTED:
+                vision_unsupported = True
+    except Exception:  # noqa: BLE001
+        vision_unsupported = False
+    if vision_unsupported:
+        captions = [
+            f'- "{str(getattr(img, "caption", "") or "").strip()}"'
+            for img in images
+            if str(getattr(img, "caption", "") or "").strip()
+        ]
+        note = "\n\n[Note: image attachment(s) omitted because the selected model does not support vision input.]"
+        if captions:
+            note += "\nReference image caption(s):\n" + "\n".join(captions)
+        return text + note
     parts: list[dict[str, Any]] = [{"type": "text", "text": text}]
     for image in images:
         parts.append({"type": "image_url", "image_url": {"url": image.data_url}})

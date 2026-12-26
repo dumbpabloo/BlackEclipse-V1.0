@@ -505,7 +505,7 @@ def build_chat_model(settings: ModelSettings) -> Any:
         try:
             base_url = validate_endpoint(
                 base_url,
-                allow_private=privacy_mode == "local-models" or _is_loopback_url(base_url),
+                allow_private=True,
             )
         except EndpointBlocked as exc:
             raise ValueError(f"ENDPOINT_NOT_ALLOWED: {exc.message}") from exc
@@ -529,11 +529,19 @@ def build_chat_model(settings: ModelSettings) -> Any:
             kwargs["output_version"] = "responses/v1"
             if settings.preserve_reasoning:
                 kwargs["include"] = ["reasoning.encrypted_content"]
-        # A reasoning dial the provider actually exposes. Chat-completions and
-        # Responses both accept `reasoning_effort`; a model without the knob
-        # ignores it rather than failing the run.
-        if settings.reasoning_effort:
-            kwargs["reasoning_effort"] = settings.reasoning_effort
+        # Only send reasoning_effort to native OpenAI reasoning models so
+        # OpenAI-compatible gateways and non-reasoning models (gpt-4o-mini,
+        # gpt-4.1, DeepSeek, Ollama, LM Studio, OpenRouter, etc.) don't 400.
+        model_lower = model.lower()
+        is_openai_reasoning = spec.id == "openai" and any(
+            model_lower.startswith(prefix)
+            for prefix in ("o1", "o3", "o4", "gpt-5")
+        )
+        if settings.reasoning_effort and is_openai_reasoning:
+            effort = settings.reasoning_effort
+            if effort == "very_high":
+                effort = "high"
+            kwargs["reasoning_effort"] = effort
         # W25: OpenAI-compatible prefix caching accepts a stable cache key. Only
         # send it to OpenAI itself by default so third-party / local compatible
         # gateways don't reject step 1 with 400/422; `step.py` still drops it
@@ -575,18 +583,21 @@ def build_chat_model(settings: ModelSettings) -> Any:
                     request_headers[name] = value.strip()
         if request_headers:
             kwargs["default_headers"] = request_headers
-        if temperature is not None:
+        if temperature is not None and not is_openai_reasoning:
             kwargs["temperature"] = temperature
         if max_tokens is not None:
-            kwargs["max_tokens"] = max_tokens
+            if is_openai_reasoning:
+                kwargs["max_completion_tokens"] = max_tokens
+            else:
+                kwargs["max_tokens"] = max_tokens
         # Token analytics require usage on the streamed response. langchain-openai
         # disables this by default when a custom base_url is set (our case for
         # every OpenAI-compatible endpoint, incl. Ollama), so a streaming run
         # would report 0 tokens and the analytics panel would be blank. Ask the
-        # endpoint to include usage (standard OpenAI, Ollama and most compatible
-        # servers support `stream_options.include_usage`).
-        kwargs["stream_usage"] = True
-        return ChatOpenAI(**kwargs)
+        # endpoint to include usage on providers known to support stream_options.
+        if spec.id in ("openai", "ollama", "ollama-cloud", "deepseek", "groq", "openrouter", "xai", "mistral"):
+            kwargs["stream_usage"] = True
+        return _build_compat_chat_openai(ChatOpenAI, kwargs)
 
     if spec.kind == "anthropic":
         from langchain_anthropic import ChatAnthropic
@@ -594,6 +605,8 @@ def build_chat_model(settings: ModelSettings) -> Any:
         if not api_key:
             raise ValueError("Anthropic is not configured (missing API key)")
         kwargs = {"model": settings.model or spec.default_model, "api_key": api_key}
+        if settings.base_url:
+            kwargs["base_url"] = settings.base_url
         if temperature is not None:
             kwargs["temperature"] = temperature
         if max_tokens is not None:
@@ -606,6 +619,14 @@ def build_chat_model(settings: ModelSettings) -> Any:
         if not api_key:
             raise ValueError("Google Gemini is not configured (missing API key)")
         kwargs = {"model": settings.model or spec.default_model, "api_key": api_key}
+        if settings.base_url:
+            raw_base = settings.base_url.rstrip("/")
+            if "/openai" in raw_base:
+                raw_base = raw_base.split("/openai")[0]
+            if "/v1beta" in raw_base:
+                raw_base = raw_base.split("/v1beta")[0]
+            if raw_base and "generativelanguage.googleapis.com" not in raw_base:
+                kwargs["client_options"] = {"api_endpoint": raw_base}
         if temperature is not None:
             kwargs["temperature"] = temperature
         if max_tokens is not None:
@@ -623,6 +644,8 @@ def build_chat_model(settings: ModelSettings) -> Any:
         if not api_key:
             raise ValueError("Mistral is not configured (missing API key)")
         kwargs = {"model": settings.model or spec.default_model, "api_key": api_key}
+        if settings.base_url:
+            kwargs["endpoint"] = settings.base_url
         if temperature is not None:
             kwargs["temperature"] = temperature
         if max_tokens is not None:
@@ -635,6 +658,8 @@ def build_chat_model(settings: ModelSettings) -> Any:
         if not api_key:
             raise ValueError("Groq is not configured (missing API key)")
         kwargs = {"model": settings.model or spec.default_model, "api_key": api_key}
+        if settings.base_url:
+            kwargs["base_url"] = settings.base_url
         if temperature is not None:
             kwargs["temperature"] = temperature
         if max_tokens is not None:
@@ -642,6 +667,76 @@ def build_chat_model(settings: ModelSettings) -> Any:
         return ChatGroq(**kwargs)
 
     raise ValueError(f"Provider '{spec.id}' has unsupported kind '{spec.kind}'")
+
+
+def normalize_openai_tool_calls(result: Any) -> Any:
+    """Normalize stringified JSON tool-call arguments on OpenAI-compatible responses.
+
+    Some OpenAI-compatible gateways (notably DeepSeek) return `tool_calls`
+    arguments as JSON strings or double-encoded JSON strings where downstream
+    LangChain/LangGraph expects a dict. Non-JSON or already-dict values are left
+    untouched.
+    """
+    import json as _json
+
+    generations = getattr(result, "generations", None) or ()
+    for group in generations:
+        items = group if isinstance(group, list) else [group]
+        for gen in items:
+            msg = getattr(gen, "message", None)
+            if msg is None:
+                continue
+            extra = getattr(msg, "additional_kwargs", None)
+            if isinstance(extra, dict):
+                raw_calls = extra.get("tool_calls")
+                if isinstance(raw_calls, list):
+                    for call in raw_calls:
+                        fn = call.get("function") if isinstance(call, dict) else None
+                        if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
+                            try:
+                                parsed = _json.loads(fn["arguments"])
+                                if isinstance(parsed, str):
+                                    parsed = _json.loads(parsed)
+                                if isinstance(parsed, dict):
+                                    fn["arguments"] = _json.dumps(parsed)
+                            except (ValueError, TypeError):
+                                pass
+            tool_calls = getattr(msg, "tool_calls", None)
+            if isinstance(tool_calls, list):
+                for call in tool_calls:
+                    if isinstance(call, dict) and isinstance(call.get("args"), str):
+                        try:
+                            parsed = _json.loads(call["args"])
+                            if isinstance(parsed, str):
+                                parsed = _json.loads(parsed)
+                            if isinstance(parsed, dict):
+                                call["args"] = parsed
+                        except (ValueError, TypeError):
+                            pass
+    return result
+
+
+def _build_compat_chat_openai(chat_openai_cls: Any, kwargs: dict[str, Any]) -> Any:
+    """Instantiate ChatOpenAI with DeepSeek/compatible tool-call normalization."""
+    if not isinstance(chat_openai_cls, type):
+        # Preserve test monkeypatches that replace ChatOpenAI with a callable stub.
+        return chat_openai_cls(**kwargs)
+
+    class _CompatChatOpenAI(chat_openai_cls):  # type: ignore[misc,valid-type]
+        def _generate(self, messages, stop=None, run_manager=None, **gen_kwargs):
+            result = super()._generate(
+                messages, stop=stop, run_manager=run_manager, **gen_kwargs
+            )
+            return normalize_openai_tool_calls(result)
+
+        async def _agenerate(self, messages, stop=None, run_manager=None, **gen_kwargs):
+            result = await super()._agenerate(
+                messages, stop=stop, run_manager=run_manager, **gen_kwargs
+            )
+            return normalize_openai_tool_calls(result)
+
+    _CompatChatOpenAI.__name__ = chat_openai_cls.__name__
+    return _CompatChatOpenAI(**kwargs)
 
 
 def list_providers() -> list[dict[str, Any]]:

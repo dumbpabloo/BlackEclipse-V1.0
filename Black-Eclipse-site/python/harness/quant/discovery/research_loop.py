@@ -27,6 +27,8 @@ import numpy as np
 from ..data import build_dataset, series_from_rows
 from ..engine import BacktestConfig, run_backtest
 from ..errors import QuantError
+from ..factor_attribution import evaluate_diversification_gate
+from ..leakage_replay import replay_positions_prefix_check
 from ..multiple_testing import deflated_sharpe
 from ..strategy import parse_strategy
 from ..validation import returns_from_equity
@@ -39,6 +41,7 @@ from .llm_ideation import (
 )
 from .llm_synthesizer import synthesize_strategy_llm
 from .miner import _split_rows
+from .pre_critic import infer_market_type, review_hypothesis_pre_backtest
 
 EventCallback = Callable[[str, dict[str, Any]], Awaitable[None]]
 
@@ -144,6 +147,12 @@ async def run_quant_research_session(
     oos_fraction: float = 0.3,
     prior_hypotheses: Optional[list[dict[str, Any]]] = None,
     on_event: Optional[EventCallback] = None,
+    market_type: Optional[str] = None,
+    use_pre_critic: bool = False,
+    check_prefix_replay: bool = False,
+    check_diversification: bool = False,
+    max_correlation: float = 0.60,
+    max_pca_concentration: float = 0.50,
 ) -> dict[str, Any]:
     """Run a bounded, iterative LLM quant research session with real trial accounting."""
     if not rows:
@@ -177,6 +186,7 @@ async def run_quant_research_session(
     all_trials: list[dict[str, Any]] = []
     rounds_out: list[dict[str, Any]] = []
     trial_is_sharpes: list[float] = []
+    resolved_market_type = infer_market_type(symbol, override=market_type)
 
     for round_idx in range(1, max(1, min(int(max_rounds), 5)) + 1):
         await emit("research.round_start", {"round": round_idx, "maxRounds": max_rounds})
@@ -210,6 +220,36 @@ async def run_quant_research_session(
             history.append(hyp)
             await emit("research.hypothesis", {"round": round_idx, "hypothesis": hyp})
 
+            if use_pre_critic:
+                pre_verdict = await review_hypothesis_pre_backtest(
+                    hyp, market_type=resolved_market_type, llm_call=llm_call
+                )
+                await emit("research.pre_critic", {
+                    "round": round_idx,
+                    "hypothesisId": hyp["id"],
+                    "preCritic": pre_verdict,
+                })
+                if not pre_verdict.get("passes", True):
+                    reason = "; ".join(
+                        filter(None, [
+                            str(pre_verdict.get("reasoning") or ""),
+                            ", ".join(pre_verdict.get("killReasons") or []),
+                        ])
+                    ) or "pre-backtest critic killed hypothesis"
+                    hyp["status"] = "rejected"
+                    hyp["rejectionReason"] = f"pre_critic: {reason}"
+                    round_trials.append({
+                        "hypothesis": hyp,
+                        "status": "pre_critic_killed",
+                        "preCritic": pre_verdict,
+                    })
+                    critique_feedback.append({
+                        "hypothesisId": hyp["id"],
+                        "verdict": "reject_and_pivot",
+                        "diagnosis": hyp["rejectionReason"],
+                    })
+                    continue
+
             synth = await synthesize_strategy_llm(
                 hyp, symbol=symbol, interval=interval, llm_call=llm_call, sample_rows=is_rows,
             )
@@ -225,6 +265,36 @@ async def run_quant_research_session(
                 continue
 
             spec = synth["spec"]
+            if check_prefix_replay:
+                parsed_spec = parse_strategy(spec)
+
+                def _equity_series(subset_rows: list[dict[str, Any]]) -> list[float]:
+                    ds = build_dataset({
+                        symbol: series_from_rows(symbol, interval, subset_rows, source="research_loop")
+                    })
+                    res = run_backtest(parsed_spec, ds, BacktestConfig())
+                    return [float(p.get("equity", 0.0)) for p in res.equity_curve]
+
+                try:
+                    full_eq = _equity_series(is_rows)
+                    replay = replay_positions_prefix_check(
+                        _equity_series,
+                        is_rows,
+                        full_eq,
+                        timestamps=[r.get("timestamp") for r in is_rows],
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    replay = {"status": "UNAVAILABLE", "passed": None, "note": str(exc)}
+                if replay.get("passed") is False:
+                    hyp["status"] = "rejected"
+                    hyp["rejectionReason"] = str(replay.get("reason") or "unstable_positions")
+                    round_trials.append({
+                        "hypothesis": hyp,
+                        "status": "unstable_positions",
+                        "prefixReplay": replay,
+                        "spec": spec,
+                    })
+                    continue
             try:
                 is_m = _run_eval(spec, symbol, is_rows, interval)
                 oos_m = _run_eval(spec, symbol, oos_rows, interval)
@@ -291,13 +361,35 @@ async def run_quant_research_session(
         })
 
     # Honest Deflated Sharpe across ALL evaluated trials in the session.
-    survivors = [
+    candidates = [
         t for t in all_trials
         if (t.get("critique") or {}).get("verdict") == "promote_candidate"
         or (t.get("outOfSample") or {}).get("sharpe") is not None
         and float((t.get("outOfSample") or {}).get("sharpe") or 0) > 0
     ]
-    survivors.sort(key=lambda t: -float((t.get("outOfSample") or {}).get("sharpe") or -99))
+    candidates.sort(key=lambda t: -float((t.get("outOfSample") or {}).get("sharpe") or -99))
+
+    if check_diversification and len(candidates) > 1:
+        survivors: list[dict[str, Any]] = []
+        accepted_rets: list[list[float]] = []
+        for cand in candidates:
+            cand_rets = [float(x) for x in (cand.get("_oos_returns") or [])]
+            div = evaluate_diversification_gate(
+                cand_rets,
+                accepted_rets,
+                max_correlation=max_correlation,
+                max_pca_concentration=max_pca_concentration,
+            )
+            cand["diversification"] = div
+            if div.get("passed") is False:
+                cand["hypothesis"]["status"] = "rejected"
+                cand["hypothesis"]["rejectionReason"] = str(div.get("rejectionReason") or "redundant")
+                continue
+            survivors.append(cand)
+            if cand_rets:
+                accepted_rets.append(cand_rets)
+    else:
+        survivors = candidates
 
     evaluated_all = [t for t in all_trials if t.get("status") == "evaluated" and t.get("spec")]
     evaluated_all.sort(

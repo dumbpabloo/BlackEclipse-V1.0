@@ -66,6 +66,12 @@ duckdb>=1.0
 # and its absence is reported honestly by `broker_status` rather than failing boot.
 MetaTrader5>=5.0.45; sys_platform == "win32" and platform_machine == "AMD64"
 
+# Generic crypto exchange adapter (100+ CEXs/DEXs/prediction markets) +
+# optional `ccxt.pro` WebSocket streaming. Bundled so zero-config installs
+# support long-tail exchanges out of the box behind Eclipse's read-only and
+# allowlist guardrails.
+ccxt>=4.4
+
 # Tests
 pytest>=8.0
 pytest-asyncio>=0.24

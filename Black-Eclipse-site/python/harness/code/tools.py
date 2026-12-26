@@ -1007,6 +1007,7 @@ def register_code_tools(registry: ToolRegistry) -> list[str]:
     from .fs_tools import register_fs_tools  # noqa: PLC0415
     from .todo_tools import register_todo_tools  # noqa: PLC0415
     from .project_memory import register_project_memory_tools  # noqa: PLC0415
+    from .diagnostics_tool import register_diagnostics_tools  # noqa: PLC0415
     from .checkpoint_tools import register_checkpoint_tools  # noqa: PLC0415
 
     fs_names = register_fs_tools(registry)
@@ -1016,6 +1017,8 @@ def register_code_tools(registry: ToolRegistry) -> list[str]:
     register_edit_tools(registry)
     # Phase 22 / S1: the project's own rules, read-only.
     register_project_memory_tools(registry)
+    # Live self-diagnostics (front-door error ring + capability gaps), read-only.
+    register_diagnostics_tools(registry)
 
     _INPUT_SCHEMAS["terminal_run"] = terminal_schema()
     from .shell_tools import (  # noqa: PLC0415

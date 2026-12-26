@@ -76,7 +76,7 @@ def _first_str(data: dict[str, Any], keys: tuple[str, ...]) -> str:
 def finish_reason(response: Any) -> Optional[str]:
     """The provider's finish/stop reason, normalized to lower case, or None."""
     meta = _metadata(response)
-    value = _first_str(meta, ("finish_reason", "stop_reason", "stopReason", "finishReason"))
+    value = _first_str(meta, ("finish_reason", "stop_reason", "stopReason", "finishReason", "done_reason"))
     if not value:
         details = meta.get("incomplete_details")
         if isinstance(details, dict):

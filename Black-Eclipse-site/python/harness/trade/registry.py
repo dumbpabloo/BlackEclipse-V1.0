@@ -19,6 +19,7 @@ from .model import (
     KIND_KUCOIN,
     KIND_CRYPTOCOM,
     KIND_BITFINEX,
+    KIND_CCXT,
     KIND_BITGET,
     KIND_BITSTAMP,
     KIND_BYBIT,
@@ -106,6 +107,7 @@ def _register_builtins() -> None:
     from .adapters.alpaca import AlpacaAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.paper_us import MoomooPaperAdapter, WebullPaperAdapter  # noqa: PLC0415
     from .adapters.bitfinex import BitfinexAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.ccxt_adapter import CcxtAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.bitget import BitgetAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.bitstamp import BitstampAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.bybit import BybitAdapter  # noqa: PLC0415 - avoids import cycles
@@ -824,6 +826,28 @@ def _register_builtins() -> None:
             ),
         ),
         BitfinexAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_CCXT,
+            label="CCXT (100+ crypto exchanges)",
+            auth="credentials",
+            modes=("demo", "live"),
+            asset_classes=("crypto", "derivatives"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=False,
+            execution_modes=(),
+            notes=(
+                "Optional generic read-only adapter powered by `ccxt` (`pip install ccxt`). "
+                "Supports 100+ CEXs, DEXs, and prediction markets via `exchangeId` "
+                "(e.g. `hyperliquid`, `phemex`, `htx`, `poloniex`). Keyless public mode "
+                "works for `probe`, `quote`, and `symbol_info`; add `credentialRef` "
+                "(`KEY:SECRET[:PASSPHRASE]` or JSON) for private reads. Read-only in this "
+                "phase (`execution=False`)."
+            ),
+        ),
+        CcxtAdapter,
     )
 
 

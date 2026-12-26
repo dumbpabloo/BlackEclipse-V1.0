@@ -1011,13 +1011,16 @@ def quant_intent_block(
             )
         if _has_tool(available, "create_strategy") or _has_tool(available, "save_python_strategy"):
             steps.append(
-                "do NOT stop at the 5 canned templates (`ema_cross`, `donchian`, "
-                "`bollinger`, `rsi`, `vol_breakout`). Build and test custom strategies "
-                "with the full declarative DSL (`create_strategy` + `run_backtest`) or "
-                "the unrestricted Python Strategy SDK (`save_python_strategy` + "
-                "`run_python_strategy` for session filters, opening-range breakouts, "
-                "market structure, stateful trailing/partial exits, or custom math). "
-                "Use `diagnose_experiment` to refine weak or 0-trade candidates into v2/v3"
+                "DESIGN NOVEL STRATEGIES — do NOT default to Donchian breakout or "
+                "recycle saved `trend_donchian_breakout_*` strategies unless the user "
+                "explicitly asked for Donchian or asked to reuse an existing strategy. "
+                "Test at least 3 genuinely distinct strategy families matched to the "
+                "scanned market structure (e.g. volatility-targeted momentum, "
+                "overnight/session premium, mean-reversion with regime filter, "
+                "volatility compression/expansion, or custom multi-factor Python "
+                "strategies via `save_python_strategy` + `run_python_strategy` or "
+                "`create_strategy` + `run_backtest`). Use `diagnose_experiment` to "
+                "refine weak or 0-trade candidates into v2/v3"
             )
         if _has_tool(available, "mine_methods"):
             steps.append(
@@ -1431,6 +1434,45 @@ def is_automation_authoring_turn(query: Any) -> bool:
     conversation tools the request itself needs.
     """
     return bool(_AUTOMATION_AUTHORING_RE.search(str(query or "")))
+
+
+_VISUAL_AUTHORING_RE = re.compile(
+    r"\bvisual_(?:preview|render)\b|\binline\s+(?:html\s+)?visuals?\b|"
+    r"\binteractive\s+(?:html|visual|dashboard|calculator|chart|card|widget)\b|"
+    r"\bvisual\s+(?:card|dashboard|validator|preview|render)\b|"
+    r"\beclipse-response\b|\bmermaid\b|"
+    r"\b(?:build|create|make|design|generate|render|draw|show)\b[^.\n]{0,80}"
+    r"\b(?:dashboard|calculator|chart|diagram|visual|card|widget|infographic)\b",
+    re.IGNORECASE,
+)
+_VISUAL_EXPLICIT_RE = re.compile(
+    r"\bvisual_(?:preview|render)\b|\binline\s+(?:html\s+)?visuals?\b|"
+    r"\bvisual\s+card\b|\beclipse-response\b",
+    re.IGNORECASE,
+)
+_CODE_DELIVERABLE_RE = re.compile(
+    r"\b(?:workspace|repo|repository|files?|tests?|pytest|unit test|component|"
+    r"api|endpoint|commit|branch|pull request|pr|package|module|website|app)\b",
+    re.IGNORECASE,
+)
+
+
+def is_visual_authoring_turn(query: Any) -> bool:
+    """True for an inline visual/widget request answered by `visual_render`.
+
+    The visual is published as a durable visual artifact in the thread, not as
+    a workspace code deliverable, so wrapping the turn in a CODE goal made the
+    background verifier demand test runs and files it can never receive and
+    retried the same prompt into a blocked task. A request that also names a
+    real code deliverable (workspace/tests/files/component/API) stays a durable
+    CODE task unless it explicitly asks for visual_render/inline visual.
+    """
+    text = str(query or "")
+    if not _VISUAL_AUTHORING_RE.search(text):
+        return False
+    if _VISUAL_EXPLICIT_RE.search(text):
+        return True
+    return not bool(_CODE_DELIVERABLE_RE.search(text))
 
 
 def apply_intent_surfaces(

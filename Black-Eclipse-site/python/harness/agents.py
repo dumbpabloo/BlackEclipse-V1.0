@@ -655,6 +655,9 @@ ECLIPSE_AGENT = AgentConfig(
         # Native Intelligent UI: live chart/table/metrics/diagram/calculator/media
         # cards rendered automatically from the tool call (theme-matched).
         *NATIVE_UI_TOOL_NAMES,
+        # Agent-verified in-app visuals: preview in headless Chromium, then
+        # publish a durable sandboxed visual to the thread.
+        "visual_preview", "visual_render",
         # Phase 9: build a finance tool from a ready-made shape. Gated by the
         # run's editing profile (a workspace-bound code.write).
         "scaffold_kit",
@@ -783,6 +786,7 @@ DRY_RUN_TOOLS: tuple[str, ...] = (
     "get_research_health", "get_source_health",
     "python_chart",
     *NATIVE_UI_TOOL_NAMES,
+    "visual_preview", "visual_render",
     "memory", "memory_search_native", "session_search", "skill_list",
     "skill_view", "skill_learning_get",
     "journal_trades",
@@ -856,7 +860,7 @@ BOOKKEEPER = AgentConfig(
 CODE_AGENT_TOOLS = [
     # Read / navigate (Phase 1)
     "workspace_status", "workspace_list",
-    "workspace_read", "workspace_docs", "project_rules",
+    "workspace_read", "workspace_docs", "project_rules", "eclipse_diagnostics",
     # Change (Phase 2) â€” effectful; removed at plan_only
     "workspace_diff", "workspace_revert",
     # File-system subsystem (Phase FS) â€” read/inspect first, then minimal edits.
@@ -1076,7 +1080,7 @@ CODE_AGENT = AgentConfig(
 # `code_deploy` stay on the Code Tasks surface where the approval panel lives.
 CHAT_CODE_TOOLS: tuple[str, ...] = (
     "workspace_status", "workspace_list",
-    "workspace_read", "workspace_docs", "project_rules",
+    "workspace_read", "workspace_docs", "project_rules", "eclipse_diagnostics",
     "workspace_diff", "workspace_revert",
     "command_run", "terminal_run", "shell_run", "shell_spawn",
     "process_output", "process_kill", "process_list",
@@ -1215,6 +1219,7 @@ CHAT_CODE_TOOLS: tuple[str, ...] = (
     *UI_TOOLS,
     # Native Intelligent UI tools stay available in a coding turn too.
     *NATIVE_UI_TOOL_NAMES,
+    "visual_preview", "visual_render",
 )
 # Deliberately ABSENT: code_commit, code_push, code_open_pr, code_deploy.
 

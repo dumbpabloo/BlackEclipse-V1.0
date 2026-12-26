@@ -227,7 +227,7 @@ class ModelSettings(BaseModel):
     # Normalized reasoning dial. Each adapter maps it to its native knob
     # (OpenAI/Responses `reasoning_effort`, Anthropic `thinking` budget,
     # Gemini `thinking_budget`); a provider with no knob ignores it.
-    reasoning_effort: Optional[Literal["minimal", "low", "medium", "high"]] = None
+    reasoning_effort: Optional[Literal["minimal", "low", "medium", "high", "very_high"]] = None
     # Ask a Responses-API model to return encrypted reasoning so a multi-turn
     # thread can replay it instead of losing the model's trace. Only meaningful
     # with `api_style="responses"`; otherwise ignored.

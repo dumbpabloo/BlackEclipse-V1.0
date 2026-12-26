@@ -338,6 +338,27 @@ def test_branches_list_current(tmp_path):
     assert names["main"]["current"] is True
 
 
+def test_branches_include_remote(tmp_path):
+    from harness.git import readers
+    from git_helpers import make_bare_remote
+
+    repo = make_repo(tmp_path / "repo")
+    bare = make_bare_remote(tmp_path)
+    git(repo.root, "remote", "add", "origin", str(bare))
+    git(repo.root, "push", "-q", "origin", "main")
+    git(repo.root, "branch", "feature")
+    git(repo.root, "push", "-q", "origin", "feature")
+    git(repo.root, "remote", "set-head", "origin", "--auto")
+    data = readers.branches(repo)
+    assert data["available"] is True
+    local = {b["name"] for b in data["branches"]}
+    remote = {b["name"] for b in data["remoteBranches"]}
+    assert {"main", "feature"} <= local
+    assert {"origin/main", "origin/feature"} <= remote
+    # The symbolic origin/HEAD ref is not reported as a branch.
+    assert "origin" not in remote and "origin/HEAD" not in remote
+
+
 def test_worktrees_parse(tmp_path):
     from harness.git import readers
 

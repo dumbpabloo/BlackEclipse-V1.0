@@ -81,6 +81,20 @@ def install_market_layer(service: Any) -> None:
         except Exception:  # noqa: BLE001 - streaming is optional
             service.market_stream = None
         register_market_tools(service.registry)
+        # Direct read-only Polymarket Gamma + CLOB public data tools.
+        try:
+            from .polymarket import register_polymarket_tools
+
+            register_polymarket_tools(service.registry)
+        except Exception:  # noqa: BLE001 - optional tool family
+            log.debug("polymarket tools unavailable", exc_info=True)
+        # Pre-computed read-only Market-Intel snapshot tool.
+        try:
+            from .intel_snapshots import register_market_intel_tools
+
+            register_market_intel_tools(service.registry)
+        except Exception:  # noqa: BLE001 - optional tool family
+            log.debug("market intel tools unavailable", exc_info=True)
         # The shared quantitative-research tool surface (verification, transforms,
         # versioned datasets) — routed through the same gateway + services.
         register_research_data_tools(service.registry)

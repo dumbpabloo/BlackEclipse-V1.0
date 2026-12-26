@@ -92,12 +92,13 @@ def create_opportunity(
 def scan_opportunities(
     _: bool = Depends(require_operator),
 ) -> dict[str, Any]:
-    """Scan evaluation failures and user feedback into inert Prompt Lab opportunities."""
+    """Scan evaluation failures, user feedback, and learned skills into inert opportunities."""
     from ..evaluation.store import EvaluationStore  # noqa: PLC0415
     from ..self_improvement.prompt_lab import (  # noqa: PLC0415
         default_triggers,
         opportunities_from_failures,
         opportunities_from_feedback,
+        opportunities_from_skills,
     )
 
     failure_triggers, feedback_triggers = default_triggers()
@@ -108,14 +109,19 @@ def scan_opportunities(
     from_feedback = opportunities_from_feedback(
         _feedback_store(), feedback_triggers,
     )
+    from_skills = opportunities_from_skills(getattr(service, "skill_store", None))
     saved: list[dict[str, Any]] = []
-    for opportunity in (*from_failures.opportunities, *from_feedback.opportunities):
+    for opportunity in (
+        *from_failures.opportunities,
+        *from_feedback.opportunities,
+        *from_skills.opportunities,
+    ):
         saved.append(store.save_opportunity(opportunity))
     return {
         "success": True,
         "saved": len(saved),
         "opportunities": saved,
-        "ignored": [*from_failures.ignored, *from_feedback.ignored],
+        "ignored": [*from_failures.ignored, *from_feedback.ignored, *from_skills.ignored],
     }
 
 
@@ -426,6 +432,71 @@ def record_feedback(
         except Exception:  # noqa: BLE001 - feedback write must never fail on mining
             mined = None
     return {"success": True, "feedback": record, "mined": mined}
+
+
+@router.get("/evolution/mined-tasks")
+def list_mined_tasks(
+    limit: int = Query(default=50, ge=1, le=500),
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """List sanitized `mined_v1` / production failure regression task drafts."""
+    from ..evaluation.store import EvaluationStore  # noqa: PLC0415
+
+    return {"success": True, "tasks": EvaluationStore(service.store).list_candidates(limit=limit)}
+
+
+@router.post("/evolution/mined-tasks/from-feedback")
+def mine_tasks_from_feedback(
+    body: Optional[dict[str, Any]] = None,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Convert thumbs-down `UserFeedback` rows into sanitized, inert `mined_v1` drafts."""
+    from ..evaluation.mining import mine_feedback_task_draft  # noqa: PLC0415
+    from ..evaluation.store import EvaluationStore  # noqa: PLC0415
+
+    limit = max(1, min(int((body or {}).get("limit") or 100), 500))
+    eval_store = EvaluationStore(service.store)
+    rows = _feedback_store().list(rating="down", limit=limit)
+    created, deduplicated, skipped = [], [], 0
+    for row in rows:
+        result = mine_feedback_task_draft(eval_store, row)
+        if result.get("created"):
+            created.append(result)
+        elif result.get("deduplicated"):
+            deduplicated.append(result.get("signature"))
+        else:
+            skipped += 1
+    return {
+        "success": True,
+        "createdCount": len(created),
+        "deduplicatedCount": len(deduplicated),
+        "skipped": skipped,
+        "created": created,
+    }
+
+
+@router.post("/evolution/prompt-lab/sessions/{session_id}/transfer")
+def session_transfer_verdict(
+    session_id: str,
+    body: dict[str, Any],
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Assess whether a session's lift transfers to held-out / cross-model arms."""
+    from ..self_improvement.transfer import assess_transfer  # noqa: PLC0415
+
+    if _store().get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="prompt lab session not found")
+    optimization = dict(body.get("optimization") or {})
+    held_out = dict(body.get("heldOut") or {})
+    cross_model = body.get("crossModel") if isinstance(body.get("crossModel"), dict) else None
+    min_tasks = max(2, min(int(body.get("minTasks") or 5), 200))
+    report = assess_transfer(
+        optimization=optimization,
+        held_out=held_out,
+        cross_model=cross_model,
+        min_tasks=min_tasks,
+    )
+    return {"success": True, "sessionId": session_id, **report}
 
 
 @router.get("/evolution/feedback")

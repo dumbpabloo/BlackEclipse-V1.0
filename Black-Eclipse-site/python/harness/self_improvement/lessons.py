@@ -20,7 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Sequence
 
 from ..evaluation.verdict_guard import (
     assert_text_has_no_verdict_leaks,
@@ -28,6 +28,22 @@ from ..evaluation.verdict_guard import (
 )
 
 LESSON_STATUS = "adopted"
+
+EDIT_VERDICTS: tuple[str, ...] = (
+    "helped",
+    "hurt",
+    "no_observed_effect",
+    "confounded",
+)
+
+_VERDICT_ALIASES: dict[str, str] = {
+    "helped": "helped",
+    "hurt": "hurt",
+    "no observed effect": "no_observed_effect",
+    "no_observed_effect": "no_observed_effect",
+    "no-observed-effect": "no_observed_effect",
+    "confounded": "confounded",
+}
 
 ACCEPTED_DECISIONS = frozenset({
     "accepted", "adopted", "benchmark", "landed", "tests_passed", "validated",
@@ -181,6 +197,54 @@ def _validation_completed(lesson: Mapping[str, Any], eval_store: Any) -> bool:
     return bool(run) and str(run.get("status") or "").lower() == "completed"
 
 
+def normalize_edit_attributions(
+    edit_rows: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Normalise per-component edit attribution rows (helped/hurt/no_observed_effect/confounded).
+
+    Each row must name a ``component`` and a recognised ``verdict``. Unknown
+    verdicts raise ValueError so guessed labels cannot bypass the gate.
+    """
+    normalised: list[dict[str, Any]] = []
+    for index, raw in enumerate(edit_rows or ()):
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"edit_attributions[{index}] must be a mapping")
+        component = str(raw.get("component") or "").strip()
+        if not component:
+            raise ValueError(f"edit_attributions[{index}] is missing 'component'")
+        raw_verdict = _normalize(raw.get("verdict"))
+        verdict = _VERDICT_ALIASES.get(raw_verdict)
+        if verdict is None:
+            raise ValueError(
+                f"edit_attributions[{index}] has unknown verdict {raw.get('verdict')!r}; "
+                f"expected one of {EDIT_VERDICTS}"
+            )
+        candidates = raw.get("candidates")
+        if isinstance(candidates, (list, tuple, set)):
+            cand_list = [str(c).strip() for c in candidates if str(c).strip()]
+        elif isinstance(candidates, str) and candidates.strip():
+            cand_list = [c.strip() for c in candidates.split(",") if c.strip()]
+        else:
+            cand_list = []
+        normalised.append({
+            "component": component,
+            "candidates": cand_list,
+            "change": str(raw.get("change") or "").strip(),
+            "observed": str(raw.get("observed") or "").strip(),
+            "verdict": verdict,
+        })
+    return normalised
+
+
+def has_supported_edit(edit_rows: Sequence[Mapping[str, Any]]) -> bool:
+    """True iff at least one edit row has an unconfounded ``helped`` verdict."""
+    return any(
+        _VERDICT_ALIASES.get(_normalize(row.get("verdict"))) == "helped"
+        for row in edit_rows or ()
+        if isinstance(row, Mapping)
+    )
+
+
 def distill_lesson(
     store: Any,
     candidate: Mapping[str, Any],
@@ -195,16 +259,37 @@ def distill_lesson(
     adopted_artifact_type: Optional[str] = None,
     adopted_artifact_id: Optional[str] = None,
     experiment: Optional[Mapping[str, Any]] = None,
+    edit_attributions: Optional[Sequence[Mapping[str, Any]]] = None,
 ) -> dict[str, Any]:
     """Adopt a verified lesson, or discard/refuse it.
 
     Mandatory: a non-empty `cue`, `lesson` and `evidence` (the upstream gate).
-    A non-adopted `decision` is discarded: a lesson is a record of a verified
-    change, never a proposal. A verdict leak raises `VerdictLeakError` (a hard
-    error, not a warning). Dedupe is by the normalized cue + lesson signature.
+    When `edit_attributions` is supplied, at least one component edit must have
+    an unconfounded `helped` verdict; otherwise the lesson is declined as
+    `NO_ENTRY` (`confounded_or_unsupported_edits`) so multi-edit guesses cannot
+    poison the library. A non-adopted `decision` is discarded: a lesson is a
+    record of a verified change, never a proposal. A verdict leak raises
+    `VerdictLeakError` (a hard error, not a warning). Dedupe is by the
+    normalized cue + lesson signature.
     """
     candidate = dict(candidate or {})
     experiment = dict(experiment or {})
+
+    normalised_edits: Optional[list[dict[str, Any]]] = None
+    if edit_attributions is not None:
+        normalised_edits = normalize_edit_attributions(edit_attributions)
+        assert_text_has_no_verdict_leaks(
+            json.dumps(normalised_edits, sort_keys=True, default=str),
+            label="lesson_edit_attributions",
+        )
+        if not has_supported_edit(normalised_edits):
+            return {
+                "stored": False,
+                "discarded": True,
+                "noEntry": True,
+                "reason": "confounded_or_unsupported_edits",
+                "editAttributions": normalised_edits,
+            }
 
     resolved_cue = str(cue or candidate.get("cue") or "").strip()
     if not _has_text(resolved_cue):
@@ -313,6 +398,7 @@ def distill_lesson(
             "Adopted from one verified experiment; apply only to the matching "
             "cue and recorded scope."
         ),
+        **({"editAttributions": normalised_edits} if normalised_edits is not None else {}),
     }
     lesson_id = store.save_candidate(row)
     return {
@@ -323,6 +409,7 @@ def distill_lesson(
         "validationRunId": resolved_run,
         "adoptedArtifactType": resolved_type,
         "adoptedArtifactId": resolved_artifact,
+        **({"editAttributions": normalised_edits} if normalised_edits is not None else {}),
     }
 
 
@@ -380,9 +467,12 @@ def select_lessons(
 
 __all__ = [
     "ACCEPTED_DECISIONS",
+    "EDIT_VERDICTS",
     "LESSON_STATUS",
     "cue_match_score",
     "distill_lesson",
+    "has_supported_edit",
     "lesson_signature",
+    "normalize_edit_attributions",
     "select_lessons",
 ]

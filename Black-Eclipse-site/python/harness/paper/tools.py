@@ -101,6 +101,9 @@ async def paper_order(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
             commission=args.get("commission", 0.0),
             idempotency_key=args.get("idempotency_key", args.get("idempotencyKey")),
             time_in_force=str(args.get("time_in_force") or args.get("timeInForce") or "gtc"),
+            market=str(args.get("market") or "equity"),
+            token_id=str(args.get("token_id") or args.get("tokenId") or ""),
+            outcome=str(args.get("outcome") or ""),
         )
         status = order["status"]
         if status == "filled":
@@ -129,6 +132,18 @@ async def paper_settle(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                     if payload["ok"] else
                     f"Reconciliation found {len(payload['differences'])} difference(s).")
             return text, payload
+        if action == "settle_polymarket":
+            from .polymarket_settlement import settle_resolved_polymarket_positions
+
+            payload = await settle_resolved_polymarket_positions(ledger, account_id=account_id)
+            return (
+                f"Checked {payload['checked']} Polymarket position(s): "
+                f"settled {payload['settledCount']}, unresolved {payload['unresolved']}.",
+                payload,
+            )
+        if action == "settlements":
+            rows = ledger.list_settlements(account_id)
+            return f"{len(rows)} settlement record(s).", {"settlements": rows, "mode": "paper"}
         raise PaperError("INVALID_ACTION", f"unknown paper_settle action {action!r}")
     except PaperError as exc:
         return _fail(exc)
@@ -226,13 +241,16 @@ def register_paper_tools(registry: Any) -> None:
         input_schema={"type": "object", "properties": {
             "action": {"type": "string", "enum": ["submit", "cancel", "list"]},
             **common, "order_id": {"type": "string"}, "symbol": {"type": "string"},
-            "side": {"type": "string", "enum": ["buy", "sell"]},
+            "side": {"type": "string", "enum": ["buy", "sell", "short", "cover"]},
             "quantity": {"type": "number"},
             "order_type": {"type": "string", "enum": ["market", "limit", "stop"]},
             "limit_price": {"type": "number"}, "stop_price": {"type": "number"},
             "price": {"type": "number"}, "commission": {"type": "number"},
             "idempotency_key": {"type": "string"},
             "time_in_force": {"type": "string", "enum": ["gtc", "day"]},
+            "market": {"type": "string", "enum": ["equity", "crypto", "fx", "polymarket"]},
+            "token_id": {"type": "string"},
+            "outcome": {"type": "string"},
         }},
         handler=paper_order, permission=WRITE, risk="low",
         effect=EFFECT, effect_metadata={"simulationOnly": True},
@@ -243,7 +261,7 @@ def register_paper_tools(registry: Any) -> None:
         description="Mark a paper account to market from explicit prices, or reconcile it "
                     "from its fill log. Missing prices are refused, never valued at zero.",
         input_schema={"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["mark", "reconcile"]},
+            "action": {"type": "string", "enum": ["mark", "reconcile", "settle_polymarket", "settlements"]},
             **common, "prices": {"type": "object"},
         }, "required": ["account_id"]},
         handler=paper_settle, permission=WRITE, risk="low",

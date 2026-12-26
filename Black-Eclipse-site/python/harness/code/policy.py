@@ -772,7 +772,7 @@ READ_ONLY_TOOLS: tuple[str, ...] = (
 # whole (`BLACK_ECLIPSE_CODING_SURFACE=0`).
 CODING_SURFACE: tuple[str, ...] = (
     # project + repository
-    "workspace_status", "workspace_docs", "project_rules", "git_status",
+    "workspace_status", "workspace_docs", "project_rules", "eclipse_diagnostics", "git_status",
     # navigate
     "read_file", "list_directory", "search_text", "search_files",
     "search_symbols",

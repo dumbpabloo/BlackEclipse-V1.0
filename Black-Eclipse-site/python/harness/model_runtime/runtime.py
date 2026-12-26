@@ -308,10 +308,16 @@ class ModelRuntime:
         provider_id = getattr(settings, "provider", None)
         if not explicit or not provider_id:
             return explicit
-        if self.models.alias_intent(explicit) or self.models.get_model(explicit):
+        if self.models.alias_intent(explicit):
             return explicit
-        head = explicit.split("/", 1)[0]
-        if self.providers.get_provider(head) is not None:
+        if explicit.startswith(f"{provider_id}/"):
+            return explicit
+        # If the bare id resolves unambiguously to THIS provider, keep it bare.
+        # Otherwise qualify it with `provider_id/` so e.g. `qwen3` on LM Studio /
+        # Ollama Cloud / custom or `anthropic/claude-sonnet-4.5` on OpenRouter
+        # is never hijacked to local `ollama` or the upstream provider.
+        bare_match = self.models.get_model(explicit)
+        if bare_match is not None and bare_match.provider_id == provider_id:
             return explicit
         return f"{provider_id}/{explicit}"
 
@@ -363,6 +369,10 @@ class ModelRuntime:
         provider_id = getattr(settings, "provider", None)
         if selected.model.provider_id == provider_id:
             return settings.model_copy(update={"model": selected.model.id}), False
+        # Never hijack an explicit non-ollama provider (custom, lmstudio,
+        # ollama-cloud, openrouter, etc.) to local keyless ollama.
+        if getattr(settings, "base_url", None) or getattr(settings, "api_key", None):
+            return settings, True
         provider = self.providers.get_provider(selected.model.provider_id)
         if provider is not None and provider.keyless:
             return settings.model_copy(update={

@@ -40,7 +40,7 @@ from .ui_events import (
 )
 from .ui_tools import NATIVE_UI_TOOL_NAMES
 
-_NATIVE_UI_TOOLS = frozenset(NATIVE_UI_TOOL_NAMES)
+_NATIVE_UI_TOOLS = frozenset((*NATIVE_UI_TOOL_NAMES, "visual_render"))
 
 #: The event name the UI/telemetry already understands for a stop.
 GUARDRAIL_EVENT = "tool.guardrail"
@@ -577,12 +577,17 @@ class ToolTurn:
                 await emit_tool_call_end(
                     d.emitter, tool_call_id=slot.call_id, name=slot.name,
                 )
+                native_result: dict[str, Any] = {"ok": bool(result.ok)}
+                if result.ok and isinstance(result.data, dict):
+                    for key in ("visualRender", "uiTool", "ui"):
+                        if key in result.data:
+                            native_result[key] = result.data[key]
                 await emit_tool_call_result(
                     d.emitter,
                     tool_call_id=slot.call_id,
                     name=slot.name,
                     status="completed" if result.ok else "failed",
-                    result={"ok": bool(result.ok)},
+                    result=native_result,
                 )
             if slot.warned is not None:
                 result.text = f"{result.text}{slot.warned.directive()}"

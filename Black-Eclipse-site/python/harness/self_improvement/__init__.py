@@ -26,6 +26,7 @@ from .config import DEFAULT_MODE, MODES, RSLConfig
 from .diagnosis import Diagnosis, diagnose
 from .evidence import build_evidence
 from .fitness import compare_fitness, fitness_report, finance_fitness, general_fitness, selfbuild_fitness
+from .harness_library import HarnessLibrary, domain_dir_name, has_experience, task_slug
 from .hillclimb import HillClimbConfig, run_hillclimb
 from .improvement_memory import (
     Attempt,
@@ -71,6 +72,14 @@ from .security import (
     assert_landable_target,
 )
 from .state import HarnessStateStore
+from .surface_tree import (
+    DEFAULT_ECLIPSE_SURFACE,
+    SurfaceSpec,
+    autotrigger,
+    diff_summary,
+    tree_diversity,
+    validate_tree,
+)
 from .transfer import assess_transfer
 from .utility import UtilityWeights, acceptance, utility
 
@@ -79,8 +88,10 @@ __all__ = [
     "Attempt",
     "AutonomyKillSwitch",
     "CMPConfig",
+    "DEFAULT_ECLIPSE_SURFACE",
     "DEFAULT_MODE",
     "Diagnosis",
+    "HarnessLibrary",
     "HarnessSnapshot",
     "HarnessStateStore",
     "HillClimbConfig",
@@ -100,6 +111,7 @@ __all__ = [
     "RSLTargetError",
     "ReplaySuite",
     "StateArchive",
+    "SurfaceSpec",
     "UtilityWeights",
     "acceptance",
     "aggregate_signals",
@@ -107,6 +119,7 @@ __all__ = [
     "assess_transfer",
     "autonomy_decide",
     "autonomy_status",
+    "autotrigger",
     "build_evidence",
     "build_replay_suite",
     "candidate_problems",
@@ -117,12 +130,15 @@ __all__ = [
     "compare_fitness",
     "descendant_lift",
     "diagnose",
+    "diff_summary",
+    "domain_dir_name",
     "evidence_plan",
     "expire_stale_candidates",
     "finance_fitness",
     "fitness_report",
     "gate_report",
     "general_fitness",
+    "has_experience",
     "jaccard_novelty",
     "load_memory",
     "loop_metrics",
@@ -136,6 +152,9 @@ __all__ = [
     "run_hillclimb",
     "score_prediction",
     "selfbuild_fitness",
+    "task_slug",
     "tokens_for_ops",
+    "tree_diversity",
     "utility",
+    "validate_tree",
 ]

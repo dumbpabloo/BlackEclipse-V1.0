@@ -467,8 +467,23 @@ def _interpreter_site_packages() -> list[str]:
     if not exe:
         return []
     root = Path(exe).parent
-    out = [str(root / "Lib" / "site-packages"), str(root / "lib" / "site-packages")]
-    return [p for p in out if Path(p).is_dir()]
+    candidates: list[Path] = [root / "Lib" / "site-packages", root / "lib" / "site-packages"]
+    # On macOS/Linux the binary sits inside `<prefix>/bin/python3`, so
+    # site-packages is under `<prefix>/lib/python3.*/site-packages`.
+    prefix = root.parent if root.name == "bin" else root
+    lib_dir = prefix / "lib"
+    if lib_dir.is_dir():
+        candidates.append(lib_dir / "site-packages")
+        candidates.extend(sorted(lib_dir.glob("python*/site-packages")))
+    seen: set[str] = set()
+    out: list[str] = []
+    for p in candidates:
+        if p.is_dir():
+            s = str(p)
+            if s not in seen:
+                seen.add(s)
+                out.append(s)
+    return out
 
 
 def package_lock_digest() -> str:

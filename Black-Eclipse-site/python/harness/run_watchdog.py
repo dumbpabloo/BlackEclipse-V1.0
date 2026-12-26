@@ -363,12 +363,17 @@ def sweep_stalled_runs(service: Any, now_epoch: Optional[float] = None) -> list[
         rows = [dict(r) for r in db.execute(_STALLED_SQL).fetchall()]
         reconcile_rows = [dict(r) for r in db.execute(_RECONCILE_SQL).fetchall()]
         now_ms = int((now_epoch if now_epoch is not None else time.time()) * 1000)
+        from .run_recovery import _has_checkpoint, pid_is_alive, runtime_pid  # noqa: PLC0415
+
         try:
-            live = {
-                str(r["runId"]) for r in db.execute(
-                    "SELECT runId FROM RunLease WHERE expiresAtMs >= ?", (now_ms,)
-                ).fetchall()
-            }
+            live = set()
+            for r in db.execute(
+                "SELECT runId, runtimeId FROM RunLease WHERE expiresAtMs >= ?", (now_ms,)
+            ).fetchall():
+                owner_pid = runtime_pid(r["runtimeId"])
+                if owner_pid is not None and not pid_is_alive(owner_pid):
+                    continue  # owner process died; do not treat its lease as live
+                live.add(str(r["runId"]))
         except Exception:  # noqa: BLE001 - no lease table means no live owner
             live = set()
         # A run that is emitting token deltas is alive even though deltas are
@@ -393,28 +398,43 @@ def sweep_stalled_runs(service: Any, now_epoch: Optional[float] = None) -> list[
         try:
             now = now_iso()
             partial = _last_assistant_text(db, run_id)
-            error_payload = {
-                "code": "RUN_STALLED",
-                "message": "no progress within this run's model budget; marked failed so the stream closes",
-            }
+            resumable = _has_checkpoint(db, run_id)
+            if resumable:
+                target_status = "interrupted"
+                terminal_event = "run.interrupted"
+                error_payload: dict[str, Any] = {
+                    "code": "RUN_INTERRUPTED",
+                    "message": (
+                        "this run lost progress mid-flight (the runtime restarted or stalled); "
+                        "a checkpoint was saved and you can resume where it left off"
+                    ),
+                    "resumable": True,
+                }
+            else:
+                target_status = "failed"
+                terminal_event = "run.failed"
+                error_payload = {
+                    "code": "RUN_STALLED",
+                    "message": "no progress within this run's model budget; marked failed so the stream closes",
+                }
             if partial:
                 error_payload["partial"] = True
                 error_payload["partialChars"] = len(partial)
             error = json.dumps(error_payload)
             cur = db.execute(
-                "UPDATE HarnessRun SET status = 'failed', output = COALESCE(output, ?), "
+                "UPDATE HarnessRun SET status = ?, output = COALESCE(output, ?), "
                 "error = ?, updatedAt = ?, finishedAt = ? "
                 "WHERE id = ? AND status IN ('created', 'running')",
-                (partial, error, now, now, run_id),
+                (target_status, partial, error, now, now, run_id),
             )
             if not cur.rowcount:
                 continue  # finished between the scan and the update
             db.commit()
-            _append_event(service.store, db, run_id, "run.failed", error)
+            _append_event(service.store, db, run_id, terminal_event, error)
             if partial:
                 _append_event(
                     service.store, db, run_id, "run.partial",
-                    json.dumps({"chars": len(partial), "reason": "stalled"}),
+                    json.dumps({"chars": len(partial), "reason": "interrupted" if resumable else "stalled"}),
                 )
             service.bus.end_stream(run_id)
             service.cancel(run_id)  # cooperative; the hard deadlines do the rest

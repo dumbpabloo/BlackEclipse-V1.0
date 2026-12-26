@@ -1,0 +1,3788 @@
+{
+  "schemaVersion": "quant-blueprints-1",
+  "attribution": {
+    "sourceRepo": "https://github.com/ruuOnChain/101-Quant-Strategies",
+    "license": "MIT",
+    "author": "RuuOnChain",
+    "note": "Reference strategy metadata adapted under MIT license. Reference Sharpe ratios are upstream published synthetic/6-ETF figures, not BlackEclipse backtests or performance forecasts."
+  },
+  "count": 101,
+  "strategies": [
+    {
+      "id": 1,
+      "slug": "vol_scaled_tsmom",
+      "name": "Volatility-scaled time-series momentum",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "classic",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Assets that rose over the past year tend to keep rising for months, because investors react slowly to news and then chase it. Trading each asset on its own trend also pays in long crises.",
+      "rules": "Long when the 12-month return is positive, short when negative. Size every asset to the same volatility and the book to 10%. Rebalance monthly.",
+      "breaks": "Sharp reversals (March 2009, late 2018) and long sideways markets, where every signal is late.",
+      "source": "Moskowitz, Ooi & Pedersen (2012), Time Series Momentum",
+      "defaultParams": {
+        "lookback": 252,
+        "target": 0.1
+      },
+      "paramGrid": {
+        "lookback": [
+          126,
+          189,
+          315
+        ],
+        "target": [
+          0.05,
+          0.15
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.15,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.31
+      },
+      "experimental": false
+    },
+    {
+      "id": 2,
+      "slug": "multi_horizon_vote",
+      "name": "Four-horizon trend vote",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "classic",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "No one knows the right trend speed in advance. Averaging several horizons removes that bet and turns the binary signal into a graded one, which cuts turnover and timing luck.",
+      "rules": "Average the sign of the 1, 3, 6 and 12-month returns. Position is proportional to the vote, equal risk per asset, 10% book volatility. Rebalance weekly.",
+      "breaks": "When all horizons agree just before a reversal, the position is at its largest at the worst time.",
+      "source": "Hurst, Ooi & Pedersen (2017), A Century of Evidence on Trend-Following Investing",
+      "defaultParams": {
+        "base": 21,
+        "steps": 4
+      },
+      "paramGrid": {
+        "base": [
+          15,
+          28
+        ],
+        "steps": [
+          3,
+          5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.33,
+        "placeboSharpe": 0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.29
+      },
+      "experimental": false
+    },
+    {
+      "id": 3,
+      "slug": "ewma_crossover_ladder",
+      "name": "EWMA crossover ladder",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "A crossover measures how far price has moved from its own slow average. Measured in units of volatility and passed through a response that fades at extremes, it is a trend signal that takes profit when a move is overextended.",
+      "rules": "For three speed pairs, (fast EWMA - slow EWMA) / price volatility, normalised by its one-year standard deviation, then x*exp(-x*x/4). Average the three, equal risk, weekly.",
+      "breaks": "Fades exactly the parabolic moves that a pure trend follower lives for.",
+      "source": "Baz et al. (2015), Dissecting Investment Strategies in the Cross Section and Time Series",
+      "defaultParams": {
+        "fast": 8,
+        "ratio": 3
+      },
+      "paramGrid": {
+        "fast": [
+          6,
+          12
+        ],
+        "ratio": [
+          2.5,
+          4
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.27,
+        "placeboSharpe": 0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.38
+      },
+      "experimental": false
+    },
+    {
+      "id": 4,
+      "slug": "donchian_ensemble",
+      "name": "Donchian channel ensemble",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "A new high means every holder of the last N days is in profit and nobody is waiting to sell at break-even. Using several channel lengths avoids depending on one lucky N.",
+      "rules": "For each channel, go long on a close at the N-day high and short at the N-day low. Leave when price closes beyond the midpoint of the channel. Average the channels, equal risk.",
+      "breaks": "False breakouts in ranges. Losses are small and frequent, gains rare and large.",
+      "source": "Donchian channel rule; ensemble as in Zarattini, Pagani & Barbon (2025)",
+      "defaultParams": {
+        "scale": 1.0
+      },
+      "paramGrid": {
+        "scale": [
+          0.75,
+          1.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.39,
+        "placeboSharpe": 0.12,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.19
+      },
+      "experimental": false
+    },
+    {
+      "id": 5,
+      "slug": "efficiency_trend",
+      "name": "Trend weighted by path efficiency",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "The same 6-month gain can come from a straight line or from noise. Straight paths point to steady order flow, noisy paths to luck. Efficiency separates the two.",
+      "rules": "Efficiency = |net move| / sum of |daily moves| over 126 days. Position = sign of the move times efficiency relative to what a random walk would show, capped at 1. Weekly.",
+      "breaks": "Smooth trends attract crowds. When they end, they gap.",
+      "source": "Kaufman (1995) efficiency ratio, here as position size and scaled by the random-walk level",
+      "defaultParams": {
+        "n": 126,
+        "full": 2.0
+      },
+      "paramGrid": {
+        "n": [
+          63,
+          189
+        ],
+        "full": [
+          1.5,
+          2.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.45,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.12
+      },
+      "experimental": false
+    },
+    {
+      "id": 6,
+      "slug": "ten_month_filter",
+      "name": "Ten-month moving-average allocation",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "classic",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Large losses cluster below the long-run average, because volatility and forced selling do. Stepping aside does not raise returns much, but it removes most of the deep drawdowns.",
+      "rules": "Hold each asset at equal weight while its close is above its 210-day average, otherwise hold cash for that slice. Check monthly.",
+      "breaks": "Fast V-shaped recoveries. It sells low, buys back higher and lags in every strong bull market.",
+      "source": "Faber (2007), A Quantitative Approach to Tactical Asset Allocation",
+      "defaultParams": {
+        "n": 210
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          168,
+          252
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.55,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.47
+      },
+      "experimental": false
+    },
+    {
+      "id": 7,
+      "slug": "hysteresis_market_timer",
+      "name": "Market timer with a dead zone",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "spy",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Most of the cost of a moving-average timer comes from crossing back and forth around the line. A dead zone scaled to current volatility ignores crossings that are just noise.",
+      "rules": "Own the market after a close above the 200-day average plus half a monthly standard deviation. Move to cash after a close the same distance below it. In between, keep the current position.",
+      "breaks": "A slow grind around the average. Exits come later than with the plain rule.",
+      "source": "Moving-average timing with a volatility-scaled band",
+      "defaultParams": {
+        "n": 200,
+        "width": 0.5
+      },
+      "paramGrid": {
+        "n": [
+          120,
+          250
+        ],
+        "width": [
+          0.25,
+          1.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.52,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.55
+      },
+      "experimental": false
+    },
+    {
+      "id": 8,
+      "slug": "slope_significance",
+      "name": "Regression-slope trend with a significance filter",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "A trend that explains most of the price path is different from a start and end point that happen to be far apart. The t-statistic of the slope measures that in one number.",
+      "rules": "Regress log price on time over 120 days. Position = clip(t / 40, -1, 1), zero when |t| < 10. Residuals are autocorrelated, so t is a score here, not a p-value. Weekly.",
+      "breaks": "Regime changes: the regression still sees the old trend for weeks.",
+      "source": "Linear-regression trend signals; thresholds chosen for overlapping daily prices",
+      "defaultParams": {
+        "n": 120,
+        "floor": 10
+      },
+      "paramGrid": {
+        "n": [
+          90,
+          180
+        ],
+        "floor": [
+          5,
+          15
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.33,
+        "placeboSharpe": -0.11,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.23
+      },
+      "experimental": false
+    },
+    {
+      "id": 9,
+      "slug": "chandelier_breakout",
+      "name": "Breakout with a chandelier stop",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Entries matter less than exits. A stop that trails the highest close by a multiple of the average range lets winners run for as long as they behave and gets out when they stop behaving.",
+      "rules": "Long at a 100-day high, short at a 100-day low. Leave when price retraces 4 average true ranges from its best close since entry. Equal risk per position.",
+      "breaks": "Volatility shocks widen the stop just when it is needed. Overnight gaps jump over it.",
+      "source": "Chandelier exit (C. LeBeau) on a channel breakout, both directions",
+      "defaultParams": {
+        "n": 100,
+        "mult": 4.0
+      },
+      "paramGrid": {
+        "n": [
+          60,
+          150
+        ],
+        "mult": [
+          3.0,
+          5.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.33,
+        "placeboSharpe": -0.09,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.19
+      },
+      "experimental": false
+    },
+    {
+      "id": 10,
+      "slug": "drawdown_ladder",
+      "name": "Drawdown ladder",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "original",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Distance from the peak is a trend signal that every investor watches and that forces some of them to act. Cutting in steps converts one timing decision into several small ones.",
+      "rules": "Start fully invested at equal weight. Measure each asset's drawdown from its one-year high in units of its own monthly volatility. Scale out linearly between 1 and 3 units, back in on the same scale. Weekly.",
+      "breaks": "Quick dips that recover: each one costs a round trip.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "near": 1.0,
+        "far": 3.0
+      },
+      "paramGrid": {
+        "near": [
+          0.5,
+          1.5
+        ],
+        "far": [
+          2.5,
+          4.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.53,
+        "placeboSharpe": -0.13,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.29
+      },
+      "experimental": false
+    },
+    {
+      "id": 11,
+      "slug": "kalman_slope",
+      "name": "Local-linear-trend Kalman filter",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Moving averages have a fixed lag. A state-space model estimates level and slope together and updates more when price is informative relative to noise.",
+      "rules": "Filter each log price with a level-plus-slope model whose noise ratio is fixed. Position = filtered slope over its own standard error, capped. Equal risk, weekly.",
+      "breaks": "The noise ratio is a trend-speed choice in disguise. A wrong one is just a wrong moving average.",
+      "source": "Harvey (1989), Forecasting, Structural Time Series Models and the Kalman Filter",
+      "defaultParams": {
+        "q": 0.0001,
+        "full": 1.0
+      },
+      "paramGrid": {
+        "q": [
+          3e-05,
+          0.0003
+        ],
+        "full": [
+          0.75,
+          1.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.35,
+        "placeboSharpe": -0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.22
+      },
+      "experimental": false
+    },
+    {
+      "id": 12,
+      "slug": "trend_with_acceleration",
+      "name": "Trend confirmed by acceleration",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Trends are born with rising momentum and die with fading momentum. Asking the 3-month pace to be at least the 12-month pace skips the last part of old trends.",
+      "rules": "Take the sign of the 12-month return. Full size when the last 3 months ran at the same sign and a faster pace, half size when only the sign agrees, flat when it does not. Weekly.",
+      "breaks": "Skips slow and steady trends that never accelerate.",
+      "source": "Trend-acceleration idea, e.g. Chen & Yu (2013), with volatility-neutral grading",
+      "defaultParams": {
+        "slow": 252,
+        "fast": 63
+      },
+      "paramGrid": {
+        "slow": [
+          189,
+          315
+        ],
+        "fast": [
+          42,
+          84
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.41,
+        "placeboSharpe": 0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.39
+      },
+      "experimental": false
+    },
+    {
+      "id": 13,
+      "slug": "volatility_clocked_trend",
+      "name": "Trend on a volatility clock",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "original",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Information arrives in bursts. A 6-month window holds little news in quiet markets and years of it in a crisis. Counting time in units of variance makes the trend window adapt to it.",
+      "rules": "Speed up the lookback when volatility is above its two-year median and slow it down when it is below, by blending a 60-day and a 240-day signal. Equal risk, weekly.",
+      "breaks": "Volatility spikes without news flow, such as the 2010 flash crash, speed it up for nothing.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "fast": 60,
+        "slow": 240
+      },
+      "paramGrid": {
+        "fast": [
+          40,
+          90
+        ],
+        "slow": [
+          180,
+          300
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.27,
+        "placeboSharpe": -0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.18
+      },
+      "experimental": false
+    },
+    {
+      "id": 14,
+      "slug": "consensus_gated_trend",
+      "name": "Trend gated by cross-asset agreement",
+      "family": "trend",
+      "taxonomyFamily": "trend_ema_cross",
+      "origin": "original",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Trend following earns most when many markets move on one macro theme. If assets trend but their trends are weak and scattered, the signals are mostly noise.",
+      "rules": "Compute the four-horizon vote per asset. Scale the whole book by the average absolute vote across assets, ranked against its own last three years. Weekly.",
+      "breaks": "Agreement also means concentration. When the theme ends, everything reverses together.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "window": 756,
+        "floor": 0.25
+      },
+      "paramGrid": {
+        "window": [
+          504,
+          1000
+        ],
+        "floor": [
+          0.0,
+          0.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.3,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.2
+      },
+      "experimental": false
+    },
+    {
+      "id": 15,
+      "slug": "classic_12_1",
+      "name": "Twelve-minus-one momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Stocks that beat their peers over the past year keep beating them for a few months. News is priced in slowly and winners attract flows. The last month is skipped because it tends to reverse.",
+      "rules": "Rank by return from 12 months to 1 month ago. Long the top fifth, short the bottom fifth, equal weight, dollar-neutral. Rebalance monthly.",
+      "breaks": "Momentum crashes: after a bear market the short leg (beaten-down, high-beta stocks) rebounds violently.",
+      "source": "Jegadeesh & Titman (1993), Returns to Buying Winners and Selling Losers",
+      "defaultParams": {
+        "n": 252,
+        "skip": 21,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          189
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.01,
+        "placeboSharpe": 0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 16,
+      "slug": "residual_momentum",
+      "name": "Residual momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Raw momentum is partly a bet on whichever factor worked last year. Removing the market leaves stock-specific news, which is under-reacted to and carries much less crash risk.",
+      "rules": "Regress a year of daily returns on the equal-weight market. Score = sum of residuals from month 12 to month 1 divided by their standard deviation. Long the top fifth, short the bottom fifth, monthly.",
+      "breaks": "Periods when only macro factors matter and stock-specific news is ignored.",
+      "source": "Blitz, Huij & Martens (2011), Residual Momentum; one factor, daily data",
+      "defaultParams": {
+        "n": 252,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          189,
+          378
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.26,
+        "placeboSharpe": 0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 17,
+      "slug": "sector_rotation",
+      "name": "Sector rotation with an absolute filter",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "adapted",
+      "universe": "sectors",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Industry trends last longer than company news, because capital spending and analyst revisions move slowly. The absolute filter avoids owning the best house on a burning street.",
+      "rules": "Average the 3, 6 and 12-month returns. Hold the top three sectors at equal weight, but only those with a positive average. Missing slots stay in cash. Monthly.",
+      "breaks": "Leadership changes at market turns: it owns last cycle's winners in the first months of the new one.",
+      "source": "Moskowitz & Grinblatt (1999), Do Industries Explain Momentum?",
+      "defaultParams": {
+        "k": 3,
+        "speed": 1.0
+      },
+      "paramGrid": {
+        "k": [
+          2,
+          4
+        ],
+        "speed": [
+          0.75,
+          1.25
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.58,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 18,
+      "slug": "country_momentum",
+      "name": "Country momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "adapted",
+      "universe": "countries",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Country indices react slowly to macro news, since most investors keep a home bias and rebalance rarely. Relative strength across countries persists for 3 to 12 months.",
+      "rules": "Rank countries on 6-month return, skipping the last week. Long the top quarter, short the bottom quarter, weighted by inverse volatility within each side. Monthly.",
+      "breaks": "Currency shocks and policy surprises that flip a whole region overnight.",
+      "source": "Asness, Liew & Stevens (1997), Parallels Between the Cross-Sectional Predictability...",
+      "defaultParams": {
+        "n": 126,
+        "frac": 0.25
+      },
+      "paramGrid": {
+        "n": [
+          84,
+          189,
+          252
+        ],
+        "frac": [
+          0.15,
+          0.35
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.89,
+        "placeboSharpe": -0.09,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 19,
+      "slug": "fifty_two_week_high",
+      "name": "Distance to the 52-week high",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Traders use the 52-week high as an anchor and hesitate to buy near it even when news is good. The hesitation delays the move and the stock drifts through the high later.",
+      "rules": "Score = close divided by the highest close of the past year. Long the top fifth, short the bottom fifth, monthly.",
+      "breaks": "Junk rallies, where the stocks furthest from their highs jump the most.",
+      "source": "George & Hwang (2004), The 52-Week High and Momentum Investing",
+      "defaultParams": {
+        "n": 252,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          189,
+          378
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.84,
+        "placeboSharpe": -0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 20,
+      "slug": "quiet_momentum",
+      "name": "Quiet momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Big jumps get attention and are priced quickly. A long run of small moves in one direction goes unnoticed, so the drift that follows is stronger.",
+      "rules": "Among stocks with 12-1 momentum in the top or bottom 40%, prefer those whose return came from many small days: information discreteness = sign(momentum) x (share of down days - share of up days). Trade the quieter half. Monthly.",
+      "breaks": "Quiet winners are often low-volatility stocks, so the strategy lags in speculative rallies.",
+      "source": "Da, Gurun & Warachka (2014), Frog in the Pan",
+      "defaultParams": {
+        "n": 252,
+        "pool": 0.4
+      },
+      "paramGrid": {
+        "n": [
+          189,
+          315
+        ],
+        "pool": [
+          0.3,
+          0.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.88,
+        "placeboSharpe": 0.08,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 21,
+      "slug": "dual_momentum",
+      "name": "Dual momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "adapted",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Relative strength picks the leader, absolute strength decides whether leading is worth anything. Together they keep the upside of rotation and avoid long bear markets.",
+      "rules": "Each month hold the three assets with the best 12-month return, each only if it also beat cash. Otherwise that slot earns the bill rate.",
+      "breaks": "Whipsaw years such as 2011 and 2015, when leadership and direction both flip several times.",
+      "source": "Antonacci (2014), Dual Momentum Investing; three slots instead of one",
+      "defaultParams": {
+        "n": 252,
+        "k": 3
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          189
+        ],
+        "k": [
+          2,
+          4
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.7,
+        "placeboSharpe": -0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.47
+      },
+      "experimental": false
+    },
+    {
+      "id": 22,
+      "slug": "crash_managed_momentum",
+      "name": "Momentum with crash control",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "The risk of momentum is highly predictable, its return is not. Scaling by the strategy's own recent volatility cuts exposure before most crashes.",
+      "rules": "Build the 12-1 long-short book. Scale it to 10% volatility using the last 126 days of what today's holdings would have done, with gross exposure limited to 2. Monthly.",
+      "breaks": "Crashes that start from calm markets. Leverage is then at its highest.",
+      "source": "Barroso & Santa-Clara (2015), Momentum Has Its Moments",
+      "defaultParams": {
+        "target": 0.1,
+        "n": 126
+      },
+      "paramGrid": {
+        "target": [
+          0.07,
+          0.14
+        ],
+        "n": [
+          63,
+          189
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.97,
+        "placeboSharpe": 0.08,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 23,
+      "slug": "betting_against_beta",
+      "name": "Betting against beta",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "low_risk",
+      "edge": "Investors who cannot borrow buy high-beta stocks to get more return. That makes them expensive, so low-beta stocks earn more per unit of risk.",
+      "rules": "Estimate beta from a year of daily returns, shrunk halfway to 1. Long the lowest-beta fifth scaled up to beta 1, short the highest-beta fifth scaled down to beta 1. Gross exposure at most 2. Monthly.",
+      "breaks": "Funding stress. Leveraged low-beta books are sold when margins rise, as in 2008 and March 2020.",
+      "source": "Frazzini & Pedersen (2014), Betting Against Beta",
+      "defaultParams": {
+        "n": 252,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          504
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.68,
+        "placeboSharpe": -0.06,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 24,
+      "slug": "style_momentum",
+      "name": "Style momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "adapted",
+      "universe": "styles",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Flows into value, growth, quality or small caps persist for quarters because allocators follow recent performance with a lag.",
+      "rules": "Rank style funds by their 6-month return in excess of the group. Long the top three, short the bottom three. Monthly.",
+      "breaks": "Abrupt style rotations, for example November 2020.",
+      "source": "Barberis & Shleifer (2003), Style Investing",
+      "defaultParams": {
+        "n": 126,
+        "k": 3
+      },
+      "paramGrid": {
+        "n": [
+          63,
+          189,
+          252
+        ],
+        "k": [
+          2,
+          4
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 2.03,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 25,
+      "slug": "intermediate_momentum",
+      "name": "Intermediate-horizon momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Returns from 12 to 7 months ago predict better than the last 6 months in several studies, and they overlap less with short-term reversal.",
+      "rules": "Rank by the return between 12 and 7 months ago. Long the top fifth, short the bottom fifth. Monthly.",
+      "breaks": "The finding is disputed out of sample. Treat it as a diversifier of 12-1, not a replacement.",
+      "source": "Novy-Marx (2012), Is Momentum Really Momentum?",
+      "defaultParams": {
+        "far": 252,
+        "near": 126,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "far": [
+          210,
+          294
+        ],
+        "near": [
+          105,
+          147
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.31,
+        "placeboSharpe": -0.2,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 26,
+      "slug": "rank_stability",
+      "name": "Rank-stability momentum",
+      "family": "momentum",
+      "taxonomyFamily": "momentum_cross_sectional",
+      "origin": "original",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "A stock that ranks high at every horizon has a persistent cause behind it. A stock that ranks high at one horizon had an event.",
+      "rules": "Rank stocks by 2, 4, 8 and 12-month return. Score = mean rank divided by (dispersion of the ranks + 0.15). Long the top fifth, short the bottom fifth. Monthly.",
+      "breaks": "Turning points, where stable ranks are the slowest to change.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "soft": 0.15,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "soft": [
+          0.1,
+          0.3
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.01,
+        "placeboSharpe": 0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 27,
+      "slug": "rsi2_pullback",
+      "name": "Two-day RSI pullback",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "classic",
+      "universe": "index",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "Two or three days of selling in an uptrend are usually liquidity demand, not news. Whoever provides the liquidity gets paid when it ends.",
+      "rules": "Index above its 200-day average and RSI(2) below 10: buy at the next open. Sell when RSI(2) closes above 65. Equal slice per index.",
+      "breaks": "The first leg of a bear market looks like a pullback. There is no stop.",
+      "source": "Connors & Alvarez (2009), Short Term Trading Strategies That Work",
+      "defaultParams": {
+        "low": 10,
+        "high": 65,
+        "trend": 200
+      },
+      "paramGrid": {
+        "low": [
+          5,
+          15
+        ],
+        "high": [
+          50,
+          80
+        ],
+        "trend": [
+          150,
+          250
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.63,
+        "placeboSharpe": 0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 28,
+      "slug": "weekly_reversal",
+      "name": "Weekly cross-sectional reversal",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "Losers of the past week were often sold by someone who had to. Buying them and selling the week's winners is paid market making.",
+      "rules": "Every week, long the fifth of stocks with the worst 5-day return, short the fifth with the best. Equal weight.",
+      "breaks": "Costs. Turnover is enormous and the gross edge per trade is only a few basis points in large caps.",
+      "source": "Lehmann (1990); Jegadeesh (1990), Evidence of Predictable Behavior of Security Returns",
+      "defaultParams": {
+        "n": 5,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          3,
+          10
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.11,
+        "placeboSharpe": -0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 29,
+      "slug": "residual_reversal",
+      "name": "Sector-neutral residual reversal",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "Plain reversal is contaminated by industry moves, which continue instead of reversing. Measured against its own peers and in units of its own noise, a move is far more likely to be temporary.",
+      "rules": "Residual = return minus average of the peers (known sector, or the whole list). Score = -5-day residual / its volatility. Long the best fifth, short the worst. Every week.",
+      "breaks": "Real company news. It buys every profit warning.",
+      "source": "Da, Liu & Schaumburg (2014), A Closer Look at the Short-Term Return Reversal",
+      "defaultParams": {
+        "n": 5,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          3,
+          8
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.08,
+        "placeboSharpe": 0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 30,
+      "slug": "band_reentry",
+      "name": "Bollinger band re-entry",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "index",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "Buying a falling market below the lower band catches falling knives. Waiting for the close back inside means that the selling has paused.",
+      "rules": "After a close below the 20-day mean minus 2 standard deviations, buy when price closes back inside. Leave at the mean, or after 10 sessions. Equal slice per index.",
+      "breaks": "Slow declines that ride the band: each re-entry fails.",
+      "source": "Bollinger bands, with re-entry trigger and time stop",
+      "defaultParams": {
+        "n": 20,
+        "width": 1.75,
+        "hold": 10
+      },
+      "paramGrid": {
+        "width": [
+          1.5,
+          2.25
+        ],
+        "hold": [
+          5,
+          15
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.63,
+        "placeboSharpe": -0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 31,
+      "slug": "closing_strength",
+      "name": "Internal bar strength",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "index",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "A close near the low of the day shows sellers who had to finish before the bell. Their pressure is gone the next morning.",
+      "rules": "Bar strength = (close - low) / (high - low), averaged over two days. Below 0.2 buy, above 0.7 sell. Equal slice per index.",
+      "breaks": "Trending sell-offs, where every close is near the low for weeks.",
+      "source": "Internal bar strength, a practitioner indicator; two-day average",
+      "defaultParams": {
+        "low": 0.2,
+        "high": 0.7
+      },
+      "paramGrid": {
+        "low": [
+          0.15,
+          0.3
+        ],
+        "high": [
+          0.6,
+          0.8
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.79,
+        "placeboSharpe": -0.0,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 32,
+      "slug": "losing_streak",
+      "name": "Losing-streak bounce",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "index",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "After several down days in a row, sellers with a price target are done and those who fear further losses have already acted.",
+      "rules": "Buy after three lower closes in a row when the total fall exceeds one daily standard deviation times 1.5. Sell on the first higher close. Equal slice per index.",
+      "breaks": "Crashes begin with losing streaks.",
+      "source": "Run-length reversal; the size condition is ours",
+      "defaultParams": {
+        "days": 3,
+        "size": 1.5
+      },
+      "paramGrid": {
+        "days": [
+          2,
+          4
+        ],
+        "size": [
+          1.0,
+          2.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.88,
+        "placeboSharpe": 0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 33,
+      "slug": "tug_of_war",
+      "name": "Overnight-intraday tug of war",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "Some stocks are bought overnight by one group and sold intraday by another. When the gap between the two becomes extreme over a week, the losing side has overpaid for speed and price drifts back.",
+      "rules": "Score = 5-day overnight return minus 5-day intraday return. Go against the sum of both, but weight it by the size of the disagreement. Long-short fifths, weekly.",
+      "breaks": "Steady institutional accumulation during the day, which does not reverse.",
+      "source": "Inspired by Lou, Polk & Skouras (2019), A Tug of War",
+      "defaultParams": {
+        "n": 5,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          3,
+          10
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.08,
+        "placeboSharpe": 0.06,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 34,
+      "slug": "sector_snapback",
+      "name": "Sector snapback",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "original",
+      "universe": "sectors",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "A sector that falls hard against the market within two weeks is usually hit by fund flows. Flows end faster than fundamentals change.",
+      "rules": "Compute each sector's 10-day return in excess of the average, as a z-score of its own history. Buy sectors below -1.5, short those above +1.5, leave when they cross 0.25. Equal risk.",
+      "breaks": "Real sector news such as the 2014 oil collapse, where the z-score stays extreme for months.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "n": 10,
+        "enter": 1.5
+      },
+      "paramGrid": {
+        "n": [
+          5,
+          15
+        ],
+        "enter": [
+          1.25,
+          2.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 2.18,
+        "placeboSharpe": -0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 35,
+      "slug": "volume_aware_reversal",
+      "name": "Reversal on normal volume",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "A price move on huge volume carries information and tends to continue. The same move on ordinary volume is noise that tends to revert.",
+      "rules": "Take the weekly reversal score and multiply it by one minus the percentile of this week's volume against its own past year. Long-short fifths, weekly.",
+      "breaks": "Index and month-end flows raise volume without information and switch the filter off.",
+      "source": "Volume conditioning as in Campbell, Grossman & Wang (1993), sign chosen for news-driven volume",
+      "defaultParams": {
+        "n": 5,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          3,
+          10
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.08,
+        "placeboSharpe": 0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 36,
+      "slug": "lottery_fade",
+      "name": "Lottery-stock fade",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "low_risk",
+      "edge": "Investors overpay for stocks that recently had one spectacular day, as for a lottery ticket. The premium leaks out over the next month.",
+      "rules": "Score = average of the five largest daily returns of the past quarter. Long the lowest fifth, short the highest, dollar-neutral. Monthly.",
+      "breaks": "Speculative manias, when lottery stocks keep winning (early 2021).",
+      "source": "Bali, Cakici & Whitelaw (2011), Maxing Out; quarterly window",
+      "defaultParams": {
+        "n": 63,
+        "k": 5,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "n": [
+          21,
+          126
+        ],
+        "k": [
+          3,
+          10
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.49,
+        "placeboSharpe": 0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 37,
+      "slug": "shock_absorber",
+      "name": "Volatility-normalised shock absorber",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "original",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "Moves of several standard deviations trigger stops, margin calls and rebalancing in every asset class. Those trades are not price-sensitive, so price overshoots.",
+      "rules": "When an asset moves more than 2 of its own standard deviations in 3 days, take the other side at equal risk and hold for 5 sessions.",
+      "breaks": "The start of a genuine repricing: February 2020 or October 2008.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "size": 2.0,
+        "hold": 5,
+        "n": 3
+      },
+      "paramGrid": {
+        "size": [
+          1.5,
+          2.5
+        ],
+        "hold": [
+          3,
+          8
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.02,
+        "placeboSharpe": 0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.01
+      },
+      "experimental": false
+    },
+    {
+      "id": 38,
+      "slug": "long_horizon_reversal",
+      "name": "Long-horizon country reversal",
+      "family": "reversion",
+      "taxonomyFamily": "mean_reversion_bollinger",
+      "origin": "adapted",
+      "universe": "countries",
+      "auxSeries": [],
+      "effect": "slow_reversal",
+      "edge": "Years of outperformance pull in money until valuations are stretched. Over three to five years, country winners and losers trade places.",
+      "rules": "Score = -(return from 48 months to 12 months ago). Long the top quarter, short the bottom quarter. Rebalance quarterly.",
+      "breaks": "Structural winners. Being short the US for the decade after 2010 was expensive.",
+      "source": "De Bondt & Thaler (1985); Richards (1997) for countries",
+      "defaultParams": {
+        "far": 1008,
+        "near": 252,
+        "frac": 0.25
+      },
+      "paramGrid": {
+        "far": [
+          756,
+          1260
+        ],
+        "frac": [
+          0.15,
+          0.35
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.61,
+        "placeboSharpe": 0.1,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 39,
+      "slug": "gold_silver_ratio",
+      "name": "Gold-silver ratio",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "classic",
+      "universe": "gold_silver",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "Both metals share monetary demand, silver adds an industrial part. The ratio stretches in panics and recoveries and usually comes back.",
+      "rules": "z-score of log(gold/silver) over 120 days. Beyond 1.75, short the rich metal and buy the cheap one. Leave inside 0.25, give up beyond 4. Legs sized by inverse volatility.",
+      "breaks": "The ratio can re-base for years, as after 2011.",
+      "source": "Ratio trading; band exits and volatility-matched legs are ours",
+      "defaultParams": {
+        "n": 120,
+        "enter": 1.75
+      },
+      "paramGrid": {
+        "n": [
+          80,
+          180
+        ],
+        "enter": [
+          1.25,
+          2.25
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.31,
+        "placeboSharpe": -0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 40,
+      "slug": "distance_pairs",
+      "name": "Distance pairs",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "Two stocks that moved together for a year share drivers. When they separate without a common cause, arbitrageurs close the gap.",
+      "rules": "Every quarter pick the 20 pairs with the smallest squared distance between normalised prices over the past year. Trade a pair when its gap exceeds 2 formation standard deviations, close it when the gap is gone.",
+      "breaks": "Mergers, spin-offs and real divergence. Crowding has shrunk the edge since the early 2000s.",
+      "source": "Gatev, Goetzmann & Rouwenhorst (2006), Pairs Trading",
+      "defaultParams": {
+        "pairs": 20,
+        "enter": 2.0,
+        "n": 252
+      },
+      "paramGrid": {
+        "pairs": [
+          10,
+          40
+        ],
+        "enter": [
+          1.5,
+          2.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 5.05,
+        "placeboSharpe": 0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 41,
+      "slug": "cointegrated_countries",
+      "name": "Cointegrated country pairs",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "adapted",
+      "universe": "countries",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "Economies with the same exports or the same central bank are priced off the same factors. A stationary spread between them is a tradable long-run relation.",
+      "rules": "Every quarter test all pairs over two years: regress one log price on the other, then run a Dickey-Fuller regression on the residual. Keep the 8 most stationary pairs with a hedge ratio between 0.4 and 2.5. Enter at 1.75 standard deviations, exit at 0.25, stop at 4.",
+      "breaks": "Testing 190 pairs always finds some. Many formed pairs are luck and drift apart.",
+      "source": "Engle & Granger (1987); Vidyamurthy (2004), Pairs Trading",
+      "defaultParams": {
+        "pairs": 8,
+        "enter": 1.75,
+        "n": 504
+      },
+      "paramGrid": {
+        "pairs": [
+          5,
+          12
+        ],
+        "enter": [
+          1.5,
+          2.25
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 2.75,
+        "placeboSharpe": -0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 42,
+      "slug": "kalman_hedge_pair",
+      "name": "Kalman-filtered size spread",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "adapted",
+      "universe": "index",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "Large and small caps share the market factor, but the hedge ratio drifts. A filter that tracks the ratio separates temporary deviations from slow changes.",
+      "rules": "Model log(IWM) = a + b*log(SPY) with random-walk coefficients. The one-step forecast error, scaled by its own forecast deviation and smoothed over 5 days, is the signal. Enter at 1, leave at 0.",
+      "breaks": "A filter that adapts too fast explains the signal away. One that adapts too slowly is a static regression.",
+      "source": "Elliott, van der Hoek & Malcolm (2005), Pairs Trading; time-varying hedge ratio",
+      "defaultParams": {
+        "q": 1e-05,
+        "enter": 1.0
+      },
+      "paramGrid": {
+        "q": [
+          3e-06,
+          3e-05
+        ],
+        "enter": [
+          0.75,
+          1.25
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.17,
+        "placeboSharpe": 0.06,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 43,
+      "slug": "eigenportfolio_residuals",
+      "name": "Eigenportfolio residual reversion",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "A few principal components explain most common stock moves. What remains is mostly order flow, and order flow mean-reverts.",
+      "rules": "Each month extract 5 eigenportfolios from a year of standardised returns. Each day regress the last 60 returns of every stock on them, fit an Ornstein-Uhlenbeck process to the cumulative residual and trade its s-score: enter beyond 1.25, leave inside 0.5. Only names with a half-life under 25 days.",
+      "breaks": "Quant deleveraging, August 2007. Everyone holds the same residuals.",
+      "source": "Avellaneda & Lee (2010), Statistical Arbitrage in the U.S. Equities Market",
+      "defaultParams": {
+        "factors": 5,
+        "enter": 1.25,
+        "n": 252,
+        "win": 60
+      },
+      "paramGrid": {
+        "factors": [
+          3,
+          8
+        ],
+        "enter": [
+          1.0,
+          1.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 5.82,
+        "placeboSharpe": 0.1,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 44,
+      "slug": "oil_curve_spread",
+      "name": "Oil curve spread",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "original",
+      "universe": "oil",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "Two funds hold the same commodity at different points of the futures curve. Their ratio drifts with roll yield and swings around the drift when the front contract is squeezed.",
+      "rules": "Residual of log(USO/USL) from its own 60-day linear trend, in standard deviations. Beyond 1.5 go against it, leave at zero. Both legs equal.",
+      "breaks": "April 2020: the front of the curve collapsed and both funds changed their mandate.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "n": 60,
+        "enter": 1.5
+      },
+      "paramGrid": {
+        "n": [
+          40,
+          90
+        ],
+        "enter": [
+          1.25,
+          2.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.58,
+        "placeboSharpe": 0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 45,
+      "slug": "credit_equity_gap",
+      "name": "Credit against its equity hedge",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "original",
+      "universe": "credit",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "High-yield bonds are a mix of duration and equity risk. When the bond fund departs from that mix it is usually fund flow, which reverses within weeks.",
+      "rules": "Regress HYG returns on SPY and IEF over 120 days. Sum the residuals over 20 days and standardise. Beyond 1.5 trade HYG against the hedge portfolio, leave inside 0.25.",
+      "breaks": "Default cycles, when credit leads equity and the gap is information.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "n": 120,
+        "enter": 1.5
+      },
+      "paramGrid": {
+        "n": [
+          90,
+          180
+        ],
+        "enter": [
+          1.25,
+          2.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.95,
+        "placeboSharpe": 0.16,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 46,
+      "slug": "index_triangle",
+      "name": "Index triangle",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "original",
+      "universe": "index",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "The major US indices overlap heavily. When one runs ahead of the average of the others within a month, rotation flows are usually behind it, and they mean-revert.",
+      "rules": "For each index, log price minus the average log price of the group, as a 40-day z-score. Weight = -z clipped to 2, demeaned, 100% gross. Trade weekly.",
+      "breaks": "A long one-way leadership, such as growth in 2020.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "n": 40,
+        "clip": 2.0
+      },
+      "paramGrid": {
+        "n": [
+          25,
+          60
+        ],
+        "clip": [
+          1.5,
+          3.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 2.38,
+        "placeboSharpe": 0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 47,
+      "slug": "gold_real_yield_gap",
+      "name": "Gold against real yields",
+      "family": "statarb",
+      "taxonomyFamily": "pairs_cointegration",
+      "origin": "adapted",
+      "universe": "gold_tips",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "Gold competes with inflation-linked bonds: both protect purchasing power, only one pays interest. When gold moves without the linkers, the move is often speculative.",
+      "rules": "Regress log gold on log TIP and log IEF over one year. Buy gold when the residual is below -1.5 standard deviations, leave at the mean. Long or cash, never short.",
+      "breaks": "The relation broke after 2022, when central banks bought gold regardless of real yields.",
+      "source": "Erb & Harvey (2013), The Golden Dilemma; residual trading rule is ours",
+      "defaultParams": {
+        "n": 252,
+        "enter": 1.5
+      },
+      "paramGrid": {
+        "n": [
+          180,
+          378
+        ],
+        "enter": [
+          1.0,
+          2.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.88,
+        "placeboSharpe": 0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 48,
+      "slug": "curve_carry",
+      "name": "Carry along the Treasury curve",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "adapted",
+      "universe": "treasuries",
+      "auxSeries": [
+        "UST3M",
+        "UST5Y",
+        "UST10Y",
+        "UST30Y"
+      ],
+      "effect": "curve",
+      "edge": "A bond earns its yield plus the price gain from rolling down the curve. If yields follow a random walk, which they nearly do, that carry is the expected return.",
+      "rules": "Estimate carry and roll per unit of duration for 5, 10 and 30-year points from the slope against bills. Hold the bucket with the best positive carry per unit of risk. Full size is 6% volatility, reached when carry pays 0.5 per unit of risk. The rest sits in short notes. Monthly.",
+      "breaks": "Hiking cycles. In 2022 carry was positive at the start and every bucket lost.",
+      "source": "Koijen, Moskowitz, Pedersen & Vrugt (2018), Carry",
+      "defaultParams": {
+        "target": 0.06,
+        "full": 0.5,
+        "smooth": 21
+      },
+      "paramGrid": {
+        "target": [
+          0.04,
+          0.09
+        ],
+        "full": [
+          0.3,
+          0.8
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.36,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 49,
+      "slug": "bond_trend",
+      "name": "Bond trend",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "classic",
+      "universe": "bonds",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Central banks move in small steps in one direction. Yields therefore trend for quarters, and inflation expectations adjust slowly.",
+      "rules": "Four-horizon trend vote on each bond fund, equal risk, 5% book volatility, weekly.",
+      "breaks": "Policy pivots, and years when rates are pinned.",
+      "source": "Durham (2015), Momentum and the Term Structure of Interest Rates",
+      "defaultParams": {
+        "base": 21,
+        "target": 0.05
+      },
+      "paramGrid": {
+        "base": [
+          14,
+          28
+        ],
+        "target": [
+          0.03,
+          0.07
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.26,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 50,
+      "slug": "duration_timing",
+      "name": "Duration timing",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "adapted",
+      "universe": "tlt",
+      "auxSeries": [
+        "UST3M",
+        "UST30Y"
+      ],
+      "effect": "curve",
+      "edge": "The bond premium varies. It is high when the curve is steep and yields are high against their own past, and small when investors already expect cuts.",
+      "rules": "Average two scores in [0, 1]: the five-year percentile of the 30-year minus 3-month slope and of the 30-year yield. Hold that share of long bonds, doubled above 50%, and at most 125%. Monthly.",
+      "breaks": "High yields that go higher. It averages into the first year of an inflation shock.",
+      "source": "Fama & Bliss (1987); Ilmanen (1995)",
+      "defaultParams": {
+        "n": 1260,
+        "power": 2.0
+      },
+      "paramGrid": {
+        "n": [
+          756,
+          1512
+        ],
+        "power": [
+          1.0,
+          3.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.35,
+        "placeboSharpe": -0.0,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 51,
+      "slug": "credit_trend_carry",
+      "name": "Credit carry with a trend gate",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "adapted",
+      "universe": "credit",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "High-yield bonds pay a spread for default and liquidity risk. Losses arrive in clusters that start slowly, so a trend gate keeps most of the carry and skips most of the damage.",
+      "rules": "Hold HYG while its ratio to IEF is above its own 100-day average, otherwise IEF. Require two closes in a row. Checked daily.",
+      "breaks": "Gaps in March 2020, when spreads widened faster than any average.",
+      "source": "Credit momentum on fund ratios",
+      "defaultParams": {
+        "n": 100,
+        "confirm": 2
+      },
+      "paramGrid": {
+        "n": [
+          60,
+          150
+        ],
+        "confirm": [
+          1,
+          5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.28,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 52,
+      "slug": "breakeven_momentum",
+      "name": "Breakeven inflation momentum",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "original",
+      "universe": "inflation",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Inflation surprises come in runs, because prices are sticky and forecasters anchor. The ratio of linkers to nominal bonds therefore trends.",
+      "rules": "Average sign of the 1, 3 and 6-month change of log(TIP/IEF). Long the winner and short the other in proportion, scaled to 4% volatility. Weekly.",
+      "breaks": "Liquidity crises: linkers sell off for reasons unrelated to inflation (2008, 2020).",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "scale": 1.0,
+        "target": 0.04
+      },
+      "paramGrid": {
+        "scale": [
+          0.7,
+          1.5
+        ],
+        "target": [
+          0.03,
+          0.05
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.44,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 53,
+      "slug": "barbell_bullet",
+      "name": "Barbell against bullet",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "original",
+      "universe": "treasuries",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "A barbell of short and long bonds has more convexity than a duration-matched bullet and pays for it with yield. When yields are expected to move a lot convexity is cheap, when they are calm the bullet wins.",
+      "rules": "Match volatility of a SHY+TLT barbell to IEF. Own the barbell and short the bullet when bond volatility is rising, the reverse when it is falling. Weekly, 100% gross.",
+      "breaks": "Parallel moves without volatility changes give it nothing to earn, and costs remain.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "fast": 20,
+        "slow": 126
+      },
+      "paramGrid": {
+        "fast": [
+          10,
+          30
+        ],
+        "slow": [
+          90,
+          180
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.2,
+        "placeboSharpe": -0.12,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 54,
+      "slug": "country_dividend_carry",
+      "name": "Country dividend carry",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "adapted",
+      "universe": "countries",
+      "auxSeries": [],
+      "effect": "yield",
+      "edge": "The dividend yield is the carry of an equity index. Countries with high yields are cheap or unloved, and both have paid on average.",
+      "rules": "Trailing 12-month dividend yield of each country fund. Long the top quarter, short the bottom quarter. Rebalance quarterly.",
+      "breaks": "Yield traps: a high trailing yield just before the dividend is cut.",
+      "source": "Koijen, Moskowitz, Pedersen & Vrugt (2018), Carry; trailing instead of implied yields",
+      "defaultParams": {
+        "frac": 0.25,
+        "n": 252
+      },
+      "paramGrid": {
+        "frac": [
+          0.15,
+          0.35
+        ],
+        "n": [
+          504,
+          756
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.44,
+        "placeboSharpe": -0.1,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 55,
+      "slug": "bond_value",
+      "name": "Bond value and trend",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "adapted",
+      "universe": "tlt",
+      "auxSeries": [
+        "UST10Y"
+      ],
+      "effect": "curve",
+      "edge": "Yields revert to their multi-year average very slowly, so value alone is early. Waiting for the trend to turn in the same direction removes most of the waiting.",
+      "rules": "Value = 10-year yield minus its five-year average, in standard deviations. Trend = sign of the 3-month change in the long bond. Long when both are positive, short when both are negative, half size when only trend speaks. 8% volatility.",
+      "breaks": "Secular trends in rates: 40 years of falling yields kept value neutral or wrong.",
+      "source": "Asness, Moskowitz & Pedersen (2013), Value and Momentum Everywhere",
+      "defaultParams": {
+        "n": 1260,
+        "fast": 63,
+        "target": 0.08
+      },
+      "paramGrid": {
+        "n": [
+          756,
+          1512
+        ],
+        "fast": [
+          42,
+          126
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.61,
+        "placeboSharpe": -0.09,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 56,
+      "slug": "payout_per_risk",
+      "name": "Income per unit of risk",
+      "family": "rates",
+      "taxonomyFamily": "carry_futures",
+      "origin": "original",
+      "universe": "bonds",
+      "auxSeries": [],
+      "effect": "yield",
+      "edge": "Reaching for yield makes investors ignore the risk behind it. Ranking bond funds by income over cash per unit of volatility favours the segments that pay honestly.",
+      "rules": "Trailing 12-month distribution yield minus the bill rate, divided by volatility. Hold the top half with positive scores at inverse volatility. Monthly.",
+      "breaks": "An inverted curve makes every score negative and leaves it in cash. Credit volatility is low until it is not.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "k": 5,
+        "n": 60
+      },
+      "paramGrid": {
+        "k": [
+          3,
+          7
+        ],
+        "n": [
+          40,
+          120
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.1,
+        "placeboSharpe": 0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 57,
+      "slug": "volatility_managed_equity",
+      "name": "Volatility-managed equity",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [],
+      "effect": "vol_managed",
+      "edge": "Volatility is persistent and expected returns do not rise with it one for one. Holding less when risk is high improves return per unit of risk.",
+      "rules": "Hold 12% divided by forecast volatility, at most 150%. The forecast blends a fast and a slow EWMA. Trades are skipped until exposure is off by more than 10%.",
+      "breaks": "V-shaped recoveries: volatility is still high when the rebound starts.",
+      "source": "Moreira & Muir (2017), Volatility-Managed Portfolios",
+      "defaultParams": {
+        "target": 0.12,
+        "fast": 10
+      },
+      "paramGrid": {
+        "target": [
+          0.08,
+          0.16
+        ],
+        "fast": [
+          5,
+          21
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.76,
+        "placeboSharpe": 0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.46
+      },
+      "experimental": false
+    },
+    {
+      "id": 58,
+      "slug": "vix_curve_carry",
+      "name": "VIX curve carry",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "adapted",
+      "universe": "vix_etp",
+      "auxSeries": [
+        "VIX",
+        "VIX3M"
+      ],
+      "effect": "vrp",
+      "edge": "Buyers of crash insurance pay up, so VIX futures usually trade above spot and decay toward it. Being short volatility while the curve slopes up collects that decay.",
+      "rules": "Hold SVXY at 40% while VIX/VIX3M is below 0.94, leave above 0.98. Never short VIXY.",
+      "breaks": "5 February 2018: short-volatility funds lost most of their value in one evening. The curve gave no warning.",
+      "source": "Simon & Campasano (2014), The VIX Futures Basis",
+      "defaultParams": {
+        "enter": 0.94,
+        "size": 0.4
+      },
+      "paramGrid": {
+        "enter": [
+          0.9,
+          0.97
+        ],
+        "size": [
+          0.25,
+          0.6
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.91,
+        "placeboSharpe": -0.08,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 59,
+      "slug": "fear_spike_buyer",
+      "name": "Fear-spike buyer",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "adapted",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "panic",
+      "edge": "At panic levels, the marginal seller is a risk limit or a margin clerk. Compensation for taking the other side is highest then.",
+      "rules": "Buy when VIX stands 1.5 standard deviations above its 60-day mean and closes below the previous day, or stays above that level. Hold until the z-score falls below 0.25.",
+      "breaks": "The second month of a real crisis. September 2008 looked like a buying opportunity.",
+      "source": "Nagel (2012), Evaporating Liquidity",
+      "defaultParams": {
+        "enter": 1.5,
+        "n": 60
+      },
+      "paramGrid": {
+        "enter": [
+          1.0,
+          2.0
+        ],
+        "n": [
+          40,
+          120
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.12,
+        "placeboSharpe": 0.06,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 60,
+      "slug": "variance_premium_timer",
+      "name": "Variance-premium timer",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "adapted",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "panic",
+      "edge": "The gap between implied and realised variance measures how much investors pay for protection. When they overpay, holding equity has been well rewarded in the following quarter.",
+      "rules": "Premium = VIX squared minus 21-day realised variance. Exposure = its percentile over two years, scaled to 0-150%. Weekly.",
+      "breaks": "Realised volatility explodes first and implied follows. The premium turns negative after the loss.",
+      "source": "Bollerslev, Tauchen & Zhou (2009), Expected Stock Returns and Variance Risk Premia",
+      "defaultParams": {
+        "n": 504,
+        "win": 21
+      },
+      "paramGrid": {
+        "n": [
+          252,
+          756
+        ],
+        "win": [
+          10,
+          42
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.03,
+        "placeboSharpe": 0.0,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 61,
+      "slug": "downside_risk_parity",
+      "name": "Semivariance scaling",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "original",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "Investors dislike losses, not variance. An asset whose volatility comes from upward moves is less risky than its volatility says.",
+      "rules": "Weight each asset by one over its downside deviation. Scale the book to 10% volatility and cut it further when downside deviation exceeds upside deviation across the book. Weekly.",
+      "breaks": "Assets with small, regular gains and hidden crash risk look safest right before the crash.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "n": 120,
+        "target": 0.1
+      },
+      "paramGrid": {
+        "n": [
+          60,
+          180
+        ],
+        "target": [
+          0.07,
+          0.13
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.0,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.38
+      },
+      "experimental": false
+    },
+    {
+      "id": 62,
+      "slug": "calm_sectors",
+      "name": "Calm sectors",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "adapted",
+      "universe": "sectors",
+      "auxSeries": [],
+      "effect": "low_risk",
+      "edge": "Stable businesses are boring and under-owned, and benchmarked managers avoid them because they lag in rallies. They have earned market-like returns with less risk.",
+      "rules": "Hold the four sectors with the lowest 120-day volatility relative to their beta-implied level, at inverse volatility. Monthly.",
+      "breaks": "Strong cyclical recoveries, and rate shocks that hit utilities and staples together.",
+      "source": "Ang, Hodrick, Xing & Zhang (2006), The Cross-Section of Volatility and Expected Returns",
+      "defaultParams": {
+        "k": 4,
+        "n": 120
+      },
+      "paramGrid": {
+        "k": [
+          3,
+          5
+        ],
+        "n": [
+          60,
+          252
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.46,
+        "placeboSharpe": 0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 63,
+      "slug": "range_compression",
+      "name": "Range-compression breakout",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Volatility clusters, but it also cycles. After a very quiet stretch positions are crowded and stops sit close, so the first break out of the range travels further than usual.",
+      "rules": "When the 10-day range is in the lowest quarter of its past year, watch the 10-day channel. Trade a close outside it in that direction for 15 sessions at equal risk.",
+      "breaks": "Quiet markets that stay quiet: many small false breaks.",
+      "source": "Crabel (1990), Day Trading with Short Term Price Patterns and Opening Range Breakout",
+      "defaultParams": {
+        "n": 10,
+        "hold": 15,
+        "quiet": 0.25
+      },
+      "paramGrid": {
+        "n": [
+          7,
+          15
+        ],
+        "hold": [
+          10,
+          30
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.35,
+        "placeboSharpe": 0.1,
+        "labPassed": true,
+        "publishedRealEtfSharpe": -0.23
+      },
+      "experimental": true,
+      "caution": "Graded F (-0.23 net Sharpe) on the published 6-ETF real-data check (1999-2026)."
+    },
+    {
+      "id": 64,
+      "slug": "hedged_volatility_carry",
+      "name": "Volatility carry with its own insurance",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "original",
+      "universe": "vix_etp",
+      "auxSeries": [
+        "VIX",
+        "VIX3M"
+      ],
+      "effect": "vrp",
+      "edge": "Short volatility earns a premium and has unbounded risk. Spending part of the premium on long volatility when the curve flattens keeps the income and limits the damage.",
+      "rules": "Slope = 1 - VIX/VIX3M. Hold SVXY in proportion to the slope, at most 35%. When the slope is negative hold up to 15% VIXY. A volatility target of 10% limits both.",
+      "breaks": "Overnight jumps from a steep curve, before the hedge is on.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "full": 0.1,
+        "target": 0.1
+      },
+      "paramGrid": {
+        "full": [
+          0.06,
+          0.15
+        ],
+        "target": [
+          0.07,
+          0.14
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.09,
+        "placeboSharpe": 0.06,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 65,
+      "slug": "correlation_brake",
+      "name": "Correlation brake",
+      "family": "volatility",
+      "taxonomyFamily": "volatility_breakout",
+      "origin": "original",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "Diversification fails when it is needed. Rising average correlation signals that one macro factor is taking over and that a balanced portfolio is less balanced than it looks.",
+      "rules": "Hold an inverse-volatility portfolio. Scale it by how low the 40-day average pairwise correlation is against its two-year range, between 40% and 130%. Weekly.",
+      "breaks": "Correlation can rise in rallies as well. It then cuts exposure for no reason.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "n": 40,
+        "floor": 0.4
+      },
+      "paramGrid": {
+        "n": [
+          25,
+          60
+        ],
+        "floor": [
+          0.2,
+          0.7
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.92,
+        "placeboSharpe": -0.12,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.25
+      },
+      "experimental": false
+    },
+    {
+      "id": 66,
+      "slug": "cash_secured_puts",
+      "name": "Cash-secured put writing",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "vrp",
+      "edge": "Implied volatility is on average higher than the volatility that follows, because put buyers pay for certainty. The writer collects the difference and carries the crash risk.",
+      "rules": "Sell a one-month put at 35 delta on 100% of capital, hold to expiry, repeat. Cash earns the bill rate. MODEL-PRICED.",
+      "breaks": "Fast falls. The premium of a year can go in one month.",
+      "source": "Cboe PutWrite methodology, out of the money; Coval & Shumway (2001)",
+      "defaultParams": {
+        "delta": 0.35,
+        "tenor": 21
+      },
+      "paramGrid": {
+        "delta": [
+          0.25,
+          0.5
+        ],
+        "tenor": [
+          10,
+          42
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.07,
+        "placeboSharpe": 0.13,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 67,
+      "slug": "covered_calls",
+      "name": "Covered calls",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "vrp",
+      "edge": "Selling upside beyond a level you would be happy to sell at turns uncertain gains into income. The premium contains a volatility risk premium, but a smaller one than puts.",
+      "rules": "Own the index, sell a one-month 30-delta call against it, repeat at expiry. MODEL-PRICED.",
+      "breaks": "Strong recoveries. It keeps all the downside and gives up the rebound.",
+      "source": "Whaley (2002), Return and Risk of CBOE Buy Write Monthly Index",
+      "defaultParams": {
+        "delta": 0.3,
+        "tenor": 21
+      },
+      "paramGrid": {
+        "delta": [
+          0.2,
+          0.45
+        ],
+        "tenor": [
+          10,
+          42
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.02,
+        "placeboSharpe": -0.13,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 68,
+      "slug": "iron_condor",
+      "name": "Iron condor",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "vrp",
+      "edge": "Sells the expensive middle of the distribution on both sides and buys the wings back, so the maximum loss is known before the trade.",
+      "rules": "Sell 20-delta put and call, buy 7-delta wings, one-month expiry, on twice the capital in notional. MODEL-PRICED.",
+      "breaks": "Wings are relatively expensive because of skew. After costs the edge is thin.",
+      "source": "Standard defined-risk volatility sale",
+      "defaultParams": {
+        "body": 0.2,
+        "wing": 0.07,
+        "tenor": 21,
+        "size": 2.0
+      },
+      "paramGrid": {
+        "body": [
+          0.15,
+          0.3
+        ],
+        "wing": [
+          0.04,
+          0.1
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.71,
+        "placeboSharpe": -0.1,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 69,
+      "slug": "rich_premium_put_spreads",
+      "name": "Put spreads only when premium is rich",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "adapted",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX",
+        "VIX3M"
+      ],
+      "effect": "vrp",
+      "edge": "The variance premium changes over time and is sometimes negative. Selling only when implied volatility is clearly above the recent realised level avoids selling insurance below cost.",
+      "rules": "When VIX is at least 1.15 times 21-day realised volatility and the VIX curve is upward sloping, sell a 30-delta put and buy a 10-delta put. One month. MODEL-PRICED.",
+      "breaks": "Calm before the storm: premium looks rich exactly because realised volatility is low.",
+      "source": "Carr & Wu (2009), Variance Risk Premiums; gate is ours",
+      "defaultParams": {
+        "rich": 1.15,
+        "short": 0.3,
+        "size": 2.0
+      },
+      "paramGrid": {
+        "rich": [
+          1.0,
+          1.3
+        ],
+        "short": [
+          0.2,
+          0.4
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.43,
+        "placeboSharpe": 0.07,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 70,
+      "slug": "delta_hedged_strangle",
+      "name": "Delta-hedged strangle",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "vrp",
+      "edge": "Hedging the direction every day leaves a nearly pure position in implied minus realised volatility: the variance premium itself.",
+      "rules": "Sell a one-month 25-delta strangle at notional equal to capital and flatten delta daily with the index. MODEL-PRICED.",
+      "breaks": "Gaps cannot be hedged. Losses grow with the square of the move.",
+      "source": "Bakshi & Kapadia (2003), Delta-Hedged Gains and the Negative Market Volatility Risk Premium",
+      "defaultParams": {
+        "delta": 0.25,
+        "tenor": 21
+      },
+      "paramGrid": {
+        "delta": [
+          0.15,
+          0.4
+        ],
+        "tenor": [
+          15,
+          42
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.79,
+        "placeboSharpe": 0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 71,
+      "slug": "collar",
+      "name": "Zero-cost style collar",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "premium",
+      "edge": "Not a source of return. It converts equity into a bounded payoff, financing the put with a call. Useful to investors who would otherwise sell at the bottom.",
+      "rules": "Own the index, buy a two-month 25-delta put and sell a 25-delta call. MODEL-PRICED.",
+      "breaks": "Skew makes the put dearer than the call, so long-run return is below a plain mix of index and cash.",
+      "source": "Israelov & Klein (2016), Risk and Return of Equity Index Collar Strategies",
+      "defaultParams": {
+        "put": 0.25,
+        "call": 0.25,
+        "tenor": 42
+      },
+      "paramGrid": {
+        "put": [
+          0.15,
+          0.35
+        ],
+        "call": [
+          0.15,
+          0.35
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.34,
+        "placeboSharpe": -0.23,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 72,
+      "slug": "put_ratio_income",
+      "name": "Put ratio spread",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "vrp",
+      "edge": "Skew makes far puts expensive in volatility terms. Buying one near put and selling two further ones sells that skew and profits in small declines.",
+      "rules": "Buy a 40-delta put, sell two 20-delta puts, one month, 75% of capital in notional. MODEL-PRICED.",
+      "breaks": "A crash through the lower strikes. Below them it is net short a put.",
+      "source": "Standard skew trade",
+      "defaultParams": {
+        "near": 0.4,
+        "far": 0.2,
+        "size": 0.75
+      },
+      "paramGrid": {
+        "near": [
+          0.35,
+          0.45
+        ],
+        "far": [
+          0.15,
+          0.25
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.27,
+        "placeboSharpe": 0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 73,
+      "slug": "risk_reversal",
+      "name": "Skew-harvesting risk reversal",
+      "family": "options",
+      "taxonomyFamily": "options_income",
+      "origin": "adapted",
+      "universe": "spy",
+      "auxSeries": [
+        "VIX"
+      ],
+      "effect": "vrp",
+      "edge": "Puts trade at higher implied volatility than calls at the same distance. Selling the put to buy the call takes equity exposure and is paid for it.",
+      "rules": "Sell a 25-delta put, buy a 25-delta call, two-month expiry, notional equal to capital, only when VIX is below its one-year 90th percentile. MODEL-PRICED.",
+      "breaks": "It is equity risk with a twist. Large falls hurt as much as owning the index.",
+      "source": "Bali & Murray (2013), Does Risk-Neutral Skewness Predict the Cross Section; index version with a gate",
+      "defaultParams": {
+        "delta": 0.25,
+        "tenor": 42
+      },
+      "paramGrid": {
+        "delta": [
+          0.15,
+          0.35
+        ],
+        "tenor": [
+          21,
+          63
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.44,
+        "placeboSharpe": 0.11,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 74,
+      "slug": "turn_of_month",
+      "name": "Turn of the month",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [],
+      "effect": "turn_of_month",
+      "edge": "Salaries, pension contributions and fund inflows arrive around month-end and are invested within days.",
+      "rules": "Hold the index on the last session of the month and the first three of the next one. Cash otherwise.",
+      "breaks": "A bear market does not stop for the calendar. The effect has weakened since it became famous.",
+      "source": "Lakonishok & Smidt (1988); McConnell & Xu (2008)",
+      "defaultParams": {
+        "before": 1,
+        "after": 3
+      },
+      "paramGrid": {
+        "before": [
+          2,
+          4
+        ],
+        "after": [
+          2,
+          4
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.43,
+        "placeboSharpe": 0.08,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.38
+      },
+      "experimental": false
+    },
+    {
+      "id": 75,
+      "slug": "winter_months",
+      "name": "Winter equities, summer bonds",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "classic",
+      "universe": "spy_ief",
+      "auxSeries": [],
+      "effect": "winter",
+      "edge": "Stock returns have been higher from November to April in most countries and centuries. Holidays, risk appetite and flows are the usual explanations, none is proven.",
+      "rules": "Stocks from November through April, 7-10 year Treasuries from May through October.",
+      "breaks": "One bet per year means luck dominates. Many summers were excellent.",
+      "source": "Bouman & Jacobsen (2002), The Halloween Indicator",
+      "defaultParams": {
+        "first": 11,
+        "last": 4
+      },
+      "paramGrid": {
+        "first": [
+          10,
+          12
+        ],
+        "last": [
+          3,
+          5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.79,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.42
+      },
+      "experimental": false
+    },
+    {
+      "id": 76,
+      "slug": "pre_holiday",
+      "name": "Pre-holiday session",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [],
+      "effect": "pre_holiday",
+      "edge": "Short sellers and market makers reduce risk before a market holiday. Their covering lifts prices on light volume.",
+      "rules": "Hold the index only on the session before a scheduled exchange holiday.",
+      "breaks": "About nine trades a year. The total return is small even when the effect is real.",
+      "source": "Ariel (1990), High Stock Returns before Holidays",
+      "defaultParams": {
+        "days": 1
+      },
+      "paramGrid": {
+        "days": [
+          2,
+          3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.22,
+        "placeboSharpe": -0.04,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.36
+      },
+      "experimental": false
+    },
+    {
+      "id": 77,
+      "slug": "overnight_hold",
+      "name": "Overnight hold",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "adapted",
+      "universe": "spy",
+      "auxSeries": [],
+      "effect": "overnight",
+      "edge": "Most of the historical equity premium was earned while the exchange was closed. Holding overnight carries gap risk that day traders refuse to take.",
+      "rules": "Buy at the close, sell at the next open, but only when the index closed above its 200-day average.",
+      "breaks": "Costs. Two trades a day need an edge of several basis points each night. Most accounts cannot get that.",
+      "source": "Cooper, Cliff & Gulen (2008), Return Differences between Trading and Non-Trading Hours",
+      "defaultParams": {
+        "trend": 200
+      },
+      "paramGrid": {
+        "trend": [
+          100,
+          250
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.48,
+        "placeboSharpe": 0.09,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.32
+      },
+      "experimental": false
+    },
+    {
+      "id": 78,
+      "slug": "expiry_week",
+      "name": "Option-expiry week",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "classic",
+      "universe": "spy",
+      "auxSeries": [],
+      "effect": "opex",
+      "edge": "As monthly options expire, dealers who are short stock as a hedge buy it back. Large caps with active options have drifted up in that week.",
+      "rules": "Hold the index during the week of the third Friday. Cash otherwise.",
+      "breaks": "Weekly and daily options have spread expiry flows over the whole month.",
+      "source": "Stivers & Sun (2013), Returns and Option Activity over the Option-Expiration Week",
+      "defaultParams": {
+        "skip_monday": false
+      },
+      "paramGrid": {
+        "skip_monday": [
+          true
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.18,
+        "placeboSharpe": -0.06,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.05
+      },
+      "experimental": false
+    },
+    {
+      "id": 79,
+      "slug": "same_month_seasonality",
+      "name": "Same-calendar-month seasonality",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "same_month",
+      "edge": "Stocks that did well in a given calendar month in the past tend to do well in that month again. Dividends, reporting seasons and industry cycles repeat every year.",
+      "rules": "At month-end, average each stock's excess return in the coming calendar month over all earlier years (at least 3). Long the top fifth, short the bottom fifth for that month.",
+      "breaks": "Averages over few years are noisy, and turnover is close to 100% a month.",
+      "source": "Heston & Sadka (2008), Seasonality in the Cross-Section of Stock Returns",
+      "defaultParams": {
+        "years": 3,
+        "frac": 0.2
+      },
+      "paramGrid": {
+        "years": [
+          2,
+          5
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.76,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 80,
+      "slug": "month_end_rebalancing",
+      "name": "Front-running the monthly rebalance",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "adapted",
+      "universe": "stock_bond",
+      "auxSeries": [],
+      "effect": "month_end_rebalance",
+      "edge": "Balanced funds must sell what went up and buy what went down to get back to 60/40. They do it in the last days of the month, whatever the price.",
+      "rules": "Five sessions before month-end compare month-to-date returns of stocks and long bonds. If the gap exceeds 1%, short the winner and buy the loser for the last four sessions.",
+      "breaks": "Funds have started to rebalance earlier, and trending months overpower the flow.",
+      "source": "Etula, Rinne, Suominen & Vaittinen (2020), Dash for Cash; Harvey, Mazzoleni & Melone (2025)",
+      "defaultParams": {
+        "gap": 0.01,
+        "days": 4
+      },
+      "paramGrid": {
+        "gap": [
+          0.005,
+          0.02
+        ],
+        "days": [
+          3,
+          5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 2.08,
+        "placeboSharpe": 0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 81,
+      "slug": "turnaround_tuesday",
+      "name": "Turnaround Tuesday",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "adapted",
+      "universe": "spy",
+      "auxSeries": [],
+      "effect": "tuesday",
+      "edge": "Bad weekend news and margin calls are concentrated on Monday. When the forced selling is over, Tuesday often recovers part of it.",
+      "rules": "If Monday closed down by more than half a daily standard deviation, buy at Tuesday's open and sell at Tuesday's close.",
+      "breaks": "Crisis weeks in which Tuesday is worse.",
+      "source": "Folklore, related to French (1980), Stock Returns and the Weekend Effect",
+      "defaultParams": {
+        "size": 0.5
+      },
+      "paramGrid": {
+        "size": [
+          0.0,
+          1.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.33,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.28
+      },
+      "experimental": false
+    },
+    {
+      "id": 82,
+      "slug": "month_end_duration",
+      "name": "Month-end duration demand",
+      "family": "seasonality",
+      "taxonomyFamily": "seasonality_calendar",
+      "origin": "adapted",
+      "universe": "tlt",
+      "auxSeries": [],
+      "effect": "month_end_bonds",
+      "edge": "Bond indices lengthen at month-end when new issues enter and old ones drop out. Index funds buy long bonds on the same days.",
+      "rules": "Hold long Treasuries during the last five sessions of the month. Cash otherwise.",
+      "breaks": "Heavy issuance or a policy meeting in the window.",
+      "source": "Hartley & Schwarz (2019), Predictable End-of-Month Treasury Returns",
+      "defaultParams": {
+        "days": 5
+      },
+      "paramGrid": {
+        "days": [
+          3,
+          7
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.91,
+        "placeboSharpe": 0.11,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 83,
+      "slug": "inverse_volatility",
+      "name": "Inverse volatility",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "classic",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "Expected returns are hard to estimate, volatilities are easy. If Sharpe ratios are similar, weighting by one over volatility is close to optimal.",
+      "rules": "Weight each asset by the inverse of its volatility, fully invested, monthly.",
+      "breaks": "It ignores correlation, so several bond funds together can dominate.",
+      "source": "Naive risk parity; see Maillard, Roncalli & Teiletche (2010)",
+      "defaultParams": {
+        "n": 60
+      },
+      "paramGrid": {
+        "n": [
+          40,
+          120,
+          252
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.94,
+        "placeboSharpe": -0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.29
+      },
+      "experimental": false
+    },
+    {
+      "id": 84,
+      "slug": "equal_risk_contribution",
+      "name": "Equal risk contribution",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "classic",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "A 60/40 portfolio gets about 90% of its risk from stocks. Equalising risk contributions, correlations included, spreads the bet over all sources of return.",
+      "rules": "Solve for long-only weights with equal contributions to variance from a shrunk one-year covariance. Scale to 8% volatility with at most 1.5 times leverage. Monthly.",
+      "breaks": "Stocks and bonds falling together, as in 2022.",
+      "source": "Maillard, Roncalli & Teiletche (2010), Equally Weighted Risk Contribution Portfolios",
+      "defaultParams": {
+        "n": 252,
+        "target": 0.08
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          378
+        ],
+        "target": [
+          0.06,
+          0.12
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.99,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.35
+      },
+      "experimental": false
+    },
+    {
+      "id": 85,
+      "slug": "minimum_variance",
+      "name": "Minimum variance with a cap",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "classic",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "low_risk",
+      "edge": "The minimum-variance portfolio needs no return forecast, and in stocks it has beaten the index per unit of risk because low-risk stocks were underpriced.",
+      "rules": "Minimise variance over long-only weights capped at 6% per stock, with a shrunk one-year covariance. Monthly.",
+      "breaks": "Concentrates in defensive sectors and lags strong bull markets.",
+      "source": "Clarke, de Silva & Thorley (2006), Minimum-Variance Portfolios in the U.S. Equity Market",
+      "defaultParams": {
+        "n": 252,
+        "cap": 0.06
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          504
+        ],
+        "cap": [
+          0.04,
+          0.1
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.52,
+        "placeboSharpe": 0.06,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 86,
+      "slug": "hierarchical_risk_parity",
+      "name": "Hierarchical risk parity",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "classic",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "Inverting a covariance matrix amplifies its errors. Clustering assets first and splitting risk down the tree uses the correlation structure without inverting anything.",
+      "rules": "Cluster on correlation distance, order the assets by the tree, then split capital recursively by inverse cluster variance. Monthly.",
+      "breaks": "Small data changes can flip the tree and cause turnover.",
+      "source": "López de Prado (2016), Building Diversified Portfolios that Outperform Out of Sample",
+      "defaultParams": {
+        "n": 252,
+        "method": "single"
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          378
+        ],
+        "method": [
+          "average",
+          "ward"
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.14,
+        "placeboSharpe": 0.07,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.15
+      },
+      "experimental": false
+    },
+    {
+      "id": 87,
+      "slug": "maximum_diversification",
+      "name": "Maximum diversification",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "classic",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "If every asset pays the same reward per unit of risk, the portfolio with the highest ratio of average volatility to portfolio volatility is the best one.",
+      "rules": "Maximise the diversification ratio over long-only weights: minimum variance on the correlation matrix, then divide by volatility. Cap each asset at 30% before rescaling. Monthly.",
+      "breaks": "Loads on the oddest asset, whether or not it earns anything.",
+      "source": "Choueifaty & Coignard (2008), Toward Maximum Diversification",
+      "defaultParams": {
+        "n": 252,
+        "cap": 0.3
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          378
+        ],
+        "cap": [
+          0.2,
+          0.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.25,
+        "placeboSharpe": 0.05,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.25
+      },
+      "experimental": false
+    },
+    {
+      "id": 88,
+      "slug": "trend_filtered_risk_parity",
+      "name": "Risk parity with a trend filter",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "adapted",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Risk parity diversifies but never sells. A trend filter on each asset removes the ones in a bear market, which is where risk parity loses most.",
+      "rules": "Equal-risk weights. An asset keeps its share if its 10-month trend is positive, otherwise the share goes to cash. 8% volatility. Monthly.",
+      "breaks": "Whipsaws in every asset at once.",
+      "source": "Clare, Seaton, Smith & Thomas (2016), The Trend Is Our Friend",
+      "defaultParams": {
+        "trend": 210,
+        "target": 0.08,
+        "n": 252
+      },
+      "paramGrid": {
+        "trend": [
+          126,
+          252
+        ],
+        "target": [
+          0.06,
+          0.12
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.65,
+        "placeboSharpe": -0.24,
+        "labPassed": false,
+        "publishedRealEtfSharpe": 0.48
+      },
+      "experimental": true,
+      "caution": "Low placebo Sharpe (-0.24, t=-4.3) in published 24-seed synthetic run; re-run on 96 fresh seeds gave -0.02 (t=-0.4)."
+    },
+    {
+      "id": 89,
+      "slug": "minimum_cvar",
+      "name": "Minimum expected shortfall",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "classic",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "Variance treats a gain like a loss. Minimising the average of the worst 5% of days targets what hurts and reacts to fat tails that a covariance matrix cannot see.",
+      "rules": "Minimise historical 95% expected shortfall over two years of daily returns, long-only, 35% cap, solved as a linear programme. Scale to a 1% daily shortfall, at most 1.5 times. Monthly.",
+      "breaks": "Uses about 25 observations per solve. The next tail event is usually a different one.",
+      "source": "Rockafellar & Uryasev (2000), Optimization of Conditional Value-at-Risk",
+      "defaultParams": {
+        "cap": 0.35,
+        "limit": 0.01,
+        "n": 504,
+        "tail": 0.05
+      },
+      "paramGrid": {
+        "cap": [
+          0.25,
+          0.5
+        ],
+        "limit": [
+          0.007,
+          0.014
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.95,
+        "placeboSharpe": 0.0,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.32
+      },
+      "experimental": false
+    },
+    {
+      "id": 90,
+      "slug": "adaptive_allocation",
+      "name": "Adaptive asset allocation",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "adapted",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Momentum says what to own, covariance says how much. Each corrects the other's typical mistake: a concentrated momentum book and a minimum-variance portfolio full of falling assets.",
+      "rules": "Take the better half of assets by 6-month return, keep those with a positive return, then minimise variance among them with a 50% cap. Monthly.",
+      "breaks": "Correlation shifts right after a rebalance.",
+      "source": "Butler, Philbrick & Gordillo (2012), Adaptive Asset Allocation",
+      "defaultParams": {
+        "look": 126,
+        "n": 60
+      },
+      "paramGrid": {
+        "look": [
+          63,
+          189,
+          252
+        ],
+        "n": [
+          40,
+          120
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.56,
+        "placeboSharpe": 0.02,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.55
+      },
+      "experimental": false
+    },
+    {
+      "id": 91,
+      "slug": "shrunk_mean_variance",
+      "name": "Mean-variance with heavy shrinkage",
+      "family": "allocation",
+      "taxonomyFamily": "low_volatility",
+      "origin": "adapted",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "premium",
+      "edge": "Plain mean-variance optimisation maximises estimation error. Shrinking expected returns most of the way to equal Sharpe ratios keeps a small, honest amount of information from the data.",
+      "rules": "Expected Sharpe of each asset = 80% common value + 20% own 12-month trend score. Solve long-only mean-variance with a shrunk covariance and a 35% cap. Monthly.",
+      "breaks": "With shrinkage it behaves like risk parity, without it like a momentum fund. There is no free middle.",
+      "source": "Jorion (1986); DeMiguel, Garlappi & Uppal (2009); trend prior is ours",
+      "defaultParams": {
+        "own": 0.2,
+        "cap": 0.35,
+        "n": 252
+      },
+      "paramGrid": {
+        "own": [
+          0.1,
+          0.4
+        ],
+        "cap": [
+          0.25,
+          0.5
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.9,
+        "placeboSharpe": -0.09,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.28
+      },
+      "experimental": false
+    },
+    {
+      "id": 92,
+      "slug": "funding_carry",
+      "name": "Funding carry across coins",
+      "family": "crypto",
+      "taxonomyFamily": "crypto_funding_basis",
+      "origin": "adapted",
+      "universe": "crypto",
+      "auxSeries": [
+        "FUNDING"
+      ],
+      "effect": "funding",
+      "edge": "Perpetual funding is what leveraged longs pay to stay long. Being short the coins with the highest funding and long those with the lowest collects it with little market exposure.",
+      "rules": "Average funding over 7 days. Long the quarter with the lowest, short the quarter with the highest, inverse volatility within each side. Every three days.",
+      "breaks": "High funding goes with strong momentum. The short leg can double in a week.",
+      "source": "Schmeling, Schrimpf & Todorov (2023), Crypto Carry; cross-sectional version",
+      "defaultParams": {
+        "n": 7,
+        "frac": 0.25
+      },
+      "paramGrid": {
+        "n": [
+          3,
+          14
+        ],
+        "frac": [
+          0.15,
+          0.35
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.64,
+        "placeboSharpe": 0.0,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 93,
+      "slug": "bitcoin_trend",
+      "name": "Bitcoin trend",
+      "family": "crypto",
+      "taxonomyFamily": "crypto_funding_basis",
+      "origin": "adapted",
+      "universe": "btc",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Bitcoin has no cash flows to anchor its price, so adoption, narrative and leverage create long self-reinforcing moves.",
+      "rules": "Average the signs of the 1, 2, 4 and 8-week returns. Long only, sized to 25% volatility, at most 100%. Trade when exposure is off by more than 10%.",
+      "breaks": "Sideways months with 10% swings in both directions.",
+      "source": "Liu & Tsyvinski (2021), Risks and Returns of Cryptocurrency",
+      "defaultParams": {
+        "scale": 3.0,
+        "target": 0.25
+      },
+      "paramGrid": {
+        "scale": [
+          2.0,
+          4.0
+        ],
+        "target": [
+          0.15,
+          0.4
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.22,
+        "placeboSharpe": -0.09,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 94,
+      "slug": "coin_momentum",
+      "name": "Cross-sectional coin momentum",
+      "family": "crypto",
+      "taxonomyFamily": "crypto_funding_basis",
+      "origin": "adapted",
+      "universe": "crypto",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Attention spreads slowly across coins and retail flows chase recent winners. The effect lives on a scale of weeks, not months as in stocks.",
+      "rules": "Rank coins by 4-week return divided by volatility, skipping the last day. Long the top quarter, short the bottom quarter, sized to 15% volatility. Weekly.",
+      "breaks": "Rebounds after liquidation cascades: the worst coins bounce hardest.",
+      "source": "Liu, Tsyvinski & Wu (2022), Common Risk Factors in Cryptocurrency",
+      "defaultParams": {
+        "n": 28,
+        "frac": 0.25
+      },
+      "paramGrid": {
+        "n": [
+          14,
+          56
+        ],
+        "frac": [
+          0.15,
+          0.35
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.43,
+        "placeboSharpe": -0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 95,
+      "slug": "eth_btc_ratio",
+      "name": "ETH/BTC ratio reversion",
+      "family": "crypto",
+      "taxonomyFamily": "crypto_funding_basis",
+      "origin": "classic",
+      "universe": "btc_eth",
+      "auxSeries": [],
+      "effect": "spread",
+      "edge": "The two largest coins share most of their drivers. Rotation between them overshoots within weeks and is corrected by large holders who rebalance.",
+      "rules": "z-score of log(ETH/BTC) over 45 days. Beyond 1.75 trade against it with both legs at 50%. Leave inside 0.25, stop beyond 3.5.",
+      "breaks": "Structural changes such as the Merge or ETF launches, when the ratio trends for months.",
+      "source": "Ratio reversion with a stop",
+      "defaultParams": {
+        "n": 45,
+        "enter": 1.75
+      },
+      "paramGrid": {
+        "n": [
+          30,
+          75
+        ],
+        "enter": [
+          1.25,
+          2.0
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.73,
+        "placeboSharpe": -0.01,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 96,
+      "slug": "liquidation_bounce",
+      "name": "Liquidation bounce",
+      "family": "crypto",
+      "taxonomyFamily": "crypto_funding_basis",
+      "origin": "original",
+      "universe": "crypto",
+      "auxSeries": [],
+      "effect": "reversal",
+      "edge": "Leveraged positions are closed by the exchange at any price. The cascade pushes prices below what voluntary sellers would accept, and the gap closes within days.",
+      "rules": "When a coin falls more than 2 standard deviations below the coin average in 3 days, buy it, and short an equal amount of the whole list as a hedge. Hold for 4 days.",
+      "breaks": "Coins that fall because they are broken. LUNA never bounced.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "size": 1.5,
+        "hold": 4,
+        "n": 3
+      },
+      "paramGrid": {
+        "size": [
+          1.25,
+          2.0
+        ],
+        "hold": [
+          2,
+          7
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 2.42,
+        "placeboSharpe": 0.03,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 97,
+      "slug": "funding_aware_trend",
+      "name": "Trend that refuses crowded funding",
+      "family": "crypto",
+      "taxonomyFamily": "crypto_funding_basis",
+      "origin": "original",
+      "universe": "crypto",
+      "auxSeries": [
+        "FUNDING"
+      ],
+      "effect": "trend",
+      "edge": "A trend with modest funding is driven by spot buyers. The same trend with extreme funding rests on leverage and tends to end in a liquidation.",
+      "rules": "Four-horizon trend vote per coin at equal risk, 20% volatility. Cut a position in proportion to how much funding it pays, to zero at an annual 40%. Every week.",
+      "breaks": "The final phase of a mania, which it leaves early.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "limit": 0.4,
+        "base": 14
+      },
+      "paramGrid": {
+        "limit": [
+          0.2,
+          0.8
+        ],
+        "base": [
+          7,
+          21
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 1.1,
+        "placeboSharpe": -0.0,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 98,
+      "slug": "ridge_cross_section",
+      "name": "Ridge regression on ranked signals",
+      "family": "learning",
+      "taxonomyFamily": "ml_direction",
+      "origin": "adapted",
+      "universe": "stocks",
+      "auxSeries": [],
+      "effect": "lead_return",
+      "edge": "Single signals are weak and overlap. A heavily regularised linear model learns how to weigh them without the freedom to memorise noise.",
+      "rules": "Eight price and volume features, ranked each month across stocks. Every January fit a ridge regression of next-month ranked returns on all earlier months, with the last month held out so that labels never overlap the present. Long-short fifths.",
+      "breaks": "The training period has to resemble the future. It learns momentum in calm years and gets a crash.",
+      "source": "Gu, Kelly & Xiu (2020), Empirical Asset Pricing via Machine Learning; linear and small on purpose",
+      "defaultParams": {
+        "alpha": 1.0,
+        "frac": 0.2,
+        "warm": 24
+      },
+      "paramGrid": {
+        "alpha": [
+          0.1,
+          10.0
+        ],
+        "frac": [
+          0.1,
+          0.3
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.6,
+        "placeboSharpe": -0.07,
+        "labPassed": true,
+        "publishedRealEtfSharpe": null
+      },
+      "experimental": false
+    },
+    {
+      "id": 99,
+      "slug": "expert_weights",
+      "name": "Online expert weighting",
+      "family": "learning",
+      "taxonomyFamily": "ml_direction",
+      "origin": "adapted",
+      "universe": "multi_asset",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "Which rule works best changes over time. Multiplicative weights are a learning rule with a proven bound: in the long run it does nearly as well as the best expert, without knowing which one that is.",
+      "rules": "Six experts: trend at three speeds, reversal at two speeds, and equal-risk long. Each month multiply an expert's weight by exp(rate x its risk-scaled return), then mix 5% back to equal. Hold the weighted average book. Weekly.",
+      "breaks": "Regimes that change as fast as it learns. It then always follows the last winner.",
+      "source": "Freund & Schapire (1997), Hedge algorithm, applied to simple trading rules",
+      "defaultParams": {
+        "rate": 1.0,
+        "mix": 0.05
+      },
+      "paramGrid": {
+        "rate": [
+          0.5,
+          2.0
+        ],
+        "mix": [
+          0.02,
+          0.15
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.94,
+        "placeboSharpe": -0.07,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.15
+      },
+      "experimental": false
+    },
+    {
+      "id": 100,
+      "slug": "hidden_markov_regimes",
+      "name": "Hidden Markov market regimes",
+      "family": "learning",
+      "taxonomyFamily": "ml_direction",
+      "origin": "adapted",
+      "universe": "spy_ief",
+      "auxSeries": [],
+      "effect": "regime",
+      "edge": "Bull and bear markets differ more in volatility than in mean, and volatility reveals the state quickly. A two-state model turns that into a probability instead of a guess.",
+      "rules": "Fit a two-state Gaussian hidden Markov model to all past daily returns, refitted every year. Filter forward only. Hold stocks in proportion to the probability of the calmer state, Treasuries for the rest. Trade when the weight moves by more than 10%.",
+      "breaks": "Sudden shocks from a calm state: the filter needs several bad days to change its mind.",
+      "source": "Hamilton (1989), A New Approach to the Economic Analysis of Nonstationary Time Series",
+      "defaultParams": {
+        "steps": 10,
+        "smooth": 3,
+        "warm": 504
+      },
+      "paramGrid": {
+        "steps": [
+          5,
+          20
+        ],
+        "smooth": [
+          1,
+          10
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.06,
+        "placeboSharpe": -0.08,
+        "labPassed": false,
+        "publishedRealEtfSharpe": 0.46
+      },
+      "experimental": true,
+      "caution": "Did not pass published synthetic lab lift test (planted Sharpe 0.06, lift t=1.6); filter reacts slowly to ~90-day regimes."
+    },
+    {
+      "id": 101,
+      "slug": "the_committee",
+      "name": "The committee",
+      "family": "learning",
+      "taxonomyFamily": "ml_direction",
+      "origin": "original",
+      "universe": "core",
+      "auxSeries": [],
+      "effect": "trend",
+      "edge": "The most reliable way to raise a Sharpe ratio is to add a different source of return, not to improve an existing one. Trend, carry, reversal and diversification fail at different times.",
+      "rules": "Four simple books on the same assets, each scaled to 8% volatility: multi-speed trend, trailing yield over cash, one-week reversal inside an uptrend, and equal-risk long. Combine them with equal-risk weights on their own past returns, then scale to 10%. Weekly.",
+      "breaks": "In a liquidity crisis, all four hold something that has to be sold.",
+      "source": "Designed for this repository",
+      "defaultParams": {
+        "n": 252,
+        "target": 0.1
+      },
+      "paramGrid": {
+        "n": [
+          126,
+          504
+        ],
+        "target": [
+          0.07,
+          0.13
+        ]
+      },
+      "referenceLab": {
+        "label": "SYNTHETIC_LAB_REFERENCE",
+        "plantedSharpe": 0.81,
+        "placeboSharpe": 0.07,
+        "labPassed": true,
+        "publishedRealEtfSharpe": 0.39
+      },
+      "experimental": false
+    }
+  ]
+}

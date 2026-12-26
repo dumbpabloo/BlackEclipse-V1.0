@@ -255,11 +255,105 @@ def evaluate(record: Any, capability: str) -> QualityReport:
     return report
 
 
+def payload_freshness(
+    timestamp: Optional[str],
+    max_age_seconds: float,
+    *,
+    now: Optional[Any] = None,
+) -> dict[str, Any]:
+    """Compute response-time freshness for a stored timestamp.
+
+    Missing, unparseable, future (`age < 0`), or expired (`age > max_age_seconds`)
+    timestamps are marked `stale: True`.
+    """
+    import datetime as _dt
+
+    ref = (
+        now.astimezone(_dt.timezone.utc)
+        if isinstance(now, _dt.datetime)
+        else _dt.datetime.now(_dt.timezone.utc)
+    )
+    age: Optional[float] = None
+    if timestamp:
+        text = str(timestamp).strip().replace("Z", "+00:00")
+        try:
+            parsed = _dt.datetime.fromisoformat(text)
+            if parsed.tzinfo is not None:
+                age = (ref - parsed).total_seconds()
+        except ValueError:
+            age = None
+    return {
+        "stale": age is None or age < 0 or age > max_age_seconds,
+        "age_seconds": age,
+        "max_age_seconds": max_age_seconds,
+    }
+
+
+def annotate_payload_freshness(
+    payload: dict[str, Any],
+    *,
+    max_age_seconds: float = 86400.0,
+    now: Optional[Any] = None,
+) -> dict[str, Any]:
+    """Decorate a market snapshot or aggregate payload with freshness at response time.
+
+    Preserves old content for diagnosis while marking stale leaves
+    `stale=True, available=False`. Aggregates propagate partial staleness so a
+    fresh sibling section can never mask an expired component.
+    """
+    import datetime as _dt
+
+    ref = (
+        now.astimezone(_dt.timezone.utc)
+        if isinstance(now, _dt.datetime)
+        else _dt.datetime.now(_dt.timezone.utc)
+    )
+    result = dict(payload)
+    children: list[dict[str, Any]] = []
+    # Category news items inherit their category snapshot's freshness; article
+    # publication dates describe the news, not the last successful refresh.
+    child_keys = ("categories",) if "category" in result else ("categories", "items")
+    for key in child_keys:
+        if key in result and isinstance(result[key], list):
+            result[key] = [
+                annotate_payload_freshness(item, max_age_seconds=max_age_seconds, now=ref)
+                if isinstance(item, dict)
+                else item
+                for item in result[key]
+            ]
+            children.extend(item for item in result[key] if isinstance(item, dict))
+    if "component_updated_at" in result and isinstance(result["component_updated_at"], dict):
+        result["components"] = {
+            name: annotate_payload_freshness(
+                {"created_at": ts, "available": ts is not None},
+                max_age_seconds=max_age_seconds,
+                now=ref,
+            )
+            for name, ts in result["component_updated_at"].items()
+        }
+        children.extend(result["components"].values())
+
+    is_aggregate = any(key in result and isinstance(result[key], list) for key in child_keys) or (
+        "component_updated_at" in result and isinstance(result["component_updated_at"], dict)
+    )
+    if is_aggregate:
+        result["available"] = any(child.get("available") for child in children)
+        result["stale"] = (not children) or any(child.get("stale", True) for child in children)
+        result["max_age_seconds"] = max_age_seconds
+    else:
+        ts = result.get("price_updated_at") or result.get("created_at") or result.get("timestamp")
+        result.update(payload_freshness(ts, max_age_seconds, now=ref))
+        result["available"] = bool(result.get("available", True)) and not result["stale"]
+    return result
+
+
 __all__ = [
     "QualityFinding",
     "QualityReport",
+    "annotate_payload_freshness",
     "evaluate",
     "evaluate_orderbook",
     "evaluate_quote",
     "evaluate_series",
+    "payload_freshness",
 ]

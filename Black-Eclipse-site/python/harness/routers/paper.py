@@ -68,6 +68,9 @@ class OrderBody(BaseModel):
     commission: float = 0.0
     idempotencyKey: Optional[str] = None
     timeInForce: str = "gtc"
+    market: str = "equity"
+    tokenId: str = ""
+    outcome: str = ""
 
 
 class MarkBody(BaseModel):
@@ -139,7 +142,8 @@ async def submit_paper_order(account_id: str, body: OrderBody,
             account_id, symbol=body.symbol, side=body.side, quantity=body.quantity,
             order_type=body.orderType, limit_price=body.limitPrice, stop_price=body.stopPrice,
             price=body.price, commission=body.commission,
-            idempotency_key=body.idempotencyKey, time_in_force=body.timeInForce)
+            idempotency_key=body.idempotencyKey, time_in_force=body.timeInForce,
+            market=body.market, token_id=body.tokenId, outcome=body.outcome)
     except PaperError as exc:
         _raise(exc)
 
@@ -286,6 +290,98 @@ async def shadow_compare_route(body: ShadowCompareBody,
     except (ShadowError, PaperError) as exc:
         raise HTTPException(status_code=getattr(exc, "status_code", 400),
                             detail=exc.to_dict())
+
+
+@router.get("/paper/accounts/{account_id}/settlements")
+async def list_paper_settlements(account_id: str,
+                                 _: bool = Depends(require_operator)) -> dict[str, Any]:
+    try:
+        return {"settlements": _ledger().list_settlements(account_id), "mode": "paper", "simulation": True}
+    except PaperError as exc:
+        _raise(exc)
+
+
+@router.post("/paper/accounts/{account_id}/settle-polymarket")
+async def settle_polymarket_account(account_id: str,
+                                    _: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..paper.polymarket_settlement import settle_resolved_polymarket_positions
+
+    try:
+        return await settle_resolved_polymarket_positions(_ledger(), account_id=account_id)
+    except PaperError as exc:
+        _raise(exc)
+
+
+class SignalQualityBody(BaseModel):
+    sourceType: str = "bot_signal"
+    sourceId: str
+    content: str
+    agentId: str = ""
+    title: str = ""
+    symbol: str = ""
+    market: str = ""
+    tags: list[str] = Field(default_factory=list)
+    invalidIf: Optional[str] = None
+    reviewed: bool = False
+
+
+@router.post("/paper/signal-quality/score")
+async def score_signal_quality_route(body: SignalQualityBody,
+                                     _: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..trade_learning.signal_quality import get_default_signal_quality_store
+
+    return get_default_signal_quality_store().score_and_save(
+        source_type=body.sourceType,
+        source_id=body.sourceId,
+        content=body.content,
+        agent_id=body.agentId,
+        title=body.title,
+        symbol=body.symbol,
+        market=body.market,
+        tags=body.tags,
+        invalid_if=body.invalidIf,
+        reviewed=body.reviewed,
+    )
+
+
+@router.get("/paper/signal-quality")
+async def list_signal_quality_route(
+    agent_id: Optional[str] = None,
+    symbol: Optional[str] = None,
+    source_type: Optional[str] = None,
+    limit: int = 50,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..trade_learning.signal_quality import get_default_signal_quality_store
+
+    rows = get_default_signal_quality_store().list_scores(
+        agent_id=agent_id, symbol=symbol, source_type=source_type, limit=limit
+    )
+    return {"scores": rows, "count": len(rows)}
+
+
+@router.get("/paper/shootouts")
+async def list_shootouts_route(
+    limit: int = 25,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..quant_bench.shootout import ShootoutStore
+
+    runs = ShootoutStore(_ledger().path).list_runs(limit=limit)
+    return {"runs": runs, "count": len(runs), "mode": "paper", "simulation": True}
+
+
+@router.get("/paper/shootouts/{run_id}")
+async def get_shootout_route(
+    run_id: str,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..quant_bench.shootout import ShootoutStore
+
+    run = ShootoutStore(_ledger().path).get_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail={"code": "SHOOTOUT_NOT_FOUND", "message": f"no shootout {run_id!r}"})
+    return run
 
 
 @router.post("/paper/compare")

@@ -442,22 +442,65 @@ def get_land_plan(task_id: str, _: bool = Depends(require_operator)) -> dict[str
 def verify_landing(
     task_id: str, full: bool = False, _: bool = Depends(require_operator),
 ) -> dict[str, Any]:
-    """Run the landing checks. `full=false` skips the long suite for a quick pass.
+    """Run the landing checks against the incoming change.
 
-    The exit code is the judge; the result is recorded as a `land.verified`
-    checkpoint so the landing is auditable. A check that cannot run is an error,
-    never a pass.
+    `full=false` skips the long suite for a quick pass. To avoid testing the old
+    untouched checkout, non-authority changes are transactionally applied,
+    checked against the real project dependencies, and rolled back in `finally`
+    so the checkout stays clean until the operator clicks Land.
     """
+    from ..code import promotion, selfhost  # noqa: PLC0415
+    from ..code.land import CheckResult, LandResult  # noqa: PLC0415
+
     preview, root = _land_preview(task_id)
     files = [str(item.get("path") or "") for item in (preview.get("files") or [])]
-    plan = plan_land_checks(files, root=root)
-    if not full:
-        plan = LandPlan(
-            changed=plan.changed,
-            checks=tuple(check for check in plan.checks if check.id != "tests"),
-            source=plan.source, warnings=plan.warnings,
+    syntax_errors = selfhost.preflight_python_syntax(preview)
+    if syntax_errors:
+        detail = "\n".join(
+            f"{e['path']}:{e.get('line') or '?'}: {e['message']}" for e in syntax_errors
         )
-    result = run_land_plan(plan, root=root)
+        result = LandResult(
+            ok=False,
+            failed="syntax",
+            results=(CheckResult(
+                id="syntax", label="Python syntax", status="failed", exit_code=1,
+                output_digest="", output_tail=detail[-4_000:], required=True, duration_ms=0,
+            ),),
+        )
+    else:
+        plan = plan_land_checks(files, root=root)
+        if not full:
+            from ..code.land import targeted_test_checks  # noqa: PLC0415
+
+            targeted = targeted_test_checks(files, root)
+            quick_checks: list[Any] = []
+            for check in plan.checks:
+                if check.id == "tests":
+                    quick_checks.extend(targeted)
+                else:
+                    quick_checks.append(check)
+            plan = LandPlan(
+                changed=plan.changed,
+                checks=tuple(quick_checks),
+                source=plan.source, warnings=plan.warnings,
+            )
+        verdict = selfhost.classify_landing(files)
+        rollback_id: Optional[str] = None
+        if not verdict.refused and preview.get("worktreeRoot"):
+            try:
+                applied = promotion.apply_promotion(preview)
+                rollback_id = str(applied.get("rollbackId") or "") or None
+            except promotion.PromotionError:
+                # Already applied or base moved; verify what is currently on disk.
+                rollback_id = None
+        try:
+            result = run_land_plan(plan, root=root)
+        finally:
+            if rollback_id:
+                try:
+                    promotion.rollback_promotion(rollback_id, checkout_root=root)
+                except promotion.PromotionError:
+                    pass
     checkpoint = service.run_lineage().save_checkpoint(task_id, "land.verified", {
         "previewDigest": preview.get("previewDigest"),
         "ok": result.ok,
@@ -978,6 +1021,19 @@ def promote_apply(
         # Refuse BEFORE consuming the approval: the change can never be landed
         # through this path, so the operator must not spend the decision.
         raise HTTPException(status_code=403, detail="SELFHOST_AUTHORITY_REFUSED")
+    syntax_errors = selfhost.preflight_python_syntax(preview)
+    if syntax_errors:
+        first = syntax_errors[0]
+        raise HTTPException(
+            status_code=400,
+            detail=f"SELFHOST_SYNTAX_ERROR: {first['path']} line {first.get('line')}: {first['message']}",
+        )
+    boot = selfhost.preflight_python_boot(preview)
+    if not boot.get("ok"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"SELFHOST_BOOT_ERROR: {str(boot.get('error') or 'shadow import failed')[:400]}",
+        )
     claimed = service.approvals.consume_kind(
         kind=promotion.PROMOTION_KIND,
         request_key=preview["workspaceId"],
@@ -1009,7 +1065,7 @@ def promote_apply(
     # so the front door/supervisor can prove the restarted runtime is healthy and
     # roll the change back when it is not.
     post_landing = None
-    if task_id.startswith("rsl-") and verdict.restartRequired:
+    if verdict.restartRequired:
         rollback_id = str(result.get("rollbackId") or "")
         post_landing = {
             "required": True,
@@ -1029,6 +1085,34 @@ def promote_apply(
     }
 
 
+@router.post("/code/tasks/{task_id}/maintenance/export")
+def export_maintenance(task_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
+    """Export an authority-touching preview JSON for offline maintenance mode."""
+    from ..code import promotion, selfhost  # noqa: PLC0415
+
+    if service.get_run(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        preview = promotion.build_preview(task_id, code_store=service.code_store)
+    except promotion.PromotionError as exc:
+        raise HTTPException(status_code=400, detail=exc.code) from exc
+    verdict = selfhost.classify_landing([str(f.get("path") or "") for f in preview.get("files", [])])
+    if not verdict.refused:
+        raise HTTPException(status_code=400, detail="MAINTENANCE_NOT_REQUIRED")
+    checkout = Path(str(preview.get("checkoutRoot") or ".")).resolve()
+    saved = selfhost.export_maintenance_preview(preview, checkout)
+    try:
+        rel_path = str(saved.relative_to(checkout)).replace("\\", "/")
+    except ValueError:
+        rel_path = str(saved)
+    return {
+        "success": True,
+        "previewPath": rel_path,
+        "authorities": list(verdict.authorities),
+        "command": f"npm run self:maintenance -- execute --preview {rel_path}",
+    }
+
+
 @router.post("/code/tasks/{task_id}/autoland")
 def autoland_task(
     task_id: str, full: bool = False, _: bool = Depends(require_operator),
@@ -1040,7 +1124,7 @@ def autoland_task(
     the same path safety, digest, backup and rollback rules as the reviewed
     path; the only difference is that no second confirmation is required.
     """
-    from ..code import autoland, promotion  # noqa: PLC0415
+    from ..code import autoland, promotion, selfhost  # noqa: PLC0415
 
     if service.get_run(task_id) is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -1048,6 +1132,9 @@ def autoland_task(
         result = autoland.autoland(
             task_id, code_store=service.code_store, full=full,
         )
+    except selfhost.SelfHostError as exc:
+        status = 403 if exc.code == "SELFHOST_AUTHORITY_REFUSED" else 400
+        raise HTTPException(status_code=status, detail=exc.code) from exc
     except promotion.PromotionError as exc:
         raise HTTPException(status_code=400, detail=exc.code) from exc
     try:

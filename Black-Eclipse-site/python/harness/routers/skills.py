@@ -566,5 +566,38 @@ def skill_versions(skill_id: str) -> dict[str, Any]:
     return {"success": True, "versions": service.skill_registry.version_history(skill_id)}
 
 
+@router.get("/skills/manifests")
+def list_external_skill_manifests(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..skills.external_manifests import list_external_manifests
+
+    manifests = list_external_manifests()
+    return {"success": True, "manifests": manifests, "count": len(manifests), "liveBrokerAccess": False}
+
+
+@router.get("/skills/manifest/{manifest_name}")
+def get_external_skill_manifest(
+    manifest_name: str, _: bool = Depends(require_operator)
+) -> dict[str, Any]:
+    from ..skills.external_manifests import get_external_manifest
+
+    doc = get_external_manifest(manifest_name)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Skill manifest not found")
+    return {"success": True, **doc}
+
+
+@router.get("/skills/manifest/{manifest_name}/raw")
+def get_external_skill_manifest_raw(
+    manifest_name: str, _: bool = Depends(require_operator)
+):
+    from fastapi.responses import PlainTextResponse
+    from ..skills.external_manifests import get_external_manifest
+
+    doc = get_external_manifest(manifest_name)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Skill manifest not found")
+    return PlainTextResponse(content=doc["content"], media_type="text/markdown; charset=utf-8")
+
+
 # ── Eclipse-Memory ──────────────────────────────────────────────────────────
 

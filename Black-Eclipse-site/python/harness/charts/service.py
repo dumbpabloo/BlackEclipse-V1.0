@@ -25,7 +25,7 @@ from typing import Any, Optional
 
 from .render import ChartRenderError, render_chart_with_interaction
 from .spec import ChartSpec
-from .theme import get_theme
+from .theme import resolve_theme
 
 
 @dataclass(frozen=True)
@@ -83,7 +83,15 @@ def _build_chart_figure_inprocess(spec: ChartSpec) -> Optional[dict[str, Any]]:
     try:
         from .plotly_figure import build_figure  # noqa: PLC0415
 
-        return build_figure(spec, get_theme(spec.theme))
+        return build_figure(
+            spec,
+            resolve_theme(
+                spec.theme,
+                series_colors=spec.series_colors,
+                up_color=spec.up_color,
+                down_color=spec.down_color,
+            ),
+        )
     except Exception:  # noqa: BLE001 - the PNG is still a valid fallback
         return None
 

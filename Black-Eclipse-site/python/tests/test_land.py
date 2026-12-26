@@ -150,3 +150,22 @@ def test_the_docs_check_passes_only_when_the_changelog_is_in_the_change():
     )
     assert bad.ok is False
     assert bad.results[0].status == "failed"
+
+
+def test_targeted_test_checks_maps_changed_python_and_ts_files(tmp_path):
+    (tmp_path / "python" / "tests").mkdir(parents=True)
+    (tmp_path / "python" / "tests" / "test_selfhost_landing.py").write_text("", encoding="utf-8")
+    (tmp_path / "src" / "components" / "code").mkdir(parents=True)
+    (tmp_path / "src" / "components" / "code" / "panel.test.ts").write_text("", encoding="utf-8")
+
+    checks = land.targeted_test_checks(
+        ["python/harness/code/selfhost.py", "src/components/code/panel.tsx"],
+        tmp_path,
+    )
+    ids = [c.id for c in checks]
+    assert "targeted_py" in ids
+    assert "targeted_ts" in ids
+    py_check = next(c for c in checks if c.id == "targeted_py")
+    assert "python/tests/test_selfhost_landing.py" in py_check.argv
+    ts_check = next(c for c in checks if c.id == "targeted_ts")
+    assert "src/components/code/panel.test.ts" in ts_check.argv

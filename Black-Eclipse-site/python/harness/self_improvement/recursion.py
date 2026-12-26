@@ -19,6 +19,7 @@ import inspect
 import json
 import tempfile
 import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -29,6 +30,125 @@ from ..persistence import now_iso
 from . import composition, proposer, selection
 
 VerifyFn = Callable[[proposer.CandidateProposal], Any]
+RoundProposeFn = Callable[[int, Optional[dict[str, Any]], Sequence[dict[str, Any]]], Any]
+
+
+class BudgetIdentityError(AssertionError):
+    """Raised when a recursive ledger has duplicate labels or mismatched counts."""
+
+
+@dataclass
+class LedgerEntry:
+    kind: str
+    label: str
+    cost_usd: float = 0.0
+    cached: bool = False
+    attempts: int = 1
+
+
+@dataclass
+class RecursionLedger:
+    """Duplicate-aware rollout/session budget accounting for recursive runs."""
+
+    mode: str
+    task_id: str
+    k: int
+    entries: list[LedgerEntry] = field(default_factory=list)
+
+    def rollout(self, label: str, cost_usd: float = 0.0, *, cached: bool = False) -> None:
+        self.entries.append(LedgerEntry("rollout", str(label), float(cost_usd or 0.0), cached))
+
+    def session(
+        self,
+        label: str,
+        cost_usd: float = 0.0,
+        *,
+        cached: bool = False,
+        attempts: int = 1,
+    ) -> None:
+        self.entries.append(
+            LedgerEntry("session", str(label), float(cost_usd or 0.0), cached, max(1, int(attempts)))
+        )
+
+    @property
+    def R(self) -> int:
+        return sum(1 for entry in self.entries if entry.kind == "rollout")
+
+    @property
+    def P(self) -> int:
+        return sum(1 for entry in self.entries if entry.kind == "session")
+
+    def labels(self, kind: str) -> list[str]:
+        return [entry.label for entry in self.entries if entry.kind == kind]
+
+    def duplicate_labels(self) -> list[str]:
+        rl, sl = self.labels("rollout"), self.labels("session")
+        return sorted(
+            {label for label in rl if rl.count(label) > 1}
+            | {label for label in sl if sl.count(label) > 1}
+        )
+
+    def assert_identity(
+        self,
+        *,
+        expected_rollouts: Optional[int] = None,
+        expected_sessions: Optional[int] = None,
+    ) -> None:
+        """Check duplicate labels BEFORE counts so silent overwrites never pass."""
+        dupes = self.duplicate_labels()
+        if dupes:
+            raise BudgetIdentityError(
+                f"{self.mode}-{self.k} {self.task_id}: DUPLICATE labels {dupes} -- "
+                "two stages wrote the same label"
+            )
+        if expected_rollouts is not None and self.R != int(expected_rollouts):
+            raise BudgetIdentityError(
+                f"{self.mode}-{self.k} {self.task_id}: R={self.R} (want {expected_rollouts})"
+            )
+        if expected_sessions is not None and self.P != int(expected_sessions):
+            raise BudgetIdentityError(
+                f"{self.mode}-{self.k} {self.task_id}: P={self.P} (want {expected_sessions})"
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "mode": self.mode,
+            "taskId": self.task_id,
+            "k": int(self.k),
+            "R": self.R,
+            "P": self.P,
+            "costUsd": round(sum(entry.cost_usd for entry in self.entries), 6),
+            "rollouts": self.labels("rollout"),
+            "sessions": self.labels("session"),
+            "duplicateLabels": self.duplicate_labels(),
+        }
+
+
+def ops_diversity(candidates: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Pairwise line-Jaccard across candidate op payloads to detect collapse."""
+    items = [c for c in candidates or () if isinstance(c, Mapping)]
+    if len(items) < 2:
+        return {"n": len(items), "n_distinct": len(items), "mean_line_jaccard": 1.0}
+
+    def _lines(item: Mapping[str, Any]) -> set[str]:
+        rendered = json.dumps(item.get("ops") or [], sort_keys=True, default=str)
+        return {line.strip() for line in rendered.splitlines() if line.strip()}
+
+    sets = [_lines(item) for item in items]
+    sims: list[float] = []
+    for i in range(len(sets)):
+        for j in range(i + 1, len(sets)):
+            union = sets[i] | sets[j]
+            sims.append(len(sets[i] & sets[j]) / len(union) if union else 1.0)
+    distinct = len({
+        json.dumps(item.get("ops") or [], sort_keys=True, default=str)
+        for item in items
+    })
+    return {
+        "n": len(items),
+        "n_distinct": distinct,
+        "mean_line_jaccard": round(sum(sims) / len(sims), 4),
+    }
 
 
 def budgeted_k(
@@ -238,6 +358,16 @@ async def run_recursive(
 
     selected = selection.build_selection(candidates, seed=seed)
     composed = await composition.compose_verified(candidates, measure=measure)
+    diversity = ops_diversity(candidates)
+    ledger = RecursionLedger(
+        mode="parallel",
+        task_id=str(candidate.get("id") or "anonymous"),
+        k=len(proposals),
+    )
+    for item in candidates:
+        lbl = str(item.get("label") or item.get("id"))
+        ledger.rollout(lbl, cost_usd=float(item.get("costUsd") or 0.0))
+    ledger.assert_identity(expected_rollouts=len(candidates))
 
     bundle_path: Optional[str] = None
     if trajectories:
@@ -303,6 +433,8 @@ async def run_recursive(
         "totalTokens": total_tokens,
         "selection": selected,
         "composition": composed,
+        "diversity": diversity,
+        "ledger": ledger.to_dict(),
         "attemptIds": attempt_ids,
         "variants": [
             {
@@ -374,4 +506,166 @@ async def run_recursive(
     return {**payload, "refused": False}
 
 
-__all__ = ["VerifyFn", "budgeted_k", "run_recursive"]
+async def run_sequential(
+    candidate: Mapping[str, Any],
+    *,
+    verify_fn: VerifyFn,
+    rounds: int = 2,
+    k_per_round: int = 2,
+    propose_round: Optional[RoundProposeFn] = None,
+    round_variants: Optional[Sequence[Sequence[Mapping[str, Any]]]] = None,
+    seed: int = 0,
+    max_parallel: int = 2,
+    actor: Any = None,
+    novelty_min: float = 0.0,
+    measure: Optional[composition.Measurement] = None,
+    started_today: int = 0,
+    max_per_day: Optional[int] = None,
+) -> dict[str, Any]:
+    """Sequential multi-round recursion (depth): carry checkpoints across rounds.
+
+    Each round `t = 1..rounds` proposes candidates conditioned on the current
+    checkpoint and full history of prior rounds, verifies them, composes them,
+    and advances the checkpoint only when the new round does not regress on the
+    current checkpoint's score. Never self-promotes or bypasses operator gates.
+    """
+    n_rounds = max(1, int(rounds))
+    per_round = max(1, int(k_per_round))
+    total_budget = budgeted_k(
+        n_rounds * per_round, started_today=started_today, max_per_day=max_per_day
+    )
+    if total_budget["refused"]:
+        return {
+            "refused": True,
+            "reason": "daily_budget",
+            "budget": total_budget,
+            "rounds": [],
+            "finalCheckpoint": None,
+        }
+
+    ledger = RecursionLedger(
+        mode="sequential",
+        task_id=str(candidate.get("id") or "anonymous"),
+        k=n_rounds,
+    )
+    current_checkpoint: Optional[dict[str, Any]] = None
+    history: list[dict[str, Any]] = []
+    remaining = int(total_budget["allowed"])
+
+    for round_t in range(1, n_rounds + 1):
+        if remaining < 1:
+            break
+        round_k = min(per_round, remaining)
+        variants_for_round: Optional[Sequence[Mapping[str, Any]]] = None
+        if propose_round is not None:
+            raw_v = propose_round(round_t, current_checkpoint, list(history))
+            variants_for_round = await _resolve(raw_v)
+        elif round_variants is not None and (round_t - 1) < len(round_variants):
+            variants_for_round = round_variants[round_t - 1]
+
+        ledger.session(f"r{round_t}.propose")
+        round_res = await run_recursive(
+            candidate,
+            verify_fn=verify_fn,
+            k=round_k,
+            variants=variants_for_round,
+            seed=int(seed) + round_t,
+            max_parallel=max_parallel,
+            actor=actor,
+            novelty_min=novelty_min,
+            measure=measure,
+            record=False,
+            record_attempts=False,
+        )
+        if round_res.get("refused"):
+            history.append({
+                "round": round_t,
+                "refused": True,
+                "reason": round_res.get("reason"),
+                "keptCheckpoint": True,
+                "checkpoint": current_checkpoint,
+            })
+            continue
+
+        remaining -= int(round_res.get("k") or 0)
+        for variant in round_res.get("variants") or []:
+            ledger.rollout(f"r{round_t}.{variant.get('label') or variant.get('id')}")
+
+        composed = round_res.get("composition") or {}
+        selected = round_res.get("selection") or {}
+        candidate_checkpoint: Optional[dict[str, Any]] = None
+        candidate_score: Optional[float] = None
+        if composed.get("decision") == "composed":
+            candidate_checkpoint = {
+                "round": round_t,
+                "source": "composed",
+                "label": f"c{round_t}",
+                "ops": composed.get("composedOps"),
+                "score": composed.get("composedScore"),
+                "benchmark": composed.get("benchmark"),
+            }
+            candidate_score = composed.get("composedScore")
+        elif selected and not selected.get("fallback"):
+            chosen_id = selected.get("chosen")
+            candidate_score = composed.get("bestSingleScore")
+            candidate_checkpoint = {
+                "round": round_t,
+                "source": "selected",
+                "label": f"c{round_t}",
+                "chosenId": chosen_id,
+                "chosenLabel": selected.get("chosenLabel"),
+                "score": candidate_score,
+                "benchmark": selected.get("benchmark"),
+            }
+
+        kept_checkpoint = False
+        if candidate_checkpoint is None:
+            kept_checkpoint = True
+        elif current_checkpoint is None:
+            current_checkpoint = candidate_checkpoint
+        else:
+            prev_score = current_checkpoint.get("score")
+            if prev_score is not None and candidate_score is not None:
+                if float(candidate_score) > float(prev_score):
+                    current_checkpoint = candidate_checkpoint
+                else:
+                    kept_checkpoint = True
+            elif prev_score is None and candidate_score is not None:
+                current_checkpoint = candidate_checkpoint
+            else:
+                kept_checkpoint = True
+
+        history.append({
+            "round": round_t,
+            "refused": False,
+            "k": round_res.get("k"),
+            "selection": selected,
+            "composition": composed,
+            "diversity": round_res.get("diversity"),
+            "keptCheckpoint": kept_checkpoint,
+            "checkpoint": current_checkpoint,
+        })
+
+    ledger.assert_identity()
+    return {
+        "refused": False,
+        "mode": "sequential",
+        "roundsRequested": n_rounds,
+        "roundsCompleted": len(history),
+        "rounds": history,
+        "finalCheckpoint": current_checkpoint,
+        "ledger": ledger.to_dict(),
+    }
+
+
+__all__ = [
+    "BudgetIdentityError",
+    "LedgerEntry",
+    "RecursionLedger",
+    "RoundProposeFn",
+    "VerifyFn",
+    "budgeted_k",
+    "ops_diversity",
+    "run_recursive",
+    "run_sequential",
+]

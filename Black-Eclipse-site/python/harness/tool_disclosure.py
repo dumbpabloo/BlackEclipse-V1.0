@@ -47,6 +47,8 @@ CORE_TOOLS = frozenset({
     "response_style_guide",
     "response_validate",
     "clarify",
+    "visual_preview",
+    "visual_render",
 })
 
 #: The bounded fan-out surface. `/subagents` tells the model to call `delegate`
@@ -77,6 +79,7 @@ HOT_TOOLS = frozenset({
     "get_market_snapshot", "get_historical_prices", "get_ohlcv", "portfolio_get",
     "web_search", "web_extract", "broker_quote", "broker_bars", "broker_account",
     "broker_positions", "broker_symbol_info",
+    "visual_preview", "visual_render",
 })
 
 #: Any one of these on the surface means the turn can reach the strategy
@@ -477,7 +480,11 @@ def resolve_disclosure(
     plan.bound_budget = _bound_budget_tokens(environ)
     if mode == "auto":
         if window:
-            if eager < int(window * threshold / 100):
+            # Cap the auto-disclosure threshold at ABSOLUTE_SCHEMA_BUDGET_TOKENS so
+            # 1M-window models (Gemini, DeepSeek V4) still narrow instead of binding
+            # 600-850+ tools and blowing past provider tool-count/schema limits.
+            effective_threshold = min(int(window * threshold / 100), ABSOLUTE_SCHEMA_BUDGET_TOKENS)
+            if eager < effective_threshold:
                 plan.reason = "below threshold"
                 return plan
         elif eager < ABSOLUTE_SCHEMA_BUDGET_TOKENS:

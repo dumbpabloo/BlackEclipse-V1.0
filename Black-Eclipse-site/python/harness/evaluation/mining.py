@@ -155,6 +155,88 @@ def mine_from_store(eval_store: EvaluationStore, agent_store: Any, run_id: str) 
     return mine_failure(eval_store, run=run, events=events)
 
 
+_SECRET_PATTERNS = (
+    re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}\b"),
+    re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"(?i)(api[_-]?key|bearer|password|secret)\s*[:=]\s*['\"]?[A-Za-z0-9_\-\.]{8,}['\"]?"),
+)
+
+
+def sanitize_prompt_for_eval(text: str, *, max_chars: int = 2_000) -> str:
+    """Redact common secret shapes before persisting a mined eval task draft."""
+    cleaned = str(text or "").strip()
+    for pattern in _SECRET_PATTERNS:
+        cleaned = pattern.sub("[REDACTED]", cleaned)
+    return cleaned[:max_chars]
+
+
+def mine_feedback_task_draft(
+    eval_store: EvaluationStore,
+    feedback_row: dict[str, Any],
+) -> dict[str, Any]:
+    """Convert one thumbs-down `UserFeedback` row into an inert `mined_v1` draft.
+
+    Never fabricates `expected_behavior`: the operator supplies assertions before
+    promoting a draft into the validation split.
+    """
+    raw_prompt = str(feedback_row.get("prompt") or "").strip()
+    reason = str(feedback_row.get("reason") or "unspecified").strip().lower() or "unspecified"
+    run_id = str(feedback_row.get("runId") or "")
+    msg_id = str(feedback_row.get("messageId") or "")
+    prompt = sanitize_prompt_for_eval(raw_prompt)
+    if not prompt:
+        return {"created": False, "reason": "empty_prompt"}
+
+    labels = [f"feedback:{reason.replace(' ', '_')}"]
+    signature = _signature(prompt, labels, [])
+    if eval_store.candidate_exists(signature):
+        return {"created": False, "deduplicated": True, "signature": signature, "labels": labels}
+
+    category = (
+        "finance" if reason in ("wrong data", "stale source", "missed risk")
+        else "tools" if reason == "wrong tool"
+        else "regression"
+    )
+    task = {
+        "id": f"mined_v1.{category}.{signature[:8]}",
+        "version": 1,
+        "dataset": "mined_v1",
+        "split": "optimization",
+        "category": category,
+        "difficulty": "medium",
+        "name": f"Feedback ({reason}) {signature[:8]}",
+        "description": f"Mined from thumbs-down feedback on message {msg_id or run_id}",
+        "input": {"prompt": prompt},
+        "metadata": {
+            "mined": True,
+            "source": "user_feedback",
+            "feedbackReason": reason,
+            "messageId": msg_id,
+            "sourceRunId": run_id,
+            "signature": signature,
+            "expected_behavior": None,
+        },
+    }
+    candidate_id = eval_store.save_candidate(
+        signature=signature,
+        source="user_feedback",
+        category=category,
+        labels=labels,
+        status="candidate",
+        task=task,
+        detail={"messageId": msg_id, "runId": run_id, "reason": reason},
+    )
+    return {
+        "created": True,
+        "deduplicated": False,
+        "candidateId": candidate_id,
+        "signature": signature,
+        "category": category,
+        "task": task,
+    }
+
+
 def capture_trajectory(agent_store: Any, run_id: str, *, task_id: str = "production") -> Trajectory:
     return capture_from_store(agent_store, run_id, task_id=task_id, trial_id=run_id)
 
@@ -163,6 +245,8 @@ __all__ = [
     "capture_trajectory",
     "ingest_failures",
     "mine_failure",
+    "mine_feedback_task_draft",
     "mine_from_store",
     "promote_candidate",
+    "sanitize_prompt_for_eval",
 ]

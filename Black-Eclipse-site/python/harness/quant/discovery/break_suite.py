@@ -21,6 +21,10 @@ def run_break_suite(
     artifact: Optional[dict[str, Any]] = None,
     persona: str = "quant",
     cost_stress_2x_sharpe: Optional[float] = None,
+    cost_stress_3x_sharpe: Optional[float] = None,
+    dsr_result: Optional[dict[str, Any]] = None,
+    neighbour_robustness: Optional[dict[str, Any]] = None,
+    synthetic_lab_result: Optional[dict[str, Any]] = None,
     lookahead_issues: Optional[list[dict[str, Any]]] = None,
     conflicts: Optional[list[dict[str, Any]]] = None,
     strict_bench: Optional[dict[str, Any]] = None,
@@ -66,6 +70,69 @@ def run_break_suite(
                 "persona": persona,
             })
             triggers.append({"kind": "cost_stress", "metric": "sharpe_2x_cost", "threshold": 0.0})
+
+    # Optional 3x cost-stress check (101-Quant-Strategies gate)
+    if cost_stress_3x_sharpe is not None:
+        val3 = float(cost_stress_3x_sharpe)
+        if not math.isfinite(val3) or val3 <= 0.0:
+            findings.append({
+                "code": "COST_STRESS_3X_FAIL",
+                "severity": "medium",
+                "message": (
+                    "3x cost-stress Sharpe is non-finite (UNAVAILABLE)."
+                    if not math.isfinite(val3)
+                    else f"Strategy Sharpe turned non-positive ({val3:.3f}) under 3x cost stress."
+                ),
+                "persona": persona,
+            })
+            triggers.append({"kind": "cost_stress_3x", "metric": "sharpe_3x_cost", "threshold": 0.0})
+
+    # Optional neighbour-parameter robustness check
+    if neighbour_robustness is not None and neighbour_robustness.get("status") == "OK":
+        if not neighbour_robustness.get("passed"):
+            ratio = neighbour_robustness.get("positiveRatio")
+            findings.append({
+                "code": "NEIGHBOUR_ROBUSTNESS_FAIL",
+                "severity": "medium",
+                "message": f"Only {ratio:.0%} of neighbouring parameter sets had positive Sharpe."
+                if isinstance(ratio, (int, float))
+                else "Neighbouring parameter robustness check failed.",
+                "persona": persona,
+            })
+            triggers.append({"kind": "neighbour_robustness", "metric": "positiveRatio", "threshold": 0.8})
+
+    # Optional Deflated Sharpe Ratio (DSR) multiple-testing gate
+    if dsr_result is not None and dsr_result.get("status") == "OK":
+        if not dsr_result.get("passed"):
+            dsr_val = dsr_result.get("dsr")
+            n_trials = dsr_result.get("nTrials")
+            findings.append({
+                "code": "DSR_FAIL",
+                "severity": "medium",
+                "message": f"Deflated Sharpe Ratio ({dsr_val}) is below 0.95 across {n_trials} trial(s); luck cannot be ruled out.",
+                "persona": persona,
+            })
+            triggers.append({"kind": "deflated_sharpe", "metric": "dsr", "threshold": 0.95})
+
+    # Optional paired synthetic planted-vs-placebo lab check
+    if synthetic_lab_result is not None and not synthetic_lab_result.get("passed", True):
+        code = (
+            "LOOKAHEAD_RUNTIME_FAIL"
+            if not synthetic_lab_result.get("lookaheadPassed", True)
+            else "PLACEBO_PASS_FAIL"
+        )
+        findings.append({
+            "code": code,
+            "severity": "high",
+            "message": (
+                f"SYNTHETIC_LAB failed for effect={synthetic_lab_result.get('effect')!r} "
+                f"(planted={synthetic_lab_result.get('plantedSharpe')}, "
+                f"placebo={synthetic_lab_result.get('placeboSharpe')}, "
+                f"lift_t={synthetic_lab_result.get('liftT')})."
+            ),
+            "persona": persona,
+        })
+        triggers.append({"kind": "synthetic_lab", "metric": "liftT", "threshold": 2.0})
 
     severity_rank = {"high": 0, "medium": 1, "low": 2}
     findings.sort(key=lambda f: severity_rank.get(str(f.get("severity")), 3))

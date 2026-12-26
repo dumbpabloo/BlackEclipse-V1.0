@@ -552,10 +552,11 @@ def register_discovery_tools(registry: Any) -> list[str]:
     from ..tools import ToolDefinition
 
     def _def(name: str, description: str, handler: Any, schema: dict[str, Any],
-             timeout: int = 30_000) -> None:
+             timeout: int = 30_000, *, long_running: bool = False) -> None:
         registry.register(ToolDefinition(
             name=name, description=description, input_schema=schema, handler=handler,
             permission="read", risk="low", timeout_ms=timeout,
+            long_running=bool(long_running or timeout > 60_000),
         ))
 
     _def("list_method_families",
@@ -741,6 +742,15 @@ async def run_quant_research_session_tool(args: dict[str, Any], ctx: Any) -> tup
             ctx, symbol, interval, args.get("start"), args.get("end"),
             data_source=args.get("dataSource"),
         )
+        emitter = getattr(ctx, "emitter", None)
+
+        async def _on_event(kind: str, data: dict[str, Any]) -> None:
+            if emitter is not None:
+                try:
+                    await emitter.emit(kind, data)
+                except Exception:  # noqa: BLE001 - progress telemetry must not break research
+                    pass
+
         result = await run_quant_research_session(
             rows,
             symbol=symbol,
@@ -752,6 +762,7 @@ async def run_quant_research_session_tool(args: dict[str, Any], ctx: Any) -> tup
             max_rounds=int(args.get("maxRounds") or 3),
             candidates_per_round=int(args.get("candidatesPerRound") or 3),
             oos_fraction=float(args.get("oosFraction") or 0.3),
+            on_event=_on_event if emitter is not None else None,
         )
         if result.get("status") != "OK":
             return f"{result.get('status')}: {result.get('error')}", result

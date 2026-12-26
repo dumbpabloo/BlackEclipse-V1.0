@@ -329,4 +329,88 @@ def public_download(token: str, _: bool = Depends(require_operator)) -> Streamin
     )
 
 
+# ── Anonymized research dataset exports (operator-gated) ────────────────────
+@router.get("/share/research/datasets")
+def list_research_datasets(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..sharing.research_export import list_datasets
+
+    return {"success": True, "datasets": list_datasets()}
+
+
+@router.get("/share/research/schema/{dataset_name}")
+def get_research_schema(dataset_name: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..sharing.research_export import dataset_schema
+
+    try:
+        return dataset_schema(dataset_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail={"code": "UNKNOWN_DATASET", "message": str(exc)})
+
+
+@router.get("/share/research/export/{dataset_name}.json")
+def export_research_json(
+    dataset_name: str,
+    start_at: Optional[str] = None,
+    end_at: Optional[str] = None,
+    market: Optional[str] = None,
+    account_ids: Optional[str] = None,
+    anonymize: bool = True,
+    public_structure_only: bool = False,
+    limit: int = 5000,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..sharing.research_export import export_dataset
+
+    ids = [x.strip() for x in (account_ids or "").split(",") if x.strip()] or None
+    try:
+        return export_dataset(
+            dataset_name,
+            start_at=start_at,
+            end_at=end_at,
+            market=market,
+            account_ids=ids,
+            anonymize=anonymize,
+            public_structure_only=public_structure_only,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail={"code": "UNKNOWN_DATASET", "message": str(exc)})
+
+
+@router.get("/share/research/export/{dataset_name}.csv")
+def export_research_csv(
+    dataset_name: str,
+    start_at: Optional[str] = None,
+    end_at: Optional[str] = None,
+    market: Optional[str] = None,
+    account_ids: Optional[str] = None,
+    anonymize: bool = True,
+    public_structure_only: bool = False,
+    limit: int = 5000,
+    _: bool = Depends(require_operator),
+):
+    from fastapi.responses import PlainTextResponse
+    from ..sharing.research_export import export_dataset_csv
+
+    ids = [x.strip() for x in (account_ids or "").split(",") if x.strip()] or None
+    try:
+        csv_text = export_dataset_csv(
+            dataset_name,
+            start_at=start_at,
+            end_at=end_at,
+            market=market,
+            account_ids=ids,
+            anonymize=anonymize,
+            public_structure_only=public_structure_only,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail={"code": "UNKNOWN_DATASET", "message": str(exc)})
+    return PlainTextResponse(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{quote(dataset_name)}.csv"'},
+    )
+
+
 __all__ = ["router"]

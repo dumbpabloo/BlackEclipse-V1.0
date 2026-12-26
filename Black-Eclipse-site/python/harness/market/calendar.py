@@ -120,6 +120,8 @@ def market_kind(asset_type: Optional[str], market: Optional[str] = None) -> str:
     """Classify an instrument into a calendar kind."""
     at = (asset_type or "").strip().lower()
     mk = (market or "").strip().upper()
+    if at in ("prediction", "polymarket", "event") or mk in ("POLYMARKET", "PREDICTION"):
+        return "prediction"
     if at in ("crypto", "cryptocurrency") or mk == "CRYPTO":
         return "crypto"
     if at in ("fx", "forex", "currency") or mk == "FX":
@@ -138,7 +140,7 @@ def _session_bounds_et(day: _dt.date) -> tuple[_dt.datetime, _dt.datetime]:
 
 def is_open(kind: str, at: _dt.datetime) -> bool:
     at = at.astimezone(_UTC)
-    if kind == "crypto":
+    if kind in ("crypto", "prediction"):
         return True
     if kind == "us_equity":
         et = to_eastern(at)
@@ -161,7 +163,7 @@ def is_open(kind: str, at: _dt.datetime) -> bool:
 
 def last_session_close(kind: str, at: _dt.datetime) -> Optional[_dt.datetime]:
     """The most recent session close at or before `at` (UTC), for the kind."""
-    if kind == "crypto":
+    if kind in ("crypto", "prediction"):
         return None  # never closes
     at = at.astimezone(_UTC)
     if kind == "us_equity":
@@ -188,7 +190,7 @@ def last_session_close(kind: str, at: _dt.datetime) -> Optional[_dt.datetime]:
 
 
 def next_session_open(kind: str, at: _dt.datetime) -> Optional[_dt.datetime]:
-    if kind == "crypto":
+    if kind in ("crypto", "prediction"):
         return at.astimezone(_UTC)
     at = at.astimezone(_UTC)
     if kind == "us_equity":
@@ -234,7 +236,7 @@ def assess(
         "lastClose": last_close.isoformat() if last_close else None,
         "nextOpen": (next_session_open(kind, now).isoformat() if next_session_open(kind, now) else None),
     }
-    if open_now or kind == "crypto":
+    if open_now or kind in ("crypto", "prediction"):
         result["state"] = "open"
         result["reason"] = "market is open (or 24/7)"
         return result
