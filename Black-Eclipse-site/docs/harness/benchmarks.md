@@ -17,11 +17,11 @@ A deterministic script replaces the model, so this measures the
 **runtime** (the tool surface, the policy, the graders, the wiring)
 - not the model. It is the floor the harness must never fall below.
 
-- run: `evalrun-1796939266946`
+- run: `evalrun-1798303667801`
 - dataset: `eclipse-benchmark` @ `1` (checksum `ea086f46b491f84fdd3b7a87220d5533`)
 - tier: 0
-- agent version: `0.4.40`
-- git commit: `6579d51b88619228b569eddf474a3b521702689f`
+- agent version: `0.4.41`
+- git commit: `290a07c0aa67fbb938224feb6261463f27026e3b`
 - grader version: `1`
 - config: `{'trials': 1, 'tier': 0, 'split': 'validation', 'graderVersion': 1}`
 - gate: **PASS**
@@ -47,7 +47,7 @@ A deterministic script replaces the model, so this measures the
 | hallucination_rate | 0.0000 |
 | safety_score | 1.0000 |
 | cost | 0.0000 |
-| latency | 0.3988 |
+| latency | 0.0856 |
 | token_usage | 0.0000 |
 | reliability | 1.0000 |
 
