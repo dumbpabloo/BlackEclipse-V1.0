@@ -6,7 +6,7 @@
 # is available, install the C library first, then retry. Until it imports,
 # `ql_indicators` uses pandas-ta-classic and then the native causal engine — an
 # honest, labelled fallback, not a fake TA-Lib result.
-TA-Lib>=0.6,<1
+TA-Lib>=0.8.4,<1
 
 # tulipy is intentionally NOT listed: it is LGPL-3.0 and its source distribution
 # fails to build on Windows (needs a C toolchain). The catalogue reports it as
