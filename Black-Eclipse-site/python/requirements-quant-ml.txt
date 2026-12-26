@@ -6,6 +6,6 @@
 # TensorFlow is intentionally NOT adopted: it is much heavier and duplicates the
 # PyTorch adapter already supported by the ML lab.
 
-catboost>=1.2,<2
-optuna>=4,<5
-shap>=0.46,<1
+catboost>=1.2.10,<2
+optuna>=5.1.0,<6
+shap>=0.54.1,<1
