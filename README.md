@@ -61,17 +61,21 @@ Three ideas shape it:
 
 ## What you can do
 
-Six things people actually do with it. Each one is a run you can inspect afterwards —
+Ten things people actually do with it. Each one is a run you can inspect afterwards —
 plan, tool calls, sources and receipts included.
 
 | Use it to… | Say this | What you get |
 |---|---|---|
 | **Value a company** | *"Value NVDA on the last reported quarter, cite the filings, and show the arithmetic."* | A cited report; the formula, inputs and assumptions behind every number |
-| **Find setups** | *"Screen US large caps for names at a 52-week high on above-average volume."* | A ranked shortlist of real instruments, sized by traded value |
+| **Compare peers** | *"Compare MSFT, GOOGL and AMZN on growth, margins and valuation. Flag any source conflicts."* | A peer table with computed ratios; disagreements named, not averaged |
+| **Build a bull / bear case** | *"Build the bull and bear case for TSLA from filings and news, and tell me what would prove each wrong."* | A balanced thesis with sources and invalidation triggers |
 | **Test an idea** | *"Backtest a 20/60 moving-average crossover on the S&P 500 names and grade it."* | An equity curve, a walk-forward result and a verdict |
+| **Break & improve a strategy** | *"Try to break my 20/60 crossover, then simplify and fix what broke within budget."* | A break report and a re-tested version — or an honest `REJECTED` |
 | **Run a morning brief** | *"Every weekday at 08:00, brief me on my watchlist and say which sources failed."* | A delivered briefing that lists what each source returned and what it could not |
+| **Watch a level** | *"Every 15 minutes, alert me if any watchlist name breaks its 50-day high on twice average volume."* | A condition bot that fires only when the condition is true |
+| **Teach a skill** | *"/skill earnings-breakdown Review a new filing and extract revenue, margins, guidance and risks."* | A reusable, versioned skill saved in your Skills library |
+| **Fix a failing skill** | *"My filing-summary skill fails on paywalled pages — diagnose it and propose a fix."* | A diagnosis and tested patch, waiting for your approval |
 | **Reconcile your book** | *"Import these broker trades and tell me what does not match my journal."* | Allocation, risk and a discrepancy list |
-| **Paper-trade a mandate** | *"Backtest it, then submit a demo order under a 1-lot mandate with a 2% stop."* | One order under a capped mandate — or a refusal naming the missing gate |
 
 **Who it is for:** investors who want to check the reasoning, quants who want the
 infrastructure, researchers who want the data and the math in one place, and
