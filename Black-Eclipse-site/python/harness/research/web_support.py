@@ -79,6 +79,23 @@ def _research_type(mandate: WebResearchMandate) -> str:
     return "default"
 
 
+_BOILERPLATE_HINTS = (
+    "accept all cookies", "cookie policy", "cookie settings", "privacy policy",
+    "terms of service", "terms of use", "skip to main content", "skip to content",
+    "all rights reserved", "sign in to", "log in to", "subscribe to our newsletter",
+    "enable javascript", "javascript is disabled", "advertisement",
+)
+
+_CLAIM_STOP_TOKENS = frozenset({
+    "the", "and", "for", "with", "that", "this", "from", "what", "when", "where",
+    "how", "who", "why", "does", "did", "are", "was", "were", "will", "latest",
+    "current", "about", "into", "over", "news", "research", "analyze", "analysis",
+    "have", "has", "been", "their", "they", "them", "than", "then", "also",
+})
+
+_NUMERIC_SIGNAL_RE = re.compile(r"(?:\$\d|\d+(?:\.\d+)?%|\b\d[\d,]*(?:\.\d+)?\s*(?:billion|million|thousand|bn|m)\b)", re.IGNORECASE)
+
+
 def _first_material_sentence(text: str, *, min_chars: int = 40, max_chars: int = 240) -> str:
     if not text:
         return ""
@@ -88,6 +105,79 @@ def _first_material_sentence(text: str, *, min_chars: int = 40, max_chars: int =
         if len(cleaned) >= min_chars:
             return cleaned[:max_chars]
     return ""
+
+
+def _best_material_sentence(
+    text: str,
+    *,
+    query: str = "",
+    sub_questions: Optional[list[str]] = None,
+    metric_span: Optional[str] = None,
+    min_chars: int = 40,
+    max_chars: int = 280,
+) -> str:
+    """Select the most relevant non-boilerplate sentence from `text`.
+
+    Deterministic and model-free: filters out markdown headings and common web
+    boilerplate, then ranks candidate sentences by query/sub-question token
+    overlap, structured metric span presence, and quantitative signal. Falls
+    back to `_first_material_sentence` when no candidate beats the baseline.
+    """
+    if not text:
+        return ""
+    # Strip markdown heading lines before sentence splitting so titles don't glue
+    # onto the first paragraph.
+    body_lines = [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    cleaned_body = " ".join(body_lines)
+    raw_sentences = [
+        s.strip()
+        for s in re.split(r"(?<=[.!?])\s+", cleaned_body)
+        if len(s.strip()) >= min_chars
+    ]
+    if not raw_sentences:
+        return _first_material_sentence(text, min_chars=min_chars, max_chars=max_chars)
+
+    q_blob = " ".join([query or "", *(sub_questions or [])]).lower()
+    q_tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", q_blob)
+        if t not in _CLAIM_STOP_TOKENS
+    }
+    span_low = (metric_span or "").strip().lower()
+
+    best_sentence = ""
+    best_score = -1.0
+    had_boilerplate = False
+    for idx, sent in enumerate(raw_sentences[:80]):
+        low = sent.lower()
+        if any(hint in low for hint in _BOILERPLATE_HINTS):
+            had_boilerplate = True
+            continue
+        # Skip pure link/nav breadcrumbs (too many separators/slashes).
+        if sent.count("|") >= 3 or sent.count(" / ") >= 3:
+            had_boilerplate = True
+            continue
+        s_tokens = set(re.findall(r"[a-z0-9]{3,}", low))
+        overlap = (len(q_tokens & s_tokens) / max(1, len(q_tokens))) if q_tokens else 0.0
+        score = overlap * 3.0
+        if span_low and span_low in low:
+            score += 2.0
+        if _NUMERIC_SIGNAL_RE.search(sent):
+            score += 0.45
+        # Slight preference for earlier sentences when relevance ties.
+        score -= idx * 0.005
+        if score > best_score:
+            best_score = score
+            best_sentence = sent
+
+    if best_sentence:
+        return best_sentence[:max_chars]
+    if had_boilerplate:
+        return ""
+    return _first_material_sentence(text, min_chars=min_chars, max_chars=max_chars)
 
 
 def _has_injection(text: str) -> bool:
