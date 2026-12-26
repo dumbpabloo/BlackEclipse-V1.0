@@ -80,16 +80,49 @@ mod imp {
 #[cfg(not(windows))]
 mod imp {
     use std::io;
+    use std::process::{Command, Stdio};
+    use std::sync::atomic::{AtomicU32, Ordering};
 
-    pub struct JobObject;
+    /// Unix process-group handle. Pairs with `cmd.process_group(0)` in
+    /// `spawn_with_job` so dropping the supervisor cleanly terminates the
+    /// sidecar AND any child processes it spawned (e.g. uvicorn workers).
+    pub struct JobObject {
+        pgid: AtomicU32,
+    }
 
     impl JobObject {
         pub fn new_kill_on_close() -> io::Result<Self> {
-            Ok(Self)
+            Ok(Self {
+                pgid: AtomicU32::new(0),
+            })
         }
 
-        pub fn assign_pid(&self, _pid: u32) -> io::Result<()> {
+        pub fn assign_pid(&self, pid: u32) -> io::Result<()> {
+            self.pgid.store(pid, Ordering::Release);
             Ok(())
+        }
+    }
+
+    impl Drop for JobObject {
+        fn drop(&mut self) {
+            let pgid = self.pgid.load(Ordering::Acquire);
+            if pgid == 0 {
+                return;
+            }
+            let target = format!("-{pgid}");
+            let _ = Command::new("kill")
+                .args(["-TERM", "--", &target])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let _ = Command::new("kill")
+                .args(["-KILL", "--", &target])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
         }
     }
 }

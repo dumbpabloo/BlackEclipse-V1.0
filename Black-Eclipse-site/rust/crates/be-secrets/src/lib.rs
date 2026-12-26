@@ -20,6 +20,8 @@ use thiserror::Error;
 pub use store::{MemorySecretStore, SecretStore, StoreError};
 #[cfg(windows)]
 pub use store::WindowsCredentialStore;
+#[cfg(target_os = "macos")]
+pub use store::MacKeychainStore;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -134,7 +136,12 @@ impl SecretVault {
             let ns = format!("BlackEclipse/{}", channel.id());
             Self::new(Arc::new(WindowsCredentialStore::new(ns)))
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            let ns = format!("BlackEclipse/{}", channel.id());
+            Self::new(Arc::new(MacKeychainStore::new(ns)))
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = channel;
             Self::new(Arc::new(MemorySecretStore::new()))
