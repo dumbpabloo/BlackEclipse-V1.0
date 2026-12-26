@@ -327,13 +327,8 @@ _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     "shadow_learn",
     # Local CSV/Parquet research dataset registration writes into the local
     # quant datasets root; the handler validates the path/attachment.
-    "register_local_dataset",
+    "register_local_dataset", "signal_quality_score",
     "save_python_strategy",
-    # A heuristic signal-quality score is a local write to the user's own
-    # SignalQualityStore (no network, no broker, no workspace effect). It was
-    # advertised to ECLIPSE_AGENT but had no admitting layer, so every call
-    # fell through to the MCP approver and was refused.
-    "signal_quality_score",
 })
 
 
