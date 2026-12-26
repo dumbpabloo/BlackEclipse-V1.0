@@ -44,10 +44,14 @@ def test_service_reports_mcp_unavailable_when_manager_is_none(monkeypatch):
 def test_diagnostics_are_bounded_and_content_free(client):
     body = client.post("/mcp/diagnostics", json={}).json()
     assert body["success"] is True
-    # Only structured diagnostics; no env/secret content.
+    # Only structured diagnostics; no env values or credential material leak.
+    # (Status codes such as `secrets_not_required` are part of the public
+    # contract, so scan for credential-looking values rather than the word.)
     text = repr(body).lower()
-    for token in ("secret", "password", "apikey", "bearer"):
+    for token in ("verysecretvalue", "xoxb-", "sk-", "ghp_", "password=", "apikey="):
         assert token not in text
+    for check in body.get("servers", []):
+        assert isinstance(check, dict) and "checks" in check
 
 
 def test_summary_carries_only_counts():
