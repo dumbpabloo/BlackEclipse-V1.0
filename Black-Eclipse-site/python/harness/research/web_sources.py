@@ -186,8 +186,10 @@ class Entity:
     irDomain: Optional[str] = None
 
 
-# A tiny seed aliasing table so common cases resolve to ONE canonical entity.
-# Extending this is data, not code. Canonical identity is deterministic.
+# Built-in seed catalog of major global companies so offline runs and fresh
+# environments resolve common entities deterministically without a DB.
+# Extending this is data, not code; when `jdds.db` is present, its active
+# `Asset` table is also loaded read-only into the alias index.
 _SEED_ENTITIES: list[Entity] = [
     Entity(entityId="e_nvidia", name="NVIDIA Corporation", ticker="NVDA", exchange="NASDAQ",
            aliases=["nvidia", "nvda", "nvidia corporation", "nvidia corp"], officialDomain="nvidia.com",
@@ -200,44 +202,255 @@ _SEED_ENTITIES: list[Entity] = [
     Entity(entityId="e_amd", name="Advanced Micro Devices, Inc.", ticker="AMD", exchange="NASDAQ",
            aliases=["amd", "advanced micro devices"], officialDomain="amd.com", irDomain="ir.amd.com"),
     Entity(entityId="e_tesla", name="Tesla, Inc.", ticker="TSLA", exchange="NASDAQ",
-           aliases=["tesla", "tsla"], officialDomain="tesla.com", irDomain="ir.tesla.com"),
+           aliases=["tesla", "tsla", "tesla inc"], officialDomain="tesla.com", irDomain="ir.tesla.com"),
+    Entity(entityId="e_alphabet", name="Alphabet Inc.", ticker="GOOGL", exchange="NASDAQ",
+           aliases=["alphabet", "alphabet inc", "google", "googl", "goog"], officialDomain="abc.xyz",
+           irDomain="abc.xyz/investor"),
+    Entity(entityId="e_amazon", name="Amazon.com, Inc.", ticker="AMZN", exchange="NASDAQ",
+           aliases=["amazon", "amazon.com", "amzn", "amazon inc"], officialDomain="amazon.com",
+           irDomain="ir.aboutamazon.com"),
+    Entity(entityId="e_meta", name="Meta Platforms, Inc.", ticker="META", exchange="NASDAQ",
+           aliases=["meta platforms", "facebook"], officialDomain="meta.com",
+           irDomain="investor.fb.com"),
+    Entity(entityId="e_broadcom", name="Broadcom Inc.", ticker="AVGO", exchange="NASDAQ",
+           aliases=["broadcom", "broadcom inc", "avgo"], officialDomain="broadcom.com",
+           irDomain="investors.broadcom.com"),
+    Entity(entityId="e_tsmc", name="Taiwan Semiconductor Manufacturing Company", ticker="TSM", exchange="NYSE",
+           aliases=["tsmc", "tsm", "taiwan semiconductor"], officialDomain="tsmc.com",
+           irDomain="investor.tsmc.com"),
+    Entity(entityId="e_berkshire", name="Berkshire Hathaway Inc.", ticker="BRK.B", exchange="NYSE",
+           aliases=["berkshire hathaway", "brk.b", "brk.a"], officialDomain="berkshirehathaway.com"),
+    Entity(entityId="e_jpmorgan", name="JPMorgan Chase & Co.", ticker="JPM", exchange="NYSE",
+           aliases=["jpmorgan", "jpmorgan chase", "jp morgan", "jpm"], officialDomain="jpmorganchase.com"),
+    Entity(entityId="e_eli_lilly", name="Eli Lilly and Company", ticker="LLY", exchange="NYSE",
+           aliases=["eli lilly", "lly"], officialDomain="lilly.com"),
+    Entity(entityId="e_visa", name="Visa Inc.", ticker="V", exchange="NYSE",
+           aliases=["visa inc"], officialDomain="visa.com"),
+    Entity(entityId="e_mastercard", name="Mastercard Incorporated", ticker="MA", exchange="NYSE",
+           aliases=["mastercard", "mastercard inc"], officialDomain="mastercard.com"),
+    Entity(entityId="e_walmart", name="Walmart Inc.", ticker="WMT", exchange="NYSE",
+           aliases=["walmart", "walmart inc", "wmt"], officialDomain="walmart.com"),
+    Entity(entityId="e_exxon", name="Exxon Mobil Corporation", ticker="XOM", exchange="NYSE",
+           aliases=["exxon", "exxon mobil", "exxonmobil", "xom"], officialDomain="exxonmobil.com"),
+    Entity(entityId="e_chevron", name="Chevron Corporation", ticker="CVX", exchange="NYSE",
+           aliases=["chevron", "cvx"], officialDomain="chevron.com"),
+    Entity(entityId="e_jnj", name="Johnson & Johnson", ticker="JNJ", exchange="NYSE",
+           aliases=["johnson & johnson", "johnson and johnson", "jnj"], officialDomain="jnj.com"),
+    Entity(entityId="e_unitedhealth", name="UnitedHealth Group Incorporated", ticker="UNH", exchange="NYSE",
+           aliases=["unitedhealth", "unitedhealth group", "unh"], officialDomain="unitedhealthgroup.com"),
+    Entity(entityId="e_oracle", name="Oracle Corporation", ticker="ORCL", exchange="NYSE",
+           aliases=["oracle", "oracle corp", "orcl"], officialDomain="oracle.com"),
+    Entity(entityId="e_salesforce", name="Salesforce, Inc.", ticker="CRM", exchange="NYSE",
+           aliases=["salesforce", "crm"], officialDomain="salesforce.com"),
+    Entity(entityId="e_netflix", name="Netflix, Inc.", ticker="NFLX", exchange="NASDAQ",
+           aliases=["netflix", "nflx"], officialDomain="netflix.com"),
+    Entity(entityId="e_intel", name="Intel Corporation", ticker="INTC", exchange="NASDAQ",
+           aliases=["intel", "intel corp", "intc"], officialDomain="intel.com"),
+    Entity(entityId="e_qualcomm", name="QUALCOMM Incorporated", ticker="QCOM", exchange="NASDAQ",
+           aliases=["qualcomm", "qcom"], officialDomain="qualcomm.com"),
+    Entity(entityId="e_asml", name="ASML Holding N.V.", ticker="ASML", exchange="NASDAQ",
+           aliases=["asml", "asml holding"], officialDomain="asml.com"),
+    Entity(entityId="e_palantir", name="Palantir Technologies Inc.", ticker="PLTR", exchange="NASDAQ",
+           aliases=["palantir", "palantir technologies", "pltr"], officialDomain="palantir.com"),
+    Entity(entityId="e_snowflake", name="Snowflake Inc.", ticker="SNOW", exchange="NYSE",
+           aliases=["snowflake", "snowflake inc"], officialDomain="snowflake.com"),
+    Entity(entityId="e_crowdstrike", name="CrowdStrike Holdings, Inc.", ticker="CRWD", exchange="NASDAQ",
+           aliases=["crowdstrike", "crwd"], officialDomain="crowdstrike.com"),
+    Entity(entityId="e_uber", name="Uber Technologies, Inc.", ticker="UBER", exchange="NYSE",
+           aliases=["uber", "uber technologies"], officialDomain="uber.com"),
+    Entity(entityId="e_airbnb", name="Airbnb, Inc.", ticker="ABNB", exchange="NASDAQ",
+           aliases=["airbnb", "abnb"], officialDomain="airbnb.com"),
+    Entity(entityId="e_shopify", name="Shopify Inc.", ticker="SHOP", exchange="NYSE",
+           aliases=["shopify"], officialDomain="shopify.com"),
+    Entity(entityId="e_coinbase", name="Coinbase Global, Inc.", ticker="COIN", exchange="NASDAQ",
+           aliases=["coinbase", "coinbase global"], officialDomain="coinbase.com"),
+    Entity(entityId="e_goldman", name="The Goldman Sachs Group, Inc.", ticker="GS", exchange="NYSE",
+           aliases=["goldman sachs", "goldman"], officialDomain="goldmansachs.com"),
+    Entity(entityId="e_morgan_stanley", name="Morgan Stanley", ticker="MS", exchange="NYSE",
+           aliases=["morgan stanley"], officialDomain="morganstanley.com"),
+    Entity(entityId="e_bofa", name="Bank of America Corporation", ticker="BAC", exchange="NYSE",
+           aliases=["bank of america", "bofa", "bac"], officialDomain="bankofamerica.com"),
+    Entity(entityId="e_costco", name="Costco Wholesale Corporation", ticker="COST", exchange="NASDAQ",
+           aliases=["costco", "costco wholesale"], officialDomain="costco.com"),
+    Entity(entityId="e_home_depot", name="The Home Depot, Inc.", ticker="HD", exchange="NYSE",
+           aliases=["home depot", "the home depot"], officialDomain="homedepot.com"),
+    Entity(entityId="e_boeing", name="The Boeing Company", ticker="BA", exchange="NYSE",
+           aliases=["boeing", "the boeing company"], officialDomain="boeing.com"),
+    Entity(entityId="e_novo_nordisk", name="Novo Nordisk A/S", ticker="NVO", exchange="NYSE",
+           aliases=["novo nordisk", "nvo"], officialDomain="novonordisk.com"),
+    Entity(entityId="e_alibaba", name="Alibaba Group Holding Limited", ticker="BABA", exchange="NYSE",
+           aliases=["alibaba", "alibaba group", "baba"], officialDomain="alibabagroup.com"),
+    Entity(entityId="e_tencent", name="Tencent Holdings Limited", ticker="0700.HK", exchange="HKEX",
+           aliases=["tencent", "tencent holdings", "tcehy"], officialDomain="tencent.com"),
+    Entity(entityId="e_samsung", name="Samsung Electronics Co., Ltd.", ticker="005930.KS", exchange="KRX",
+           aliases=["samsung", "samsung electronics"], officialDomain="samsung.com"),
 ]
 
+# Ambiguous short/common words that must never be indexed as standalone aliases
+# when loading external rows from `jdds.db`.
+_AMBIGUOUS_ALIASES = frozenset({
+    "a", "ai", "all", "am", "an", "and", "any", "are", "as", "at", "aud", "bank",
+    "be", "bear", "best", "beta", "big", "bond", "box", "bull", "by", "cad",
+    "call", "can", "car", "cash", "cat", "ceo", "cfo", "chf", "cny", "code",
+    "core", "cost", "cpi", "data", "day", "dcf", "debt", "demo", "do", "eat",
+    "eps", "esg", "etf", "eu", "eur", "ev", "ever", "fast", "fcf", "fed", "five",
+    "flow", "for", "four", "free", "fun", "fund", "fy", "gain", "gap", "gas",
+    "gbp", "gdp", "get", "go", "gold", "good", "grow", "has", "have", "he",
+    "help", "her", "high", "his", "hold", "home", "hot", "how", "hr", "i", "ice",
+    "if", "in", "inc", "info", "inr", "ipo", "ir", "is", "it", "jpy", "key",
+    "life", "like", "line", "live", "loan", "long", "loss", "low", "main", "make",
+    "man", "max", "may", "me", "meta", "more", "most", "move", "my", "nav",
+    "net", "new", "news", "next", "nine", "no", "not", "now", "of", "oil", "ok",
+    "old", "on", "one", "open", "or", "our", "out", "over", "own", "pay", "pb",
+    "pc", "pe", "pkr", "plan", "play", "plus", "pmi", "post", "pr", "pro", "ps",
+    "put", "q1", "q2", "q3", "q4", "qoq", "rate", "real", "red", "risk", "roa",
+    "roe", "run", "safe", "same", "save", "say", "sec", "see", "sell", "set",
+    "shop", "short", "show", "six", "snow", "so", "some", "star", "stay", "step",
+    "stop", "sun", "take", "tax", "team", "tech", "tell", "ten", "test", "that",
+    "the", "this", "time", "to", "top", "true", "tv", "two", "uk", "un", "up",
+    "us", "usd", "use", "very", "view", "visa", "vp", "was", "way", "we", "well",
+    "what", "when", "who", "why", "will", "win", "with", "work", "year", "yes",
+    "you", "your", "yoy", "zero",
+})
+
+_ENTITY_TOKEN_RE = re.compile(r"[a-z0-9]+(?:[.&-][a-z0-9]+)*")
+_SUFFIX_STRIP_RE = re.compile(
+    r",?\s+\b(inc\.?|incorporated|corp\.?|corporation|co\.?|company|ltd\.?|limited|plc|n\.v\.|s\.a\.|a/s|group|holdings?)\b\.?$",
+    re.IGNORECASE,
+)
+
 _ALIAS_INDEX: dict[str, str] = {}
+_ENTITY_BY_ALIAS: dict[str, Entity] = {}
+_ENTITY_BY_ID: dict[str, Entity] = {}
+_JDDS_LOADED = False
+
+
+def _normalize_alias(raw: str) -> str:
+    return " ".join(_ENTITY_TOKEN_RE.findall((raw or "").lower()))
+
+
+def _register_entity(entity: Entity, *, overwrite: bool = False, min_ticker_len: int = 2) -> None:
+    _ENTITY_BY_ID.setdefault(entity.entityId, entity)
+    candidates: list[str] = [entity.name]
+    if entity.ticker and len(entity.ticker) >= min_ticker_len:
+        # Avoid registering short/common English words or financial acronyms as
+        # bare tickers unless explicitly listed in `entity.aliases`.
+        t_norm = _normalize_alias(entity.ticker)
+        if t_norm and t_norm not in _AMBIGUOUS_ALIASES:
+            candidates.append(entity.ticker)
+    candidates.extend(entity.aliases or [])
+    for raw in candidates:
+        key = _normalize_alias(raw)
+        if not key or len(key) < 2:
+            continue
+        if key in _ENTITY_BY_ALIAS and not overwrite:
+            continue
+        _ENTITY_BY_ALIAS[key] = entity
+        _ALIAS_INDEX[key] = entity.entityId
+
+
 for _e in _SEED_ENTITIES:
-    _ALIAS_INDEX[_e.name.lower()] = _e.entityId
-    if _e.ticker:
-        _ALIAS_INDEX[_e.ticker.lower()] = _e.entityId
-    for _a in _e.aliases or []:
-        _ALIAS_INDEX[_a.lower()] = _e.entityId
+    _register_entity(_e, overwrite=True)
+
+
+def _find_jdds_db() -> Optional[str]:
+    import os
+    from pathlib import Path
+
+    candidates = [
+        os.environ.get("JDDS_DB_PATH"),
+        os.path.join(os.environ["BE_DATA_DIR"], "jdds.db") if os.environ.get("BE_DATA_DIR") else None,
+        str(Path(__file__).resolve().parents[3] / "jdds.db"),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def _ensure_jdds_entities() -> None:
+    """Best-effort, read-only load of active non-crypto Asset rows from `jdds.db`."""
+    global _JDDS_LOADED
+    if _JDDS_LOADED:
+        return
+    _JDDS_LOADED = True
+    db_path = _find_jdds_db()
+    if not db_path:
+        return
+    from pathlib import Path
+    import sqlite3
+
+    try:
+        uri = f"{Path(db_path).resolve().as_uri()}?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=0.5)
+        try:
+            rows = conn.execute(
+                "SELECT a.symbol, a.name, m.exchange FROM Asset a "
+                "LEFT JOIN Market m ON a.marketId = m.id "
+                "WHERE a.isActive = 1 AND (m.isCrypto IS NULL OR m.isCrypto = 0) "
+                "LIMIT 15000"
+            ).fetchall()
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - missing/locked DB never breaks resolution
+        return
+
+    for symbol, name, exchange in rows:
+        sym = str(symbol or "").strip()
+        nm = str(name or "").strip()
+        if not sym or not nm:
+            continue
+        slug = re.sub(r"[^a-z0-9]+", "_", sym.lower()).strip("_")
+        if not slug:
+            continue
+        short_name = _SUFFIX_STRIP_RE.sub("", nm).strip()
+        aliases: list[str] = [nm]
+        if short_name and len(short_name) >= 5 and _normalize_alias(short_name) not in _AMBIGUOUS_ALIASES:
+            aliases.append(short_name)
+        entity = Entity(
+            entityId=f"e_jdds_{slug}",
+            name=nm,
+            ticker=sym.upper(),
+            exchange=(str(exchange).strip() if exchange else None),
+            aliases=aliases,
+        )
+        _register_entity(entity, overwrite=False, min_ticker_len=3)
 
 
 def resolve_entity(text: str) -> Optional[Entity]:
     """Resolve a name/ticker/alias to one canonical entity, or None.
 
     Deterministic: longest alias match wins so "advanced micro devices" beats
-    "amd" only when the fuller form is present. Returns None when nothing matches
-    — canonical identity is never invented.
+    "amd" when the fuller form is present. Uses an O(tokens) n-gram lookup over
+    the built-in seed catalog plus active `jdds.db` assets when available.
+    Returns None when nothing matches — canonical identity is never invented.
     """
-    lowered = (text or "").strip().lower()
-    if not lowered:
+    _ensure_jdds_entities()
+    tokens = _ENTITY_TOKEN_RE.findall((text or "").strip().lower())
+    if not tokens:
         return None
     best: Optional[Entity] = None
     best_len = 0
-    for entity in _SEED_ENTITIES:
-        candidates = [entity.name.lower(), (entity.ticker or "").lower(), *(a.lower() for a in entity.aliases or [])]
-        for alias in candidates:
-            if alias and re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", lowered):
-                if len(alias) > best_len:
-                    best_len = len(alias)
-                    best = entity
+    n = len(tokens)
+    for i in range(n):
+        max_span = min(5, n - i)
+        for span in range(max_span, 0, -1):
+            phrase = " ".join(tokens[i : i + span])
+            if len(phrase) <= best_len:
+                break
+            entity = _ENTITY_BY_ALIAS.get(phrase)
+            if entity is not None:
+                best = entity
+                best_len = len(phrase)
+                break
     return best
 
 
 def entity_aliases(entity_id: str) -> list[str]:
-    for entity in _SEED_ENTITIES:
-        if entity.entityId == entity_id:
-            return [entity.name, *(entity.aliases or [])]
+    _ensure_jdds_entities()
+    entity = _ENTITY_BY_ID.get(entity_id)
+    if entity is not None:
+        return [entity.name, *(entity.aliases or [])]
     return []
 
 

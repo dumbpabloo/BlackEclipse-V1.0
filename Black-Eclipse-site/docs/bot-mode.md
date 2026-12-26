@@ -572,6 +572,12 @@ by calling tools; and an `agent.bot` graph node is one bounded turn (`maxSteps`
   settings survive), always as a paused draft with authority reset to L0.
 - **Finance starter pack**: six editable scheduled bots plus the `Markets Desk`
   room; idempotent by name, seeded through the real automation API.
+- **Trading Team starter pack**: nine editable bots — Setup Scout → Research
+  Analyst → Risk Manager → Position Sizer → Execution Coordinator (event
+  chain), plus Profit Manager, Performance Auditor, RSL Improvement Engineer
+  and Daily Digest, with a shared `Trading Team` room. Seeded from
+  `src/lib/bots/trading-team-pack.ts` (idempotent by name); execution only
+  creates `order_preview` cards, never `order_submit`.
 - **Institution committee**: analyst → bull → bear → trader → risk → PM, seeded
   as bots plus the `Investment Committee` room, driven by `run_team`
   (`docs/harness/institution-preset.md`).

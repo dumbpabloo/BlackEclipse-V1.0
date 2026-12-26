@@ -159,6 +159,33 @@ can be scheduled there. The same definition can be authored in the builder
 (roles are stages; dependencies are the loop). The preset is the reference cast,
 not a special runtime.
 
+## The Trading Team starter pack
+
+The Bots workspace also ships a one-click **Trading Team** pack
+(`src/lib/bots/trading-team-pack.ts`, surfaced as **Add trading team** in the
+Bots overview and **Add trading bot team** in the Bots sidebar menu). It seeds
+nine real `run_agent` automations plus the shared `Trading Team` group room:
+
+| Seat | Trigger | Owns |
+|---|---|---|
+| **Setup Scout** | cron weekdays 08:30 | scans watchlist / liquid leaders for ranked setups |
+| **Research Analyst** | event: Setup Scout completed | verifies thesis with fundamentals, news and catalysts |
+| **Risk Manager** | event: Research Analyst completed | APPROVE/VETO against exposure, drawdown and limits; states risk budget |
+| **Position Sizer** | event: Risk Manager completed | units = risk amount ÷ \|entry − stop\|, R:R, max loss, margin |
+| **Execution Coordinator** | event: Position Sizer completed | only seat that calls `order_preview`; never calls `order_submit` |
+| **Profit Manager** | cron weekdays 09/11/13/15 | open-position P&L, stops, targets, partial-exit/trail previews |
+| **Performance Auditor** | cron weekdays 17:30 | journal + health verdict + plan/execution mistakes |
+| **RSL Improvement Engineer** | cron Fridays 18:00 | one bounded improvement (strategy candidate / skill / process), never applied |
+| **Daily Digest** | cron weekdays 18:00 | end-of-day summary with run ids and UNAVAILABLE for missing sections |
+
+Seeding is idempotent by bot name (it reads the server list first) and wires
+each event filter to the real upstream `automationId`; re-running repairs the
+room membership instead of duplicating seats. Each bot reads the upstream
+bot's latest recorded run (`bot_list` → `bot_history` → `bot_inspect_run`), so
+the hand-offs are recorded steps, not injected prose. The room is a normal
+group chat; the bots are normal automations the operator can pause, edit or
+delete. Tests: `src/lib/bots/trading-team-pack.test.ts`.
+
 ## The apply path (supervised, shadow-only)
 
 The team does not edit a strategy in place. A change is a new immutable version,

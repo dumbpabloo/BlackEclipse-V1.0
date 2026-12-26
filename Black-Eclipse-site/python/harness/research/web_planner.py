@@ -131,12 +131,21 @@ class PlanInput:
 def extract_entity(question: str, hints: list[str] | None = None) -> str:
     """A best-effort entity surface form for query templates.
 
-    Prefers caller hints (e.g. a resolved ticker/company). Otherwise takes the
-    most salient capitalized run, falling back to the first few meaningful words.
-    This is a query hint only — canonical identity is resolved later.
+    Prefers caller hints (e.g. a resolved ticker/company), then canonical entity
+    resolution (`web_sources.resolve_entity`, which handles lowercase names and
+    tickers from the seed catalog + JDdS), then the most salient capitalized
+    run, falling back to the first few meaningful words.
     """
     if hints:
         return hints[0]
+    try:
+        from .web_sources import resolve_entity
+
+        resolved = resolve_entity(question or "")
+        if resolved is not None:
+            return resolved.name
+    except Exception:  # noqa: BLE001 - planner stays pure even if resolver fails
+        pass
     caps = re.findall(r"\b([A-Z][A-Za-z0-9&.\-]{2,})\b", question or "")
     for candidate in caps:
         if candidate not in _STOP_ENTITIES:

@@ -770,6 +770,7 @@ async def execute_rounds(
             mandate, claims, conflicts, coverage, citation_dicts,
             notes_all, gaps, snapshot_id=snapshot_id, mode=mandate.reportMode,
             model_settings=engine._model_settings,
+            evidence=admissible,
         )
         status.reportReady = report is not None
         await engine._emit("webresearch.report_ready", {

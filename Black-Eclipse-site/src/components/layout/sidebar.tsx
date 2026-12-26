@@ -21,6 +21,7 @@ import {
   configMap,
   groupSidebarSections,
   modeForTab,
+  sectionInNavMode,
   type NavGroup,
 } from '@/lib/sidebar/config';
 import { MODE_SHORTCUTS } from '@/hooks/use-sidebar-keybinds';
@@ -181,10 +182,10 @@ export function Sidebar({
         .map((s) => {
           const def = NAV_DEF.get(s.id);
           if (!def) return null;
-          // Only items belonging to the active mode are listed. ChatBot is
-          // `both`, but with all four modes always visible it lives under
-          // Agentic instead of repeating in Terminal and Graph.
-          if (def.group !== navMode && !(navMode === 'agentic' && def.group === 'both')) return null;
+          // Only items belonging to the active mode are listed. Shared items
+          // (Eclipse Agent) stay one click away in every non-bots mode so the
+          // agent leads Terminal, Agentic and Workflows alike.
+          if (!sectionInNavMode(def, navMode)) return null;
           const key = navLabelKey(s.id);
           return { ...def, label: key ? t(key) : def.label, shortcut: s.shortcut };
         })
@@ -416,11 +417,11 @@ export function Sidebar({
             </nav>
           )}
 
-          {/* Chat history lives under Agentic, Graph and Terminal in the same
-              scroll column; Bots mode is dedicated to the bots panel only. It is
-              the original ChatHistoryPanel (search, folders, pins, multi-select,
-              drag, tags, import/export) re-skinned for the rail. */}
-          {navMode !== 'bots' && (
+          {/* Chat history lives in the same scroll column, but only surfaces
+              on the Eclipse Agent page (or Agentic mode); Terminal and Workflows
+              keep the menu focused until Eclipse Agent is opened. Bots mode is
+              dedicated to the bots panel only. */}
+          {navMode !== 'bots' && (navMode === 'agentic' || activeTab === 'chat') && (
             <ChatHistoryPanel
               conversations={conversations}
               organization={organization}

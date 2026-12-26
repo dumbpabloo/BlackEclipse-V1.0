@@ -165,8 +165,13 @@ def _spec_from_args(args: dict[str, Any]) -> StrategySpec:
     raise QuantError("a `strategy` object or `strategyYaml` string is required")
 
 
-def _result_data(result: BacktestResult, exp_id: Optional[str]) -> dict[str, Any]:
-    return {
+def _result_data(
+    result: BacktestResult,
+    exp_id: Optional[str],
+    *,
+    fidelity: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    data = {
         "status": result.status,
         "experimentId": exp_id,
         "metadata": result.metadata,
@@ -181,6 +186,9 @@ def _result_data(result: BacktestResult, exp_id: Optional[str]) -> dict[str, Any
         "edge": _edge_grade(result),
         "tradeCount": len(result.trades),
     }
+    if fidelity is not None:
+        data["fidelity"] = fidelity
+    return data
 
 
 def _edge_grade(result: BacktestResult) -> Optional[dict[str, Any]]:
@@ -196,6 +204,25 @@ def _edge_grade(result: BacktestResult) -> Optional[dict[str, Any]]:
         return grade_edge(
             metrics=result.metrics, trades=result.trades, equity_curve=result.equity_curve,
         )
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _fidelity_for(strategy: StrategySpec, store: Any) -> Optional[dict[str, Any]]:
+    """Deterministic fidelity verdict for an executed strategy (never raises)."""
+    try:
+        from .fidelity import evaluate_fidelity  # noqa: PLC0415
+
+        meta = strategy.metadata if isinstance(strategy.metadata, dict) else {}
+        baseline_spec: Optional[dict[str, Any]] = None
+        parent_id = meta.get("parentStrategyId")
+        parent_ver = meta.get("parentVersion")
+        if store is not None and parent_id:
+            try:
+                baseline_spec = store.get_strategy(str(parent_id), parent_ver).get("spec")
+            except Exception:  # noqa: BLE001
+                baseline_spec = None
+        return evaluate_fidelity(strategy, baseline_spec=baseline_spec)
     except Exception:  # noqa: BLE001
         return None
 
@@ -480,23 +507,26 @@ async def review_strategy_intent(args: dict[str, Any], ctx: Any) -> tuple[str, A
         named = requested_indicators(request)
         if named:
             mismatch = indicator_mismatch(request, [d.type for d in spec.indicators])
-            verdict = "mismatch" if mismatch else "match"
-            data = {
-                "available": True,
-                "judgedBy": "deterministic",
-                "verdict": verdict,
-                "missing": list((mismatch or {}).get("missing") or []),
-                "reason": (
-                    "the request named " + ", ".join(named)
-                    + ("; the spec does not declare them" if mismatch
-                       else "; the spec declares them")
-                ),
-                "request": request[:500],
-            }
-            return (
-                f"Intent review (deterministic): {verdict} — {data['reason']}.",
-                data,
-            )
+            # Return deterministically when indicators mismatch, when there are
+            # no behavioural fuzzy terms to check, or when no model is bound.
+            if mismatch or not intent_judge.fuzzy_terms(request) or getattr(ctx, "model_settings", None) is None:
+                verdict = "mismatch" if mismatch else "match"
+                data = {
+                    "available": True,
+                    "judgedBy": "deterministic",
+                    "verdict": verdict,
+                    "missing": list((mismatch or {}).get("missing") or []),
+                    "reason": (
+                        "the request named " + ", ".join(named)
+                        + ("; the spec does not declare them" if mismatch
+                           else "; the spec declares them")
+                    ),
+                    "request": request[:500],
+                }
+                return (
+                    f"Intent review (deterministic): {verdict} — {data['reason']}.",
+                    data,
+                )
         if not intent_judge.needs_semantic_review(request, named):
             data = intent_judge.unavailable(
                 "the request names no indicator and describes no behaviour a "
@@ -650,9 +680,20 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         # The request is part of the strategy's provenance: without it a later
         # reader cannot tell whether the spec still encodes what was asked, and a
         # generation task cannot be replayed or audited.
+        from .fidelity import material_content_hash, normalize_fidelity_mode  # noqa: PLC0415
+
         request_text = str(getattr(ctx, "user_message", "") or "").strip()
         if request_text:
             spec.metadata.setdefault("originRequest", request_text[:4000])
+        mode = normalize_fidelity_mode(
+            args.get("fidelityMode") if args.get("fidelityMode") is not None else spec.metadata.get("fidelityMode")
+        )
+        if mode is not None:
+            spec.metadata["fidelityMode"] = mode
+        if mode == "exact" or _flag(args, "locked", False):
+            spec.metadata["locked"] = True
+        if spec.metadata.get("origin") != "challenger":
+            spec.metadata["baselineContentHash"] = material_content_hash(spec)
         record = store.save_strategy(spec)
         return (
             f"Strategy {spec.id!r} v{spec.version} saved.",
@@ -674,12 +715,44 @@ async def load_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
 
 async def update_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
+        from .fidelity import (  # noqa: PLC0415
+            is_strategy_locked,
+            merge_preserved_metadata,
+            normalize_fidelity_mode,
+        )
+
         store = _store(ctx)
         current = store.get_strategy(
             str(args.get("strategyId")), normalize_version(args.get("version")))
+        current_meta = (current.get("spec") or {}).get("metadata") or {}
+        unlock = _flag(args, "unlock", False)
+        if is_strategy_locked(current_meta) and not unlock:
+            return (
+                f"Refused: strategy {current['id']!r} v{current['version']} is locked "
+                "(fidelityMode='exact'). Do not mutate the user's exact baseline in place; "
+                "call clone_strategy to create a separate Challenger variant instead, "
+                "or pass unlock=true only when the user explicitly asks to modify the baseline.",
+                {
+                    "status": "REFUSED",
+                    "code": "STRATEGY_LOCKED",
+                    "strategyId": current["id"],
+                    "version": current["version"],
+                    "hint": "call clone_strategy to build a Challenger variant without altering the baseline",
+                },
+            )
         merged = dict(current["spec"])
-        updates = args.get("updates") or {}
+        updates = dict(args.get("updates") or {})
+        updates.pop("id", None)
+        updates_meta = updates.pop("metadata", None)
         merged.update(updates)
+        merged["id"] = current["id"]
+        merged["metadata"] = merge_preserved_metadata(current_meta, updates_meta, unlock=unlock)
+        if args.get("fidelityMode") is not None:
+            mode = normalize_fidelity_mode(args.get("fidelityMode"))
+            if mode is not None:
+                merged["metadata"]["fidelityMode"] = mode
+                if mode == "exact":
+                    merged["metadata"]["locked"] = True
         if _flag(args, "bumpVersion", True):
             part = args.get("bumpPart") or "patch"
             merged["version"] = bump_version(current["version"], part)
@@ -693,7 +766,7 @@ async def update_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         # The creation-time promise follows the strategy into every later edit.
         # Without this a repair turn can legally delete the named indicator and
         # ship a working strategy that is no longer the one that was asked for.
-        origin = str((current.get("spec") or {}).get("metadata", {}).get("originRequest") or "")
+        origin = str(current_meta.get("originRequest") or "")
         refusal = _indicator_guard(spec, ctx, fallback_query=origin)
         if refusal is not None:
             return refusal
@@ -725,21 +798,52 @@ async def validate_strategy_tool(args: dict[str, Any], ctx: Any) -> tuple[str, A
 
 async def clone_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
+        from .fidelity import material_content_hash, merge_preserved_metadata, spec_diff  # noqa: PLC0415
+
         store = _store(ctx)
         current = store.get_strategy(
             str(args.get("strategyId")), normalize_version(args.get("version")))
-        spec = dict(current["spec"])
-        new_id = str(args.get("newId") or f"{spec['id']}_copy")
+        parent_spec_dict = dict(current["spec"])
+        parent_meta = dict(parent_spec_dict.get("metadata") or {})
+        parent_hash = material_content_hash(StrategySpec.model_validate(parent_spec_dict))
+
+        spec = dict(parent_spec_dict)
+        new_id = str(args.get("newId") or f"{spec['id']}_copy").strip()
+        if not new_id or new_id == current["id"]:
+            return (
+                f"Refused: clone_strategy requires a newId different from {current['id']!r}.",
+                {"status": "REFUSED", "code": "CLONE_SAME_ID", "strategyId": current["id"]},
+            )
+        updates = dict(args.get("updates") or {})
+        updates.pop("id", None)
+        updates.pop("version", None)
+        updates_meta = updates.pop("metadata", None)
+        if updates:
+            spec.update(updates)
         spec["id"] = new_id
         spec["name"] = str(args.get("newName") or f"{current['name']} (copy)")
         spec["version"] = "1.0.0"
+
+        challenger_meta = merge_preserved_metadata(parent_meta, updates_meta, unlock=True)
+        challenger_meta["parentStrategyId"] = current["id"]
+        challenger_meta["parentVersion"] = current["version"]
+        challenger_meta["parentContentHash"] = parent_hash
+        challenger_meta.setdefault("baselineContentHash", parent_meta.get("baselineContentHash") or parent_hash)
+        challenger_meta["origin"] = "challenger"
+        challenger_meta["locked"] = False
+        spec["metadata"] = challenger_meta
+
         new_spec = StrategySpec.model_validate(spec)
         errs = errors_only(validate_strategy(new_spec))
         if errs:
             return ("Clone target is invalid.", {"status": "INVALID",
                                                  "issues": [i.to_dict() for i in errs]})
         record = store.save_strategy(new_spec)
-        return (f"Cloned {current['id']} → {new_id} v1.0.0.", {"status": "OK", "strategy": record})
+        diff = spec_diff(parent_spec_dict, new_spec.to_dict())
+        return (
+            f"Cloned {current['id']} → {new_id} v1.0.0.",
+            {"status": "OK", "strategy": record, "specDiff": diff},
+        )
     except Exception as exc:  # noqa: BLE001
         return _err(exc)
 
@@ -1064,8 +1168,9 @@ async def run_backtest_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         if used_broker:
             mark_broker_source(result)
         _stamp_source(result, source)
+        fidelity = _fidelity_for(strategy, store)
         exp_id = await _persist(result, strategy, store, "backtest") if _flag(args, "save", True) else None
-        return (_render_result(result, exp_id), _result_data(result, exp_id))
+        return (_render_result(result, exp_id), _result_data(result, exp_id, fidelity=fidelity))
     except Exception as exc:  # noqa: BLE001
         return _err(exc)
 
@@ -1527,7 +1632,12 @@ def register_quant_tools(registry: Any) -> list[str]:
              "properties": {**_STRATEGY_INPUT["properties"],
                             "description": {"type": "string"},
                             "force": {"type": "boolean",
-                                      "description": "Override the duplicate check."}},
+                                      "description": "Override the duplicate check."},
+                            "fidelityMode": {"type": "string",
+                                             "enum": ["exact", "exact_plus_challenger", "explore"],
+                                             "description": "Strategy fidelity contract. 'exact' locks the baseline against in-place mutation."},
+                            "locked": {"type": "boolean",
+                                       "description": "Lock baseline against in-place update_strategy edits."}},
          })
     _def("load_strategy",
          "Load a persisted strategy by id (optionally a specific version).",
@@ -1535,11 +1645,14 @@ def register_quant_tools(registry: Any) -> list[str]:
              "strategyId": {"type": "string"}, "version": {"type": "string"}},
              "required": ["strategyId"]})
     _def("update_strategy",
-         "Patch a strategy (partial merge), bump its version (default patch) and re-save.",
+         "Patch a strategy (partial merge), bump its version (default patch) and re-save. "
+         "Refuses locked ('exact') baselines unless unlock=true; use clone_strategy to build a Challenger.",
          update_strategy, {"type": "object", "properties": {
              "strategyId": {"type": "string"}, "version": {"type": "string"},
              "updates": {"type": "object"}, "bumpVersion": {"type": "boolean"},
-             "bumpPart": {"type": "string", "enum": ["major", "minor", "patch"]}},
+             "bumpPart": {"type": "string", "enum": ["major", "minor", "patch"]},
+             "fidelityMode": {"type": "string", "enum": ["exact", "exact_plus_challenger", "explore"]},
+             "unlock": {"type": "boolean"}},
              "required": ["strategyId", "updates"]})
     _def("validate_strategy",
          "Validate a strategy spec; returns all structural + semantic issues.",
@@ -1557,10 +1670,12 @@ def register_quant_tools(registry: Any) -> list[str]:
                                         "strategy's stored origin request)."}},
              "required": ["strategyId"]}, 75_000)
     _def("clone_strategy",
-         "Clone a strategy under a new id/name at version 1.0.0.",
+         "Clone a strategy under a new id/name at version 1.0.0 as a Challenger variant, "
+         "preserving parent/baseline provenance and computing specDiff when updates are passed.",
          clone_strategy, {"type": "object", "properties": {
              "strategyId": {"type": "string"}, "version": {"type": "string"},
-             "newId": {"type": "string"}, "newName": {"type": "string"}},
+             "newId": {"type": "string"}, "newName": {"type": "string"},
+             "updates": {"type": "object"}},
              "required": ["strategyId"]})
     _def("version_strategy",
          "Create a new version of an existing strategy (major/minor/patch).",

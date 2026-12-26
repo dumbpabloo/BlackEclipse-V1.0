@@ -272,7 +272,9 @@ def extract_number(text: str, label: str) -> dict[str, Any]:
     number_re = re.compile(r"(-?\$?\d[\d,]*\.?\d*)\s*(billion|million|thousand|bn|m|k|%)?", re.IGNORECASE)
     _scale = {"billion": 1e9, "bn": 1e9, "million": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}
     found: list[dict[str, Any]] = []
-    for label_match in re.finditer(re.escape(label), text, re.IGNORECASE):
+    match_pos: Optional[int] = None
+    label_re = re.compile(rf"(?<![a-z0-9]){re.escape(label)}(?![a-z0-9])", re.IGNORECASE)
+    for label_match in label_re.finditer(text):
         tail = text[label_match.end() : label_match.end() + 120]
         # Prefer the same line/statement so a neighbouring metric's number is not
         # mistaken for this label's value; fall back to a short bounded window.
@@ -284,8 +286,14 @@ def extract_number(text: str, label: str) -> dict[str, Any]:
             except ValueError:
                 continue
             scale = (match.group(2) or "").lower()
-            found.append({"value": value * _scale.get(scale, 1.0), "span": match.group(0).strip(), "scale": scale or None})
+            found.append({
+                "value": value * _scale.get(scale, 1.0),
+                "span": match.group(0).strip(),
+                "scale": scale or None,
+                "offset": label_match.start(),
+            })
         if found:
+            match_pos = label_match.start()
             break
     if not found:
         return {"status": NOT_FOUND, "value": None, "span": None}
@@ -294,7 +302,13 @@ def extract_number(text: str, label: str) -> dict[str, Any]:
     unique = {round(f["value"], 6) for f in pool}
     if len(unique) > 1:
         return {"status": AMBIGUOUS, "value": None, "candidates": pool[:5], "span": None}
-    return {"status": "OK", "value": pool[0]["value"], "span": pool[0]["span"], "scale": pool[0]["scale"]}
+    return {
+        "status": "OK",
+        "value": pool[0]["value"],
+        "span": pool[0]["span"],
+        "scale": pool[0]["scale"],
+        "offset": match_pos if match_pos is not None else pool[0]["offset"],
+    }
 
 
 def structured_extract(schema: dict[str, list[str]], text: str) -> dict[str, Any]:
@@ -335,40 +349,86 @@ FINANCIAL_METRIC_LABELS: dict[str, list[str]] = {
     "operatingMargin": ["operating margin"],
     "freeCashFlow": ["free cash flow", "fcf"],
     "operatingIncome": ["operating income", "operating profit"],
+    "ebitda": ["adjusted ebitda", "ebitda"],
+    "netMargin": ["net margin", "profit margin"],
+    "grossProfit": ["gross profit"],
+    "operatingCashFlow": ["operating cash flow", "cash from operations"],
+    "marketCap": ["market cap", "market capitalization"],
+    "totalDebt": ["total debt", "long-term debt"],
+    "cashAndEquivalents": ["cash and cash equivalents", "cash and equivalents"],
 }
 
+_QUARTER_RE = re.compile(
+    r"\b(?:FY\s*)?((?:19|20)\d{2})\s*[-/ ]?\s*Q([1-4])\b|\bQ([1-4])\s*(?:FY\s*)?((?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
+_FY_YEAR_RE = re.compile(r"\b(?:fiscal(?:\s+year)?|fy)\s*((?:19|20)\d{2})\b", re.IGNORECASE)
+_BARE_YEAR_RE = re.compile(r"(?<!© )(?<!copyright )\b((?:19|20)\d{2})\b", re.IGNORECASE)
+_COPYRIGHT_RE = re.compile(r"(?:©|copyright)\s*(?:\(c\)\s*)?(?:19|20)\d{2}", re.IGNORECASE)
 
-def detect_period(text: str) -> Optional[str]:
-    """Detect the first fiscal period label stated in text, or None.
 
-    Reuses the same shapes the Phase-4 `periods` module parses, so an enriched
-    value's period is comparable with a mandate leg's requirement.
+def _format_quarter(match: re.Match[str]) -> str:
+    if match.group(1):
+        return f"FY{match.group(1)}-Q{match.group(2)}"
+    return f"FY{match.group(4)}-Q{match.group(3)}"
+
+
+def _nearest_period(segment: str, *, anchor: Optional[int] = None, allow_bare_year: bool = True) -> Optional[str]:
+    """Return the highest-specificity period in `segment`, closest to `anchor`."""
+    if not segment:
+        return None
+    cleaned = _COPYRIGHT_RE.sub(lambda m: " " * len(m.group(0)), segment)
+    for pattern, fmt in (
+        (_QUARTER_RE, _format_quarter),
+        (_FY_YEAR_RE, lambda m: f"FY{m.group(1)}"),
+        *(((_BARE_YEAR_RE, lambda m: f"FY{m.group(1)}"),) if allow_bare_year else ()),
+    ):
+        matches = list(pattern.finditer(cleaned))
+        if not matches:
+            continue
+        if anchor is None or len(matches) == 1:
+            return fmt(matches[0])
+        best = min(matches, key=lambda m: abs(((m.start() + m.end()) // 2) - anchor))
+        return fmt(best)
+    return None
+
+
+def detect_period(text: str, *, anchor: Optional[int] = None, window: int = 240) -> Optional[str]:
+    """Detect the fiscal period label stated in `text`, preferring local context.
+
+    When `anchor` (character offset of a matched metric) is supplied:
+      1. checks the same line containing `anchor` first;
+      2. checks a bounded local window around `anchor`, picking the closest
+         quarter/FY/year match;
+      3. falls back to explicit FY/quarter markers in the full document (and
+         only uses a bare 4-digit year globally on short texts <= 600 chars so a
+         distant header or copyright year is never misbound to a metric).
     """
     if not text:
         return None
-    quarter = re.search(
-        r"\b(?:FY\s*)?((?:19|20)\d{2})\s*[-/ ]?\s*Q([1-4])\b|\bQ([1-4])\s*(?:FY\s*)?((?:19|20)\d{2})\b",
-        text,
-        re.IGNORECASE,
-    )
-    if quarter:
-        if quarter.group(1):
-            return f"FY{quarter.group(1)}-Q{quarter.group(2)}"
-        return f"FY{quarter.group(4)}-Q{quarter.group(3)}"
-    year = re.search(r"\b(?:fiscal|fy)\s*((?:19|20)\d{2})\b", text, re.IGNORECASE)
-    if year:
-        return f"FY{year.group(1)}"
-    year = re.search(r"\b((?:19|20)\d{2})\b", text)
-    if year:
-        return f"FY{year.group(1)}"
-    return None
+    if anchor is not None and 0 <= anchor <= len(text):
+        line_start = text.rfind("\n", 0, anchor) + 1
+        line_end = text.find("\n", anchor)
+        if line_end < 0:
+            line_end = len(text)
+        same_line = _nearest_period(text[line_start:line_end], anchor=anchor - line_start)
+        if same_line:
+            return same_line
+        win_start = max(0, anchor - window)
+        win_end = min(len(text), anchor + window)
+        local = _nearest_period(text[win_start:win_end], anchor=anchor - win_start)
+        if local:
+            return local
+        return _nearest_period(text, anchor=anchor, allow_bare_year=len(text) <= 600)
+    return _nearest_period(text)
 
 
 def enrich_structured(text: str) -> Optional[dict[str, Any]]:
     """Extract the first unambiguous financial metric from a page, with its span.
 
     Returns `{metric, value, unit, span, period}` or None. Never guesses: an
-    ambiguous or absent metric yields None.
+    ambiguous or absent metric yields None. Period detection is anchored locally
+    to the matched metric so distant years are not misbound.
     """
     extracted = structured_extract(FINANCIAL_METRIC_LABELS, text or "")
     for metric, value in extracted.items():
@@ -378,7 +438,7 @@ def enrich_structured(text: str) -> Optional[dict[str, Any]]:
                 "value": value["value"],
                 "unit": value.get("scale"),
                 "span": value.get("span"),
-                "period": detect_period(text),
+                "period": detect_period(text or "", anchor=value.get("offset")),
             }
     return None
 

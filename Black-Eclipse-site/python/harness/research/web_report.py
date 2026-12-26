@@ -269,6 +269,7 @@ def _parse_json_object(text: str) -> Optional[dict[str, Any]]:
 async def maybe_model_report(
     deterministic: ResearchReport, *, mandate: WebResearchMandate,
     claims: list[Claim], model_settings: Any, timeout_s: float = 30.0,
+    evidence: Optional[list[Any]] = None,
 ) -> ResearchReport:
     """Optionally enrich the report with a model-written summary/sections.
 
@@ -281,7 +282,7 @@ async def maybe_model_report(
         return deterministic
     citations = deterministic.citations
     lines = [
-        "You are writing a research report from VERIFIED CLAIMS ONLY.",
+        "You are writing a research report from VERIFIED CLAIMS AND VERBATIM EVIDENCE EXCERPTS ONLY.",
         "Do not add facts, numbers, URLs or sources not present below.",
         "Cite sources inline using their bracket number like [1].",
         "Respond with JSON: {\"executiveSummary\": string, \"sections\": [{\"heading\": string, \"paragraphs\": [string, ...]}]}.",
@@ -293,8 +294,33 @@ async def maybe_model_report(
         if claim.status in ("SUPPORTED", "CALCULATED", "PARTIALLY_SUPPORTED", "AMBIGUOUS"):
             lines.append(f"- [{claim.status}] {claim.text}")
     lines.append("Allowed citations:")
+    cite_num_by_ev: dict[str, int] = {}
     for idx, citation in enumerate(citations[:40], start=1):
-        lines.append(f"[{idx}] {citation.get('title') or ''} {citation.get('sourceUrl') or ''}")
+        ev_id = str(citation.get("evidenceId") or "")
+        if ev_id and ev_id not in cite_num_by_ev:
+            cite_num_by_ev[ev_id] = idx
+        quote = str(citation.get("quote") or "").strip()
+        quote_suffix = f" | excerpt: {quote[:220]}" if quote and not _suspicious(quote) else ""
+        lines.append(f"[{idx}] {citation.get('title') or ''} {citation.get('sourceUrl') or ''}{quote_suffix}")
+    if evidence:
+        excerpts: list[str] = []
+        for ev in evidence[:15]:
+            ev_id = getattr(ev, "evidenceId", None) or (ev.get("evidenceId") if isinstance(ev, dict) else None)
+            cite_num = cite_num_by_ev.get(str(ev_id or ""))
+            if not cite_num:
+                continue
+            prov = getattr(ev, "provenance", None) if not isinstance(ev, dict) else ev.get("provenance")
+            passages = prov.get("passages") if isinstance(prov, dict) else None
+            if isinstance(passages, list) and passages:
+                for p in passages[:2]:
+                    ptxt = str(p.get("text") or "").strip() if isinstance(p, dict) else ""
+                    if ptxt and not _suspicious(ptxt):
+                        excerpts.append(f"[{cite_num}] {ptxt[:280]}")
+        if excerpts:
+            from .web_security import get_boundary
+
+            lines.append("Verbatim evidence passages (cite with [n]):")
+            lines.append(get_boundary().wrap("\n".join(excerpts[:20]), source="research_evidence_passages"))
     try:
         from ..coding_runtimes import one_shot_text  # noqa: PLC0415
 

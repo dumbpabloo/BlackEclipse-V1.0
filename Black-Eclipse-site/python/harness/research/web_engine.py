@@ -557,12 +557,13 @@ class ResearchEngine:
             mandate, claims, conflicts, coverage, citation_dicts, notes, gaps,
             snapshot_id=snapshot_id, mode=mode,
             model_settings=(model_settings if model_settings is not None else self._model_settings),
+            evidence=payload.get("evidence") or None,
         )
         return report
 
     async def _build_report(
         self, mandate, claims, conflicts, coverage, citation_dicts, notes, gaps, *,
-        snapshot_id=None, mode="deterministic", model_settings=None,
+        snapshot_id=None, mode="deterministic", model_settings=None, evidence=None,
     ) -> Optional[dict[str, Any]]:
         existing = self._store.list_reports(mandate.researchId) if self._store is not None else []
         if snapshot_id:
@@ -586,6 +587,7 @@ class ResearchEngine:
                 report = await maybe_model_report(
                     report, mandate=mandate, claims=claims, model_settings=model_settings,
                     timeout_s=min(30.0, float(mandate.budget.get("maxSeconds", 120.0) or 120.0)),
+                    evidence=evidence,
                 )
             except Exception:  # noqa: BLE001 - deterministic report always stands
                 pass
@@ -685,11 +687,18 @@ class ResearchEngine:
         self, evidence: list[Evidence], conflicts: list[SourceConflict],
         mandate: WebResearchMandate, evidence_by_id: dict[str, Evidence],
     ) -> list[Claim]:
-        from .web_support import _first_material_sentence, _has_injection
+        from .web_support import _best_material_sentence, _has_injection
 
+        sub_qs = [sq.question for sq in (mandate.subQuestions or []) if sq.question]
         claims: list[Claim] = []
         for ev in evidence[:20]:
-            snippet = _first_material_sentence(ev.rawText)
+            metric_span = ev.provenance.get("sourceSpan") if isinstance(ev.provenance, dict) else None
+            snippet = _best_material_sentence(
+                ev.rawText,
+                query=mandate.question,
+                sub_questions=sub_qs,
+                metric_span=metric_span,
+            )
             if not snippet:
                 continue
             if _has_injection(snippet) or _has_injection(ev.rawText):

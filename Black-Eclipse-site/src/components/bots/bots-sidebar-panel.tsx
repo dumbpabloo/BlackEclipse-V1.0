@@ -30,6 +30,7 @@ import { useBotGroupsStore, useHydrateBotGroups } from '@/lib/bots/groups-store'
 import { BOTS_FONT_SCALE_OPTIONS, useBotsAppearanceStore, useHydrateBotsAppearance } from '@/lib/bots/appearance';
 import { useWorkspaceStore } from '@/lib/agent-workspace/store';
 import { duplicateBot } from '@/lib/bots/duplicate';
+import { useSeedTradingTeamPack } from '@/lib/bots/trading-team-pack';
 import { importBotInput, downloadBot } from '@/lib/bots/transfer';
 import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
 import { botMatchesSearch, executionLabel, isTerminalExecution } from '@/lib/bots/state';
@@ -96,6 +97,9 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
   const fontScale = useBotsAppearanceStore((s) => s.appearance.fontScale);
   const setFontScale = useBotsAppearanceStore((s) => s.setFontScale);
   const [deleteTarget, setDeleteTarget] = useState<AutomationView | null>(null);
+  const {
+    seed: seedTradingTeam, busy: seedingTeam, error: teamSeedError,
+  } = useSeedTradingTeamPack();
   const [query, setQuery] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
   const [renameTarget, setRenameTarget] = useState<AutomationView | null>(null);
@@ -453,6 +457,17 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuGroup>
+                <DropdownMenuItem
+                  disabled={seedingTeam}
+                  onClick={() => {
+                    setActionError(null);
+                    void seedTradingTeam().then((ok) => {
+                      if (ok) onActivate();
+                    });
+                  }}
+                >
+                  <Users size={13} /> {t('bots.team.addTradingTeam')}
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => importRef.current?.click()}>
                   <Upload size={13} /> {t('bots.import')}
                 </DropdownMenuItem>
@@ -496,9 +511,9 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
         </div>
       </div>
 
-      {actionError && (
+      {(actionError || teamSeedError) && (
         <p className="mx-1 mb-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-2 py-1.5 text-[10px] text-rose-300">
-          {actionError}
+          {actionError || teamSeedError}
         </p>
       )}
 

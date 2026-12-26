@@ -1,5 +1,5 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultSidebarConfig, loadSidebarConfig, saveSidebarConfig, shortcutTab, DEFAULT_SIDEBAR_SECTIONS, SIDEBAR_CONFIG_KEY, navGroupsFor, modeForTab, NAV_GROUPS, PANEL_MODES, isNavGroup, groupSidebarSections, type NavGroup } from './config';
+import { defaultSidebarConfig, loadSidebarConfig, saveSidebarConfig, shortcutTab, DEFAULT_SIDEBAR_SECTIONS, SIDEBAR_CONFIG_KEY, navGroupsFor, modeForTab, NAV_GROUPS, PANEL_MODES, isNavGroup, groupSidebarSections, sectionInNavMode, type NavGroup } from './config';
 
 const memory = new Map<string, string>();
 
@@ -291,13 +291,20 @@ describe('nav groups (Terminal / Agentic)', () => {
 
 describe('job-based sidebar groups', () => {
   type GroupMode = Exclude<NavGroup, 'bots'>;
-  // Mirrors Sidebar.tsx: a non-bots mode shows its own sections, and Agentic
-  // additionally owns the shared ChatBot item. Terminal and Graph no longer
-  // repeat Eclipse Agent now that all four modes are always visible.
+  // A non-bots mode shows its own sections plus the shared ChatBot item
+  // (Eclipse Agent leads every non-bots menu).
   const idsForMode = (mode: GroupMode) =>
     DEFAULT_SIDEBAR_SECTIONS
-      .filter((s) => s.group === mode || (mode === 'agentic' && s.group === 'both'))
+      .filter((s) => sectionInNavMode(s, mode))
       .map((s) => ({ id: s.id }));
+
+  it('shows Eclipse Agent first in Terminal, Agentic and Workflows menus', () => {
+    for (const mode of ['terminal', 'agentic', 'graph'] as const) {
+      const groups = groupSidebarSections(idsForMode(mode), mode);
+      expect(groups[0]?.items[0]?.id, mode).toBe('chat');
+    }
+    expect(DEFAULT_SIDEBAR_SECTIONS.filter((s) => sectionInNavMode(s, 'bots'))).toEqual([]);
+  });
 
   it('assigns every visible section to exactly one group in every non-bots mode', () => {
     for (const mode of ['terminal', 'agentic', 'graph'] as const) {
@@ -328,7 +335,8 @@ describe('job-based sidebar groups', () => {
     expect(groups.map((g) => g.id)).toEqual(['markets', 'more']);
     expect(groups[1].items.map((i) => i.id)).toEqual(['not-grouped']);
     // A section that does not belong to the mode still is not dropped; an empty list yields no groups.
-    expect(groupSidebarSections([{ id: 'chat' as never }], 'graph').map((g) => g.id)).toEqual(['more']);
+    expect(groupSidebarSections([{ id: 'not-grouped' as never }], 'graph').map((g) => g.id)).toEqual(['more']);
+    expect(groupSidebarSections([{ id: 'chat' as never }], 'graph').map((g) => g.id)).toEqual(['workspace']);
     expect(groupSidebarSections([], 'graph')).toEqual([]);
   });
 });

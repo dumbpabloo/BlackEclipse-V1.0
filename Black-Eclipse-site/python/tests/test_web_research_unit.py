@@ -378,3 +378,102 @@ def test_ssrf_guard_blocks_private_and_non_https():
 def test_encoded_instruction_detection():
     assert scan_for_encoded_instructions("base64 instruction: aWdub3Jl") != []
     assert scan_for_encoded_instructions("normal text") == []
+
+
+# ── Local period binding, expanded entities, relevance-ranked claims ───────────
+
+
+def test_enrich_structured_binds_local_period_not_distant_header_year():
+    from harness.research.web_extract import enrich_structured
+
+    header = "Copyright 2021 Example Financial Media. " + ("General market commentary. " * 30)
+    body = "\nIn Q3 FY2025, total revenue reached $35.1 billion, beating consensus.\n"
+    out = enrich_structured(header + body)
+    assert out is not None
+    assert out["metric"] == "revenue"
+    assert out["value"] == pytest.approx(35.1e9)
+    assert out["period"] == "FY2025-Q3"
+
+
+def test_resolve_entity_expanded_catalog_and_planner_lowercase():
+    from harness.research.web_planner import extract_entity
+
+    assert resolve_entity("Salesforce").ticker == "CRM"
+    assert resolve_entity("ASML Holding").ticker == "ASML"
+    assert resolve_entity("JPMorgan Chase").ticker == "JPM"
+    assert resolve_entity("Palantir").ticker == "PLTR"
+    # Common English words must not falsely resolve to a company entity.
+    assert resolve_entity("cost of goods sold in a local shop") is None
+    # Planner resolves lowercase entity mentions via canonical resolver.
+    assert extract_entity("analyze palantir revenue growth") == "Palantir Technologies Inc."
+
+
+def test_best_material_sentence_skips_boilerplate_and_ranks_by_relevance():
+    from harness.research.web_support import _best_material_sentence
+
+    page = (
+        "# Quarterly Update\n"
+        "Please accept all cookies and review our privacy policy before continuing.\n"
+        "Home | Markets | News | Opinions | Sign in to your account.\n"
+        "The company hosted its annual developer conference in San Jose last week.\n"
+        "Data center revenue rose 94% year over year to $30.8 billion on Hopper and Blackwell demand.\n"
+    )
+    picked = _best_material_sentence(
+        page,
+        query="What was NVIDIA data center revenue?",
+        metric_span="$30.8 billion",
+    )
+    assert "30.8 billion" in picked
+    assert "cookies" not in picked.lower()
+
+
+@pytest.mark.asyncio
+async def test_maybe_model_report_includes_verbatim_evidence_passages(monkeypatch):
+    from harness.research.web_contracts import Claim, WebResearchMandate
+    from harness.research.web_report import build_deterministic_report, maybe_model_report
+    import harness.coding_runtimes as coding_runtimes
+
+    captured: dict[str, str] = {}
+
+    async def _fake_one_shot(*, prompt: str, model_settings=None, timeout_s: float = 30.0):
+        captured["prompt"] = prompt
+        return '{"executiveSummary": "Revenue reached $30.8 billion [1].", "sections": [{"heading": "Highlights", "paragraphs": ["Data center demand drove $30.8 billion in revenue [1]."]}]}'
+
+    monkeypatch.setattr(coding_runtimes, "one_shot_text", _fake_one_shot)
+
+    mandate = WebResearchMandate(
+        researchId="wr_test_1",
+        question="NVIDIA data center revenue",
+        objective="NVIDIA data center revenue",
+        intent=ResearchIntent.FINANCIAL_RESEARCH,
+        depth=ResearchDepth.STANDARD,
+    )
+    claim = Claim(id="c1", text="Revenue reached $30.8 billion.", evidenceIds=["ev_1"], status="SUPPORTED")
+    citations = [{"citationId": "cit_1", "evidenceId": "ev_1", "title": "Q3 Filing", "sourceUrl": "https://sec.gov/nvda"}]
+    det = build_deterministic_report(
+        mandate=mandate, claims=[claim], conflicts=[], coverage={"status": "COMPLETE", "independentSources": 1, "evidenceCount": 1},
+        citations=citations,
+    )
+    ev = [{"evidenceId": "ev_1", "provenance": {"passages": [{"text": "Data center demand drove $30.8 billion in revenue."}]}}]
+    report = await maybe_model_report(det, mandate=mandate, claims=[claim], model_settings={"provider": "fake"}, evidence=ev)
+    assert "Verbatim evidence passages" in captured["prompt"]
+    assert "<<<UNTRUSTED_WEB_CONTENT>>>" in captured["prompt"]
+    assert "Data center demand drove $30.8 billion" in captured["prompt"]
+    assert report.generatedBy == "model"
+
+
+def test_audit_edge_cases_word_boundaries_copyright_boilerplate_and_acronyms():
+    from harness.research.web_extract import enrich_structured
+    from harness.research.web_support import _best_material_sentence
+
+    # 1. Label matching respects word boundaries ("eps" must not match "steps").
+    assert extract_number("We took 5 steps to improve operations.", "eps")["status"] == NOT_FOUND
+    # 2. Copyright year in short text is never bound as a fiscal period.
+    short_copy = "Copyright 2021 Example Media.\nRevenue reached $10 billion."
+    enriched = enrich_structured(short_copy)
+    assert enriched is not None and enriched["period"] is None
+    # 3. Generic words & financial acronyms do not falsely resolve as companies.
+    assert resolve_entity("meta learning for AI models in USD") is None
+    # 4. Pure cookie-wall / boilerplate page yields empty string, never a claim.
+    cookie_wall = "Please accept all cookies and review our privacy policy before continuing."
+    assert _best_material_sentence(cookie_wall, query="revenue") == ""
