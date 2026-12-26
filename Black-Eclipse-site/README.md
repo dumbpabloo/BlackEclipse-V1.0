@@ -1,85 +1,80 @@
-# BlackEclipse
+# BlackEclipse — desktop app and agent harness
 
-An open-source, agentic AI investment research platform with a Bloomberg-inspired terminal UI. Screen stocks across 25+ world markets, track a portfolio, follow market news, and explore market bubbles — all in a dark, glassmorphic interface.
+This folder is the application. For the product story, features, screenshots and
+proof, read the [root README](../README.md) first.
 
-![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri)
-![Rust](https://img.shields.io/badge/Rust-be--server-orange?logo=rust)
-![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python)
-![License](https://img.shields.io/badge/License-MIT-green)
+Black Eclipse is an open-source agentic harness for finance: a native desktop app
+that puts cited research, deterministic Python math, backtesting, portfolio
+tracking and gated trading behind one agent runtime. Everything runs on your
+machine with your own model — no account, no telemetry, no hosted server.
 
-## Features
-
-- **Market Screener** — equities across US, Pakistan, India, China and 20+ more markets with advanced filtering (sector, industry, cap, P/E, price, volume)
-- **Market Bubbles** — interactive physics-based turnover map per market, with a whole-market Volume Analytics panel (traded value, concentration, contribution bands)
-- **Global Markets overview** — top instruments by market for every loaded country
-- **My Portfolio** — holdings, performance charts, allocation, transaction log, plus a per-fund heatmap, date-aligned correlation matrix and contribution-to-risk decomposition
-- **Market News** — sentiment-tagged financial news feed (configurable RSS sources)
-- **Agentic Chat & Research** — provider-agnostic AI assistant (OpenAI / Anthropic / Ollama / built-in mock), with a multi-agent research pipeline that persists findings
-- **Self-healing data layer (JDDS)** — prices are scraped once into a local SQLite vault and served to every screen; source reliability is learned over time
-
-## Architecture at a Glance
+## Architecture at a glance
 
 ```
-Tauri 2 Desktop Shell (desktop/src-tauri/)
-  └──► Rust be-server (127.0.0.1:3100, Axum)
+Tauri 2 desktop shell (desktop/src-tauri/)
+  └──► Rust be-server (127.0.0.1:3100, Axum + SQLx)
          ├──► Vite SPA (dist-spa/)
-         ├──► JDDS (jdds.db, SQLite market-data vault)
-         └──► Python Agent Harness (FastAPI + LangChain + LangGraph, supervised)
+         ├──► JDDS (jdds.db, local SQLite market-data vault)
+         └──► Python agent harness (FastAPI + LangChain + LangGraph, supervised)
 ```
 
-- **JDDS** (`jdds.db`, auto-created on first run) is the local market-data vault: assets, latest prices, index quotes, news, source health, and research metadata.
-- **Agent runtime** lives in `python/harness/` (FastAPI + LangChain + LangGraph), lazily supervised by `be-server`.
-- **Simulated data is always labeled**: when no real universe has been imported yet the screener falls back to demo values behind a visible `DEMO` banner.
+- **The desktop app is the product.** It owns its loopback server, the Python
+  harness and the rendered UI. There is no hosted website or browser deployment
+  lane.
+- **JDDS** (`jdds.db`, created on first run) is the local market-data vault:
+  assets, prices, index quotes, news, source health and research metadata. Screens
+  read from it rather than calling providers directly.
+- **Unavailable data stays unavailable.** A source that is off, stale or
+  unreachable renders `UNAVAILABLE`; demo data ships behind a visible `DEMO`
+  banner. Without a configured model, an agent run fails honestly instead of
+  falling back to a fake answer.
+- **Two channels can run at once:** Stable (port 3100) and Dev (port 3101,
+  isolated data).
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Desktop Shell | Tauri 2 (native WebView window) |
-| Front-door Server | Rust (`be-server`, Axum + SQLx) |
-| UI | Vite 6 + React 19 + TypeScript + Tailwind CSS v4 |
-| Components | @base-ui/react (shadcn-style) |
-| Agent Runtime | Python 3.12 (FastAPI + LangChain + LangGraph) |
-| DB | SQLite (`jdds.db`, `agent-memory.db`, `eclipse-memory.db`) |
+| Desktop shell | Tauri 2 (native WebView window) |
+| Front-door server | Rust (`be-server`, Axum + SQLx) |
+| UI | Vite + React 19 + TypeScript + Tailwind CSS v4 |
+| Components | `@base-ui/react` (shadcn-style) |
+| Agent runtime | Python 3.12 (FastAPI + LangChain + LangGraph) |
+| Storage | SQLite (`jdds.db`, `agent-memory.db`, `eclipse-memory.db`) |
 | Charts | ECharts, Plotly |
 
-## Getting Started
+## Getting started
 
 ### Prerequisites
-- Node.js 20+
-- npm
-- Rust and the Tauri prerequisites to build the desktop shell (see
-  [`desktop/README.md`](desktop/README.md))
-- *(optional)* Python 3.9+ with `yfinance` — enables live quotes for non-TradingView markets (e.g. US):
-  ```bash
-  pip install yfinance
-  ```
 
-### Install & Run
+- Node.js 22+ and npm (enforced by `package.json` `engines`)
+- Rust and the Tauri prerequisites to build the desktop shell from source — see
+  [`desktop/README.md`](desktop/README.md)
+- Python is provisioned by `npm install`; you do not need a system Python
+
+### Install and run
 
 ```bash
 # 1. Install dependencies (also provisions the Python agent stack)
 npm install
 
 # 2. Build and open the desktop app
-npm run desktop:dev       # Dev channel: isolated data, port 3101
+npm run desktop:dev      # Dev channel: isolated data, port 3101
 # or
-npm run desktop:refresh   # Stable channel: promote the build, port 3100
+npm run desktop:refresh  # Stable channel: promote the build, port 3100
 ```
 
-The product is the **native desktop app**; there is no website to open. On a
-packaged install, launch **Black Eclipse** from the Start menu — it starts its
-own loopback server. `npm run desktop:doctor` prints the window, port, served
-build, harness, and provider state in one screen.
+On a packaged install, launch **Black Eclipse** from the Start menu or
+Applications — it starts its own loopback server. `npm run desktop:doctor`
+prints the window, port, served build, harness and provider state in one screen.
 
 ### Scripts
 
 | Script | Description |
 |---|---|
+| `npm run desktop:live` | Reload the open window against your source changes |
 | `npm run desktop:dev` | Build and launch the Dev channel (isolated data, port 3101) |
-| `npm run desktop:refresh` | Build, promote, and open the Stable channel (port 3100) |
+| `npm run desktop:refresh` | Build, promote and open the Stable channel (port 3100) |
 | `npm run desktop:doctor` | One-screen window / port / build / harness / provider status |
 | `npm run build` | Build the Vite SPA + Rust `be-server` desktop payload |
 | `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit` |
@@ -88,35 +83,29 @@ build, harness, and provider state in one screen.
 
 ## Configuration (all optional)
 
-The app runs fully without environment variables. Copy `.env.example` to `.env` to configure:
+The app runs fully without environment variables. Copy `.env.example` to `.env`
+to configure:
 
 | Variable | Purpose |
 |---|---|
-| `CRON_SECRET` | Guards server-to-server calls to mutating endpoints (`Authorization: Bearer <secret>`) and the non-loopback harness bind. |
-| `HARNESS_AUTH` / `HARNESS_AUTH_SECRET` | `required` + a random secret is mandatory before any non-loopback bind. A missing secret fails closed (503). |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OLLAMA_BASE_URL` | Power the agentic chat/research. Without one, an agent run fails honestly with a provider-unavailable error — it never falls back to a fake answer. Keys can also be set in the in-app Settings screen. |
-| `CONNECTOR_SECRET_KEY` | Base64 32-byte key used to encrypt operator data-source credentials at rest. Locally it is optional — a gitignored `.connector-key` is generated on first use. |
+| `CRON_SECRET` | Guards server-to-server calls to mutating endpoints (`Authorization: Bearer <secret>`) and the non-loopback harness bind |
+| `HARNESS_AUTH` / `HARNESS_AUTH_SECRET` | `required` + a random secret is mandatory before any non-loopback bind; a missing secret fails closed (503) |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OLLAMA_BASE_URL` | Power the agent. Keys can also be set in **Settings · AI**; pointing at Ollama needs no key |
+| `CONNECTOR_SECRET_KEY` | Base64 32-byte key used to encrypt operator data-source credentials at rest; locally a gitignored `.connector-key` is generated on first use |
 
-## Runtime Notes
+## Security model
 
-- The **desktop app is the product**. It owns its loopback server and the Python
-  harness; there is no hosted website, reverse proxy, or serverless deployment
-  lane.
-- Two channels can run at once: **Stable** (3100) and **Dev** (3101, isolated
-  data).
-- The agent runtime is a child process. If Python is unavailable, runs fail
-  honestly with a 503 instead of falling back to a mock agent.
-- Back up the data directory (`jdds.db`, `agent-memory.db`, `.black-eclipse/`).
-
-## Security Model
-
-BlackEclipse ships open (no accounts) so anyone can clone and run it. Mutating API routes (refresh, settings, scraper, cron, research agents) accept:
+The app ships open (no accounts), so anyone can clone and run it. Mutating API
+routes (refresh, settings, scraper, cron, research agents) accept:
 
 1. Same-origin browser requests (the app's own UI), always;
-2. Requests carrying `Authorization: Bearer <CRON_SECRET>` or `x-api-key`, when `CRON_SECRET` is configured;
-3. Non-browser requests only while the server is on localhost.
+2. Requests carrying `Authorization: Bearer <CRON_SECRET>` or `x-api-key`, when
+   `CRON_SECRET` is configured;
+3. Non-browser requests only while the server is on loopback.
 
-Expensive endpoints additionally rate-limit per IP. Outbound feed URLs are validated against an SSRF allowlist (public http(s) hosts only). Stored LLM keys never leave the server — the settings API reports only whether a key exists.
+Expensive endpoints rate-limit per client. Outbound feed URLs are validated
+against an SSRF allowlist (public http(s) hosts only). Stored model keys never
+leave the server — the settings API reports only whether a key exists.
 
 ## Documentation
 
@@ -139,8 +128,10 @@ Documentation rules and maintenance obligations are in
 
 ## Contributing
 
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Contributions are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup,
+the DCO sign-off, the CLA and the release gate.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The name, wordmark and logo are not licensed by MIT — see
+[`../TRADEMARK.md`](../TRADEMARK.md).
