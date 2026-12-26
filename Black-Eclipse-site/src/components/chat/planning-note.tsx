@@ -18,14 +18,18 @@ interface RailGeometry {
   width: number;
   height: number;
   d: string;
+  spine: string;
+  branches: string;
   gradStart: number;
   limeOffset: number;
+  cycle: number;
 }
 
 // Theme-aware Ember Drift: the spine and branches stay a crisp neutral grey and
-// never bloom. Only the traveling accent band glows, and the overlay gradient
-// is fully transparent between bands so the grey structure stays clean.
-const RAIL_NEUTRAL = 'color-mix(in srgb, var(--foreground) 32%, transparent)';
+// never bloom. The neutral strokes use a solid colour inside one opacity group
+// so overlapping branch elbows never double-blend into darker/lighter patches.
+const RAIL_NEUTRAL = 'var(--foreground)';
+const RAIL_NEUTRAL_OPACITY = 0.32;
 const RAIL_CLEAR = 'color-mix(in srgb, var(--primary) 0%, transparent)';
 const RAIL_RAMP = [
   RAIL_CLEAR,
@@ -39,18 +43,16 @@ const RAIL_RAMP = [
   RAIL_CLEAR,
 ] as const;
 
-/** Three seamless cycles across 3 × height so a one-height shift loops cleanly. */
-const RAIL_RAMP_STOPS = (() => {
+/** One single accent band at the top; the rAF translate carries it top→bottom. */
+function buildBandStops(spanPx: number, height: number): { offset: number; color: string }[] {
   const cycle = RAIL_RAMP.length;
-  const stops: { offset: number; color: string }[] = [];
-  for (let repeat = 0; repeat < 3; repeat += 1) {
-    RAIL_RAMP.forEach((color, i) => {
-      stops.push({ offset: (repeat * cycle + i) / (3 * cycle), color });
-    });
-  }
+  const stops = RAIL_RAMP.map((color, i) => ({
+    offset: Math.min(1, ((i / cycle) * spanPx) / height),
+    color,
+  }));
   stops.push({ offset: 1, color: RAIL_RAMP[0] });
   return stops;
-})();
+}
 
 // Two different reduce-motion signals, treated like the voice fire field:
 //   * the app's own reduce-motion / animations-off switches mean the user asked
@@ -123,12 +125,22 @@ export function PlanningNote({
       prev.width === width &&
       prev.height === height &&
       prev.d === geometry.d &&
+      prev.spine === geometry.spine &&
+      prev.branches === geometry.branches &&
       prev.gradStart === geometry.gradStart &&
-      prev.limeOffset === geometry.limeOffset
+      prev.limeOffset === geometry.limeOffset &&
+      prev.cycle === geometry.cycle
         ? prev
         : { width, height, ...geometry },
     );
   }, []);
+
+  // Single narrow accent band traveling down the one continuous rail.
+  const bandSpan = rail ? Math.min(rail.cycle, rail.height) : 0;
+  const bandStops = useMemo(
+    () => buildBandStops(bandSpan, rail?.height ?? 1),
+    [bandSpan, rail?.height],
+  );
 
   // Re-measure after content, expansion, density or text-scale changes; the
   // ResizeObserver below covers container width changes between renders.
@@ -155,7 +167,7 @@ export function PlanningNote({
   useEffect(() => {
     const gradient = gradientRef.current;
     if (!animates || !rail || !gradient) return;
-    const durationMs = motion === 'calm' ? 9200 : 5600;
+    const durationMs = motion === 'calm' ? 5200 : 2800;
     let frame = 0;
     let startedAt: number | null = null;
     const tick = (now: number) => {
@@ -190,10 +202,10 @@ export function PlanningNote({
                   x1="0"
                   y1="0"
                   x2="0"
-                  y2={rail.height * 3}
+                  y2={rail.height}
                   gradientTransform="translate(0 0)"
                 >
-                  {RAIL_RAMP_STOPS.map((stop, i) => (
+                  {bandStops.map((stop, i) => (
                     <stop key={i} offset={stop.offset} style={{ stopColor: stop.color }} />
                   ))}
                 </linearGradient>
@@ -218,44 +230,47 @@ export function PlanningNote({
                 </linearGradient>
               )}
             </defs>
-            {/* Neutral structure: the branch geometry never adopts the brand hue. */}
-            <path
-              d={rail.d}
+            {/* Neutral structure: one uniform-opacity group so branch elbows
+                overlapping the spine never produce different opacity patches. */}
+            <g
               fill="none"
               stroke={RAIL_NEUTRAL}
-              strokeWidth={1.65}
+              opacity={RAIL_NEUTRAL_OPACITY}
               strokeLinecap="round"
               strokeLinejoin="round"
-            />
-            {/* Themed glow riding the grey rail. */}
+            >
+              <path d={rail.branches} strokeWidth={1.5} />
+              <path d={rail.spine} strokeWidth={2} />
+            </g>
+            {/* Themed glow on the combined path: root and branches light together. */}
             <path
               d={rail.d}
               fill="none"
               stroke={`url(#${gradId})`}
-              strokeWidth={7.5}
+              strokeWidth={5}
               strokeLinecap="round"
               strokeLinejoin="round"
               className="planning-rail-glow"
-              style={{ filter: 'blur(3px)' }}
+              style={{ filter: 'blur(2px)' }}
             />
             <path
               d={rail.d}
               fill="none"
               stroke={`url(#${gradId})`}
-              strokeWidth={4.2}
+              strokeWidth={2.8}
               strokeLinecap="round"
               strokeLinejoin="round"
               className="planning-rail-soft"
-              style={{ filter: 'blur(1.2px)' }}
+              style={{ filter: 'blur(0.8px)' }}
             />
             <path
               d={rail.d}
               fill="none"
               stroke={`url(#${gradId})`}
-              strokeWidth={1.45}
+              strokeWidth={1.4}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={0.9}
+              opacity={0.85}
             />
           </svg>
         )}

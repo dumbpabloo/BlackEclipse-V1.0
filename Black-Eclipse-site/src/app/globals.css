@@ -2058,23 +2058,23 @@ html.dark .graphite-tile {
  * accent glow. The gradient travel is driven in the component (rAF, gated by
  * the same motion switches); this breathing bloom follows the normal rules. */
 @keyframes planning-rail-glow-breathe {
-  0%, 100% { opacity: 0.42; }
-  50% { opacity: 0.68; }
+  0%, 100% { opacity: 0.22; }
+  50% { opacity: 0.34; }
 }
 @keyframes planning-rail-glow-breathe-light {
-  0%, 100% { opacity: 0.28; }
-  50% { opacity: 0.46; }
+  0%, 100% { opacity: 0.14; }
+  50% { opacity: 0.22; }
 }
 .planning-rail-glow {
-  opacity: 0.42;
+  opacity: 0.22;
   animation: planning-rail-glow-breathe 3.6s ease-in-out infinite;
 }
-.planning-rail-soft { opacity: 0.48; }
+.planning-rail-soft { opacity: 0.28; }
 html:not(.dark) .planning-rail-glow {
-  opacity: 0.28;
+  opacity: 0.14;
   animation-name: planning-rail-glow-breathe-light;
 }
-html:not(.dark) .planning-rail-soft { opacity: 0.34; }
+html:not(.dark) .planning-rail-soft { opacity: 0.2; }
 .a11y-reduce-motion *,.a11y-reduce-motion *::before,.a11y-reduce-motion *::after,.theme-no-anim *,.theme-no-anim *::before,.theme-no-anim *::after {
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
