@@ -325,6 +325,13 @@ fn spawn_with_job(spec: &LaunchSpec) -> Result<ManagedChild, SupervisorError> {
         cmd.creation_flags(0x0800_0000);
     }
 
+    #[cfg(unix)]
+    {
+        // Place the sidecar in its own process group so JobObject::drop can
+        // terminate the whole tree cleanly without leaving orphaned workers.
+        cmd.process_group(0);
+    }
+
     for (k, v) in &spec.env {
         cmd.env(k, v);
     }
