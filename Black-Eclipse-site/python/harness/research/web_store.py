@@ -548,12 +548,12 @@ class EvidenceStore:
         self._db.commit()
 
     def save_validation(self, research_id: str, claim_id: str, status: str, issues: list[str]) -> None:
-        import time as _time
+        import uuid as _uuid
 
         self._db.execute(
             "INSERT INTO WebResearchValidation (id, researchId, claimId, status, issues, createdAt) VALUES (?,?,?,?,?,?)",
             (
-                f"v_{claim_id}_{_time.time_ns()}",
+                f"v_{claim_id}_{_uuid.uuid4().hex}",
                 research_id, claim_id, status, _json(issues), now_iso(),
             ),
         )
