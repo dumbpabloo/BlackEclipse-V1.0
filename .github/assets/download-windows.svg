@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="249" height="56" viewBox="0 0 249 56" role="img" aria-label="Download for Windows">
   <title>Download for Windows</title>
-  <rect width="249" height="56" rx="9" fill="#b4ff42"/>
-  <g fill="none" stroke="#0b0b0d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(18 15)">
-    <path d="M13 0v16"/>
-    <path d="M6.5 9.5 13 16l6.5-6.5"/>
-    <path d="M1 19.5h24"/>
-    <path d="M1 19.5v5.5h24v-5.5"/>
+  <rect x="0.5" y="0.5" width="248" height="55" rx="9" fill="#16181a" stroke="#2b2f33" stroke-width="1"/>
+  <g transform="translate(20 17)" fill="#f4f5f2">
+    <rect width="10" height="10" rx="1.2"/>
+    <rect x="12" width="10" height="10" rx="1.2"/>
+    <rect y="12" width="10" height="10" rx="1.2"/>
+    <rect x="12" y="12" width="10" height="10" rx="1.2"/>
   </g>
-  <text x="56" y="34" font-family="'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700" fill="#0b0b0d" letter-spacing="0.1">Download for Windows</text>
+  <text x="56" y="34" font-family="'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700" fill="#f4f5f2" letter-spacing="0.1">Download for Windows</text>
 </svg>
