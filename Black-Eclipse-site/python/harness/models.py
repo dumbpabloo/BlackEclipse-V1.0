@@ -505,7 +505,10 @@ def build_chat_model(settings: ModelSettings) -> Any:
         try:
             base_url = validate_endpoint(
                 base_url,
-                allow_private=True,
+                # Private/loopback endpoints are allowed only for an explicit
+                # local server (loopback URL) or local-only privacy mode; a
+                # remote metadata/link-local endpoint is always refused.
+                allow_private=(privacy_mode == "local-models" or _is_loopback_url(base_url)),
             )
         except EndpointBlocked as exc:
             raise ValueError(f"ENDPOINT_NOT_ALLOWED: {exc.message}") from exc

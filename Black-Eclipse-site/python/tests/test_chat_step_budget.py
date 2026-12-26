@@ -4,8 +4,8 @@
 cap mid-task, and 12 was too tight for a request that carries several
 deliverables (fetch -> compute -> chart -> report -> widget): the run spent its
 budget on the data work and never produced the file. Ordinary chat now defaults
-to 24, an operator can set `ECLIPSE_CHAT_MAX_STEPS` (1..32), and an explicit
-per-run agent config wins.
+to 36 (ceiling 48), an operator can set `ECLIPSE_CHAT_MAX_STEPS` (1..48), and
+an explicit per-run agent config wins.
 """
 
 from __future__ import annotations
@@ -20,23 +20,23 @@ def _req(explicit=None):
     return SimpleNamespace(agent=explicit)
 
 
-def test_default_chat_budget_is_twenty_four(monkeypatch):
+def test_default_chat_budget_is_thirty_six(monkeypatch):
     monkeypatch.delenv("ECLIPSE_CHAT_MAX_STEPS", raising=False)
-    assert chat_step_budget(ECLIPSE_AGENT, _req()) == 24
+    assert chat_step_budget(ECLIPSE_AGENT, _req()) == 36
 
 
 def test_env_override_and_clamp(monkeypatch):
     monkeypatch.setenv("ECLIPSE_CHAT_MAX_STEPS", "20")
     assert chat_step_budget(ECLIPSE_AGENT, _req()) == 20
     monkeypatch.setenv("ECLIPSE_CHAT_MAX_STEPS", "999")
-    assert chat_step_budget(ECLIPSE_AGENT, _req()) == 32
+    assert chat_step_budget(ECLIPSE_AGENT, _req()) == 48
     monkeypatch.setenv("ECLIPSE_CHAT_MAX_STEPS", "0")
     assert chat_step_budget(ECLIPSE_AGENT, _req()) == 1
 
 
 def test_invalid_env_is_ignored(monkeypatch):
     monkeypatch.setenv("ECLIPSE_CHAT_MAX_STEPS", "not-a-number")
-    assert chat_step_budget(ECLIPSE_AGENT, _req()) == 24
+    assert chat_step_budget(ECLIPSE_AGENT, _req()) == 36
 
 
 def test_deep_quant_turn_gets_the_strategy_build_floor(monkeypatch):
@@ -48,7 +48,7 @@ def test_deep_quant_turn_gets_the_strategy_build_floor(monkeypatch):
             query="build me a strategy and backtest it", history=None,
         ),
     )
-    assert chat_step_budget(ECLIPSE_AGENT, request) == 36
+    assert chat_step_budget(ECLIPSE_AGENT, request) == 48
     # The operator's explicit budget still wins over the deep-quant floor.
     monkeypatch.setenv("ECLIPSE_CHAT_MAX_STEPS", "20")
     assert chat_step_budget(ECLIPSE_AGENT, request) == 20
