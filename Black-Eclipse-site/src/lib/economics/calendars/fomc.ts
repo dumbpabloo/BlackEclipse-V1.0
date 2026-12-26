@@ -10,7 +10,7 @@
 // per-year `panel` whose rows carry `.fomc-meeting__month` and
 // `.fomc-meeting__date`. Anything we cannot parse is skipped, not guessed.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 

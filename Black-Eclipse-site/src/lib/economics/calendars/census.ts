@@ -2,7 +2,7 @@
 // `census.gov/retail/release_schedule.html` publishes a simple table:
 // Data Month | Release Date at 8:30 am. The release date is explicit.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 import { MONTHS, isoDate, dedupe, type OfficialEvent } from "./types";

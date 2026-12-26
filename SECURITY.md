@@ -98,9 +98,15 @@ of intent, not a waiver of any third party's rights and not legal advice.
 - Journals, memories and runs are plaintext SQLite protected by OS file
   permissions; only connector credentials are encrypted.
 - Python dependencies are hash-locked in `python/requirements.lock` and installed
-  from it in CI; some transitive Node **High** advisories remain tracked in the
-  audit. Install-time downloads are TLS-verified but not checksum-verified for
-  every desktop payload component.
+  from it in CI. `npm audit --omit=dev` is clean: remote HTML/XML parsing uses
+  `node-html-parser` (css-select 7 / domutils 4.1.2) through
+  `src/lib/security/safe-html.ts`, which also size/depth/tag-caps every input
+  and returns an empty document for abusive payloads. Install-time downloads are
+  TLS-verified but not checksum-verified for every desktop payload component.
+- The Rust front door applies `front_door_guard` to every native route, health
+  and fallback: `Host` must be loopback, cross-site browser requests are
+  refused and a present `Origin` must be loopback. The Python runtime's
+  loopback trust checks `Origin`/`Sec-Fetch-Site` the same way.
 - The detailed audit, including reproduction detail, lives in `security/audit/`
   and is **not** part of the public release.
 

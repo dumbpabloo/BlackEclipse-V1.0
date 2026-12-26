@@ -1573,34 +1573,83 @@ fn reveal_path(raw: &str) {
     }
 }
 
+/// Parse and validate an external URL.
+///
+/// Only absolute http(s) URLs with a host, no embedded credentials and no
+/// whitespace/control characters are allowed. The parsed, re-serialized URL is
+/// returned so callers never hand a raw, attacker-shaped string to the OS.
+fn parse_external_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace())
+    {
+        return None;
+    }
+    let url = tauri::Url::parse(trimmed).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    if url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    Some(url.to_string())
+}
+
 /// Open an http(s) URL in the person's real browser.
 ///
 /// The desktop window is a single WebView2 instance: a `target="_blank"` link
 /// (the update download, a release page) is a new-window request the shell does
-/// not host, so without this the click does nothing. Only http(s) is accepted —
-/// a forged payload can open a web page, never run a local program.
+/// not host, so without this the click does nothing. Only a validated http(s)
+/// URL is accepted. Windows calls ShellExecuteW directly — never
+/// `cmd /C start`, whose metacharacter parsing turned `&...` in a URL into
+/// arbitrary command execution.
 fn open_external(raw: &str) {
-    let url = raw.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        log_line(&format!("[external] refused (http/https only): {raw}"));
+    let Some(url) = parse_external_url(raw) else {
+        log_line(&format!("[external] refused (invalid http/https URL): {raw}"));
         return;
-    }
-    let opened = {
-        #[cfg(windows)]
-        {
-            Command::new("cmd").args(["/C", "start", "", url]).spawn()
-        }
-        #[cfg(target_os = "macos")]
-        {
-            Command::new("open").arg(url).spawn()
-        }
-        #[cfg(all(unix, not(target_os = "macos")))]
-        {
-            Command::new("xdg-open").arg(url).spawn()
+    };
+    #[cfg(windows)]
+    let opened: Result<(), String> = {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let verb: Vec<u16> = "open\0".encode_utf16().collect();
+        let wide: Vec<u16> = std::ffi::OsStr::new(&url)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                wide.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if (result as isize) > 32 {
+            Ok(())
+        } else {
+            Err(format!("ShellExecuteW returned {}", result as isize))
         }
     };
+    #[cfg(target_os = "macos")]
+    let opened: Result<(), String> = Command::new("open")
+        .arg(&url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| err.to_string());
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let opened: Result<(), String> = Command::new("xdg-open")
+        .arg(&url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| err.to_string());
     match opened {
-        Ok(_) => log_line(&format!("[external] opened {url}")),
+        Ok(()) => log_line(&format!("[external] opened {url}")),
         Err(err) => log_line(&format!("[external] failed: {err}")),
     }
 }
@@ -3156,6 +3205,53 @@ mod download_tests {
         let second = unique_path_in(&dir, "report.pdf");
         assert_eq!(second.file_name().unwrap(), "report (2).pdf");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// External URL validation: only clean http(s) URLs with a host and no
+/// embedded credentials may be handed to the OS. Regression for the
+/// `cmd /C start` metacharacter injection.
+#[cfg(test)]
+mod external_url_tests {
+    use super::parse_external_url;
+
+    #[test]
+    fn accepts_clean_http_and_https_urls() {
+        assert_eq!(
+            parse_external_url("https://github.com/blackeclipse/releases").unwrap(),
+            "https://github.com/blackeclipse/releases"
+        );
+        assert!(parse_external_url("http://example.com/a?b=1#c").is_some());
+    }
+
+    #[test]
+    fn rejects_non_web_credentials_whitespace_and_control_chars() {
+        for bad in [
+            "file:///C:/Windows/System32/cmd.exe",
+            "javascript:alert(1)",
+            "mailto:someone@example.com",
+            "https://user:pass@example.com/",
+            "https://example.com/ path",
+            "https://example.com/\ncalc",
+            "not a url",
+            "",
+        ] {
+            assert!(parse_external_url(bad).is_none(), "expected reject: {bad:?}");
+        }
+        // `&` is valid inside a URL's query string and remains one argument:
+        // Windows now passes it to ShellExecuteW, never to cmd.exe.
+        assert_eq!(
+            parse_external_url("https://example.com/&calc").unwrap(),
+            "https://example.com/&calc"
+        );
+    }
+
+    #[test]
+    fn shell_metacharacters_stay_inside_one_url_argument() {
+        let parsed = parse_external_url("https://example.com/&calc").unwrap();
+        assert!(parsed.contains("&calc"));
+        // Whitespace that could split a command line is refused outright.
+        assert!(parse_external_url("https://example.com/&echo PWNED").is_none());
     }
 }
 

@@ -3,7 +3,7 @@
 // `<h2 id="p2026">2026</h2>` tables. A meeting is announced as a two-day range
 // ("Jan. 22 (Thurs.), 23 (Fri.)"); the decision lands on the final day.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 import { MONTHS_SHORT, isoDate, dedupe, type OfficialEvent } from "./types";

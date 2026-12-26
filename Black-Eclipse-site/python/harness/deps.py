@@ -146,10 +146,54 @@ def _host_header_is_loopback(request: Request) -> bool:
     return name in _LOOPBACK_HOSTNAMES
 
 
+def _hostname_of_authority(authority: str) -> str:
+    raw = (authority or "").strip().lower()
+    if not raw:
+        return ""
+    if raw.startswith("["):
+        return raw.split("]", 1)[0] + "]"
+    if raw.count(":") == 1:
+        return raw.rsplit(":", 1)[0]
+    return raw
+
+
+def _origin_header_is_loopback(origin: str) -> bool:
+    """True when a browser `Origin` header names a loopback http(s) origin.
+
+    A DNS-rebound page can forge the Host header? No — Host still carries its
+    domain and is rejected above. This second check closes ordinary cross-site
+    requests from any web page while still allowing the desktop app's own
+    loopback origin (which reaches the runtime through the Rust proxy, so the
+    Host the runtime sees is the proxy's 127.0.0.1 while Origin is the app's
+    http://127.0.0.1:3100).
+    """
+    raw = (origin or "").strip().lower()
+    if not raw or raw == "null":
+        return False
+    scheme, sep, rest = raw.partition("://")
+    if not sep or scheme not in ("http", "https"):
+        return False
+    authority = rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if not authority:
+        return False
+    return _hostname_of_authority(authority) in _LOOPBACK_HOSTNAMES
+
+
 def _is_loopback(request: Request) -> bool:
     client = request.client
     host = (client.host if client else "") or ""
-    return host in _LOOPBACK_HOSTS and _host_header_is_loopback(request)
+    if not (host in _LOOPBACK_HOSTS and _host_header_is_loopback(request)):
+        return False
+    # Browser metadata: a cross-site page cannot borrow loopback trust by
+    # sending a simple request (fetch no-cors / form POST) directly to the
+    # Python port. Non-browser local callers send neither header.
+    fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if fetch_site == "cross-site":
+        return False
+    origin = request.headers.get("origin")
+    if origin is not None and not _origin_header_is_loopback(origin):
+        return False
+    return True
 
 
 #: Operator secrets in precedence order (W27). The first is the vault-backed

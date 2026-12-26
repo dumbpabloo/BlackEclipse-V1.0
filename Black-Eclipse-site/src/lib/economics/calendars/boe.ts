@@ -3,7 +3,7 @@
 // `<h2>YYYY confirmed dates</h2>` followed by a table. Each row's first cell is
 // "Thursday 5 February" (no year) — the year comes from the heading.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 import { MONTHS, isoDate, dedupe, type OfficialEvent } from "./types";

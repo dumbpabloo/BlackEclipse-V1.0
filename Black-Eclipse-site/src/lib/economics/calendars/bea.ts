@@ -4,7 +4,7 @@
 // the GDP and Personal Income & Outlays releases, which is what the macro
 // calendar needs; everything else on the page is intentionally ignored.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { OUTBOUND_USER_AGENT } from "@/lib/web-research";
 import { MONTHS, isoDate, dedupe, type OfficialEvent } from "./types";

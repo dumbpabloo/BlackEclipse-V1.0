@@ -32,6 +32,9 @@ webview2-com = "0.39"
 # BOOL/PWSTR for the two values the NavigationCompleted args expose. Same
 # windows-core Tauri resolves, so no second COM stack is linked.
 windows-core = "0.62"
+# ShellExecuteW for opening external http(s) URLs without routing through
+# cmd.exe (whose metacharacter parsing allowed command injection via URLs).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # The shell is a thin Tauri wrapper, so its build time matters far more than a
 # few megabytes: `lto = true` + `codegen-units = 1` is the slowest configuration

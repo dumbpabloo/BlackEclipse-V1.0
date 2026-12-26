@@ -7,10 +7,10 @@
     "frontendDist": "../ui"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [],
     "security": {
-      "csp": null,
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:3100 http://localhost:3100 http://127.0.0.1:3101 http://localhost:3101 ws://127.0.0.1:3100 ws://localhost:3100 ws://127.0.0.1:3101 ws://localhost:3101 https: wss:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'",
       "capabilities": ["default"]
     }
   },

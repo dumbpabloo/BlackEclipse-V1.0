@@ -5,7 +5,7 @@
 // states: company, CIK, form, filed date/time, accession and the filing index
 // URL. An entry we cannot parse is dropped, never guessed.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { SEC_USER_AGENT } from "@/lib/fundamentals/providers/sec-edgar";
 

@@ -6,7 +6,7 @@
 // This is the non-US filing-list counterpart to the SEC submissions index:
 // only what the exchange publishes, never a guessed date or document.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet } from "@/lib/connectors/security";
 import { MONTHS_SHORT, isoDate } from "@/lib/economics/calendars/types";
 

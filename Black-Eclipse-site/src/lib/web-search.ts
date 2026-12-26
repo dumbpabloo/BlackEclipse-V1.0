@@ -10,7 +10,7 @@
 // Nothing is fabricated: a provider that cannot answer returns no results and a
 // failure diagnostic, never a guessed result.
 
-import * as cheerio from "cheerio";
+import * as cheerio from "@/lib/security/safe-html";
 import { safeGet, validateOutboundUrl, OutboundError } from "@/lib/connectors/security";
 import {
   failedDiagnostic,

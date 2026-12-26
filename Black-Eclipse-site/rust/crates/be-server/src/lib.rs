@@ -150,6 +150,7 @@ use std::path::{Component, Path, PathBuf};
 use axum::body::Body;
 use axum::extract::{Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -446,7 +447,134 @@ pub fn build_app(deps: ServerDeps) -> Router {
             proxy: proxy_state,
             model_settings,
         });
-    app.merge(health).merge(fallback)
+    // ONE request-boundary gate for the whole front door (native routes, health,
+    // SPA and proxied Python alike). Without this, DNS rebinding (attacker Host
+    // + matching Origin) or a cross-site simple POST reached native Rust routes
+    // that never called `guard::mutation_allowed`.
+    app.merge(health)
+        .merge(fallback)
+        .layer(middleware::from_fn(front_door_guard))
+}
+
+fn front_door_request_host(headers: &HeaderMap) -> String {
+    let trust_proxy = matches!(
+        std::env::var("BE_TRUST_PROXY")
+            .ok()
+            .as_deref()
+            .map(str::trim)
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("1" | "true" | "yes" | "on")
+    );
+    if trust_proxy {
+        if let Some(forwarded) = headers
+            .get("x-forwarded-host")
+            .and_then(|v| v.to_str().ok())
+        {
+            if let Some(first) = forwarded.split(',').next().map(str::trim) {
+                if !first.is_empty() {
+                    return first.to_string();
+                }
+            }
+        }
+    }
+    headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+fn hostname_only(raw: &str) -> String {
+    let s = raw.trim().to_ascii_lowercase();
+    if s.is_empty() {
+        return String::new();
+    }
+    if let Some(rest) = s.strip_prefix('[') {
+        return rest
+            .split_once(']')
+            .map(|(name, _)| name.to_string())
+            .unwrap_or_default();
+    }
+    if s.matches(':').count() == 1 {
+        return s.split_once(':').map(|(name, _)| name.to_string()).unwrap_or(s);
+    }
+    s
+}
+
+fn is_loopback_host(raw: &str) -> bool {
+    matches!(
+        hostname_only(raw).as_str(),
+        "127.0.0.1" | "localhost" | "::1" | "blackeclipse"
+    )
+}
+
+/// A browser `Origin` is acceptable only when it names a loopback host. A
+/// non-browser caller has no Origin header and is governed by the Host check.
+fn origin_is_loopback(origin: &str) -> bool {
+    let origin = origin.trim();
+    if origin.is_empty() || origin.eq_ignore_ascii_case("null") {
+        return false;
+    }
+    let Some((scheme, rest)) = origin.split_once("://") else {
+        return false;
+    };
+    if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https") {
+        return false;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    is_loopback_host(authority)
+}
+
+/// Global front-door guard:
+/// - `Host` (or trusted `X-Forwarded-Host`) must name loopback.
+/// - Browser requests marked `Sec-Fetch-Site: cross-site` are refused.
+/// - A present `Origin` must be a loopback http(s) origin.
+///
+/// This closes DNS rebinding and cross-site CSRF for every route in the app,
+/// including native Rust handlers that do not call `guard::mutation_allowed`.
+async fn front_door_guard(req: Request, next: Next) -> Response {
+    let reject = |code: &'static str, message: &'static str| -> Response {
+        (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": message, "code": code })),
+        )
+            .into_response()
+    };
+
+    let host = front_door_request_host(req.headers());
+    if !is_loopback_host(&host) {
+        return reject(
+            "HOST_NOT_LOOPBACK",
+            "Requests must target the loopback Black Eclipse front door",
+        );
+    }
+    if let Some(site) = req
+        .headers()
+        .get("sec-fetch-site")
+        .and_then(|v| v.to_str().ok())
+    {
+        if site.trim().eq_ignore_ascii_case("cross-site") {
+            return reject(
+                "CROSS_SITE_BLOCKED",
+                "Cross-site requests are not allowed",
+            );
+        }
+    }
+    if let Some(origin) = req
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+    {
+        if !origin_is_loopback(origin) {
+            return reject(
+                "CROSS_ORIGIN_BLOCKED",
+                "Cross-origin requests are not allowed",
+            );
+        }
+    }
+    next.run(req).await
 }
 
 /// Cheap process-identity/liveness endpoint matching `src/app/api/health/route.ts`.
@@ -1170,5 +1298,79 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(format!("{}-wal", path.display()));
         let _ = std::fs::remove_file(format!("{}-shm", path.display()));
+    }
+
+    #[tokio::test]
+    async fn front_door_guard_blocks_dns_rebinding_and_cross_site_requests() {
+        let target = HarnessTarget::local("127.0.0.1", 1);
+        let supervisor = PythonSupervisor::new(SupervisorConfig::probe_only(target));
+        let vault = SecretVault::new(Arc::new(MemorySecretStore::new()));
+        let app = build_app(ServerDeps {
+            db: None,
+            vault,
+            supervisor,
+            operator_token: None,
+            fallback_base_url: None,
+            spa_dir: None,
+            workspace_root: None,
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let base = format!("http://{addr}");
+        let client = crate::safe_http::shared_client();
+
+        // Normal loopback caller is unaffected.
+        let ok = client.get(format!("{base}/api/health")).send().await.unwrap();
+        assert_eq!(ok.status(), StatusCode::OK);
+
+        // DNS rebinding: attacker Host (and matching Origin) is refused even
+        // for a route that has no per-handler guard.
+        let rebound = client
+            .get(format!("{base}/api/health"))
+            .header("host", "evil.example:3100")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(rebound.status(), StatusCode::FORBIDDEN);
+
+        // Cross-site browser POST with text/plain body (a CORS "simple"
+        // request) is refused before it reaches any native handler.
+        let csrf = client
+            .post(format!("{base}/api/journal/accounts"))
+            .header("origin", "https://evil.example")
+            .header("sec-fetch-site", "cross-site")
+            .header("content-type", "text/plain")
+            .body(r#"{"name":"attacker"}"#)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(csrf.status(), StatusCode::FORBIDDEN);
+
+        // A non-loopback Origin is refused even without Sec-Fetch-Site.
+        let cross_origin = client
+            .post(format!("{base}/api/journal/accounts"))
+            .header("host", format!("127.0.0.1:{}", addr.port()))
+            .header("origin", "https://evil.example")
+            .header("content-type", "text/plain")
+            .body(r#"{"name":"attacker"}"#)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(cross_origin.status(), StatusCode::FORBIDDEN);
+
+        // A same-origin loopback POST from the app is allowed past the gate
+        // (here it reaches routing/proxy and fails later, not with our 403).
+        let allowed = client
+            .post(format!("{base}/api/journal/accounts"))
+            .header("origin", format!("http://127.0.0.1:{}", addr.port()))
+            .header("content-type", "text/plain")
+            .body(r#"{"name":"local"}"#)
+            .send()
+            .await
+            .unwrap();
+        assert_ne!(allowed.status(), StatusCode::FORBIDDEN);
     }
 }

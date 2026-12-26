@@ -12,7 +12,7 @@
 // This is the first of the per-market "official filings" adapters (P1). Adding a
 // market = one file + a registration line.
 
-import * as cheerio from 'cheerio';
+import * as cheerio from "@/lib/security/safe-html";
 import type { FundamentalPeriod } from '../types';
 
 const PSX_COMPANY = 'https://dps.psx.com.pk/company/';
