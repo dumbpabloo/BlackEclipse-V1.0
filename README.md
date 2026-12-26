@@ -21,7 +21,7 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![Next.js 15](https://img.shields.io/badge/Next.js-15-black?logo=next.js) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)
+![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![v0.4.40](https://img.shields.io/badge/version-0.4.40-blue) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)
 
 <br />
 
@@ -417,6 +417,7 @@ financial AI environments.
 - [**Discord**](https://discord.gg/vR6MPAYcuW) — ask questions, share setups and follow releases
 - [**Contributing**](Black-Eclipse-site/CONTRIBUTING.md) — setup, DCO, CLA, release gate
 - [**Security**](SECURITY.md) — private advisories, never a public issue
+- [**Code signing policy**](CODE_SIGNING_POLICY.md) — Windows release signing via SignPath Foundation
 - [**Code of conduct**](CODE_OF_CONDUCT.md)
 - [**Trademark**](TRADEMARK.md) — the code is MIT; the name is not
 - [**Issues**](https://github.com/dumbpabloo/BlackEclipse-V1.0/issues) — bug reports, feature requests and questions

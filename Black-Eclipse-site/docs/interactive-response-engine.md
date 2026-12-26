@@ -724,8 +724,22 @@ to be *isolated*, not trusted.
   send a bounded (≤4000 chars) follow-up into the chat; it posts an
   `eclipse:action` message (`action: "ask"`), which the host validates through
   the allowlisted `parseInteractiveAction` and passes to the existing
-  `onFollowup` path. That is the only widget action the host accepts — there is
-  no network, filesystem or trade action from the sandbox.
+  `onFollowup` path; `Eclipse.ask` (like `open-link`) is ignored unless the
+  frame holds focus and the click's transient activation is live, so a widget
+  cannot fire agent turns on load or from a timer. A trusted click on an http(s)
+  `<a href>` (including Ctrl/Cmd/Shift/Alt and middle clicks) or
+  `Eclipse.openLink(url)` posts the allowlisted `action: "open-link"` instead:
+  the host opens it externally only when the frame holds focus and transient
+  activation is live (`openExternal` on desktop, `window.open` with
+  `noopener,noreferrer` in a browser), and all other non-hash schemes are inert
+  (`preventDefault` runs for every non-same-page link, modifiers included).
+  There is no network, filesystem or trade action from the sandbox. A load
+  after the handshake (navigation/reload) or `eclipse:closed` from `pagehide`
+  stops the frame immediately: the host drops the ready flag, stops posting
+  data/context into a document that no longer holds the nonce, hides the
+  navigated page and shows a "navigated away and was stopped" notice with
+  Reload. A trusted Escape forwarded after the widget's own listeners exit the
+  full-page view even while keyboard focus sits inside the iframe.
 - **Data comes from the host, never from the model.** When `dataset` is present,
   `src/lib/interactive/dataset.ts` validates the symbol/range/interval and calls
   the existing read-only `/api/price-history` route from the app origin,
@@ -752,7 +766,13 @@ to be *isolated*, not trusted.
   foreground/muted/border/accent, passes them in `context` (`surface`,
   `foreground`, `muted`, `border`, `accent`), and the bootstrap exposes them as
   `--eclipse-surface` / `--eclipse-fg` / `--eclipse-muted` / `--eclipse-border` /
-  `--eclipse-accent` (updating live on theme changes). The shell paints
+  `--eclipse-accent` plus the extended host tokens (`--eclipse-bg`, `--eclipse-card`,
+  `--eclipse-card-fg`, `--eclipse-popover`, `--eclipse-popover-fg`, `--eclipse-secondary`,
+  `--eclipse-secondary-fg`, `--eclipse-muted-bg`, `--eclipse-primary`, `--eclipse-primary-fg`,
+  `--eclipse-accent-surface`, `--eclipse-accent-surface-fg`, `--eclipse-destructive`,
+  `--eclipse-destructive-fg`, `--eclipse-input`, `--eclipse-ring`, `--eclipse-chart-1`..
+  `--eclipse-chart-5`, `--eclipse-radius`, `--eclipse-font-sans`, `--eclipse-font-mono`)
+  updating live on theme changes. The shell paints
   `--eclipse-surface` on both `html` and `body` as the default canvas, so an
   older widget with a hard-coded page background still sits on the chat surface
   instead of showing a mismatched card; the design guide tells new `interactive`
@@ -768,7 +788,14 @@ to be *isolated*, not trusted.
   (unavailable data cannot be silently hidden). The streaming preview uses the
   same bare stage and theme surface. The scrollbar is thin and derived from the
   app's `currentColor`, scroll chaining is contained, height auto-fits the app's
-  reported content (clamped 240–900), and an uncaught app error is surfaced as
+  reported content (clamped 240–900, measured from the intrinsic root box — the
+  root no longer stretches to the frame height, so widgets can shrink — and
+  guarded by a height follower that holds the taller neighbor after four
+  direction flips within one second). A manual drag/keyboard height is
+  remembered and wins over auto-fit (double-click resets it); full-page mode
+  never mutates the inline card's height; scrolling a card on/off screen sends
+  only visibility (never the dataset/context); and an uncaught app error is
+  surfaced as
   an "App error" banner with an **Ask Eclipse to fix** action. Until the app
   signals `eclipse:ready` a skeleton shows and the frame fades in. The host
   exposes `Eclipse.context = { theme, reducedMotion, locale, surface,
@@ -935,14 +962,17 @@ point, and a **lossy** mapping is TOLD — the engine draws a fixed set of
 kinds, so a `treemap`/`sunburst`/`funnel`/`gauge` is drawn as the closest
 honest shape (a bar or a pie) and the note appears under the picture, so the
 user is never looking at a chart that quietly became a different chart. Series
-colours come from the app's single source of truth
-(`DEFAULT_CHART_PALETTE`, `src/lib/chart-palette.ts`), which is a **categorical
-colour set by default** (ocean blue, amber, violet, rose, teal, fuchsia, with a
-conventional green/red pair for market direction). It is decoupled from the
-theme: applying or previewing a theme never recolours a chart. A user changes
-chart colours only deliberately (Settings > Charts, or a preset that carries its
-own `chartPalette`); the live figure is recoloured with that palette in the
-browser, and the drawn picture uses the engine's matching default.
+colours come from the active chart palette (`src/lib/chart-palette-store.ts` +
+`src/lib/chart-theme-palettes.ts`), which **follows the app theme** by default:
+shipped presets get curated low-chroma ramps (softened brand hue first, then
+harmonized series) and custom themes get an accent-anchored ramp from `primary`,
+with a softened green/red pair for market direction (Mono keeps its grey pair). A
+user overrides it deliberately in Settings > Charts (or a user preset with a
+custom `chartPalette`), which pins the palette until "Follow app theme". The chat
+chart's spec carries the palette to the engine (`seriesColors`, `upColor`,
+`downColor`), so the live Plotly figure and the drawn PNG/downloads match the
+active theme; `apply-palette.ts` still recolours non-chat live figures from the
+same effective palette.
 
 **The frosted tooltip recipe is gone with the browser canvas.** A chart is now
 a picture, so there is no hover tooltip to frost: the values a tooltip used to

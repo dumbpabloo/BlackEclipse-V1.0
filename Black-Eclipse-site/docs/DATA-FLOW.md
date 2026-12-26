@@ -347,13 +347,16 @@ reads it through DataHub topics. The world-state cron runs in-process from
 
 | Job | Default | Where | Notes |
 |---|---|---|---|
-| Price refresh | 15 min | `scraper/scheduler.ts` | Round-robin, 4 markets/tick, open markets only |
-| Universe sync | daily | `scraper/scheduler.ts` | TradingView-covered markets |
-| News ingest | 5 min | `news/ingest.ts` | Idempotent, retention-pruned; then `news/alert-scan.ts` pushes high/critical stories (opt-in) |
-| Boot warm-up | once | `scraper/scheduler.ts` | Production only unless `BE_WARMUP=1`; caps at 1000 rows/market |
-| Alert poll | per-watch | `alerts/alertMonitor.ts` | Evaluates condition trees |
-| Dataset refresh | per-dataset (≥5 min) | `connectors/refresh-scheduler.ts` | Operator connectors; skips while `syncBusy()` |
-| Investor Eye ingest | 10 min | `investor-eye/scheduler.ts` | GDELT/USGS/FIRMS/news → normalized events; skips while `syncBusy()` |
+| Price refresh | 15 min | `be-server/src/background_tasks.rs` | Round-robin, 4 markets/tick, open markets only |
+| Universe sync | daily | `be-server/src/background_tasks.rs` | TradingView-covered markets |
+| News ingest | 5 min | `be-server/src/news_ingest.rs` | Idempotent, retention-pruned (channel alert scan not ported; opt-in) |
+| Boot warm-up | once | legacy `scraper/scheduler.ts` | Not ported after Next retirement |
+| Alert poll | per-watch | `be-server/src/alert_engine.rs` | Evaluates condition trees, active watches resumed at boot |
+| Dataset refresh | per-dataset (≥5 min) | `be-server/src/background_tasks.rs` | Operator connectors |
+| Investor Eye ingest | 10 min | `be-server/src/investor_ingest.rs` | GDELT/USGS/EONET/news → normalized events (FIRMS not ported) |
+| Workflow schedules | 60 s | `be-server/src/workflow_schedules.rs` | Due schedules claimed and run |
+| Journal broker sync | opt-in links (5 min) | `be-server/src/background_tasks.rs` | Read/projection only |
+| Rolling JDDS backup | daily | `be-server/src/background_tasks.rs` | `VACUUM INTO`, keep 5 |
 
 ### Why markets are skipped
 

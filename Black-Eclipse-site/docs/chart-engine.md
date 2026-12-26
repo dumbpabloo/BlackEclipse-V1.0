@@ -229,29 +229,30 @@ snake_case field names stay valid too.
 
 `python/harness/charts/theme.py`. The background is **transparent** so the
 figure sits on the frosted glass card without hiding the frost; the ink is
-light because the surface behind it is dark. The default series palette is a
-**categorical colour set** (ocean blue → amber → violet → rose → teal →
-fuchsia), matching the browser default, because a chart the reader has to
-decode by shade is a chart that hides its own data. Market direction keeps the
-conventional green / red pair, and heatmaps use the same diverging pair. The
-light theme is a real theme, not an inversion, because the app has a light
-mode.
+light because the surface behind it is dark. The built-in fallback series palette
+is **Soft Plotly** (low-chroma categorical colors; a chart rendered without a
+theme palette never gets stock neon Plotly hues). Normally the engine uses the
+active app theme's curated ramp passed on the spec (`seriesColors`,
+`upColor`, `downColor` via `resolve_theme()`), matching the browser's
+`chart-theme-palettes.ts`. Market direction keeps the conventional green / red
+pair, softened; Mono follows its own grey direction tokens. Heatmaps use the
+diverging pair. The light theme is a real theme, not an inversion, because the
+app has a light mode.
 
 Greyscale is still a real choice, not a missing colour: the "Black & white"
-presets in Settings › General › Charts replace the default for the live figure
-and the drawn picture alike. Nothing forces a hue on a chart whose author
-wanted none.
+presets in Settings › General › Charts pin a manual palette (the chart palette
+store's `override` flag) that wins over the theme for the live figure and the
+drawn picture alike.
 
-Colors are the user's, not the engine's: the browser applies the palette from
-Settings › General › Charts to the live figure (`components/charts/apply-palette.ts`),
-so a colour change repaints instantly without asking the runtime to redraw, and
-"Save as PNG" exports exactly what is on screen. The Python palette is what a
-static export (the PNG fallback and the Artifact Center copy) is drawn with, so
-the two start from the same coloured default. The chat's chart block selects
-`eclipse-light` or `eclipse-dark` from the active Eclipse theme, and the native
-`EclipseChart` engine (`show_chart` Intelligent UI) builds its axis/grid/tooltip
-chrome and series colours from the active theme + chart palette through
-`components/charts/eclipse-chart-theme.ts`.
+Colors are the user's (or the active theme's), not the engine's: the browser
+passes the effective palette — theme-derived unless overridden — into each
+chart spec so the PNG, the live Plotly figure and downloads agree. Other live
+figures are recoloured in the browser (`components/charts/apply-palette.ts`),
+and the native `EclipseChart` engine (`show_chart` Intelligent UI) builds its
+axis/grid/tooltip chrome and series colours from the active theme + effective
+chart palette through `components/charts/eclipse-chart-theme.ts`. The chat's
+chart block selects `eclipse-light` or `eclipse-dark` from the active Eclipse
+theme.
 
 ### 2.4 The honesty rules
 

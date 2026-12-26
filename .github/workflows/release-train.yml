@@ -60,6 +60,7 @@ jobs:
     needs: meta
     if: needs.meta.outputs.build == 'true'
     uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit
     with:
       ref: ${{ github.sha }}
       tag: ${{ needs.meta.outputs.tag }}
