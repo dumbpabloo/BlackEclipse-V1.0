@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
-import { Ghost, Plus, Users } from '@/lib/icons';
+import { Ghost, Plus } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -52,7 +52,6 @@ export function BotsScreen({ active = true }: { active?: boolean }) {
   const openCreate = useBotsStore((s) => s.openCreate);
   const setCreateOpen = useBotsStore((s) => s.setCreateOpen);
   const groupCreateOpen = useBotsStore((s) => s.groupCreateOpen);
-  const openGroupCreate = useBotsStore((s) => s.openGroupCreate);
   const setGroupCreateOpen = useBotsStore((s) => s.setGroupCreateOpen);
 
   const groups = useBotGroupsStore((s) => s.groups);
@@ -245,7 +244,6 @@ export function BotsScreen({ active = true }: { active?: boolean }) {
             firstRun={bots.length === 0 && groups.length === 0}
             loading={loading}
             onCreate={openCreate}
-            onCreateGroup={openGroupCreate}
           />
         )}
       </div>
@@ -317,12 +315,11 @@ function recency(bot: AutomationView): number {
 }
 
 function CenterEmpty({
-  firstRun, loading, onCreate, onCreateGroup,
+  firstRun, loading, onCreate,
 }: {
   firstRun: boolean;
   loading: boolean;
   onCreate: () => void;
-  onCreateGroup: () => void;
 }) {
   const t = useT();
   if (loading && firstRun) {
@@ -348,9 +345,6 @@ function CenterEmpty({
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Button size="lg" onClick={onCreate}>
           <Plus size={15} /> {t('bots.onboarding.createBot')}
-        </Button>
-        <Button size="lg" variant="outline" onClick={onCreateGroup}>
-          <Users size={15} /> {t('bots.onboarding.createGroup')}
         </Button>
       </div>
       {firstRun && (

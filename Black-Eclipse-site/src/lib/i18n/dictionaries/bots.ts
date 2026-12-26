@@ -5,7 +5,7 @@ export const bots = {
   'bots.onboarding.title': 'Let’s set up your first bot',
   'bots.onboarding.body': 'A bot keeps working after you close the app. Start with one bot or bring a few together in a group room.',
   'bots.onboarding.createBot': 'Create a bot',
-  'bots.onboarding.createGroup': 'Start a group chat',
+  'bots.team.addTradingTeam': 'Add trading bot team',
   'bots.onboarding.hint': 'Everything else — desks, finance packs, committees — lives inside Create a bot.',
   'bots.sidebar.empty': 'No bots yet',
   'bots.groups.sidebarEmpty': 'No group chats yet',
