@@ -524,12 +524,22 @@ async fn probe_chat(target: &Target, model: &str, timeout_ms: u64) -> Value {
                 "not supported",
             ],
         ) {
-            let minimal = json!({
-                "model": model,
-                "messages": [{"role": "user", "content": "ping"}],
-                "stream": false,
-            });
-            result = send_request(send(minimal)).await;
+            let minimal = match p.protocol.as_str() {
+                "anthropic" => Some(json!({
+                    "model": model,
+                    "max_tokens": 16,
+                    "messages": [{"role": "user", "content": "ping"}],
+                })),
+                "google" => None,
+                _ => Some(json!({
+                    "model": model,
+                    "messages": [{"role": "user", "content": "ping"}],
+                    "stream": false,
+                })),
+            };
+            if let Some(retry_body) = minimal {
+                result = send_request(send(retry_body)).await;
+            }
         }
     }
     match result {
@@ -802,6 +812,15 @@ async fn set_active_llm_config(
     connection_id: Option<&str>,
 ) -> Result<(), String> {
     let mut cfg = current_llm_config(db.pool()).await;
+    for stale_key in [
+        "connectionId",
+        "apiStyle",
+        "apiKeyHeader",
+        "apiKeyPrefix",
+        "extraHeaders",
+    ] {
+        cfg.remove(stale_key);
+    }
     cfg.insert("provider".into(), json!(provider));
     cfg.insert("baseUrl".into(), json!(base_url));
     cfg.insert("model".into(), json!(model));
@@ -809,7 +828,11 @@ async fn set_active_llm_config(
     if let Some(cid) = connection_id {
         cfg.insert("connectionId".into(), json!(cid));
     }
-    write_llm_config(db.pool(), &cfg).await
+    let result = write_llm_config(db.pool(), &cfg).await;
+    if result.is_ok() {
+        crate::settings_api::invalidate_settings_cache();
+    }
+    result
 }
 
 pub(crate) async fn connect_provider(db: &JddsDb, input: ConnectInput) -> Value {

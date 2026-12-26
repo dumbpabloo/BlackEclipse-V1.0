@@ -250,13 +250,6 @@ async fn create_browsed_folder(Json(body): Json<MkdirBrowseBody>) -> impl IntoRe
 }
 
 async fn pick_folder() -> impl IntoResponse {
-    if !cfg!(windows) {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(json!({ "error": "The native folder dialog is only available on Windows." })),
-        )
-            .into_response();
-    }
     #[cfg(windows)]
     {
         let script = r#"
@@ -309,11 +302,53 @@ if ($result -eq [System.Windows.Forms.DialogResult]::OK) {
                 .into_response(),
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = Command::new("osascript");
+        cmd.args([
+            "-e",
+            r#"POSIX path of (choose folder with prompt "Choose a folder for Eclipse")"#,
+        ]);
+        match cmd.output().await {
+            Ok(out) if out.status.success() => {
+                let chosen = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                let path = if chosen.is_empty() { None } else { Some(chosen) };
+                Json(json!({
+                    "success": true,
+                    "path": path,
+                    "cancelled": path.is_none(),
+                }))
+                .into_response()
+            }
+            Ok(out) => {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                if stderr.contains("-128") || stderr.to_lowercase().contains("canceled") {
+                    Json(json!({
+                        "success": true,
+                        "path": null,
+                        "cancelled": true,
+                    }))
+                    .into_response()
+                } else {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "error": stderr.trim().to_string() })),
+                    )
+                        .into_response()
+                }
+            }
+            Err(err) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("could not open the folder dialog: {err}") })),
+            )
+                .into_response(),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         (
             StatusCode::NOT_IMPLEMENTED,
-            Json(json!({ "error": "The native folder dialog is only available on Windows." })),
+            Json(json!({ "error": "The native folder dialog is not available on this platform." })),
         )
             .into_response()
     }

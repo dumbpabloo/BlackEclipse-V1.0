@@ -386,9 +386,10 @@ async fn read_llm_config_raw(pool: &sqlx::SqlitePool) -> Map<String, Value> {
             return out;
         }
         if let Some(anthropic_key) = env_nonempty("ANTHROPIC_API_KEY") {
-            base_url = env_nonempty("OPENAI_BASE_URL")
-                .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
-            model = env_nonempty("OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
+            base_url = env_nonempty("ANTHROPIC_BASE_URL")
+                .unwrap_or_else(|| "https://api.anthropic.com".to_string());
+            model = env_nonempty("ANTHROPIC_MODEL")
+                .unwrap_or_else(|| "claude-sonnet-4-20250514".to_string());
             api_key = anthropic_key;
             let mut out = Map::new();
             out.insert("provider".into(), json!(env_provider));

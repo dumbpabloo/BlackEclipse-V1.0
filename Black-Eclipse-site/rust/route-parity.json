@@ -16,6 +16,7 @@
     { "prefix": "/api/eclipse-memory", "exclude": ["/api/eclipse-memory/files", "/api/eclipse-memory/files/*", "/api/eclipse-memory/import/markdown"] },
     { "prefix": "/api/memory-providers" },
     { "prefix": "/api/artifacts" },
+    { "prefix": "/api/visuals" },
     { "prefix": "/api/chart-tools" },
     { "prefix": "/api/auth" },
     { "prefix": "/api/market/history" },

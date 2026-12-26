@@ -431,7 +431,7 @@ async fn fetch_nasdaq_day(client: reqwest::Client, date: String) -> Vec<Value> {
         .get(&url)
         .header("User-Agent", "Mozilla/5.0 (compatible; BlackEclipse/1.0)")
         .header("Accept", "application/json, text/csv, */*")
-        .timeout(std::time::Duration::from_secs(12))
+        .timeout(std::time::Duration::from_secs(6))
         .send()
         .await
     else {
@@ -465,22 +465,37 @@ async fn fetch_earnings_from_nasdaq(client: &reqwest::Client) -> Value {
         let (y, m, d) = civil_from_days(days_since_epoch);
         days.push(format!("{y:04}-{m:02}-{d:02}"));
     }
-    let mut rows = Vec::new();
-    for chunk in days.chunks(6) {
-        let futures = chunk.iter().cloned().map(|date| {
-            let client = client.clone();
-            async move { fetch_nasdaq_day(client, date).await }
-        });
-        for mut batch in join_all(futures).await {
-            rows.append(&mut batch);
+    // Bound the whole fallback: a blocked/slow Nasdaq must never hang the
+    // dashboard for a minute. Fetch wider chunks in parallel and cap the total
+    // wall time; whatever completed is returned, otherwise UNAVAILABLE.
+    let fetch_all = async {
+        let mut rows = Vec::new();
+        for chunk in days.chunks(10) {
+            let futures = chunk.iter().cloned().map(|date| {
+                let client = client.clone();
+                async move { fetch_nasdaq_day(client, date).await }
+            });
+            for mut batch in join_all(futures).await {
+                rows.append(&mut batch);
+            }
         }
-    }
+        rows
+    };
+    let (rows, timed_out) =
+        match tokio::time::timeout(std::time::Duration::from_secs(15), fetch_all).await {
+            Ok(rows) => (rows, false),
+            Err(_) => (Vec::new(), true),
+        };
     if rows.is_empty() {
         return json!({
             "rows": [],
             "source": "unavailable",
             "fetchedAt": fetched_at,
-            "reason": "Nasdaq returned no earnings rows.",
+            "reason": if timed_out {
+                "Nasdaq earnings request timed out."
+            } else {
+                "Nasdaq returned no earnings rows."
+            },
         });
     }
     json!({"rows": rows, "source": "nasdaq", "fetchedAt": fetched_at})
@@ -524,29 +539,41 @@ async fn fetch_earnings(vault: &SecretVault) -> Value {
     fetch_earnings_from_nasdaq(&client).await
 }
 
+const EARNINGS_SUCCESS_TTL_MS: i64 = 6 * 60 * 60 * 1000;
+const EARNINGS_FAILURE_TTL_MS: i64 = 10 * 60 * 1000;
+
+fn earnings_cache_ttl_ms(result: &Value) -> i64 {
+    if result.get("source").and_then(Value::as_str) == Some("unavailable") {
+        EARNINGS_FAILURE_TTL_MS
+    } else {
+        EARNINGS_SUCCESS_TTL_MS
+    }
+}
+
 async fn get_earnings(State(state): State<PublicDataState>) -> Response {
     let now = now_ms();
     if let Ok(guard) = earnings_cache().lock() {
         if let Some((at, result)) = guard.as_ref() {
-            if now - at < 6 * 60 * 60 * 1000 {
+            if now - at < earnings_cache_ttl_ms(result) {
                 return Json(result.clone()).into_response();
             }
         }
     }
     let result = fetch_earnings(&state.vault).await;
     let source = result.get("source").and_then(Value::as_str).unwrap_or("unavailable");
-    if source != "unavailable" {
-        if let Ok(mut guard) = earnings_cache().lock() {
-            *guard = Some((now, result.clone()));
+    if let Ok(mut guard) = earnings_cache().lock() {
+        if source == "unavailable" {
+            // Prefer a previously-good snapshot over an empty failure, but cache
+            // the failure briefly so a blocked provider is not retried on every
+            // dashboard load.
+            if let Some((_, cached)) = guard.as_ref() {
+                if cached.get("source").and_then(Value::as_str) != Some("unavailable") {
+                    return Json(cached.clone()).into_response();
+                }
+            }
         }
-        return Json(result).into_response();
+        *guard = Some((now, result.clone()));
     }
-    if let Ok(guard) = earnings_cache().lock() {
-        if let Some((_, cached)) = guard.as_ref() {
-            return Json(cached.clone()).into_response();
-        }
-    }
-    let _ = result;
     Json(result).into_response()
 }
 

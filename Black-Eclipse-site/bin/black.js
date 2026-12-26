@@ -51,12 +51,14 @@ function projectRoot() {
   return root;
 }
 
-function runScript(name, args = []) {
+function runScript(name, args = [], { exitOnFinish = true } = {}) {
   const result = spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", name), ...args], {
     stdio: "inherit",
     cwd: projectRoot(),
   });
-  process.exit(result.status ?? 1);
+  const code = result.status ?? 1;
+  if (exitOnFinish) process.exit(code);
+  return code;
 }
 
 // ─── black (default) ───────────────────────────────────────────────────────
@@ -119,10 +121,14 @@ function stop({ all = false } = {}) {
 // ─── black doctor ──────────────────────────────────────────────────────────
 function findPython() {
   // Vendored embedded Python (scripts/vendor/python) is the preferred runtime.
-  const vendored =
-    process.platform === "win32"
-      ? path.join(__dirname, "..", "scripts", "vendor", "python", "python.exe")
-      : null;
+  const vendored = path.join(
+    __dirname,
+    "..",
+    "scripts",
+    "vendor",
+    "python",
+    process.platform === "win32" ? "python.exe" : path.join("bin", "python3")
+  );
   if (vendored && fs.existsSync(vendored)) {
     try {
       const v = execSync(`"${vendored}" --version`, { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
@@ -253,7 +259,8 @@ async function main() {
       retired(sub);
       break;
     case "dev": {
-      runScript("desktop-payload.js");
+      const code = runScript("desktop-payload.js", [], { exitOnFinish: false });
+      if (code !== 0) process.exit(code);
       openApp(DEV);
       break;
     }

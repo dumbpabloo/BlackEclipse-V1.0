@@ -27,7 +27,7 @@ use crate::provider_vault::resolve_provider_key;
 use crate::safe_http::safe_get;
 use crate::yahoo_bridge::{app_root, python_candidates};
 
-const UA: &str = "BlackEclipse/1.0 (open-source financial research; contact@blackeclipse.local)";
+const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const KEYLESS_TIMEOUT_MS: u64 = 10_000;
 const CUSTOM_TIMEOUT_MS: u64 = 12_000;
 const KEYLESS_IDS: [&str; 4] = [
@@ -509,7 +509,17 @@ async fn search_keyless(id: &str, query: &str, limit: usize) -> SearchAttempt {
         _ => format!("https://www.bing.com/search?q={encoded}&count=20"),
     };
     let started = Instant::now();
-    let res = safe_get(&url, KEYLESS_TIMEOUT_MS, 8 * 1024 * 1024, &[("user-agent", UA)]).await;
+    let res = safe_get(
+        &url,
+        KEYLESS_TIMEOUT_MS,
+        8 * 1024 * 1024,
+        &[
+            ("user-agent", UA),
+            ("accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"),
+            ("accept-language", "en-US,en;q=0.9"),
+        ],
+    )
+    .await;
     let latency = started.elapsed().as_millis() as i64;
     let res = match res {
         Ok(r) => r,

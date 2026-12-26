@@ -252,6 +252,28 @@ copyTree(path.join(ROOT, "python"), path.join(APP, "python"), "python/ (harness 
 });
 copyTree(path.join(ROOT, "config"), path.join(APP, "config"), "config/");
 copyTree(path.join(ROOT, "skills"), path.join(APP, "skills"), "skills/");
+// Copy the Python helper scripts invoked by be-server at runtime (quotes,
+// fundamentals, update signature verification, alert email, cron, econ
+// calendar, AIS, PSX filings, web search parsing).
+const helperPyScripts = [
+  "yfinance_bridge.py",
+  "yfinance_fundamentals.py",
+  "update_verify.py",
+  "smtp_send.py",
+  "cron_helper.py",
+  "econ_calendar_parse.py",
+  "ais_sample.py",
+  "psx_announcements_parse.py",
+  "search_html_parse.py",
+];
+fs.mkdirSync(path.join(APP, "scripts"), { recursive: true });
+for (const name of helperPyScripts) {
+  const src = path.join(ROOT, "scripts", name);
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, path.join(APP, "scripts", name));
+  }
+}
+console.log(`  helper scripts: copied ${helperPyScripts.length} python helpers -> app/scripts/`);
 copyTree(VENDOR_PY, path.join(APP, "scripts", "vendor", "python"), "vendored python");
 
 // 3. Those trees are copied from the working checkout, so they still carry this

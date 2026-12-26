@@ -120,14 +120,22 @@ function checkInstalledPacks() {
     process.platform === "win32"
       ? path.join(process.env.LOCALAPPDATA || "", "Programs", "BlackEclipse", "app")
       : process.platform === "darwin"
-        ? "/Applications/Black Eclipse.app/Contents/Resources/app"
+        ? "/Applications/Black Eclipse.app/Contents/MacOS/app"
         : "/usr/lib/blackeclipse/app";
   const manifest = readJson(path.join(base, "config", "packs.json"));
   if (!manifest || !Array.isArray(manifest.packs) || manifest.packs.length === 0) {
     record("info", "feature packs", "none published by this install (or no packaged app)");
     return;
   }
-  const site = path.join(base, "scripts", "vendor", "python", "Lib", "site-packages");
+  const pyRoot = path.join(base, "scripts", "vendor", "python");
+  let site = path.join(pyRoot, "Lib", "site-packages");
+  if (!fs.existsSync(site)) {
+    const libDir = path.join(pyRoot, "lib");
+    if (fs.existsSync(libDir)) {
+      const pyVer = fs.readdirSync(libDir).find((name) => name.startsWith("python"));
+      if (pyVer) site = path.join(libDir, pyVer, "site-packages");
+    }
+  }
   const missing = manifest.packs.filter(
     (pack) => !pack.packages.every((pkg) => fs.existsSync(path.join(site, pkg)))
   );

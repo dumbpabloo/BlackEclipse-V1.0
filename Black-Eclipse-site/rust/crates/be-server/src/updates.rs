@@ -935,10 +935,12 @@ async fn stage_verified_installer(
     running_version: String,
 ) {
     let started_at = iso_from_ms(now_ms());
+    let job_id = format!("native-update-{}", now_ms());
     let fail = |msg: String| {
         let _ = write_job_state(
             &job_file,
             &json!({
+                "id": job_id,
                 "status": "failed",
                 "phase": "failed",
                 "fromVersion": running_version,
@@ -970,6 +972,7 @@ async fn stage_verified_installer(
     let _ = write_job_state(
         &job_file,
         &json!({
+            "id": job_id,
             "status": "running",
             "phase": "downloading",
             "fromVersion": running_version,
@@ -1006,6 +1009,7 @@ async fn stage_verified_installer(
     let _ = write_job_state(
         &job_file,
         &json!({
+            "id": job_id,
             "status": "running",
             "phase": "verifying",
             "fromVersion": running_version,
@@ -1046,6 +1050,7 @@ async fn stage_verified_installer(
     let _ = write_job_state(
         &job_file,
         &json!({
+            "id": job_id,
             "status": "ready",
             "phase": "ready",
             "fromVersion": running_version,

@@ -1077,7 +1077,7 @@ fn supplied_values(value: Option<&Value>) -> HashMap<String, String> {
     out
 }
 
-async fn pull_dataset(
+pub(crate) async fn pull_dataset(
     pool: &SqlitePool,
     dataset_id: &str,
     values: Option<&Value>,

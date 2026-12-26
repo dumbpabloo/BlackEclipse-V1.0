@@ -25,6 +25,11 @@ const NSI = path.join(ROOT, "desktop", "installer", "BlackEclipse.nsi");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const VERSION = pkg.version;
 const FULL = process.argv.includes("--full");
+const REHASH_ONLY = process.argv.includes("--rehash-only");
+const SIGNED =
+  process.argv.includes("--signed") ||
+  process.env.BE_INSTALLER_SIGNED === "1" ||
+  process.env.BE_INSTALLER_SIGNED === "true";
 
 // MUI2 reads these at compile time; a missing bitmap otherwise fails with a
 // generic makensis error that points at the include file, not the asset.
@@ -67,6 +72,125 @@ function findMakensis() {
 function sha256(file) {  const hash = crypto.createHash("sha256");
   hash.update(fs.readFileSync(file));
   return hash.digest("hex");
+}
+
+function writeChecksumsAndWinget() {
+  // Stable download alias. The README's Download button links to
+  // `releases/latest/download/BlackEclipse-Setup.exe`, so a version-independent
+  // name must exist on every release; otherwise the button breaks each version.
+  // The alias always mirrors the SLIM installer — never the offline (-full)
+  // edition, and never a stale file from a previous run.
+  const SLIM_EXE = path.join(DIST, `BlackEclipse-Setup-${VERSION}.exe`);
+  const ALIAS_EXE = path.join(DIST, "BlackEclipse-Setup.exe");
+  if (fs.existsSync(SLIM_EXE)) {
+    fs.copyFileSync(SLIM_EXE, ALIAS_EXE);
+    console.log(`Alias:     dist/BlackEclipse-Setup.exe (stable download URL)`);
+  } else if (FULL) {
+    // An offline-only build must never ship a slim alias from an older version —
+    // the release would then serve a stale installer to the Download button.
+    if (fs.existsSync(ALIAS_EXE)) {
+      fs.rmSync(ALIAS_EXE, { force: true });
+      console.log(`Alias:     removed stale dist/BlackEclipse-Setup.exe (no slim build this run)`);
+    }
+  } else {
+    console.error(`Could not create the stable download alias: ${path.basename(SLIM_EXE)} missing.`);
+    process.exit(5);
+  }
+
+  // Checksum file for GitHub Releases.
+  // Includes every installer currently present (slim, offline, and the alias).
+  const sums = fs
+    .readdirSync(DIST)
+    .filter((f) => /^BlackEclipse-Setup(-.*)?\.exe$/.test(f))
+    .sort()
+    .map((f) => `${sha256(path.join(DIST, f))}  ${f}`)
+    .join("\n");
+  fs.writeFileSync(path.join(DIST, "SHA256SUMS.txt"), `${sums}\n`);
+  console.log(`Wrote     dist/SHA256SUMS.txt (${sums.split("\n").length} installer(s))`);
+
+  /* ------------------------------------------------------------------ winget */
+
+  const wingetSource = fs.existsSync(SLIM_EXE) ? SLIM_EXE : OUT_EXE;
+  if (!fs.existsSync(wingetSource)) {
+    console.error(`Missing installer for winget manifest: ${path.relative(ROOT, wingetSource)}`);
+    process.exit(5);
+  }
+  const wingetDigest = sha256(wingetSource);
+
+  // winget needs a manifest trio. The hash is what makes `winget install` verify
+  // the download, and winget strips the Mark-of-the-Web, so the SmartScreen wall
+  // is usually skipped entirely.
+  const WINGET_DIR = path.join(DIST, "winget", "BlackEclipse.BlackEclipse", VERSION);
+  fs.mkdirSync(WINGET_DIR, { recursive: true });
+
+  const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipse-V1.0")
+    .replace(/^git\+/, "")
+    .replace(/\.git$/, "");
+  const installerUrl = `${REPO_HTTPS}/releases/download/v${VERSION}/BlackEclipse-Setup-${VERSION}.exe`;
+
+  fs.writeFileSync(
+    path.join(WINGET_DIR, "BlackEclipse.BlackEclipse.yaml"),
+    `# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
+PackageIdentifier: BlackEclipse.BlackEclipse
+PackageVersion: ${VERSION}
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0
+`
+  );
+
+  fs.writeFileSync(
+    path.join(WINGET_DIR, "BlackEclipse.BlackEclipse.locale.en-US.yaml"),
+    `# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: BlackEclipse.BlackEclipse
+PackageVersion: ${VERSION}
+PackageLocale: en-US
+Publisher: BlackEclipse
+PublisherUrl: ${REPO_HTTPS}
+PackageName: Black Eclipse
+PackageUrl: ${REPO_HTTPS}
+License: MIT
+LicenseUrl: ${REPO_HTTPS}/blob/main/LICENSE
+ShortDescription: Local-first market research and trading workspace with an agent harness.
+Description: Black Eclipse runs entirely on your machine. No account, no sign-in, no telemetry. Your data stays in %LOCALAPPDATA%\\BlackEclipse\\data.
+Moniker: blackeclipse
+Tags: [finance, trading, market-data, ai, agent]
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
+`
+  );
+
+  fs.writeFileSync(
+    path.join(WINGET_DIR, "BlackEclipse.BlackEclipse.installer.yaml"),
+    `# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: BlackEclipse.BlackEclipse
+PackageVersion: ${VERSION}
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.0.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+UpgradeBehavior: install
+ReleaseDate: ${new Date().toISOString().slice(0, 10)}
+Installers:
+  - Architecture: x64
+    InstallerUrl: ${installerUrl}
+    InstallerSha256: ${wingetDigest.toUpperCase()}
+    ProductCode: BlackEclipse
+ManifestType: installer
+ManifestVersion: 1.6.0
+`
+  );
+
+  console.log(`Wrote     dist/winget/BlackEclipse.BlackEclipse/${VERSION}/ (3 manifests)`);
+}
+
+if (REHASH_ONLY) {
+  writeChecksumsAndWinget();
+  process.exit(0);
 }
 
 if (!fs.existsSync(path.join(APP_DIR, "Black Eclipse.exe"))) {
@@ -187,6 +311,9 @@ const defines = [
   `/DSRCDIR=${SHORT_LINK}`,
   `/DOUTFILE=${OUT_EXE}`,
 ];
+if (SIGNED) {
+  defines.push("/DSIGNED");
+}
 if (FULL) {
   defines.push(
     "/DFULL",
@@ -261,108 +388,10 @@ console.log(
 );
 console.log(`SHA-256:   ${digest}`);
 
-// Stable download alias. The README's Download button links to
-// `releases/latest/download/BlackEclipse-Setup.exe`, so a version-independent
-// name must exist on every release; otherwise the button breaks each version.
-// The alias always mirrors the SLIM installer — never the offline (-full)
-// edition, and never a stale file from a previous run.
-const SLIM_EXE = path.join(DIST, `BlackEclipse-Setup-${VERSION}.exe`);
-const ALIAS_EXE = path.join(DIST, "BlackEclipse-Setup.exe");
-if (fs.existsSync(SLIM_EXE)) {
-  fs.copyFileSync(SLIM_EXE, ALIAS_EXE);
-  console.log(`Alias:     dist/BlackEclipse-Setup.exe (stable download URL)`);
-} else if (FULL) {
-  // An offline-only build must never ship a slim alias from an older version —
-  // the release would then serve a stale installer to the Download button.
-  if (fs.existsSync(ALIAS_EXE)) {
-    fs.rmSync(ALIAS_EXE, { force: true });
-    console.log(`Alias:     removed stale dist/BlackEclipse-Setup.exe (no slim build this run)`);
-  }
+writeChecksumsAndWinget();
+
+if (SIGNED) {
+  console.log(`\nSigned-mode installer built — submit to SignPath, then re-run with --rehash-only.`);
 } else {
-  console.error(`Could not create the stable download alias: ${path.basename(SLIM_EXE)} missing.`);
-  process.exit(5);
+  console.log(`\nUnsigned installer — publish SHA256SUMS.txt next to it so users can verify.`);
 }
-
-// Checksum file for GitHub Releases — expected practice for an unsigned binary.
-// Includes every installer currently present (slim, offline, and the alias).
-const sums = fs
-  .readdirSync(DIST)
-  .filter((f) => /^BlackEclipse-Setup(-.*)?\.exe$/.test(f))
-  .sort()
-  .map((f) => `${sha256(path.join(DIST, f))}  ${f}`)
-  .join("\n");
-fs.writeFileSync(path.join(DIST, "SHA256SUMS.txt"), `${sums}\n`);
-console.log(`Wrote     dist/SHA256SUMS.txt (${sums.split("\n").length} installer(s))`);
-
-/* ------------------------------------------------------------------ winget */
-
-// winget needs a manifest trio. The hash is what makes `winget install` verify
-// the download, and winget strips the Mark-of-the-Web, so the SmartScreen wall
-// is usually skipped entirely.
-const WINGET_DIR = path.join(DIST, "winget", "BlackEclipse.BlackEclipse", VERSION);
-fs.mkdirSync(WINGET_DIR, { recursive: true });
-
-const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipse-V1.0")
-  .replace(/^git\+/, "")
-  .replace(/\.git$/, "");
-const installerUrl = `${REPO_HTTPS}/releases/download/v${VERSION}/BlackEclipse-Setup-${VERSION}.exe`;
-
-fs.writeFileSync(
-  path.join(WINGET_DIR, "BlackEclipse.BlackEclipse.yaml"),
-  `# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
-PackageIdentifier: BlackEclipse.BlackEclipse
-PackageVersion: ${VERSION}
-DefaultLocale: en-US
-ManifestType: version
-ManifestVersion: 1.6.0
-`
-);
-
-fs.writeFileSync(
-  path.join(WINGET_DIR, "BlackEclipse.BlackEclipse.locale.en-US.yaml"),
-  `# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
-PackageIdentifier: BlackEclipse.BlackEclipse
-PackageVersion: ${VERSION}
-PackageLocale: en-US
-Publisher: BlackEclipse
-PublisherUrl: ${REPO_HTTPS}
-PackageName: Black Eclipse
-PackageUrl: ${REPO_HTTPS}
-License: MIT
-LicenseUrl: ${REPO_HTTPS}/blob/main/LICENSE
-ShortDescription: Local-first market research and trading workspace with an agent harness.
-Description: Black Eclipse runs entirely on your machine. No account, no sign-in, no telemetry. Your data stays in %LOCALAPPDATA%\\BlackEclipse\\data.
-Moniker: blackeclipse
-Tags: [finance, trading, market-data, ai, agent]
-ManifestType: defaultLocale
-ManifestVersion: 1.6.0
-`
-);
-
-fs.writeFileSync(
-  path.join(WINGET_DIR, "BlackEclipse.BlackEclipse.installer.yaml"),
-  `# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
-PackageIdentifier: BlackEclipse.BlackEclipse
-PackageVersion: ${VERSION}
-Platform:
-  - Windows.Desktop
-MinimumOSVersion: 10.0.0.0
-InstallerType: nullsoft
-Scope: user
-InstallModes:
-  - interactive
-  - silent
-UpgradeBehavior: install
-ReleaseDate: ${new Date().toISOString().slice(0, 10)}
-Installers:
-  - Architecture: x64
-    InstallerUrl: ${installerUrl}
-    InstallerSha256: ${digest.toUpperCase()}
-    ProductCode: BlackEclipse
-ManifestType: installer
-ManifestVersion: 1.6.0
-`
-);
-
-console.log(`Wrote     dist/winget/BlackEclipse.BlackEclipse/${VERSION}/ (3 manifests)`);
-console.log(`\nUnsigned installer — publish SHA256SUMS.txt next to it so users can verify.`);

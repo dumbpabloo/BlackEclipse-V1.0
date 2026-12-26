@@ -175,7 +175,12 @@ impl PythonSupervisor {
 
         // Reap any previous dead child before spawning a replacement.
         if let Some(prev) = guard.managed.as_mut() {
-            if let Ok(Some(_)) = prev.child.try_wait() {
+            if let Ok(Some(status)) = prev.child.try_wait() {
+                tracing::warn!(
+                    pid = ?prev.pid,
+                    status = %status,
+                    "managed python harness sidecar exited unexpectedly; respawning"
+                );
                 guard.managed = None;
             }
         }
@@ -276,14 +281,42 @@ impl PythonSupervisor {
     }
 }
 
+fn open_sidecar_log(spec: &LaunchSpec) -> Option<(Stdio, Stdio)> {
+    let base = spec
+        .env
+        .iter()
+        .find(|(k, _)| k == "BE_DATA_DIR")
+        .map(|(_, v)| PathBuf::from(v))
+        .unwrap_or_else(|| spec.working_dir.clone());
+    let logs_dir = base.join("logs");
+    std::fs::create_dir_all(&logs_dir).ok()?;
+    let log_path = logs_dir.join("python-harness.log");
+    // Rotate if log exceeds 10 MB so disk usage stays bounded.
+    if let Ok(meta) = std::fs::metadata(&log_path) {
+        if meta.len() > 10 * 1024 * 1024 {
+            let prev_path = logs_dir.join("python-harness.prev.log");
+            let _ = std::fs::rename(&log_path, &prev_path);
+        }
+    }
+    let stdout_file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)
+        .ok()?;
+    let stderr_file = stdout_file.try_clone().ok()?;
+    Some((Stdio::from(stdout_file), Stdio::from(stderr_file)))
+}
+
 fn spawn_with_job(spec: &LaunchSpec) -> Result<ManagedChild, SupervisorError> {
     let job = JobObject::new_kill_on_close()?;
+    let (stdout_io, stderr_io) =
+        open_sidecar_log(spec).unwrap_or_else(|| (Stdio::null(), Stdio::null()));
     let mut cmd = Command::new(&spec.program);
     cmd.args(&spec.args)
         .current_dir(&spec.working_dir)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdout(stdout_io)
+        .stderr(stderr_io)
         .kill_on_drop(true);
 
     #[cfg(windows)]

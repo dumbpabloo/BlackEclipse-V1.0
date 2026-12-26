@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -19,7 +19,7 @@ use be_db::JddsDb;
 use futures_util::future::join_all;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
-use sqlx::SqlitePool;
+use sqlx::{Row, SqlitePool};
 
 use crate::guard;
 use crate::journal_trades::{iso_from_ms, new_id, now_ms, parse_ms};
@@ -62,6 +62,66 @@ pub(crate) struct IngestSummary {
     pub failed: usize,
     pub created: usize,
     pub total: usize,
+}
+
+/// Start the in-server news-refresh cron. The old Next `instrumentation.ts`
+/// owned this scheduler; after the desktop/SPA cutover nothing triggered
+/// ingestion, so headlines went stale. Runs while `be-server` is alive and
+/// mirrors the original cadence: 60 s boot grace, then a due check each minute.
+pub fn spawn_news_refresh_scheduler(db: JddsDb) {
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        loop {
+            if let Err(err) = refresh_news_if_due(&db).await {
+                eprintln!("[be-server] news refresh cycle failed: {err}");
+            }
+            tokio::time::sleep(Duration::from_secs(60)).await;
+        }
+    });
+}
+
+async fn refresh_news_if_due(db: &JddsDb) -> Result<(), String> {
+    let pool = db.pool();
+    if !is_data_source_enabled(pool, "news-rss").await {
+        return Ok(());
+    }
+    let row = sqlx::query(
+        "SELECT enabled, intervalMinutes, lastRunAt FROM CronJob WHERE type = ?1 LIMIT 1",
+    )
+    .bind(NEWS_REFRESH_TYPE)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let interval_min = row
+        .as_ref()
+        .and_then(|r| r.try_get::<i64, _>("intervalMinutes").ok())
+        .unwrap_or(DEFAULT_NEWS_INTERVAL_MIN)
+        .max(1);
+    if let Some(row) = &row {
+        let enabled = row.try_get::<i64, _>("enabled").unwrap_or(1) != 0;
+        if !enabled {
+            return Ok(());
+        }
+        if let Ok(Some(last)) = row.try_get::<Option<String>, _>("lastRunAt") {
+            if let Some(last_ms) = parse_ms(&last) {
+                if now_ms() - last_ms < interval_min * 60_000 {
+                    return Ok(());
+                }
+            }
+        }
+    } else {
+        let _ = sqlx::query(
+            "INSERT INTO CronJob (id, type, intervalMinutes, enabled) VALUES (?1, ?2, ?3, 1) \
+             ON CONFLICT(type) DO NOTHING",
+        )
+        .bind(new_id("cj"))
+        .bind(NEWS_REFRESH_TYPE)
+        .bind(DEFAULT_NEWS_INTERVAL_MIN)
+        .execute(pool)
+        .await;
+    }
+    trigger_news_ingest(db).await?;
+    Ok(())
 }
 
 /// Concurrency-guarded news ingestion cycle (mirrors `triggerNewsIngest` +
@@ -141,6 +201,24 @@ async fn run_news_ingest(pool: &SqlitePool) -> Result<IngestSummary, String> {
     .execute(pool)
     .await
     .map_err(|e| e.to_string())?;
+
+    // Keep nextRunAt honest so /api/news/status reflects the live schedule.
+    let interval_min: i64 = sqlx::query_scalar(
+        "SELECT intervalMinutes FROM CronJob WHERE type = ?1 LIMIT 1",
+    )
+    .bind(NEWS_REFRESH_TYPE)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(DEFAULT_NEWS_INTERVAL_MIN)
+    .max(1);
+    let next_run = iso_from_ms(now_ms() + interval_min * 60_000);
+    let _ = sqlx::query("UPDATE CronJob SET nextRunAt = ?1 WHERE type = ?2")
+        .bind(&next_run)
+        .bind(NEWS_REFRESH_TYPE)
+        .execute(pool)
+        .await;
 
     Ok(IngestSummary {
         feeds: total,

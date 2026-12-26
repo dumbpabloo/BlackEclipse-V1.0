@@ -246,9 +246,14 @@ for (const cmd of candidates) {
   }
   process.exit(0);
 }
-console.log("[setup] Python not found — provisioning embedded Python...");
+const provisionScript =
+  process.platform === "win32" ? "setup-embedded-python.js" : "setup-portable-python.js";
+console.log(`[setup] Python not found — provisioning Python via ${provisionScript}...`);
 try {
-  execSync(`node "${path.join(__dirname, "setup-embedded-python.js")}"`, { stdio: "inherit" });
+  execSync(`node "${path.join(__dirname, provisionScript)}"`, {
+    stdio: "inherit",
+    env: { ...process.env, PIP_USER: "0" },
+  });
 } catch {
   console.log("        Install Python 3 from https://python.org, then:");
   console.log("        pip install yfinance");

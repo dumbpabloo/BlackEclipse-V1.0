@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
+flate2 = "1"
 be-core = { path = "../be-core" }
 be-db = { path = "../be-db" }
 be-proxy = { path = "../be-proxy" }

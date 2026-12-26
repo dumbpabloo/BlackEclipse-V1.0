@@ -81,6 +81,32 @@ pub fn build_workflow_schedules_router(
         })
 }
 
+/// Native 60-second schedule ticker (replaces the Next instrumentation timer).
+pub fn spawn_schedule_scheduler(
+    db: JddsDb,
+    python_base: String,
+    service: ModelSettingsService,
+    supervisor: PythonSupervisor,
+) {
+    let state = SchedulesState {
+        db,
+        python_base,
+        service,
+        supervisor,
+    };
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        loop {
+            if let Ok(outcomes) = run_due_schedules(&state, now_ms()).await {
+                if !outcomes.is_empty() {
+                    eprintln!("[be-server] workflow schedules ticked: {}", outcomes.len());
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(60)).await;
+        }
+    });
+}
+
 #[derive(Clone, Debug)]
 struct ScheduleRecord {
     id: String,

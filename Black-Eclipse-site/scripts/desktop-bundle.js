@@ -170,7 +170,10 @@ function buildMac() {
   fs.mkdirSync(macos, { recursive: true });
 
   copyTree(path.join(APP_ROOT, "app"), path.join(macos, "app"));
-  copyTree(path.join(APP_ROOT, "runtime"), path.join(macos, "runtime"));
+  const runtimeDir = path.join(APP_ROOT, "runtime");
+  if (fs.existsSync(runtimeDir)) {
+    copyTree(runtimeDir, path.join(macos, "runtime"));
+  }
   fs.copyFileSync(path.join(APP_ROOT, shellBinaryName()), path.join(macos, "black-eclipse-desktop"));
   fs.chmodSync(path.join(macos, "black-eclipse-desktop"), 0o755);
 

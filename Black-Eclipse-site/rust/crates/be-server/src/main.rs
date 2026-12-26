@@ -53,8 +53,9 @@ async fn main() {
 
     let mut sup_cfg = SupervisorConfig::probe_only(cfg.harness.clone());
     sup_cfg.operator_token = cfg.operator_token.clone();
-    // Tight loopback probe timeout keeps /health snappy when Python is offline.
-    sup_cfg.probe_timeout = Duration::from_millis(250);
+    // Loopback probe timeout: 2 s avoids false-unhealthy flips during busy
+    // Python GC / prompt-serialization ticks while staying snappy when offline.
+    sup_cfg.probe_timeout = Duration::from_secs(2);
     if auto_spawn && cfg.harness.should_spawn_local() {
         sup_cfg.launch = be_supervisor::discovery::build_uvicorn_launch_spec(&root, &cfg, vault_env);
         if sup_cfg.launch.is_some() {
@@ -75,6 +76,30 @@ async fn main() {
             let default = root.join("dist-spa");
             default.is_dir().then_some(default)
         });
+
+    if let Some(db) = &db {
+        be_server::news_ingest::spawn_news_refresh_scheduler(db.clone());
+        be_server::investor_ingest::spawn_investor_ingest_scheduler(db.clone());
+        be_server::background_tasks::spawn_price_scheduler(db.clone());
+        be_server::background_tasks::spawn_universe_sync_scheduler(db.clone());
+        be_server::background_tasks::spawn_dataset_refresh_scheduler(db.clone());
+        be_server::background_tasks::spawn_journal_broker_scheduler(
+            db.clone(),
+            supervisor.target().base_url.clone(),
+        );
+        be_server::background_tasks::spawn_daily_backup(db.clone(), cfg.jdds_db_path.clone());
+        be_server::alert_engine::resume_active_watches(db.clone());
+        let service = be_server::model_settings::ModelSettingsService::new(
+            db.clone(),
+            vault.clone(),
+        );
+        be_server::workflow_schedules::spawn_schedule_scheduler(
+            db.clone(),
+            supervisor.target().base_url.clone(),
+            service,
+            supervisor.clone(),
+        );
+    }
 
     let bind_addr = cfg.app_bind_addr();
     let app = build_app(ServerDeps {

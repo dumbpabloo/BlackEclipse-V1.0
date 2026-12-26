@@ -1242,6 +1242,30 @@ pub(crate) fn running_watch_count() -> usize {
     runtimes().lock().unwrap_or_else(|e| e.into_inner()).len()
 }
 
+/// Resume every active poll watch on server boot. The old Next
+/// `alertMonitor.startAlertMonitor()` loaded active watches at startup; without
+/// this, persisted alerts never fired again after a desktop restart.
+pub fn resume_active_watches(db: JddsDb) {
+    if headless_env() {
+        return;
+    }
+    tokio::spawn(async move {
+        let rows = sqlx::query(
+            "SELECT id FROM PriceAlert WHERE active = 1 AND mode = 'poll'",
+        )
+        .fetch_all(db.pool())
+        .await
+        .unwrap_or_default();
+        for row in rows {
+            if let Ok(id) = row.try_get::<String, _>("id") {
+                if !id.is_empty() {
+                    start_watch(db.clone(), &id);
+                }
+            }
+        }
+    });
+}
+
 pub(crate) fn start_watch(db: JddsDb, id: &str) {
     if headless_env() {
         return;

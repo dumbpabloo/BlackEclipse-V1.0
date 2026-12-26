@@ -338,6 +338,14 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
                     Ok((Some(value), _)) => !value.trim().is_empty(),
                     _ => false,
                 };
+                if !available {
+                    available = crate::provider_vault::stored_provider_key(
+                        state.db.pool(),
+                        &env_var,
+                    )
+                    .await
+                    .is_some_and(|v| !v.trim().is_empty());
+                }
             }
         }
 

@@ -48,6 +48,8 @@ VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "FileDescription" "Black Eclipse Setup"
 VIAddVersionKey "CompanyName" "Black Eclipse"
 VIAddVersionKey "LegalCopyright" "MIT License"
+VIAddVersionKey "InternalName" "BlackEclipse-Setup"
+VIAddVersionKey "OriginalFilename" "BlackEclipse-Setup.exe"
 
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
@@ -68,7 +70,11 @@ SetCompressorDictSize 64
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "Black Eclipse ${APP_VERSION}"
+!ifdef SIGNED
+!define MUI_WELCOMEPAGE_TEXT "Local-first market research and trading workspace. Everything runs on this machine: no account, no sign-in, no telemetry.$\r$\n$\r$\nInstalls for the current Windows user in %LOCALAPPDATA%\Programs\BlackEclipse. No administrator rights, no Node.js and no Python are required.$\r$\n$\r$\nYour data lives in %LOCALAPPDATA%\BlackEclipse\data and stays there if you uninstall."
+!else
 !define MUI_WELCOMEPAGE_TEXT "Local-first market research and trading workspace. Everything runs on this machine: no account, no sign-in, no telemetry.$\r$\n$\r$\nInstalls for the current Windows user in %LOCALAPPDATA%\Programs\BlackEclipse. No administrator rights, no Node.js and no Python are required.$\r$\n$\r$\nYour data lives in %LOCALAPPDATA%\BlackEclipse\data and stays there if you uninstall.$\r$\n$\r$\nThis build is not code-signed yet. If Windows shows a blue SmartScreen prompt, choose More info, then Run anyway. SHA256SUMS.txt on the release page lets you verify the download."
+!endif
 
 !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "Black Eclipse is installed"
 !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Finishing up."
@@ -131,6 +137,9 @@ Section "Black Eclipse" SecMain
   ; tree is also file-by-file, so it gets a phase of its own instead of a silent
   ; pause before the bar appears to move.
   !insertmacro BeginPhase "Removing the previous version..."
+  nsExec::Exec 'taskkill /IM "Black Eclipse.exe" /F'
+  nsExec::Exec 'taskkill /IM "be-server.exe" /F'
+  nsExec::Exec 'taskkill /IM "python.exe" /F'
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\runtime"
   !insertmacro EndPhase "Previous version removed"
@@ -230,8 +239,10 @@ Function EnsureWebView2
   DetailPrint "Continuing without WebView2 - the app will ask for it on launch."
 FunctionEnd
 
-Section "Uninstall"  ; Stop a running instance so files are not locked.
+Section "Uninstall"  ; Stop running instances so files are not locked.
   nsExec::Exec 'taskkill /IM "Black Eclipse.exe" /F'
+  nsExec::Exec 'taskkill /IM "be-server.exe" /F'
+  nsExec::Exec 'taskkill /IM "python.exe" /F'
 
   ; Same reason as install: the removal is file by file (~100k), so report a
   ; phase instead of streaming every deleted path through the status strip.

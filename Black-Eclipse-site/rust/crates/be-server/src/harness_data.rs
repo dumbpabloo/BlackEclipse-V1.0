@@ -1077,6 +1077,8 @@ fn strip_html_text(raw: &str, max_chars: usize) -> String {
     out.trim().to_string()
 }
 
+const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
 async fn web_fetch_cap(params: &Map<String, Value>) -> Value {
     let url = str_param(params, "url");
     if url.is_empty() {
@@ -1088,7 +1090,12 @@ async fn web_fetch_cap(params: &Map<String, Value>) -> Value {
         .and_then(Value::as_u64)
         .unwrap_or(24_000)
         .clamp(500, 100_000) as usize;
-    let resp = match crate::safe_http::safe_get(&url, 10_000, 2 * 1024 * 1024, &[]).await {
+    let headers = [
+        ("user-agent", BROWSER_UA),
+        ("accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"),
+        ("accept-language", "en-US,en;q=0.9"),
+    ];
+    let resp = match crate::safe_http::safe_get(&url, 15_000, 2 * 1024 * 1024, &headers).await {
         Ok(r) => r,
         Err(err) => return unavailable_class("source_failure", err),
     };
@@ -1266,7 +1273,7 @@ async fn dispatch(state: &DataBridgeState, capability: &str, params: &Map<String
         "crypto_market_data" => crypto_market_data_cap(params).await,
         "journal_trades" => journal_trades_cap(pool, params).await,
         "mcp_secret_resolve" => mcp_secret_resolve_cap(pool, params).await,
-        "sec_filing_list" => sec_filing_list_cap(params).await,
+        "sec_filings" | "sec_filing_list" => sec_filing_list_cap(params).await,
         other => unavailable(format!(
             "capability \"{other}\" is not available in the native data bridge yet"
         )),

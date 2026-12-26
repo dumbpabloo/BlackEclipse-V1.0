@@ -370,6 +370,11 @@ async fn get_state(
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
     let hours = hours_from(&query);
+    // `refresh=1` (the UI refresh button) runs one bounded ingestion cycle
+    // before assembling so the caller gets fresh rows on the next refetch.
+    if query.get("refresh").map(|v| v == "1").unwrap_or(false) {
+        let _ = crate::investor_ingest::run_ingest(&state.db, hours).await;
+    }
     let payload = assemble_state(&state.db, hours).await;
     Json(payload).into_response()
 }

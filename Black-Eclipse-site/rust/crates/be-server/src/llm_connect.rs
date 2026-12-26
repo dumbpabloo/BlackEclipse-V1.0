@@ -130,7 +130,11 @@ async fn connect_route(
         api_key_prefix: body_str(&body, "apiKeyPrefix"),
         extra_headers: None,
     };
-    Json(connect_provider(&state.db, input).await).into_response()
+    let outcome = connect_provider(&state.db, input).await;
+    if outcome.get("ok").and_then(Value::as_bool) == Some(true) {
+        crate::settings_api::invalidate_settings_cache();
+    }
+    Json(outcome).into_response()
 }
 
 async fn disconnect_route(
@@ -175,6 +179,7 @@ async fn disconnect_route(
                 .into_response();
         }
     }
+    crate::settings_api::invalidate_settings_cache();
     Json(json!({"ok": true})).into_response()
 }
 
