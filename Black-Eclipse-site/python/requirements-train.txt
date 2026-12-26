@@ -18,5 +18,5 @@
 # no image/sequence data path in the ML Lab, so no CNN/RNN adapter is claimed.
 # CPU is enough; a CUDA build is not required.
 
-torch>=2.2,<3
-safetensors>=0.4,<1
+torch>=2.16.0,<3
+safetensors>=0.8.0,<1
