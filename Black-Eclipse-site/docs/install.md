@@ -1,7 +1,7 @@
 ---
 title: Install
 status: Current
-last-verified: 2026-12-22
+last-verified: 2026-12-26
 ---
 
 # Install
@@ -14,7 +14,7 @@ There are two install lanes and they produce the same app:
 | Lane | Command | Requires |
 |---|---|---|
 | **Installer / one command** | the download button, or the scripts below | nothing |
-| **Source (contributor)** | `npm install` then `npm run desktop:refresh` | Node 20+, the installed shell or Rust |
+| **Source (contributor)** | `npm install` then `npm run desktop:refresh` | Node 22+, the installed shell or Rust |
 
 The reverse ordering matters: a source checkout does **not** replace the
 installer. The window is a compiled Rust shell, and `desktop:refresh` makes the
@@ -55,8 +55,8 @@ is dormant until the artifact is published.
 The Windows setup window reports a few **coarse phases** — removing the previous
 version, installing application files, offline packs — instead of one line per
 file. The file-by-file list still exists behind **Show details**, and it is long
-by nature: the payload is roughly 100,000 files (the Next server, `node_modules`
-and the vendored Python tree). An install or update therefore takes minutes and
+by nature: the payload is roughly 100,000 files (the Vite SPA bundle, the Rust
+server, `node_modules` and the vendored Python tree). An install or update therefore takes minutes and
 the progress bar is the honest signal; it is not stuck.
 
 ## What the scripts verify - and what they do not

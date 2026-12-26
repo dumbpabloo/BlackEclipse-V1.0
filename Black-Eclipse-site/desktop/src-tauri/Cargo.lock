@@ -254,6 +254,7 @@ dependencies = [
  "webview2-com",
  "window-vibrancy 0.6.0",
  "windows-core",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

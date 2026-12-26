@@ -127,6 +127,25 @@ class Identity:
 ANONYMOUS = Identity()
 
 
+def _origin_is_loopback(origin: str) -> bool:
+    raw = (origin or "").strip().lower()
+    if not raw or raw == "null":
+        return False
+    scheme, sep, rest = raw.partition("://")
+    if not sep or scheme not in ("http", "https"):
+        return False
+    authority = rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if not authority:
+        return False
+    if authority.startswith("["):
+        name = authority.split("]", 1)[0] + "]"
+    elif authority.count(":") == 1:
+        name = authority.rsplit(":", 1)[0]
+    else:
+        name = authority
+    return name in _LOOPBACK_HOSTNAMES
+
+
 def _is_loopback(request: Request) -> bool:
     client = request.client
     host = (client.host if client else "") or ""
@@ -141,7 +160,16 @@ def _is_loopback(request: Request) -> bool:
         name = raw.rsplit(":", 1)[0]
     else:
         name = raw
-    return name in _LOOPBACK_HOSTNAMES
+    if name not in _LOOPBACK_HOSTNAMES:
+        return False
+    # Cross-site browser requests must not borrow loopback trust.
+    fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if fetch_site == "cross-site":
+        return False
+    origin = request.headers.get("origin")
+    if origin is not None and not _origin_is_loopback(origin):
+        return False
+    return True
 
 
 def _valid_operator_token(request: Request) -> bool:
