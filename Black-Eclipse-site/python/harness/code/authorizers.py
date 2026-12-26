@@ -327,10 +327,8 @@ _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     "shadow_learn",
     # Local CSV/Parquet research dataset registration writes into the local
     # quant datasets root; the handler validates the path/attachment.
-    "register_local_dataset",
+    "register_local_dataset", "signal_quality_score",
     "save_python_strategy",
-    # Local heuristic write to the user's own SignalQualityStore (no network/broker).
-    "signal_quality_score",
 })
 
 
