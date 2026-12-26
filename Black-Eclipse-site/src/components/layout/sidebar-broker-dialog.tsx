@@ -136,7 +136,8 @@ export function SidebarBrokerButton({
   }, [open]);
 
   const stateLabel = connected == null ? "Checking…" : connected ? "Connected" : "Not connected";
-  const connectedState = connected == null ? undefined : connected ? "true" : "false";
+  const connectedState = connected == null ? "checking" : connected ? "true" : "false";
+  const tip = `Broker · ${stateLabel}`;
   return (
     <>
       <button
@@ -144,14 +145,18 @@ export function SidebarBrokerButton({
         onClick={() => setOpen(true)}
         className={cn(
           "relative shrink-0 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer",
-          variant === "status" ? "be-side-broker" : variant === "launcher" ? "flex h-7 w-7 items-center justify-center rounded-full" : "rounded-full p-1.5 hover:bg-accent",
+          variant === "status" ? "be-side-icon-btn be-side-broker-icon" : variant === "launcher" ? "flex h-7 w-7 items-center justify-center rounded-full" : "rounded-full p-1.5 hover:bg-accent",
           collapsed && variant !== "status" && "flex h-9 w-9 items-center justify-center rounded-full",
         )}
-        title={`Broker connection · ${stateLabel}`}
-        aria-label={`Broker connection · ${stateLabel}`}
+        title={variant === "status" ? undefined : tip}
+        aria-label={tip}
+        data-tip={variant === "status" ? tip : undefined}
       >
         {variant === "status" ? (
-          <><span className="be-side-broker-dot" data-connected={connectedState} aria-hidden="true" /><span className="be-side-broker-name">Broker</span><span className="be-side-broker-state">{stateLabel}</span></>
+          <>
+            <Lock size={16} className="shrink-0" />
+            <span className="be-side-status-dot" data-connected={connectedState} aria-hidden="true" />
+          </>
         ) : (
           <><Lock size={variant === "launcher" ? 15 : 16} className="shrink-0" />{connected != null && (<span className={cn("absolute right-1 top-1 h-1.5 w-1.5 rounded-full", connected ? "bg-emerald-400" : "bg-amber-400")} />)}</>
         )}
@@ -210,6 +215,9 @@ function SidebarBrokerDialog({
   const [credentialRef, setCredentialRef] = useState("");
   const [brokerAccountId, setBrokerAccountId] = useState("");
   const [quoteAsset, setQuoteAsset] = useState("");
+  const [exchangeId, setExchangeId] = useState("");
+  const [defaultType, setDefaultType] = useState("spot");
+  const [sandbox, setSandbox] = useState(false);
   const [magic, setMagic] = useState("0");
   const [maxMargin, setMaxMargin] = useState("0");
   const [editOpen, setEditOpen] = useState(false);
@@ -352,6 +360,9 @@ function SidebarBrokerDialog({
     setCredentialRef(String(connection.config?.credentialRef ?? ""));
     setBrokerAccountId(String(connection.config?.accountId ?? ""));
     setQuoteAsset(String(connection.config?.quoteAsset ?? ""));
+    setExchangeId(String(connection.config?.exchangeId ?? ""));
+    setDefaultType(String(connection.config?.defaultType ?? "spot"));
+    setSandbox(Boolean(connection.config?.sandbox));
     setMagic(String(connection.config?.magic ?? "0"));
     setMaxMargin(String(connection.config?.maxMargin ?? "0"));
     setEditOpen(false);
@@ -401,6 +412,11 @@ function SidebarBrokerDialog({
       if (clientId.trim()) config.clientId = clientId.trim();
       if (credentialRef.trim()) config.credentialRef = credentialRef.trim();
       if (quoteAsset.trim()) config.quoteAsset = quoteAsset.trim().toUpperCase();
+      if (kind === "ccxt") {
+        if (exchangeId.trim()) config.exchangeId = exchangeId.trim().toLowerCase();
+        if (defaultType.trim()) config.defaultType = defaultType.trim().toLowerCase();
+        config.sandbox = sandbox;
+      }
     }
     const marginNumber = Number(maxMargin);
     if (Number.isFinite(marginNumber) && marginNumber > 0) config.maxMargin = marginNumber;
@@ -802,6 +818,12 @@ function SidebarBrokerDialog({
                   setBrokerAccountId={setBrokerAccountId}
                   quoteAsset={quoteAsset}
                   setQuoteAsset={setQuoteAsset}
+                  exchangeId={exchangeId}
+                  setExchangeId={setExchangeId}
+                  defaultType={defaultType}
+                  setDefaultType={setDefaultType}
+                  sandbox={sandbox}
+                  setSandbox={setSandbox}
                   magic={magic}
                   setMagic={setMagic}
                   maxMargin={maxMargin}
@@ -937,6 +959,12 @@ function SidebarBrokerDialog({
                             setBrokerAccountId={setBrokerAccountId}
                             quoteAsset={quoteAsset}
                             setQuoteAsset={setQuoteAsset}
+                            exchangeId={exchangeId}
+                            setExchangeId={setExchangeId}
+                            defaultType={defaultType}
+                            setDefaultType={setDefaultType}
+                            sandbox={sandbox}
+                            setSandbox={setSandbox}
                             magic={magic}
                             setMagic={setMagic}
                             maxMargin={maxMargin}
@@ -1090,6 +1118,12 @@ function SidebarBrokerDialog({
                           setBrokerAccountId={setBrokerAccountId}
                           quoteAsset={quoteAsset}
                           setQuoteAsset={setQuoteAsset}
+                          exchangeId={exchangeId}
+                          setExchangeId={setExchangeId}
+                          defaultType={defaultType}
+                          setDefaultType={setDefaultType}
+                          sandbox={sandbox}
+                          setSandbox={setSandbox}
                           magic={magic}
                           setMagic={setMagic}
                           maxMargin={maxMargin}

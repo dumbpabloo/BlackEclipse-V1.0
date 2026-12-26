@@ -21,6 +21,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chartImageSrc, renderChart, type ChartFigure, type ChartSpec } from "@/lib/harness/charts";
+import { useChartPalette } from "@/lib/chart-palette-store";
 import { cn } from "@/lib/utils";
 
 export interface PythonChartProps {
@@ -62,13 +63,29 @@ export function PythonChart({
 }: PythonChartProps) {
   const [state, setState] = useState<State>({ status: "idle" });
   const requestId = useRef(0);
+  const palette = useChartPalette();
+
+  // The engine draws with the active chart palette (theme-derived or the
+  // user's manual override) so the picture matches the rest of the app.
+  const themedSpec = useMemo(
+    () =>
+      spec
+        ? {
+            ...spec,
+            seriesColors: palette.lines.series,
+            upColor: palette.candles.up,
+            downColor: palette.candles.down,
+          }
+        : null,
+    [spec, palette],
+  );
 
   // The spec is a fresh object on every render in most callers, so the draw
   // is keyed on its CONTENT, not its identity.
-  const specKey = useMemo(() => (spec ? JSON.stringify(spec) : ""), [spec]);
+  const specKey = useMemo(() => (themedSpec ? JSON.stringify(themedSpec) : ""), [themedSpec]);
 
   useEffect(() => {
-    if (!spec) {
+    if (!themedSpec) {
       setState({ status: "idle" });
       return;
     }
@@ -76,7 +93,7 @@ export function PythonChart({
     requestId.current = id;
     let cancelled = false;
     setState({ status: "loading" });
-    renderChart(spec)
+    renderChart(themedSpec)
       .then((rendered) => {
         if (cancelled || requestId.current !== id) return;
         // A chart whose artifact could not be recorded still has bytes: show

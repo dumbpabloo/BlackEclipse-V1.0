@@ -13,7 +13,10 @@
 import React, { memo, useEffect } from 'react';
 import { Markdown } from '../markdown';
 import { ExecutionDrawer, type ExecutionStep } from './execution-drawer';
+import { EvidenceFooterRail, type EvidenceTab } from './evidence-footer-rail';
 import { registerNativeUiToolRenderers } from './native-tool-renderers';
+import { EclipseVisualFrame } from '@/components/visuals';
+import type { VisualRenderRef } from '@/types/chat';
 import {
   ActivitySurfaceRenderer,
   ToolCallRenderer,
@@ -33,10 +36,14 @@ export interface AssistantTurnViewProps {
   streaming?: boolean;
   compact?: boolean;
   steps?: ExecutionStep[];
+  visuals?: VisualRenderRef[];
+  highlightedVisualId?: string | null;
   toolCalls?: StreamedToolCall[];
   activities?: TurnActivity[];
+  evidenceTabs?: EvidenceTab[];
   followups?: string[];
   onFollowup?: (prompt: string) => void;
+  onQuoteVisual?: (text: string, sourceTitle: string) => void;
   onExpandToStage?: (item: { title: string; toolCall?: StreamedToolCall; activity?: TurnActivity }) => void;
   className?: string;
 }
@@ -46,10 +53,14 @@ export const AssistantTurnView = memo(function AssistantTurnView({
   streaming = false,
   compact = false,
   steps = [],
+  visuals = [],
+  highlightedVisualId = null,
   toolCalls = [],
   activities = [],
+  evidenceTabs = [],
   followups = [],
   onFollowup,
+  onQuoteVisual,
   onExpandToStage,
   className,
 }: AssistantTurnViewProps) {
@@ -62,7 +73,7 @@ export const AssistantTurnView = memo(function AssistantTurnView({
       {/* Zone 1: Live Execution Pill */}
       {steps.length > 0 && <ExecutionDrawer steps={steps} streaming={streaming} />}
 
-      {/* Zone 2: Direct Answer Prose */}
+      {/* Zone 2: Verdict-First Prose */}
       {content.trim().length > 0 && (
         <Markdown
           content={content}
@@ -73,9 +84,25 @@ export const AssistantTurnView = memo(function AssistantTurnView({
         />
       )}
 
-      {/* Zone 3: Interactive Visual Stage (Out-of-Band Tool Calls & Activities) */}
-      {(toolCalls.length > 0 || activities.length > 0) && (
+      {/* Zone 3: Primary Visual Stage (published visuals, out-of-band tool calls & activities) */}
+      {(visuals.length > 0 || toolCalls.length > 0 || activities.length > 0) && (
         <div className="flex w-full flex-col gap-3">
+          {visuals.map((vis) =>
+            vis.url ? (
+              <EclipseVisualFrame
+                key={vis.attachmentId}
+                id={vis.attachmentId}
+                title={vis.title}
+                url={vis.url}
+                initialHeight={vis.height}
+                heights={vis.heights}
+                provenance={vis.provenance}
+                dataSources={vis.dataSources}
+                highlighted={highlightedVisualId === vis.attachmentId}
+                onQuote={onQuoteVisual}
+              />
+            ) : null,
+          )}
           {toolCalls.map((tc) => (
             <div key={tc.toolCallId} className="group relative w-full">
               {onExpandToStage && tc.status === 'complete' && (
@@ -125,7 +152,8 @@ export const AssistantTurnView = memo(function AssistantTurnView({
         </div>
       )}
 
-      {/* Zone 4: Follow-up Chips */}
+      {/* Zone 4: Consolidated Evidence Rail & Follow-up Chips */}
+      {!streaming && evidenceTabs.length > 0 && <EvidenceFooterRail tabs={evidenceTabs} />}
       {!streaming && followups.length > 0 && onFollowup && (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {followups.map((prompt) => (

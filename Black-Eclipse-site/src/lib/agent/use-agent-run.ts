@@ -27,6 +27,13 @@ export interface UseAgentRunOptions {
    * both would deliver each update twice.
    */
   onTurn?: (turn: AssistantTurn) => void;
+  /**
+   * Narration already persisted for a run when the surface reattaches to it.
+   * Token deltas are transient and the replay carries only durable events, so
+   * without this the reattached turn starts blank and wipes the visible
+   * planning steps until the next model step streams.
+   */
+  seedText?: (runId: string) => string | undefined;
   /** The conversation this hook selects. */
   chatId?: string;
   /**
@@ -64,6 +71,8 @@ export function useAgentRun(options: UseAgentRunOptions = {}): UseAgentRun {
   const focus = options.focus ?? true;
   const onTurnRef = useRef(options.onTurn);
   onTurnRef.current = options.onTurn;
+  const seedTextRef = useRef(options.seedText);
+  seedTextRef.current = options.seedText;
 
   const snapshot: RunSnapshot = useSyncExternalStore(
     runManager.subscribe,
@@ -83,7 +92,7 @@ export function useAgentRun(options: UseAgentRunOptions = {}): UseAgentRun {
   // A reload/switch reattaches the conversation's live run exactly once.
   useEffect(() => {
     if (focus) runManager.focus(chatId);
-    if (chatId) runManager.reattach(chatId, onTurnRef.current);
+    if (chatId) runManager.reattach(chatId, onTurnRef.current, seedTextRef.current);
   }, [chatId, focus]);
 
   const start = useCallback(

@@ -26,8 +26,9 @@ import {
   type ThemeGlass,
   type ThemeSidebar,
 } from './tokens';
-import { DEFAULT_CHART_PALETTE, normalizeChartPalette, type ChartPalette } from '@/lib/chart-palette';
-import { useChartPaletteStore } from '@/lib/chart-palette-store';
+import { normalizeChartPalette, palettesEqual, type ChartPalette } from '@/lib/chart-palette';
+import { getChartPalette, useChartPaletteStore } from '@/lib/chart-palette-store';
+import { resolveThemeChartPalette } from '../chart-theme-palettes';
 import {
   applyBackgroundToDocument,
   normalizePresetBackground,
@@ -116,8 +117,12 @@ function makePresetId(): string {
 
 /** The chart/heatmap palette currently in effect (preview overlay included). */
 function currentChartPalette(): ChartPalette {
-  const s = useChartPaletteStore.getState();
-  return s.previewPalette ?? s.palette ?? DEFAULT_CHART_PALETTE;
+  return getChartPalette();
+}
+
+/** Push the active theme's derived chart palette to the chart palette store. */
+function syncChartTheme(theme: EclipseTheme): void {
+  useChartPaletteStore.getState().setThemePalette(resolveThemeChartPalette(theme));
 }
 
 /** The ChatBot backdrop currently in effect, captured with a saved preset. */
@@ -373,6 +378,8 @@ function commit(theme: EclipseTheme): EclipseTheme {
   // Re-assert the saved backdrop so its suppression / solid-fill vars stay
   // authoritative over the theme's own `--page-bg-image`.
   refreshBackground();
+  // Charts follow the active theme unless the user pinned a manual palette.
+  syncChartTheme(clean);
   return clean;
 }
 
@@ -393,8 +400,10 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       applyThemeToDocument(stored);
       applyFavicon(stored);
       applyDocumentTitle(stored);
+      syncChartTheme(stored);
       set({ theme: stored, hydrated: true, customized: true, userPresets });
     } else {
+      syncChartTheme(DEFAULT_ECLIPSE_THEME);
       set({ hydrated: true, customized: false, userPresets });
     }
   },
@@ -417,6 +426,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     if (remote) {
       const current = normalizeTheme(get().theme);
       if (get().customized && JSON.stringify(remote) === JSON.stringify(current)) {
+        syncChartTheme(remote);
         set({ hydrated: true, customized: true });
         return;
       }
@@ -424,6 +434,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       applyFavicon(remote);
       applyDocumentTitle(remote);
       persistLocal(remote); // refresh this origin's instant first-paint cache
+      syncChartTheme(remote);
       set({ theme: remote, hydrated: true, customized: true });
     } else if (initialized) {
       // The app-wide theme was explicitly reset elsewhere → the shipped default
@@ -438,6 +449,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
             /* ignore */
           }
         }
+        syncChartTheme(DEFAULT_ECLIPSE_THEME);
         set({ theme: DEFAULT_ECLIPSE_THEME, customized: false });
       }
     } else if (get().customized) {
@@ -488,6 +500,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     // Apply to the document for live auditioning, but do NOT persist.
     applyThemeToDocument(clean);
     applyDocumentTitle(clean);
+    syncChartTheme(clean);
     set({ previewTheme: clean });
   },
 
@@ -496,6 +509,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     applyThemeToDocument(current);
     applyFavicon(current);
     applyDocumentTitle(current);
+    syncChartTheme(current);
     set({ previewTheme: null, previewMode: false });
   },
 
@@ -543,8 +557,12 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     const preset = get().userPresets.find((p) => p.id === id);
     if (!preset) return;
     get().applyPreset(preset.theme, preset.background, preset.aurora);
-    if (preset.chartPalette) {
+    const derived = normalizeChartPalette(resolveThemeChartPalette(preset.theme));
+    if (preset.chartPalette && !palettesEqual(normalizeChartPalette(preset.chartPalette), derived)) {
       useChartPaletteStore.getState().setPalette(preset.chartPalette);
+    } else {
+      // A preset saved while following the theme keeps following it.
+      useChartPaletteStore.getState().followTheme();
     }
   },
 
@@ -584,6 +602,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     // Restore the shipped backdrop too, so "Reset to Eclipse Default" resets the
     // ChatBot landing alongside the tokens.
     useBackgroundStore.getState().reset();
+    syncChartTheme(DEFAULT_ECLIPSE_THEME);
     set({ theme: DEFAULT_ECLIPSE_THEME, customized: false });
   },
 }));

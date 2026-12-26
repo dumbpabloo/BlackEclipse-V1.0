@@ -6,8 +6,10 @@ import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X
 import { detectQuantResearchIntent } from '@/lib/chat/quant-intent';
 import { useNotebook } from './notebook-provider';
 import { cn } from '@/lib/utils';
-import { Message, type MessageQuote, type ShellRun } from '@/types/chat';
+import { Message, type MessageQuote, type ShellRun, type VisualRenderRef } from '@/types/chat';
 import { boundQuote } from '@/lib/chat/quote';
+import { fetchVisualSidecarText, findInThread } from '@/lib/chat/thread-find';
+import { ThreadFindBar } from './thread-find-bar';
 import { shellOutput } from '@/lib/chat/shell';
 import { selectionGapFillers, type Filler } from '@/lib/chat/selection-band';
 import { QuoteCard } from './quote-card';
@@ -31,7 +33,6 @@ import { VideoPanel } from './video-panel';
 import { DocumentPanel } from './document-panel';
 import { MemoryActionPanel } from './memory-action-panel';
 import { CanvasInlineNotice } from '@/components/screens/canvas/canvas-banner';
-
 import { AcquisitionPanel } from './acquisition-panel';
 import { InlineNotebook } from './inline-notebook';
 import { MessageRail } from './message-rail';
@@ -44,6 +45,9 @@ import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
 import { pixelSpecFromId } from '@/lib/bots/pixel';
 import type { ResponseMode, TurnError } from '@/lib/agent/response-model';
+
+/** The pane the user last interacted with owns the global Ctrl/Cmd+F bar. */
+let activeFindOwner: HTMLElement | null = null;
 
 /**
  * True when a turn's markdown merely restates its own error. A failed command
@@ -220,6 +224,10 @@ function formatTurnDuration(ms: number): string {
  */
 type AssistantContentProps = {
   content: string; compact: boolean; streaming: boolean; onFollowup?: (prompt: string) => void;
+  visuals?: VisualRenderRef[];
+  highlightedVisualId?: string | null;
+  onQuoteVisual?: (text: string, sourceTitle: string) => void;
+  onShortcut?: (shortcut: 'escape' | 'find' | 'command' | 'sidebar' | 'workbench') => void;
   uiToolCalls?: import('@/lib/ui-runtime').StreamedToolCall[]; uiActivities?: import('@/lib/ui-runtime').UiTurnActivity[]; uiSuggestions?: string[];
 };
 
@@ -279,6 +287,139 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
   // Opt-in: speak each newly completed assistant reply once. Primed on mount so
   // loading a saved conversation never replays its history.
   useAutoSpeak(messages);
+
+  // Find in thread (Ctrl/Cmd+F): searches message prose plus lazy-loaded
+  // `.html.txt` sidecars from published inline visuals.
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findIndex, setFindIndex] = useState(0);
+  const [visualSidecars, setVisualSidecars] = useState<Record<string, string>>({});
+  const attemptedSidecarsRef = useRef<Set<string>>(new Set());
+  const findMatches = useMemo(
+    () =>
+      findInThread(
+        messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          visuals: m.visuals,
+        })),
+        findQuery,
+        visualSidecars,
+      ),
+    [messages, findQuery, visualSidecars],
+  );
+  const activeFindMatch =
+    findMatches.length > 0 ? findMatches[Math.min(findIndex, findMatches.length - 1)] ?? null : null;
+  const highlightedVisualId =
+    activeFindMatch?.source === 'visual' ? activeFindMatch.visualId ?? null : null;
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof window === 'undefined') return;
+    const activate = () => {
+      activeFindOwner = root;
+    };
+    root.addEventListener('pointerdown', activate, true);
+    root.addEventListener('focusin', activate, true);
+    if (!activeFindOwner || !document.contains(activeFindOwner)) activeFindOwner = root;
+    return () => {
+      root.removeEventListener('pointerdown', activate, true);
+      root.removeEventListener('focusin', activate, true);
+      if (activeFindOwner === root) activeFindOwner = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onFindKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable),
+      );
+      const root = rootRef.current;
+      const owner = activeFindOwner;
+      const ownerAlive = Boolean(owner && document.contains(owner));
+      // Only the pane the user last interacted with handles Ctrl/Cmd+F; compact
+      // panes (dock/chart/sidebar) only when they themselves hold ownership.
+      const ownsFind = ownerAlive ? owner === root : !compact;
+      if (!ownsFind) return;
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'f'
+      ) {
+        if (typing) return;
+        event.preventDefault();
+        setFindOpen(true);
+      } else if (event.key === 'Escape' && findOpen) {
+        setFindOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onFindKey);
+    return () => window.removeEventListener('keydown', onFindKey);
+  }, [findOpen, compact]);
+
+  useEffect(() => {
+    if (!findOpen) {
+      attemptedSidecarsRef.current.clear();
+      return;
+    }
+    const visuals = messages
+      .flatMap((m) => m.visuals ?? [])
+      .filter((v) => v.hasTextSidecar && !(v.attachmentId in visualSidecars));
+    const byId = new Map<string, string | undefined>();
+    for (const visual of visuals) {
+      if (attemptedSidecarsRef.current.has(visual.attachmentId)) continue;
+      if (!byId.has(visual.attachmentId)) byId.set(visual.attachmentId, visual.url);
+    }
+    const needed = Array.from(byId.keys());
+    if (needed.length === 0) return;
+    for (const id of needed) attemptedSidecarsRef.current.add(id);
+    let live = true;
+    void Promise.all(
+      needed.map(async (id) => {
+        const text = await fetchVisualSidecarText(id, byId.get(id));
+        return [id, text] as const;
+      }),
+    ).then((entries) => {
+      if (!live) return;
+      const fetched: Record<string, string> = {};
+      for (const [id, text] of entries) {
+        if (text === null) {
+          // Do not cache a failed fetch; the next open/query retries it.
+          attemptedSidecarsRef.current.delete(id);
+        } else {
+          fetched[id] = text;
+        }
+      }
+      if (Object.keys(fetched).length > 0) {
+        setVisualSidecars((prev) => ({ ...prev, ...fetched }));
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [findOpen, messages, visualSidecars]);
+
+  useEffect(() => {
+    if (!activeFindMatch) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const selector =
+      activeFindMatch.source === 'visual' && activeFindMatch.visualId
+        ? `[data-visual-id="${CSS.escape(activeFindMatch.visualId)}"]`
+        : `[data-message-id="${CSS.escape(activeFindMatch.messageId)}"]`;
+    root.querySelector<HTMLElement>(selector)?.scrollIntoView({
+      block: 'center',
+      behavior: 'smooth',
+    });
+  }, [activeFindMatch]);
 
   // Track whether the viewport is pinned to the bottom. When it is, we follow the
   // stream and hide the scrollbar; when the user scrolls up we reveal the
@@ -684,6 +825,33 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
       className="chat-text-scope relative flex-1 min-h-0 w-full"
       style={{ fontFamily: 'var(--chat-font, var(--font-sans))' }}
     >
+      <div className="pointer-events-none absolute left-1/2 top-2 z-40 -translate-x-1/2">
+        <div className="pointer-events-auto">
+          <ThreadFindBar
+            open={findOpen}
+            query={findQuery}
+            matches={findMatches}
+            activeIndex={findMatches.length > 0 ? Math.min(findIndex, findMatches.length - 1) : 0}
+            onQueryChange={(next) => {
+              setFindQuery(next);
+              setFindIndex(0);
+            }}
+            onStep={(delta) =>
+              setFindIndex((i) =>
+                findMatches.length > 0
+                  ? (Math.min(i, findMatches.length - 1) + delta + findMatches.length) %
+                    findMatches.length
+                  : 0,
+              )
+            }
+            onClose={() => {
+              setFindOpen(false);
+              setFindQuery('');
+              setFindIndex(0);
+            }}
+          />
+        </div>
+      </div>
       <div
         ref={scrollRef}
         onScroll={onScroll}
@@ -831,24 +999,65 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                       onAskAgent={onFollowup}
                     />
                   ) : null}
-                  {msg.content && !restatesError(msg.content, msg.error) && (
-                    <div data-quotable-content className="w-full">
-                      <ResponseRuntimeProvider
-                        value={{ figureResolver: buildFigureResolver({ analysis: msg.analysis }), stateKey: msg.id }}
-                      >
-                        {(working || Boolean(msg.error)) && !hasResponseFence(msg.content) ? (
-                          // A live run narrates its steps, and a failed run keeps
-                          // its trace below the error so the operator can see
-                          // where it stopped. Both render on the quiet rail
-                          // instead of answer prose; the settled answer replaces it.
-                          <PlanningNote content={msg.content} compact={compact} streaming={working} />
-                        ) : (
-                          <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup}
-                            uiToolCalls={msg.uiToolCalls} uiActivities={msg.uiActivities} uiSuggestions={msg.uiSuggestions} />
-                        )}
-                      </ResponseRuntimeProvider>
-                    </div>
-                  )}
+                  {(() => {
+                    const hasBody = Boolean(
+                      msg.content && !restatesError(msg.content, msg.error),
+                    );
+                    const hasVisuals = Boolean(msg.visuals && msg.visuals.length > 0);
+                    const hasUi = Boolean(
+                      (msg.uiToolCalls && msg.uiToolCalls.length > 0) ||
+                        (msg.uiActivities && msg.uiActivities.length > 0),
+                    );
+                    if (!hasBody && !hasVisuals && !hasUi) return null;
+                    const proseHidden =
+                      (working || Boolean(msg.error)) &&
+                      hasBody &&
+                      !hasResponseFence(msg.content);
+                    return (
+                      <div data-quotable-content className="w-full">
+                        <ResponseRuntimeProvider
+                          value={{
+                            figureResolver: buildFigureResolver({ analysis: msg.analysis }),
+                            stateKey: msg.id,
+                          }}
+                        >
+                          {proseHidden ? (
+                            // While a turn is live (or after an error) prose is
+                            // narration on the quiet rail. Out-of-band visuals and
+                            // Intelligent UI cards still render below immediately.
+                            <PlanningNote content={msg.content} compact={compact} streaming={working} />
+                          ) : null}
+                          {(hasVisuals || hasUi || !proseHidden) ? (
+                            <AssistantContent
+                              content={proseHidden ? '' : msg.content}
+                              compact={compact}
+                              streaming={working}
+                              onFollowup={onFollowup}
+                              visuals={msg.visuals}
+                              highlightedVisualId={highlightedVisualId}
+                              onQuoteVisual={
+                                onQuote
+                                  ? (text, sourceTitle) =>
+                                      onQuote({
+                                        text,
+                                        messageId: msg.id,
+                                        role: 'assistant',
+                                        source: sourceTitle,
+                                      })
+                                  : undefined
+                              }
+                              onShortcut={(shortcut) => {
+                                if (shortcut === 'find') setFindOpen(true);
+                              }}
+                              uiToolCalls={msg.uiToolCalls}
+                              uiActivities={msg.uiActivities}
+                              uiSuggestions={msg.uiSuggestions}
+                            />
+                          ) : null}
+                        </ResponseRuntimeProvider>
+                      </div>
+                    );
+                  })()}
                   {!working && msg.content && !msg.error && !restatesError(msg.content, msg.error) && (
                     <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground/60">
                       {AI_OUTPUT_FULL}

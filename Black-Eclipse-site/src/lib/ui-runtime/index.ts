@@ -33,9 +33,17 @@ export {
   type ActivityRendererComponent,
 } from './activity-surface';
 export {
+  MCP_CSP_MAX_DOMAIN_LENGTH,
+  MCP_CSP_MAX_DOMAINS,
+  MCP_HEIGHT_MAX,
+  MCP_HEIGHT_MIN,
+  MCP_MESSAGE_MAX_CHARS,
   MCP_SANDBOX_FLAGS,
   buildMcpSandboxHTML,
   denyDangerousSchemes,
+  mcpAppCsp,
+  readMcpAppHeight,
+  readMcpAppMessageText,
   sanitizeCspDomains,
 } from './mcp-sandbox';
 export { McpAppFrame, type McpAppFrameProps } from './mcp-app-frame';

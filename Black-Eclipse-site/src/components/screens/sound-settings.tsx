@@ -29,6 +29,8 @@ import {
   type SoundPackId,
 } from "@/lib/sounds";
 
+import { SettingsToggle as Toggle } from "@/components/settings/primitives";
+
 function Card({
   icon: Icon, title, children, trailing,
 }: {
@@ -58,29 +60,6 @@ function Card({
 // their documented opt-out. Interaction cues (click/tick/toggle) remain
 // opt-in and off by default.
 const NOTIFICATION_CUES: readonly SoundName[] = ["message", "notification", "taskdone"];
-
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center border rounded-full transition-colors cursor-pointer",
-        checked ? "bg-primary/25 border-primary/50" : "bg-muted/60 border-border",
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-3.5 w-3.5 transform rounded-full shadow-sm transition-transform",
-          checked ? "translate-x-[18px] bg-primary" : "translate-x-[2px] bg-muted-foreground/70",
-        )}
-      />
-    </button>
-  );
-}
 
 function MiniSlider({
   value, min, max, step, onChange, label, disabled,

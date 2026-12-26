@@ -71,6 +71,20 @@ function normalizeHeatmap(raw: unknown): HeatmapColors {
   };
 }
 
+export function palettesEqual(a: ChartPalette, b: ChartPalette): boolean {
+  return (
+    a.candles.up === b.candles.up &&
+    a.candles.down === b.candles.down &&
+    a.candles.neutral === b.candles.neutral &&
+    a.lines.primary === b.lines.primary &&
+    a.lines.series.length === b.lines.series.length &&
+    a.lines.series.every((color, index) => color === b.lines.series[index]) &&
+    a.heatmap.up === b.heatmap.up &&
+    a.heatmap.mid === b.heatmap.mid &&
+    a.heatmap.down === b.heatmap.down
+  );
+}
+
 export type PaletteSection = "candles" | "lines" | "heatmap";
 
 export function normalizeChartPalette(raw: unknown): ChartPalette {

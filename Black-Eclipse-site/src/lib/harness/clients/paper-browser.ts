@@ -10,7 +10,14 @@ export interface PaperAccountView {
   realizedPnl: number;
   createdAt?: string;
   updatedAt?: string;
-  positions?: Array<{ symbol: string; quantity: number; avgCost: number }>;
+  positions?: Array<{
+    symbol: string;
+    quantity: number;
+    avgCost: number;
+    market?: string;
+    tokenId?: string;
+    outcome?: string;
+  }>;
   binding?: Record<string, unknown> | null;
 }
 
@@ -24,6 +31,9 @@ export interface PaperOrderView {
   filledQuantity?: number;
   filledPrice?: number | null;
   reason?: string | null;
+  market?: string;
+  tokenId?: string;
+  outcome?: string;
   createdAt?: string;
 }
 

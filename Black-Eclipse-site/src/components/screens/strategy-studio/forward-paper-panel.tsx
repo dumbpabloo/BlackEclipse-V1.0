@@ -249,8 +249,14 @@ export function ForwardPaperPanel({ onError }: { onError: (message: string | nul
                 <div className="flex max-h-40 flex-col gap-1 overflow-auto font-mono text-[11px]">
                   {orders.map((order) => (
                     <div key={order.orderId} className="rounded bg-black/20 px-2 py-1">
-                      {order.side} {order.quantity} {order.symbol} · {order.status}
-                      {order.filledPrice ? ` @ ${order.filledPrice}` : ''}
+                      {order.side} {order.quantity} {order.symbol}
+                      {order.outcome ? (
+                        <span className="ml-1 rounded bg-primary/15 px-1 text-[10px] text-primary">
+                          {order.outcome}
+                        </span>
+                      ) : null}
+                      {' '}· {order.status}
+                      {order.filledPrice !== null && order.filledPrice !== undefined ? ` @ ${order.filledPrice}` : ''}
                       {order.reason ? ` (${order.reason})` : ''}
                     </div>
                   ))}

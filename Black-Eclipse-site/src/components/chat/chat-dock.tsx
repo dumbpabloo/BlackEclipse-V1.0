@@ -272,6 +272,10 @@ export function ChatDock({
   const agentRun = useAgentRun({
     chatId: dockSessionId,
     onTurn: (turn) => dockTurnSinkRef.current(turn),
+    seedText: (runId) => {
+      const loaded = messages.length > 0 ? messages : loadMessages();
+      return loaded.find((m) => m.role === 'assistant' && m.runId === runId)?.content;
+    },
   });
   useEffect(() => { setBusy(agentRun.active); }, [agentRun.active]);
 
@@ -506,7 +510,7 @@ export function ChatDock({
           m.status !== 'completed' &&
           m.status !== 'error' &&
           m.status !== 'cancelled' &&
-          !m.content.trim()
+          (!m.runId || m.runId === turn.runId)
         ) {
           idx = i;
           break;
@@ -528,6 +532,7 @@ export function ChatDock({
             runId: turn.runId ?? m.runId,
             pendingApproval: turn.pendingApproval,
             pendingClarification: turn.pendingClarification,
+            visuals: turn.visuals,
             uiToolCalls: turn.uiToolCalls,
             uiActivities: turn.uiActivities,
             uiSharedState: turn.uiSharedState,
@@ -609,6 +614,7 @@ export function ChatDock({
               capability: turn.capability,
               capabilityBuild: turn.capabilityBuild,
               responsePlan: turn.responsePlan,
+              visuals: turn.visuals,
               uiToolCalls: turn.uiToolCalls,
               uiActivities: turn.uiActivities,
               uiSharedState: turn.uiSharedState,

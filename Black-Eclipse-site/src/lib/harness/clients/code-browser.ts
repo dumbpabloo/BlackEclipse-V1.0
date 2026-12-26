@@ -240,7 +240,14 @@ export async function previewPromotion(
 /** Confirm a previewed change and put it into the real project. */
 export async function autolandTask(
   taskId: string, full = false,
-): Promise<{ ok: boolean; applied: boolean; rolledBack: boolean; rollbackId?: string | null; checks?: Record<string, unknown> }> {
+): Promise<{
+  ok: boolean;
+  applied: boolean;
+  rolledBack: boolean;
+  rollbackId?: string | null;
+  landing?: PromotionLanding;
+  checks?: Record<string, unknown>;
+}> {
   return api(`/api/code/tasks/${encodeURIComponent(taskId)}/autoland${full ? '?full=true' : ''}`, {
     method: 'POST',
   });
@@ -253,11 +260,14 @@ export async function applyPromotion(
   include: string[] = [],
   hunks: string[] = [],
 ): Promise<{ ok: boolean; filesChanged: number; rollbackId?: string | null; landing?: PromotionLanding }> {
-  const body = await api<{ promotion: { ok: boolean; filesChanged: number; rollbackId?: string | null; landing?: PromotionLanding } }>(
+  const body = await api<{
+    promotion: { ok: boolean; filesChanged: number; rollbackId?: string | null; landing?: PromotionLanding };
+    landing?: PromotionLanding;
+  }>(
     `/api/code/tasks/${encodeURIComponent(taskId)}/promote`,
     { method: 'POST', body: JSON.stringify({ approvalId, previewDigest, include, hunks }) },
   );
-  return body.promotion;
+  return { ...body.promotion, landing: body.landing ?? body.promotion.landing };
 }
 
 /** Put a previously-promoted change back — the exact original contents. */
@@ -271,10 +281,39 @@ export async function rollbackPromotion(
   return body.rollback;
 }
 
-/** Restart the Python agent runtime (the self-hosting seam). True when healthy. */
-export async function restartHarnessRuntime(): Promise<boolean> {
-  const body = await api<{ healthy: boolean }>('/api/harness/runtime/restart', { method: 'POST' });
-  return Boolean(body.healthy);
+export interface RestartRuntimeResult {
+  healthy: boolean;
+  rolledBack: boolean;
+  recovered?: boolean;
+  error?: string;
+}
+
+/** Restart the Python agent runtime (the self-hosting seam).
+ * Passing `rollbackId` lets `be-server` restore the snapshot in pure Rust if
+ * Python fails to boot with the new code. */
+export async function restartHarnessRuntime(
+  rollbackId?: string | null,
+): Promise<RestartRuntimeResult> {
+  const res = await fetch('/api/harness/runtime/restart', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(rollbackId ? { rollbackId } : {}),
+  });
+  const body = (await res.json().catch(() => ({}))) as Partial<RestartRuntimeResult>;
+  return {
+    healthy: Boolean(body.healthy),
+    rolledBack: Boolean(body.rolledBack),
+    recovered: body.recovered,
+    error: body.error,
+  };
+}
+
+export async function exportMaintenancePreview(
+  taskId: string,
+): Promise<{ success: boolean; previewPath: string; authorities: string[]; command: string }> {
+  return api(`/api/code/tasks/${encodeURIComponent(taskId)}/maintenance/export`, {
+    method: 'POST',
+  });
 }
 
 /** Probe an RSL landing after the restart; the runtime rolls back on failure. */
@@ -657,6 +696,42 @@ export async function launchDesktopPreview(): Promise<{ success: boolean; url?: 
   return api('/api/harness/desktop/preview', { method: 'POST' });
 }
 
-export async function triggerDesktopRefresh(): Promise<{ success: boolean; status?: string }> {
-  return api('/api/harness/desktop/refresh', { method: 'POST' });
+export interface DesktopRefreshStatus {
+  success: boolean;
+  status: 'idle' | 'building' | 'done' | 'failed';
+  scope: 'spa' | 'full';
+  startedAt?: number | null;
+  finishedAt?: number | null;
+  reloadRequired?: boolean;
+  restartRequired?: boolean;
+  error?: string | null;
+  logTail?: string;
+}
+
+export async function triggerDesktopRefresh(
+  scope: 'spa' | 'full' = 'spa',
+): Promise<{ success: boolean; status?: string; scope?: string; alreadyRunning?: boolean }> {
+  return api('/api/harness/desktop/refresh', {
+    method: 'POST',
+    body: JSON.stringify({ scope }),
+  });
+}
+
+export async function getDesktopRefreshStatus(): Promise<DesktopRefreshStatus> {
+  return api('/api/harness/desktop/refresh/status');
+}
+
+export interface SelfhostStatus {
+  success: boolean;
+  editable: boolean;
+  isGitRepo: boolean;
+  hasHarnessSource: boolean;
+  hasSpaSource: boolean;
+  hasRustSource: boolean;
+  dirtyCount: number;
+  tools: { git: boolean; node: boolean; cargo: boolean };
+}
+
+export async function getSelfhostStatus(): Promise<SelfhostStatus> {
+  return api('/api/harness/selfhost/status');
 }

@@ -232,6 +232,7 @@ export function AuroraSettingsPanel() {
   return (
     <div className="animate-fade-in-up">
       <SectionHeader
+        alwaysShow
         icon={Palette}
         title="Aurora Colors"
         description={

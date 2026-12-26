@@ -8,11 +8,12 @@
 // panes stay independent.
 
 import dynamic from "@/lib/compat/next-dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Activity, Boxes, Database, Eye as EyeIcon, Globe2, Loader2, Newspaper, Plug, RotateCcw, Trash2, Volume2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { TabBar } from "@/components/ui/tab-bar";
 import { Panel, SubSection } from "./settings-ui";
+import { useOptionalSettingsContext } from "@/components/settings/settings-context";
 
 const PanelFallback = () => (
   <div className="flex items-center justify-center py-16" aria-label="Loading settings section">
@@ -42,7 +43,11 @@ export function NewsHubSection({
   onSaveFeeds: (feeds: Array<{ id: string; url: string; source: string; enabled: boolean }>) => void;
   initialTab?: NewsHubTab;
 }) {
+  const ctx = useOptionalSettingsContext();
   const [tab, setTab] = useState<NewsHubTab>(initialTab);
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab, ctx?.navNonce]);
   return (
     <>
       <TabBar
@@ -126,7 +131,11 @@ export function InvestorEyeHubSection({
 }: {
   initialTab?: InvestorEyeHubTab;
 }) {
+  const ctx = useOptionalSettingsContext();
   const [tab, setTab] = useState<InvestorEyeHubTab>(initialTab);
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab, ctx?.navNonce]);
   return (
     <>
       <TabBar

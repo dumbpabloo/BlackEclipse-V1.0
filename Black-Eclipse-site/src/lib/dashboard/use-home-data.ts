@@ -518,23 +518,33 @@ export function useHomeData(active: boolean): HomeData {
     let cancelled = false;
     setFeedLoading(true);
     const newsUrl = '/api/news?limit=30';
-    void (async () => {
-      const [newsResult, earningsResult, econResult, thesesResult, journalResult] = await Promise.all([
-        fetchJson<NewsResponse>(newsUrl, controller.signal),
-        fetchJson<EarningsResponse>('/api/earnings', controller.signal),
-        fetchJson<EconResponse>('/api/economics/calendar', controller.signal),
-        fetchJson<ThesesResponse>('/api/theses', controller.signal),
-        fetchJson<JournalResponse>('/api/journal/analytics', controller.signal),
-      ]);
-      if (cancelled) return;
-      setNewsItems(Array.isArray(newsResult.data?.news) ? newsResult.data.news : []);
-      setEarningsRows(Array.isArray(earningsResult.data?.rows) ? earningsResult.data.rows : []);
-      setEarningsSource(earningsResult.data?.source ?? 'unavailable');
-      setEconEvents(Array.isArray(econResult.data?.events) ? econResult.data.events : []);
-      setTheses(Array.isArray(thesesResult.data?.theses) ? thesesResult.data.theses : []);
-      setJournalPerf(journalResult.data?.analytics?.performance ?? null);
-      setFeedLoading(false);
-    })();
+    // Each endpoint applies its own state as soon as it resolves. These used to
+    // run behind one Promise.all, so a slow earnings feed kept the news /
+    // "My feed" card stuck on its loading skeleton even though /api/news had
+    // already returned.
+    const load = async <T,>(url: string, apply: (result: Fetched<T>) => void) => {
+      const result = await fetchJson<T>(url, controller.signal);
+      if (!cancelled) apply(result);
+    };
+    void Promise.all([
+      load<NewsResponse>(newsUrl, (result) => {
+        setNewsItems(Array.isArray(result.data?.news) ? result.data.news : []);
+        setFeedLoading(false);
+      }),
+      load<EarningsResponse>('/api/earnings', (result) => {
+        setEarningsRows(Array.isArray(result.data?.rows) ? result.data.rows : []);
+        setEarningsSource(result.data?.source ?? 'unavailable');
+      }),
+      load<EconResponse>('/api/economics/calendar', (result) => {
+        setEconEvents(Array.isArray(result.data?.events) ? result.data.events : []);
+      }),
+      load<ThesesResponse>('/api/theses', (result) => {
+        setTheses(Array.isArray(result.data?.theses) ? result.data.theses : []);
+      }),
+      load<JournalResponse>('/api/journal/analytics', (result) => {
+        setJournalPerf(result.data?.analytics?.performance ?? null);
+      }),
+    ]);
     return () => {
       cancelled = true;
       controller.abort();

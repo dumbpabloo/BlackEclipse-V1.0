@@ -82,6 +82,10 @@ export const BROKER_CREDENTIAL_SPECS: Record<string, BrokerCredentialSpec> = {
   coinbase: TRIPLE("API key", "API secret", "Passphrase"),
   kucoin: { ...TRIPLE(), hint: "Key version 3 keys sign the passphrase; version 2 is the default." },
   okx: TRIPLE(),
+  ccxt: {
+    ...TRIPLE("API key (optional for public quotes)", "API secret", "Passphrase (venue-specific)"),
+    hint: "Leave blank for keyless public quotes/symbol info. For private reads, enter API key + secret (and passphrase only on venues like OKX/KuCoin/Bitget).",
+  },
   bitstamp: {
     join: "colon",
     target: "credentialRef",

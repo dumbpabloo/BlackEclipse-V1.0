@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle, RefreshCw } from '@/lib/icons';
+import { buildDebugPrompt, reportSelfDiagnostic } from '@/lib/diagnostics/self-diagnostics';
 
 interface Props {
   children: React.ReactNode;
@@ -10,6 +11,7 @@ interface Props {
 interface State {
   hasError: boolean;
   message: string;
+  stack: string;
 }
 
 /**
@@ -19,15 +21,26 @@ interface State {
 export class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', stack: '' };
   }
 
   static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, message: error.message || 'Something went wrong' };
+    return {
+      hasError: true,
+      message: error.message || 'Something went wrong',
+      stack: error.stack || '',
+    };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[ErrorBoundary]', error, info);
+    reportSelfDiagnostic({
+      source: 'frontend',
+      severity: 'error',
+      message: error.message || 'React render error',
+      stack: [error.stack, info.componentStack].filter(Boolean).join('\n'),
+      component: 'ErrorBoundary',
+    });
   }
 
   render() {
@@ -57,6 +70,21 @@ export class ErrorBoundary extends React.Component<Props, State> {
                   className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
                 >
                   <RefreshCw size={14} /> Reload
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prompt = buildDebugPrompt(
+                      this.state.message,
+                      this.state.stack,
+                      'ErrorBoundary',
+                    );
+                    const url = `/?tab=chat&prompt=${encodeURIComponent(prompt)}`;
+                    window.location.href = url;
+                  }}
+                  className="glass-button inline-flex items-center gap-1.5 rounded-full border border-border/50 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
+                >
+                  Debug in Builds
                 </button>
               </div>
             </div>

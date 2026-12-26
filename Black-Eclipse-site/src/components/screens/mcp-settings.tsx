@@ -31,6 +31,7 @@ import {
   resolveSelectedByGlobs, type DraftServer,
 } from "@/lib/harness/mcp-draft";
 import { SectionHeader } from "./settings-ui";
+import { SettingsToggle } from "@/components/settings/primitives";
 import { Panel, EffectBadge, stateDot, StateDot } from "./mcp/primitives";
 import { ServerEditor } from "./mcp/server-editor";
 import { MCPLifecyclePanel } from "./mcp/lifecycle-panel";
@@ -86,19 +87,12 @@ function ServerCard({
           <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            role="switch"
-            aria-checked={server.enabled}
-            onClick={onToggleEnabled}
+          <SettingsToggle
+            checked={server.enabled}
+            onChange={() => onToggleEnabled()}
             disabled={busy}
-            title={server.enabled ? "Disable" : "Enable"}
-            className={cn(
-              "relative inline-flex h-5 w-9 shrink-0 items-center border rounded-full transition-colors cursor-pointer",
-              server.enabled ? "bg-primary/25 border-primary/50" : "bg-muted/60 border-border"
-            )}
-          >
-            <span className={cn("inline-block h-3.5 w-3.5 transform rounded-full shadow-sm transition-transform", server.enabled ? "translate-x-[18px] bg-primary" : "translate-x-[2px] bg-muted-foreground/70")} />
-          </button>
+            label={server.enabled ? `Disable ${server.name || server.id}` : `Enable ${server.name || server.id}`}
+          />
           <Button variant="ghost" size="sm" className="cursor-pointer rounded-xl" onClick={onEdit} disabled={busy}>
             <Wrench className="w-3.5 h-3.5" />
           </Button>

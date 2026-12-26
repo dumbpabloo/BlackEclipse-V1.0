@@ -1,9 +1,13 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app/globals.css';
+import '../app/icon-motion.css';
 import '../app/fonts.css';
 import '../app/katex.css';
+import { installGlobalErrorCapture } from '@/lib/diagnostics/self-diagnostics';
 import { SpaApp } from './app';
+
+installGlobalErrorCapture();
 
 const container = document.getElementById('root');
 if (!container) {

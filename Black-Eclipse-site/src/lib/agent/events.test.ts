@@ -828,6 +828,45 @@ describe('clarification.requested (human-in-the-loop question)', () => {
   });
 });
 
+describe('visual.published', () => {
+  it('normalizes a signed visual reference and rejects malformed ones', () => {
+    const event = normalizeHarnessEvent('visual.published', {
+      type: 'visual.published',
+      data: {
+        visualRender: {
+          attachmentId: 'vis_run-1_abc',
+          title: 'Chip & Cloud',
+          height: 420,
+          provenance: 'illustrative',
+          url: '/api/visuals/vis_run-1_abc?sig=s&exp=1',
+          heights: [{ width: 728, height: 420 }],
+          hasTextSidecar: true,
+        },
+      },
+    });
+    expect(event).toEqual({
+      kind: 'visual_published',
+      visual: {
+        attachmentId: 'vis_run-1_abc',
+        title: 'Chip & Cloud',
+        height: 420,
+        provenance: 'illustrative',
+        url: '/api/visuals/vis_run-1_abc?sig=s&exp=1',
+        heights: [{ width: 728, height: 420 }],
+        hasTextSidecar: true,
+      },
+    });
+    expect(
+      normalizeHarnessEvent('visual.published', { data: { visualRender: { title: 'no id' } } }),
+    ).toBeNull();
+    expect(
+      normalizeHarnessEvent('visual.published', {
+        data: { visualRender: { attachmentId: 'a', title: 't', height: 420 } },
+      }),
+    ).toBeNull();
+  });
+});
+
 describe('worker notices (waiting / reconnecting)', () => {
   it('names a provider admission wait instead of a generic spinner', () => {
     const queued = normalizeHarnessEvent('model.queued', {

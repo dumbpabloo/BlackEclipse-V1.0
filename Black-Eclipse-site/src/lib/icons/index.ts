@@ -6,6 +6,8 @@
 // swappable in one place.
 
 export type { Icon as LucideIcon } from '@phosphor-icons/react';
+import { withIconMotion } from './icon-motion';
+export type { IconMotionPreset } from './icon-motion';
 
 // One import per icon on purpose. The package root is a barrel over ~1,500 icon
 // modules: importing it forces Vite (and every vitest worker) to transform and
@@ -244,259 +246,261 @@ import { Highlighter as Phosphor_Highlighter } from '@phosphor-icons/react/dist/
 import { Rectangle as Phosphor_Rectangle } from '@phosphor-icons/react/dist/csr/Rectangle';
 import { Selection as Phosphor_Selection } from '@phosphor-icons/react/dist/csr/Selection';
 
-export {
-  Phosphor_Person as Accessibility,
-  Phosphor_Pulse as Activity,
-  Phosphor_WarningCircle as AlertCircle,
-  Phosphor_WarningCircle as WarningCircle,
-  Phosphor_Warning as AlertTriangle,
-  Phosphor_ArrowDown as ArrowDown,
-  Phosphor_ArrowDownRight as ArrowDownRight,
-  Phosphor_ArrowDownToLine as ArrowDownToLine,
-  Phosphor_AppWindow as AppWindow,
-  Phosphor_Export as Export,
-  Phosphor_Rows as Rows3,
-  Phosphor_CornersOut as CornersOut,
-  Phosphor_CornersIn as CornersIn,
-  Phosphor_ArrowLeft as ArrowLeft,
-  Phosphor_ArrowsLeftRight as ArrowLeftRight,
-  Phosphor_ArrowRight as ArrowRight,
-  Phosphor_ArrowUp as ArrowUp,
-  Phosphor_ArrowsDownUp as ArrowUpDown,
-  Phosphor_ArrowUpRight as ArrowUpRight,
-  Phosphor_Medal as Award,
-  Phosphor_ChartBar as BarChart2,
-  Phosphor_ChartBar as BarChart3,
-  Phosphor_Bell as Bell,
-  Phosphor_SquaresFour as Blocks,
-  Phosphor_Bookmark as Bookmark,
-  Phosphor_BookmarkSimple as BookmarkPlus,
-  Phosphor_BookOpen as BookOpen,
-  Phosphor_Robot as Bot,
-  Phosphor_Package as Boxes,
-  Phosphor_Brain as Brain,
-  Phosphor_Brain as BrainCircuit,
-  Phosphor_Briefcase as Briefcase,
-  Phosphor_Buildings as Building2,
-  Phosphor_Calculator as Calculator,
-  Phosphor_CalendarBlank as CalendarClock,
-  Phosphor_Calendar as CalendarDays,
-  Phosphor_CalendarCheck as CalendarRange,
-  Phosphor_ChartLineUp as CandlestickChart,
-  Phosphor_Car as Car,
-  Phosphor_ChartLineUp as ChartCandlestick,
-  Phosphor_ChartLine as ChartLine,
-  Phosphor_ChartLine as ChartNoAxesCombined,
-  Phosphor_ChartPie as ChartPie,
-  Phosphor_Check as Check,
-  Phosphor_CheckCircle as CheckCircle2,
-  Phosphor_Check as CheckIcon,
-  Phosphor_ChatsCircle as ChatsCircle,
-  Phosphor_CaretDown as ChevronDown,
-  Phosphor_CaretDown as ChevronDownIcon,
-  Phosphor_CaretLeft as ChevronLeft,
-  Phosphor_CaretRight as ChevronRight,
-  Phosphor_CaretRight as ChevronRightIcon,
-  Phosphor_CaretUp as ChevronUp,
-  Phosphor_CaretUp as ChevronUpIcon,
-  Phosphor_CircleDashed as CircleDashed,
-  Phosphor_Circle as Circle,
-  Phosphor_Circle as CircleDot,
-  Phosphor_Clock as Clock,
-  Phosphor_Prohibit as CircleSlash,
-  Phosphor_Gear as Cog,
-  Phosphor_Coins as Coins,
-  Phosphor_Cloud as Cloud,
-  Phosphor_Columns as Columns3,
-  Phosphor_Command as Command,
-  Phosphor_Archive as Archive,
-  Phosphor_Copy as Copy,
-  Phosphor_ArrowElbowDownLeft as CornerDownLeft,
-  Phosphor_Cpu as Cpu,
-  Phosphor_Database as Database,
-  Phosphor_CurrencyDollar as DollarSign,
-  Phosphor_DiscordLogo as DiscordLogo,
-  Phosphor_Download as Download,
-  Phosphor_Drop as Droplets,
-  Phosphor_ArrowSquareOut as ExternalLink,
-  Phosphor_ArrowSquareOut as SquareArrowOutUpRight,
-  Phosphor_Eye as Eye,
-  Phosphor_EyeSlash as EyeOff,
-  Phosphor_EnvelopeSimple as Mail,
-  Phosphor_Code as Code,
-  Phosphor_FileCode as FileCode2,
-  Phosphor_FileJs as FileJson,
-  Phosphor_FileArrowDown as FileOutput,
-  Phosphor_FilePlus as FilePlus,
-  Phosphor_FileXls as FileSpreadsheet,
-  Phosphor_FileText as FileText,
-  Phosphor_FileX as FileWarning,
-  Phosphor_Funnel as Filter,
-  Phosphor_Flame as Flame,
-  Phosphor_Flask as FlaskConical,
-  Phosphor_Folder as Folder,
-  Phosphor_FolderSimple as FolderGit2,
-  Phosphor_FolderOpen as FolderOpen,
-  Phosphor_FolderPlus as FolderPlus,
-  Phosphor_Gauge as Gauge,
-  Phosphor_Diamond as Gem,
-  Phosphor_GitBranch as GitBranch,
-  Phosphor_GitCommit as GitCommitHorizontal,
-  Phosphor_Ghost as Ghost,
-  Phosphor_Globe as Globe,
-  Phosphor_GlobeHemisphereWest as Globe2,
-  Phosphor_GlobeStand as GlobeStand,
-  Phosphor_GraduationCap as GraduationCap,
-  Phosphor_GridFour as Grid2x2,
-  Phosphor_GridNine as Grid3x3,
-  Phosphor_DotsSixVertical as GripVertical,
-  Phosphor_Hammer as Hammer,
-  Phosphor_Heart as Heart,
-  Phosphor_Handshake as Handshake,
-  Phosphor_Heartbeat as HeartPulse,
-  Phosphor_Question as HelpCircle,
-  Phosphor_ClockCounterClockwise as History,  Phosphor_House as Home,
-  Phosphor_Image as Image,
-  Phosphor_ImageSquare as ImagePlus,
-  Phosphor_Tray as Inbox,
-  Phosphor_Info as Info,
-  Phosphor_Broom as Broom,
-  Phosphor_Keyboard as Keyboard,
-  Phosphor_Key as KeyRound,
-  Phosphor_Bank as Landmark,
-  Phosphor_Translate as Languages,
-  Phosphor_Stack as Layers,
-  Phosphor_Stack as Layers2,
-  Phosphor_SquaresFour as LayoutDashboard,
-  Phosphor_SquaresFour as LayoutGrid,
-  Phosphor_Layout as LayoutTemplate,
-  Phosphor_Books as Library,
-  Phosphor_Lightbulb as Lightbulb,
-  Phosphor_ChartLine as LineChart,
-  Phosphor_Link as Link2,
-  Phosphor_List as List,
-  Phosphor_ListChecks as ListChecks,
-  Phosphor_CircleNotch as Loader2,
-  Phosphor_Lock as Lock,
-  Phosphor_MapPin as MapPin,
-  Phosphor_ArrowsOut as Maximize2,
-  Phosphor_List as Menu,
-  Phosphor_Chat as MessageSquare,
-  Phosphor_ChatText as MessageSquareText,
-  Phosphor_Microphone as Mic,
-  Phosphor_ArrowsIn as Minimize2,
-  Phosphor_Minus as Minus,
-  Phosphor_MinusCircle as MinusCircle,
-  Phosphor_Monitor as Monitor,
-  Phosphor_DotsThree as MoreHorizontal,
-  Phosphor_Cursor as MousePointer2,
-  Phosphor_ArrowsOutCardinal as MoveDiagonal,
-  Phosphor_DotsSixVertical as MoveVertical,
-  Phosphor_MusicNotes as Music2,
-  Phosphor_Network as Network,
-  Phosphor_Newspaper as Newspaper,
-  Phosphor_XCircle as OctagonX,
-  Phosphor_Planet as Orbit,
-  Phosphor_Palette as Palette,
-  Phosphor_Sidebar as PanelLeft,
-  Phosphor_SidebarSimple as PanelRight,
-  Phosphor_Pause as Pause,
-  Phosphor_Pencil as Pencil,
-  Phosphor_PencilLine as PencilLine,
-  Phosphor_PenNib as PenTool,
-  Phosphor_Percent as Percent,
-  Phosphor_ChartPieSlice as PieChart,
-  Phosphor_PiggyBank as PiggyBank,
-  Phosphor_PushPin as Pin,
-  Phosphor_PushPinSlash as PinOff,
-  Phosphor_Eyedropper as Pipette,
-  Phosphor_Airplane as Plane,
-  Phosphor_Play as Play,
-  Phosphor_Plug as Plug,
-  Phosphor_Plus as Plus,
-  Phosphor_Paperclip as Paperclip,
-  Phosphor_Power as Power,
-  Phosphor_Radio as Radio,
-  Phosphor_Rss as Rss,
-  Phosphor_ArrowClockwise as Redo2,
-  Phosphor_ArrowsClockwise as RefreshCcw,
-  Phosphor_ArrowsClockwise as RefreshCw,
-  Phosphor_Rocket as Rocket,
-  Phosphor_ArrowCounterClockwise as RotateCcw,
-  Phosphor_Ruler as Ruler,
-  Phosphor_FloppyDisk as Save,
-  Phosphor_Eye as ScanEye,
-  Phosphor_Scan as ScanSearch,
-  Phosphor_Scissors as Scissors,
-  Phosphor_Scroll as ScrollText,
-  Phosphor_MagnifyingGlass as Search,
-  Phosphor_MagnifyingGlassMinus as SearchX,
-  Phosphor_HardDrives as Server,
-  Phosphor_GearSix as Settings,
-  Phosphor_SlidersHorizontal as Settings2,
-  Phosphor_Shield as Shield,
-  Phosphor_ShieldWarning as ShieldAlert,
-  Phosphor_ShieldCheck as ShieldCheck,
-  Phosphor_ShieldPlus as ShieldPlus,
-  Phosphor_ShieldSlash as ShieldOff,
-  Phosphor_ShieldChevron as ShieldQuestion,
-  Phosphor_Boat as Ship,
-  Phosphor_Sigma as Sigma,
-  Phosphor_Sliders as Sliders,
-  Phosphor_SlidersHorizontal as SlidersHorizontal,
-  Phosphor_Shuffle as Shuffle,
-  Phosphor_SlackLogo as SlackLogo,
-  Phosphor_GoogleLogo as GoogleLogo,
-  Phosphor_MicrosoftTeamsLogo as MicrosoftTeamsLogo,
-  Phosphor_BezierCurve as Spline,
-  Phosphor_Plant as Sprout,
-  Phosphor_Square as Square,
-  Phosphor_Code as SquareCode,
-  Phosphor_PencilSimple as SquarePen,
-  Phosphor_TerminalWindow as SquareTerminal,
-  Phosphor_Star as Star,
-  Phosphor_Note as StickyNote,
-  Phosphor_Sun as Sun,
-  Phosphor_Moon as Moon,
-  Phosphor_Table as Table2,
-  Phosphor_Target as Target,
-  Phosphor_Terminal as Terminal,
-  Phosphor_TelegramLogo as TelegramLogo,
-  Phosphor_ThumbsDown as ThumbsDown,
-  Phosphor_ThumbsUp as ThumbsUp,
-  Phosphor_Timer as Timer,
-  Phosphor_Trash as Trash2,
-  Phosphor_TrendDown as TrendingDown,
-  Phosphor_TrendUp as TrendingUp,
-  Phosphor_Trophy as Trophy,
-  Phosphor_TextT as Type,
-  Phosphor_ArrowUUpLeft as Undo2,
-  Phosphor_Plugs as Unplug,
-  Phosphor_Upload as Upload,
-  Phosphor_User as User,
-  Phosphor_Users as Users,
-  Phosphor_UsersThree as UsersThree,
-  Phosphor_SpeakerHigh as Volume2,
-  Phosphor_SpeakerSlash as VolumeX,
-  Phosphor_Wallet as Wallet,
-  Phosphor_Path as Waypoints,
-  Phosphor_WebhooksLogo as Webhook,
-  Phosphor_WhatsappLogo as WhatsappLogo,
-  Phosphor_Wrench as Wrench,
-  Phosphor_X as X,
-  Phosphor_XCircle as XCircle,
-  Phosphor_X as XIcon,
-  Phosphor_Lightning as Zap,
-  Phosphor_MagnifyingGlassPlus as ZoomIn,
-  Phosphor_MagnifyingGlassMinus as ZoomOut,
-  Phosphor_Diamond as Diamond,
-  Phosphor_Triangle as Triangle,
-  Phosphor_Hexagon as Hexagon,
-  Phosphor_Pentagon as Pentagon,
-  Phosphor_Octagon as Octagon,
-  Phosphor_PaintBrush as Brush,
-  Phosphor_Highlighter as Highlighter,
-  Phosphor_Rectangle as Rectangle,
-  Phosphor_Magnet as Magnet,
-  Phosphor_Selection as Marquee,
-};
+// Each export is wrapped with a semantic `data-be-icon` motion preset (no
+// extra wrapper DOM node) so `src/app/icon-motion.css` drives realistic
+// ambient + interactive GPU-composited motion across every icon in Eclipse.
+export const Accessibility = withIconMotion(Phosphor_Person, 'pop', 'Accessibility');
+export const Activity = withIconMotion(Phosphor_Pulse, 'pulse-beat', 'Activity');
+export const AlertCircle = withIconMotion(Phosphor_WarningCircle, 'wiggle', 'AlertCircle');
+export const WarningCircle = withIconMotion(Phosphor_WarningCircle, 'wiggle', 'WarningCircle');
+export const AlertTriangle = withIconMotion(Phosphor_Warning, 'wiggle', 'AlertTriangle');
+export const ArrowDown = withIconMotion(Phosphor_ArrowDown, 'nudge-down', 'ArrowDown');
+export const ArrowDownRight = withIconMotion(Phosphor_ArrowDownRight, 'nudge-down', 'ArrowDownRight');
+export const ArrowDownToLine = withIconMotion(Phosphor_ArrowDownToLine, 'nudge-down', 'ArrowDownToLine');
+export const AppWindow = withIconMotion(Phosphor_AppWindow, 'press', 'AppWindow');
+export const Export = withIconMotion(Phosphor_Export, 'nudge-up', 'Export');
+export const Rows3 = withIconMotion(Phosphor_Rows, 'press', 'Rows3');
+export const CornersOut = withIconMotion(Phosphor_CornersOut, 'pop', 'CornersOut');
+export const CornersIn = withIconMotion(Phosphor_CornersIn, 'press', 'CornersIn');
+export const ArrowLeft = withIconMotion(Phosphor_ArrowLeft, 'nudge-left', 'ArrowLeft');
+export const ArrowLeftRight = withIconMotion(Phosphor_ArrowsLeftRight, 'swap-spin', 'ArrowLeftRight');
+export const ArrowRight = withIconMotion(Phosphor_ArrowRight, 'nudge-right', 'ArrowRight');
+export const ArrowUp = withIconMotion(Phosphor_ArrowUp, 'nudge-up', 'ArrowUp');
+export const ArrowUpDown = withIconMotion(Phosphor_ArrowsDownUp, 'swap-spin', 'ArrowUpDown');
+export const ArrowUpRight = withIconMotion(Phosphor_ArrowUpRight, 'nudge-up', 'ArrowUpRight');
+export const Award = withIconMotion(Phosphor_Medal, 'swing', 'Award');
+export const BarChart2 = withIconMotion(Phosphor_ChartBar, 'chart-rise', 'BarChart2');
+export const BarChart3 = withIconMotion(Phosphor_ChartBar, 'chart-rise', 'BarChart3');
+export const Bell = withIconMotion(Phosphor_Bell, 'swing', 'Bell');
+export const Blocks = withIconMotion(Phosphor_SquaresFour, 'pop', 'Blocks');
+export const Bookmark = withIconMotion(Phosphor_Bookmark, 'swing', 'Bookmark');
+export const BookmarkPlus = withIconMotion(Phosphor_BookmarkSimple, 'swing', 'BookmarkPlus');
+export const BookOpen = withIconMotion(Phosphor_BookOpen, 'open-book', 'BookOpen');
+export const Bot = withIconMotion(Phosphor_Robot, 'bot-nod', 'Bot');
+export const Boxes = withIconMotion(Phosphor_Package, 'pop', 'Boxes');
+export const Brain = withIconMotion(Phosphor_Brain, 'bot-nod', 'Brain');
+export const BrainCircuit = withIconMotion(Phosphor_Brain, 'bot-nod', 'BrainCircuit');
+export const Briefcase = withIconMotion(Phosphor_Briefcase, 'pop', 'Briefcase');
+export const Building2 = withIconMotion(Phosphor_Buildings, 'pop', 'Building2');
+export const Calculator = withIconMotion(Phosphor_Calculator, 'press', 'Calculator');
+export const CalendarClock = withIconMotion(Phosphor_CalendarBlank, 'tick', 'CalendarClock');
+export const CalendarDays = withIconMotion(Phosphor_Calendar, 'open-book', 'CalendarDays');
+export const CalendarRange = withIconMotion(Phosphor_CalendarCheck, 'open-book', 'CalendarRange');
+export const CandlestickChart = withIconMotion(Phosphor_ChartLineUp, 'chart-rise', 'CandlestickChart');
+export const Car = withIconMotion(Phosphor_Car, 'float', 'Car');
+export const ChartCandlestick = withIconMotion(Phosphor_ChartLineUp, 'chart-rise', 'ChartCandlestick');
+export const ChartLine = withIconMotion(Phosphor_ChartLine, 'chart-rise', 'ChartLine');
+export const ChartNoAxesCombined = withIconMotion(Phosphor_ChartLine, 'chart-rise', 'ChartNoAxesCombined');
+export const ChartPie = withIconMotion(Phosphor_ChartPie, 'chart-rise', 'ChartPie');
+export const Check = withIconMotion(Phosphor_Check, 'pop', 'Check');
+export const CheckCircle2 = withIconMotion(Phosphor_CheckCircle, 'pop', 'CheckCircle2');
+export const CheckIcon = withIconMotion(Phosphor_Check, 'pop', 'CheckIcon');
+export const ChatsCircle = withIconMotion(Phosphor_ChatsCircle, 'open-book', 'ChatsCircle');
+export const ChevronDown = withIconMotion(Phosphor_CaretDown, 'nudge-down', 'ChevronDown');
+export const ChevronDownIcon = withIconMotion(Phosphor_CaretDown, 'nudge-down', 'ChevronDownIcon');
+export const ChevronLeft = withIconMotion(Phosphor_CaretLeft, 'nudge-left', 'ChevronLeft');
+export const ChevronRight = withIconMotion(Phosphor_CaretRight, 'nudge-right', 'ChevronRight');
+export const ChevronRightIcon = withIconMotion(Phosphor_CaretRight, 'nudge-right', 'ChevronRightIcon');
+export const ChevronUp = withIconMotion(Phosphor_CaretUp, 'nudge-up', 'ChevronUp');
+export const ChevronUpIcon = withIconMotion(Phosphor_CaretUp, 'nudge-up', 'ChevronUpIcon');
+export const CircleDashed = withIconMotion(Phosphor_CircleDashed, 'spin-gear', 'CircleDashed');
+export const Circle = withIconMotion(Phosphor_Circle, 'pop', 'Circle');
+export const CircleDot = withIconMotion(Phosphor_Circle, 'pulse-beat', 'CircleDot');
+export const Clock = withIconMotion(Phosphor_Clock, 'tick', 'Clock');
+export const CircleSlash = withIconMotion(Phosphor_Prohibit, 'press', 'CircleSlash');
+export const Cog = withIconMotion(Phosphor_Gear, 'spin-gear', 'Cog');
+export const Coins = withIconMotion(Phosphor_Coins, 'pop', 'Coins');
+export const Cloud = withIconMotion(Phosphor_Cloud, 'float', 'Cloud');
+export const Columns3 = withIconMotion(Phosphor_Columns, 'press', 'Columns3');
+export const Command = withIconMotion(Phosphor_Command, 'press', 'Command');
+export const Archive = withIconMotion(Phosphor_Archive, 'open-book', 'Archive');
+export const Copy = withIconMotion(Phosphor_Copy, 'press', 'Copy');
+export const CornerDownLeft = withIconMotion(Phosphor_ArrowElbowDownLeft, 'nudge-left', 'CornerDownLeft');
+export const Cpu = withIconMotion(Phosphor_Cpu, 'bot-nod', 'Cpu');
+export const Database = withIconMotion(Phosphor_Database, 'bot-nod', 'Database');
+export const DollarSign = withIconMotion(Phosphor_CurrencyDollar, 'pop', 'DollarSign');
+export const DiscordLogo = withIconMotion(Phosphor_DiscordLogo, 'brand', 'DiscordLogo');
+export const Download = withIconMotion(Phosphor_Download, 'nudge-down', 'Download');
+export const Droplets = withIconMotion(Phosphor_Drop, 'float', 'Droplets');
+export const ExternalLink = withIconMotion(Phosphor_ArrowSquareOut, 'nudge-right', 'ExternalLink');
+export const SquareArrowOutUpRight = withIconMotion(Phosphor_ArrowSquareOut, 'nudge-right', 'SquareArrowOutUpRight');
+export const Eye = withIconMotion(Phosphor_Eye, 'search-tilt', 'Eye');
+export const EyeOff = withIconMotion(Phosphor_EyeSlash, 'search-tilt', 'EyeOff');
+export const Mail = withIconMotion(Phosphor_EnvelopeSimple, 'open-book', 'Mail');
+export const Code = withIconMotion(Phosphor_Code, 'bot-nod', 'Code');
+export const FileCode2 = withIconMotion(Phosphor_FileCode, 'bot-nod', 'FileCode2');
+export const FileJson = withIconMotion(Phosphor_FileJs, 'bot-nod', 'FileJson');
+export const FileOutput = withIconMotion(Phosphor_FileArrowDown, 'open-book', 'FileOutput');
+export const FilePlus = withIconMotion(Phosphor_FilePlus, 'open-book', 'FilePlus');
+export const FileSpreadsheet = withIconMotion(Phosphor_FileXls, 'open-book', 'FileSpreadsheet');
+export const FileText = withIconMotion(Phosphor_FileText, 'open-book', 'FileText');
+export const FileWarning = withIconMotion(Phosphor_FileX, 'wiggle', 'FileWarning');
+export const Filter = withIconMotion(Phosphor_Funnel, 'wiggle', 'Filter');
+export const Flame = withIconMotion(Phosphor_Flame, 'pulse-beat', 'Flame');
+export const FlaskConical = withIconMotion(Phosphor_Flask, 'wiggle', 'FlaskConical');
+export const Folder = withIconMotion(Phosphor_Folder, 'open-book', 'Folder');
+export const FolderGit2 = withIconMotion(Phosphor_FolderSimple, 'open-book', 'FolderGit2');
+export const FolderOpen = withIconMotion(Phosphor_FolderOpen, 'open-book', 'FolderOpen');
+export const FolderPlus = withIconMotion(Phosphor_FolderPlus, 'open-book', 'FolderPlus');
+export const Gauge = withIconMotion(Phosphor_Gauge, 'chart-rise', 'Gauge');
+export const Gem = withIconMotion(Phosphor_Diamond, 'spark-glow', 'Gem');
+export const GitBranch = withIconMotion(Phosphor_GitBranch, 'bot-nod', 'GitBranch');
+export const GitCommitHorizontal = withIconMotion(Phosphor_GitCommit, 'pop', 'GitCommitHorizontal');
+export const Ghost = withIconMotion(Phosphor_Ghost, 'float', 'Ghost');
+export const Globe = withIconMotion(Phosphor_Globe, 'globe-turn', 'Globe');
+export const Globe2 = withIconMotion(Phosphor_GlobeHemisphereWest, 'globe-turn', 'Globe2');
+export const GlobeStand = withIconMotion(Phosphor_GlobeStand, 'globe-turn', 'GlobeStand');
+export const GraduationCap = withIconMotion(Phosphor_GraduationCap, 'swing', 'GraduationCap');
+export const Grid2x2 = withIconMotion(Phosphor_GridFour, 'press', 'Grid2x2');
+export const Grid3x3 = withIconMotion(Phosphor_GridNine, 'press', 'Grid3x3');
+export const GripVertical = withIconMotion(Phosphor_DotsSixVertical, 'press', 'GripVertical');
+export const Hammer = withIconMotion(Phosphor_Hammer, 'wiggle', 'Hammer');
+export const Heart = withIconMotion(Phosphor_Heart, 'pulse-beat', 'Heart');
+export const Handshake = withIconMotion(Phosphor_Handshake, 'swing', 'Handshake');
+export const HeartPulse = withIconMotion(Phosphor_Heartbeat, 'pulse-beat', 'HeartPulse');
+export const HelpCircle = withIconMotion(Phosphor_Question, 'wiggle', 'HelpCircle');
+export const History = withIconMotion(Phosphor_ClockCounterClockwise, 'tick', 'History');
+export const Home = withIconMotion(Phosphor_House, 'pop', 'Home');
+export const Image = withIconMotion(Phosphor_Image, 'pop', 'Image');
+export const ImagePlus = withIconMotion(Phosphor_ImageSquare, 'pop', 'ImagePlus');
+export const Inbox = withIconMotion(Phosphor_Tray, 'open-book', 'Inbox');
+export const Info = withIconMotion(Phosphor_Info, 'pop', 'Info');
+export const Broom = withIconMotion(Phosphor_Broom, 'wiggle', 'Broom');
+export const Keyboard = withIconMotion(Phosphor_Keyboard, 'press', 'Keyboard');
+export const KeyRound = withIconMotion(Phosphor_Key, 'lock-snap', 'KeyRound');
+export const Landmark = withIconMotion(Phosphor_Bank, 'pop', 'Landmark');
+export const Languages = withIconMotion(Phosphor_Translate, 'wiggle', 'Languages');
+export const Layers = withIconMotion(Phosphor_Stack, 'float', 'Layers');
+export const Layers2 = withIconMotion(Phosphor_Stack, 'float', 'Layers2');
+export const LayoutDashboard = withIconMotion(Phosphor_SquaresFour, 'press', 'LayoutDashboard');
+export const LayoutGrid = withIconMotion(Phosphor_SquaresFour, 'press', 'LayoutGrid');
+export const LayoutTemplate = withIconMotion(Phosphor_Layout, 'press', 'LayoutTemplate');
+export const Library = withIconMotion(Phosphor_Books, 'open-book', 'Library');
+export const Lightbulb = withIconMotion(Phosphor_Lightbulb, 'spark-glow', 'Lightbulb');
+export const LineChart = withIconMotion(Phosphor_ChartLine, 'chart-rise', 'LineChart');
+export const Link2 = withIconMotion(Phosphor_Link, 'lock-snap', 'Link2');
+export const List = withIconMotion(Phosphor_List, 'press', 'List');
+export const ListChecks = withIconMotion(Phosphor_ListChecks, 'pop', 'ListChecks');
+export const Loader2 = withIconMotion(Phosphor_CircleNotch, 'spin-gear', 'Loader2');
+export const Lock = withIconMotion(Phosphor_Lock, 'lock-snap', 'Lock');
+export const MapPin = withIconMotion(Phosphor_MapPin, 'swing', 'MapPin');
+export const Maximize2 = withIconMotion(Phosphor_ArrowsOut, 'pop', 'Maximize2');
+export const Menu = withIconMotion(Phosphor_List, 'press', 'Menu');
+export const MessageSquare = withIconMotion(Phosphor_Chat, 'open-book', 'MessageSquare');
+export const MessageSquareText = withIconMotion(Phosphor_ChatText, 'open-book', 'MessageSquareText');
+export const Mic = withIconMotion(Phosphor_Microphone, 'wiggle', 'Mic');
+export const Minimize2 = withIconMotion(Phosphor_ArrowsIn, 'press', 'Minimize2');
+export const Minus = withIconMotion(Phosphor_Minus, 'press', 'Minus');
+export const MinusCircle = withIconMotion(Phosphor_MinusCircle, 'press', 'MinusCircle');
+export const Monitor = withIconMotion(Phosphor_Monitor, 'press', 'Monitor');
+export const MoreHorizontal = withIconMotion(Phosphor_DotsThree, 'press', 'MoreHorizontal');
+export const MousePointer2 = withIconMotion(Phosphor_Cursor, 'nudge-right', 'MousePointer2');
+export const MoveDiagonal = withIconMotion(Phosphor_ArrowsOutCardinal, 'pop', 'MoveDiagonal');
+export const MoveVertical = withIconMotion(Phosphor_DotsSixVertical, 'press', 'MoveVertical');
+export const Music2 = withIconMotion(Phosphor_MusicNotes, 'swing', 'Music2');
+export const Network = withIconMotion(Phosphor_Network, 'bot-nod', 'Network');
+export const Newspaper = withIconMotion(Phosphor_Newspaper, 'open-book', 'Newspaper');
+export const OctagonX = withIconMotion(Phosphor_XCircle, 'wiggle', 'OctagonX');
+export const Orbit = withIconMotion(Phosphor_Planet, 'globe-turn', 'Orbit');
+export const Palette = withIconMotion(Phosphor_Palette, 'wiggle', 'Palette');
+export const PanelLeft = withIconMotion(Phosphor_Sidebar, 'nudge-left', 'PanelLeft');
+export const PanelRight = withIconMotion(Phosphor_SidebarSimple, 'nudge-right', 'PanelRight');
+export const Pause = withIconMotion(Phosphor_Pause, 'press', 'Pause');
+export const Pencil = withIconMotion(Phosphor_Pencil, 'wiggle', 'Pencil');
+export const PencilLine = withIconMotion(Phosphor_PencilLine, 'wiggle', 'PencilLine');
+export const PenTool = withIconMotion(Phosphor_PenNib, 'wiggle', 'PenTool');
+export const Percent = withIconMotion(Phosphor_Percent, 'chart-rise', 'Percent');
+export const PieChart = withIconMotion(Phosphor_ChartPieSlice, 'chart-rise', 'PieChart');
+export const PiggyBank = withIconMotion(Phosphor_PiggyBank, 'pop', 'PiggyBank');
+export const Pin = withIconMotion(Phosphor_PushPin, 'swing', 'Pin');
+export const PinOff = withIconMotion(Phosphor_PushPinSlash, 'wiggle', 'PinOff');
+export const Pipette = withIconMotion(Phosphor_Eyedropper, 'wiggle', 'Pipette');
+export const Plane = withIconMotion(Phosphor_Airplane, 'float', 'Plane');
+export const Play = withIconMotion(Phosphor_Play, 'nudge-right', 'Play');
+export const Plug = withIconMotion(Phosphor_Plug, 'wiggle', 'Plug');
+export const Plus = withIconMotion(Phosphor_Plus, 'pop', 'Plus');
+export const Paperclip = withIconMotion(Phosphor_Paperclip, 'swing', 'Paperclip');
+export const Power = withIconMotion(Phosphor_Power, 'pulse-beat', 'Power');
+export const Radio = withIconMotion(Phosphor_Radio, 'pulse-beat', 'Radio');
+export const Rss = withIconMotion(Phosphor_Rss, 'pulse-beat', 'Rss');
+export const Redo2 = withIconMotion(Phosphor_ArrowClockwise, 'swap-spin', 'Redo2');
+export const RefreshCcw = withIconMotion(Phosphor_ArrowsClockwise, 'swap-spin', 'RefreshCcw');
+export const RefreshCw = withIconMotion(Phosphor_ArrowsClockwise, 'swap-spin', 'RefreshCw');
+export const Rocket = withIconMotion(Phosphor_Rocket, 'float', 'Rocket');
+export const RotateCcw = withIconMotion(Phosphor_ArrowCounterClockwise, 'swap-spin', 'RotateCcw');
+export const Ruler = withIconMotion(Phosphor_Ruler, 'wiggle', 'Ruler');
+export const Save = withIconMotion(Phosphor_FloppyDisk, 'press', 'Save');
+export const ScanEye = withIconMotion(Phosphor_Eye, 'search-tilt', 'ScanEye');
+export const ScanSearch = withIconMotion(Phosphor_Scan, 'search-tilt', 'ScanSearch');
+export const Scissors = withIconMotion(Phosphor_Scissors, 'wiggle', 'Scissors');
+export const ScrollText = withIconMotion(Phosphor_Scroll, 'open-book', 'ScrollText');
+export const Search = withIconMotion(Phosphor_MagnifyingGlass, 'search-tilt', 'Search');
+export const SearchX = withIconMotion(Phosphor_MagnifyingGlassMinus, 'search-tilt', 'SearchX');
+export const Server = withIconMotion(Phosphor_HardDrives, 'bot-nod', 'Server');
+export const Settings = withIconMotion(Phosphor_GearSix, 'spin-gear', 'Settings');
+export const Settings2 = withIconMotion(Phosphor_SlidersHorizontal, 'wiggle', 'Settings2');
+export const Shield = withIconMotion(Phosphor_Shield, 'lock-snap', 'Shield');
+export const ShieldAlert = withIconMotion(Phosphor_ShieldWarning, 'wiggle', 'ShieldAlert');
+export const ShieldCheck = withIconMotion(Phosphor_ShieldCheck, 'lock-snap', 'ShieldCheck');
+export const ShieldPlus = withIconMotion(Phosphor_ShieldPlus, 'lock-snap', 'ShieldPlus');
+export const ShieldOff = withIconMotion(Phosphor_ShieldSlash, 'wiggle', 'ShieldOff');
+export const ShieldQuestion = withIconMotion(Phosphor_ShieldChevron, 'lock-snap', 'ShieldQuestion');
+export const Ship = withIconMotion(Phosphor_Boat, 'float', 'Ship');
+export const Sigma = withIconMotion(Phosphor_Sigma, 'chart-rise', 'Sigma');
+export const Sliders = withIconMotion(Phosphor_Sliders, 'wiggle', 'Sliders');
+export const SlidersHorizontal = withIconMotion(Phosphor_SlidersHorizontal, 'wiggle', 'SlidersHorizontal');
+export const Shuffle = withIconMotion(Phosphor_Shuffle, 'swap-spin', 'Shuffle');
+export const SlackLogo = withIconMotion(Phosphor_SlackLogo, 'brand', 'SlackLogo');
+export const GoogleLogo = withIconMotion(Phosphor_GoogleLogo, 'brand', 'GoogleLogo');
+export const MicrosoftTeamsLogo = withIconMotion(Phosphor_MicrosoftTeamsLogo, 'brand', 'MicrosoftTeamsLogo');
+export const Spline = withIconMotion(Phosphor_BezierCurve, 'chart-rise', 'Spline');
+export const Sprout = withIconMotion(Phosphor_Plant, 'float', 'Sprout');
+export const Square = withIconMotion(Phosphor_Square, 'press', 'Square');
+export const SquareCode = withIconMotion(Phosphor_Code, 'bot-nod', 'SquareCode');
+export const SquarePen = withIconMotion(Phosphor_PencilSimple, 'wiggle', 'SquarePen');
+export const SquareTerminal = withIconMotion(Phosphor_TerminalWindow, 'bot-nod', 'SquareTerminal');
+export const Star = withIconMotion(Phosphor_Star, 'spark-glow', 'Star');
+export const StickyNote = withIconMotion(Phosphor_Note, 'open-book', 'StickyNote');
+export const Sun = withIconMotion(Phosphor_Sun, 'spark-glow', 'Sun');
+export const Moon = withIconMotion(Phosphor_Moon, 'float', 'Moon');
+export const Table2 = withIconMotion(Phosphor_Table, 'press', 'Table2');
+export const Target = withIconMotion(Phosphor_Target, 'pop', 'Target');
+export const Terminal = withIconMotion(Phosphor_Terminal, 'bot-nod', 'Terminal');
+export const TelegramLogo = withIconMotion(Phosphor_TelegramLogo, 'brand', 'TelegramLogo');
+export const ThumbsDown = withIconMotion(Phosphor_ThumbsDown, 'nudge-down', 'ThumbsDown');
+export const ThumbsUp = withIconMotion(Phosphor_ThumbsUp, 'nudge-up', 'ThumbsUp');
+export const Timer = withIconMotion(Phosphor_Timer, 'tick', 'Timer');
+export const Trash2 = withIconMotion(Phosphor_Trash, 'wiggle', 'Trash2');
+export const TrendingDown = withIconMotion(Phosphor_TrendDown, 'nudge-down', 'TrendingDown');
+export const TrendingUp = withIconMotion(Phosphor_TrendUp, 'nudge-up', 'TrendingUp');
+export const Trophy = withIconMotion(Phosphor_Trophy, 'swing', 'Trophy');
+export const Type = withIconMotion(Phosphor_TextT, 'press', 'Type');
+export const Undo2 = withIconMotion(Phosphor_ArrowUUpLeft, 'nudge-left', 'Undo2');
+export const Unplug = withIconMotion(Phosphor_Plugs, 'wiggle', 'Unplug');
+export const Upload = withIconMotion(Phosphor_Upload, 'nudge-up', 'Upload');
+export const User = withIconMotion(Phosphor_User, 'pop', 'User');
+export const Users = withIconMotion(Phosphor_Users, 'pop', 'Users');
+export const UsersThree = withIconMotion(Phosphor_UsersThree, 'pop', 'UsersThree');
+export const Volume2 = withIconMotion(Phosphor_SpeakerHigh, 'pulse-beat', 'Volume2');
+export const VolumeX = withIconMotion(Phosphor_SpeakerSlash, 'press', 'VolumeX');
+export const Wallet = withIconMotion(Phosphor_Wallet, 'pop', 'Wallet');
+export const Waypoints = withIconMotion(Phosphor_Path, 'bot-nod', 'Waypoints');
+export const Webhook = withIconMotion(Phosphor_WebhooksLogo, 'bot-nod', 'Webhook');
+export const WhatsappLogo = withIconMotion(Phosphor_WhatsappLogo, 'brand', 'WhatsappLogo');
+export const Wrench = withIconMotion(Phosphor_Wrench, 'wiggle', 'Wrench');
+export const X = withIconMotion(Phosphor_X, 'press', 'X');
+export const XCircle = withIconMotion(Phosphor_XCircle, 'wiggle', 'XCircle');
+export const XIcon = withIconMotion(Phosphor_X, 'press', 'XIcon');
+export const Zap = withIconMotion(Phosphor_Lightning, 'pulse-beat', 'Zap');
+export const ZoomIn = withIconMotion(Phosphor_MagnifyingGlassPlus, 'search-tilt', 'ZoomIn');
+export const ZoomOut = withIconMotion(Phosphor_MagnifyingGlassMinus, 'search-tilt', 'ZoomOut');
+export const Diamond = withIconMotion(Phosphor_Diamond, 'spark-glow', 'Diamond');
+export const Triangle = withIconMotion(Phosphor_Triangle, 'pop', 'Triangle');
+export const Hexagon = withIconMotion(Phosphor_Hexagon, 'spin-gear', 'Hexagon');
+export const Pentagon = withIconMotion(Phosphor_Pentagon, 'pop', 'Pentagon');
+export const Octagon = withIconMotion(Phosphor_Octagon, 'press', 'Octagon');
+export const Brush = withIconMotion(Phosphor_PaintBrush, 'wiggle', 'Brush');
+export const Highlighter = withIconMotion(Phosphor_Highlighter, 'wiggle', 'Highlighter');
+export const Rectangle = withIconMotion(Phosphor_Rectangle, 'press', 'Rectangle');
+export const Magnet = withIconMotion(Phosphor_Magnet, 'wiggle', 'Magnet');
+export const Marquee = withIconMotion(Phosphor_Selection, 'press', 'Marquee');

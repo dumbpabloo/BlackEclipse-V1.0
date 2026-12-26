@@ -215,7 +215,7 @@ export function ChatPane({
           m.status !== 'completed' &&
           m.status !== 'error' &&
           m.status !== 'cancelled' &&
-          !m.content.trim()
+          (!m.runId || m.runId === turn.runId)
         ) {
           msgIndex = i;
           break;
@@ -251,6 +251,7 @@ export function ChatPane({
       error: turn.error,
       pendingApproval: turn.pendingApproval,
       pendingClarification: turn.pendingClarification,
+      visuals: turn.visuals,
       uiToolCalls: turn.uiToolCalls,
       uiActivities: turn.uiActivities,
       uiSharedState: turn.uiSharedState,
@@ -266,6 +267,11 @@ export function ChatPane({
     chatId: conversationId ?? undefined,
     focus: focused,
     onTurn: applyReattachedTurn,
+    seedText: (runId) => {
+      const chat = conversationsRef.current.find((c) => c.id === conversationIdRef.current);
+      const existing = chat?.messages.find((m) => m.role === 'assistant' && m.runId === runId);
+      return existing?.content;
+    },
   });
   const goalRun = useGoalRunning(conversationId);
   const goalActive = goalRun.running;

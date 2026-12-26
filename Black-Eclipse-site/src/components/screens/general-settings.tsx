@@ -1,26 +1,14 @@
 "use client";
 
 // ── General settings panel ────────────────────────────────────────────────
-// The "General" tab of the merged General/Customization surface. Grouped into
-// titled sections so related preferences sit together instead of one long mix:
-//
-//   * Startup & Display — the server-backed default market / refresh interval
-//     and the local-only display currency / timezone. (The app always boots on
-//     the Eclipse Agent page, so there is no start-screen control.)
-//   * Live Data         — how often dashboards re-fetch prices.
-//   * Safety            — destructive-action confirmation (localStorage via
-//     `general-prefs`).
-//
-// The ChatBot page backdrop/wordmark now lives on Customization › ChatBot Page.
-//
-// It is self-contained: the parent passes the values it already fetched and a
-// persist callback, keeping the merge additive and the parent shell thin.
+// Uses canonical `SettingsSection` / `SettingsRow` / `SettingsToggle`
+// primitives (T3Code structural rhythm × IMPRINT frosted glass) with explicit
+// `device` vs `workspace` scope badges and `data-setting-id` search targets.
 
 import { useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/lib/ui/confirm-dialog";
 import { Loader2, Monitor, RefreshCcw, RotateCcw, ShieldCheck, Wrench } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DISPLAY_CURRENCIES, getDisplayCurrency, setDisplayCurrency } from "@/lib/currency";
 import { DISPLAY_TIMEZONES, browserTimeZone, getDisplayTimeZone, isValidTimeZone, setDisplayTimeZone } from "@/lib/timezone";
@@ -31,18 +19,15 @@ import {
 import { useWindowGlass } from "@/lib/desktop/window-glass";
 import { useTaskbarBadgeEnabled } from "@/lib/desktop/taskbar";
 import { useLaunchPrefs } from "@/lib/desktop/launch-prefs";
-import { Field, Panel, SubSection, Toggle } from "./settings-ui";
+import { SettingsRow, SettingsSection, SettingsToggle } from "@/components/settings/primitives";
+import { useOptionalSettingsContext } from "@/components/settings/settings-context";
 
 export interface GeneralAppPreferences {
   defaultMarket: string;
   refreshMs: number;
 }
 
-// Fallback market list, used only when /api/markets has not answered yet. It is
-// the full supported universe (not a hardcoded few) so the selector is never
-// silently narrowed to 4 markets.
 const ALL_MARKETS = HEATMAP_MARKETS.map((m) => ({ id: m.id, label: m.country }));
-
 const REFRESH_OPTIONS = [10000, 15000, 30000, 60000];
 
 export function GeneralSettingsPanel({
@@ -51,18 +36,20 @@ export function GeneralSettingsPanel({
   onPrefsChange,
   onGeneralChange,
 }: {
-  /** Markets loaded from JDDS; empty falls back to the built-in list. */
   markets: { id: string; country: string }[];
   prefs: GeneralAppPreferences;
   onPrefsChange: (patch: Partial<GeneralAppPreferences>) => void;
-  /** Notify the shell so its in-memory copy (destructive-clear gate) stays fresh. */
   onGeneralChange?: (prefs: GeneralPrefs) => void;
 }) {
+  const ctx = useOptionalSettingsContext();
+  const hl = (id: string) => ctx?.highlightId === id;
+
   const [general, setGeneral] = useState<GeneralPrefs>(DEFAULT_GENERAL_PREFS);
   useEffect(() => { setGeneral(loadGeneralPrefs()); }, []);
   const windowGlass = useWindowGlass();
   const taskbarBadge = useTaskbarBadgeEnabled();
   const launchPrefs = useLaunchPrefs();
+
   const updateGeneral = (patch: Partial<GeneralPrefs>) => {
     setGeneral((g) => {
       const next = { ...g, ...patch };
@@ -123,192 +110,199 @@ export function GeneralSettingsPanel({
   };
 
   return (
-    <div className="animate-fade-in-up space-y-6">
-      {/* Startup & Display — how the app opens and renders values. */}
-      <SubSection icon={Monitor} title="Startup & Display">
-        <Panel className="p-5 md:p-6 space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Default Market">
-              <Select value={prefs.defaultMarket} onValueChange={(v) => onPrefsChange({ defaultMarket: v ?? "US" })}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {markets.length > 0
-                    ? markets.map((m) => <SelectItem key={m.id} value={m.id}>{m.country}</SelectItem>)
-                    : ALL_MARKETS.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-          <Field label="Display Currency" hint="All portfolio totals, charts and analytics show in this currency. Individual asset prices keep their native market currency.">
-            <Select value={currency} onValueChange={applyCurrency}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DISPLAY_CURRENCIES.map((c) => (
-                  <SelectItem key={c.code} value={c.code}>{c.code} — {c.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field
-            label="Display Timezone"
-            hint="Timestamps across the app (including Investor Eye event times) render in this zone. The zone is always printed with the time."
-          >
-            <Select value={timeZone} onValueChange={applyTimeZone}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={browserTimeZone()}>Device timezone — {browserTimeZone()}</SelectItem>
-                {DISPLAY_TIMEZONES.filter((t) => t.id !== browserTimeZone()).map((t) => (
-                  <SelectItem key={t.id} value={t.id}>{t.label} — {t.id}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </Panel>
-      </SubSection>
+    <div className="space-y-6">
+      {/* Startup & Display */}
+      <SettingsSection title="Startup & Display" icon={Monitor} scope="mixed">
+        <SettingsRow
+          id="general.market"
+          highlighted={hl("general.market")}
+          title="Default market"
+          description="Initial market region shown across dashboards."
+          scope="workspace"
+          stackOnMobile
+        >
+          <Select value={prefs.defaultMarket} onValueChange={(v) => onPrefsChange({ defaultMarket: v ?? "US" })}>
+            <SelectTrigger className="w-full sm:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {markets.length > 0
+                ? markets.map((m) => <SelectItem key={m.id} value={m.id}>{m.country}</SelectItem>)
+                : ALL_MARKETS.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
 
-      {/* Desktop-only: the native shell applies acrylic behind a transparent
-          window; this switch controls the app-side translucency. */}
+        <SettingsRow
+          id="general.currency"
+          highlighted={hl("general.currency")}
+          title="Display currency"
+          description="Portfolio totals and analytics render in this currency; individual asset prices keep their native market currency."
+          scope="device"
+          stackOnMobile
+        >
+          <Select value={currency} onValueChange={applyCurrency}>
+            <SelectTrigger className="w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DISPLAY_CURRENCIES.map((c) => (
+                <SelectItem key={c.code} value={c.code}>{c.code} — {c.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+
+        <SettingsRow
+          id="general.timezone"
+          highlighted={hl("general.timezone")}
+          title="Display timezone"
+          description="Timestamps across the app render in this zone, printed alongside the time."
+          scope="device"
+          stackOnMobile
+        >
+          <Select value={timeZone} onValueChange={applyTimeZone}>
+            <SelectTrigger className="w-full sm:w-60">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={browserTimeZone()}>Device timezone — {browserTimeZone()}</SelectItem>
+              {DISPLAY_TIMEZONES.filter((t) => t.id !== browserTimeZone()).map((t) => (
+                <SelectItem key={t.id} value={t.id}>{t.label} — {t.id}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsSection>
+
+      {/* Desktop Window */}
       {(windowGlass.available || taskbarBadge.available || launchPrefs.available) && (
-        <SubSection icon={Monitor} title="Window">
-          <Panel className="p-5 md:p-6">
-            {windowGlass.available && (
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">Glass window</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    Translucent, blurred window over your desktop. The left sidebar stays solid.
-                  </p>
+        <SettingsSection title="Window" icon={Monitor} scope="device">
+          {windowGlass.available && (
+            <SettingsRow
+              id="general.window-glass"
+              highlighted={hl("general.window-glass")}
+              title="Glass window"
+              description="Translucent, blurred window over your desktop. The left sidebar stays solid."
+            >
+              <SettingsToggle
+                checked={windowGlass.enabled}
+                onChange={windowGlass.setEnabled}
+                label="Glass window"
+              />
+            </SettingsRow>
+          )}
+          {taskbarBadge.available && (
+            <SettingsRow
+              id="general.taskbar"
+              highlighted={hl("general.taskbar")}
+              title="Taskbar activity"
+              description="Unread badge count and progress bar while Eclipse is working."
+            >
+              <SettingsToggle
+                checked={taskbarBadge.enabled}
+                onChange={taskbarBadge.setEnabled}
+                label="Taskbar activity"
+              />
+            </SettingsRow>
+          )}
+          {launchPrefs.available && (
+            <>
+              <SettingsRow
+                id="general.fast-launch"
+                highlighted={hl("general.fast-launch")}
+                title="Fast launch"
+                description="Keep Eclipse warm in the tray when you close the window for instant reopening."
+              >
+                <SettingsToggle
+                  checked={launchPrefs.keepWarm}
+                  onChange={launchPrefs.setKeepWarm}
+                  label="Fast launch"
+                />
+              </SettingsRow>
+              <SettingsRow
+                id="general.autostart"
+                highlighted={hl("general.autostart")}
+                title="Start with Windows"
+                description="Launch Eclipse minimized when you sign in."
+              >
+                <SettingsToggle
+                  checked={launchPrefs.autoStart}
+                  onChange={launchPrefs.setAutoStart}
+                  label="Start with Windows"
+                />
+              </SettingsRow>
+              {launchPrefs.error && (
+                <div className="px-5 py-2.5 text-[11px] text-destructive">
+                  {launchPrefs.error}
                 </div>
-                <Toggle checked={windowGlass.enabled} onChange={windowGlass.setEnabled} />
-              </div>
-            )}
-            {windowGlass.available && taskbarBadge.available && (
-              <div className="my-4 h-px bg-white/10 dark:bg-white/5" />
-            )}
-            {taskbarBadge.available && (
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">Taskbar activity</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    A red badge with the unread count when something arrives while you are
-                    elsewhere, and a progress bar while Eclipse is working. Closing the window
-                    keeps Eclipse in the taskbar.
-                  </p>
-                </div>
-                <Toggle checked={taskbarBadge.enabled} onChange={taskbarBadge.setEnabled} />
-              </div>
-            )}
-            {launchPrefs.available && (
-              <>
-                <div className="my-4 h-px bg-white/10 dark:bg-white/5" />
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Fast launch</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      Keep Eclipse running in the taskbar when you close the window, so reopening
-                      it is instant instead of starting a fresh window. Quit from the tray to exit
-                      completely.
-                    </p>
-                  </div>
-                  <Toggle checked={launchPrefs.keepWarm} onChange={launchPrefs.setKeepWarm} />
-                </div>
-                <div className="my-4 h-px bg-white/10 dark:bg-white/5" />
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Start with Windows</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      Launch Eclipse minimized when you sign in, so it is already warm the first
-                      time you open it.
-                    </p>
-                  </div>
-                  <Toggle checked={launchPrefs.autoStart} onChange={launchPrefs.setAutoStart} />
-                </div>
-                {launchPrefs.error && (
-                  <p className="mt-3 text-[11px] text-destructive">{launchPrefs.error}</p>
-                )}
-              </>
-            )}
-          </Panel>
-        </SubSection>
+              )}
+            </>
+          )}
+        </SettingsSection>
       )}
 
-      {/* Live Data — polling cadence for dashboards. */}
-      <SubSection icon={RefreshCcw} title="Live Data">
-        <Panel className="p-5 md:p-6">
-          <Field label="Live Refresh" hint="How often dashboards re-fetch prices.">
-            <Select value={String(prefs.refreshMs)} onValueChange={(v) => onPrefsChange({ refreshMs: Number(v) })}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {REFRESH_OPTIONS.map((ms) => (
-                  <SelectItem key={ms} value={String(ms)}>{ms / 1000}s</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </Panel>
-      </SubSection>
+      {/* Live Data */}
+      <SettingsSection title="Live Data" icon={RefreshCcw} scope="workspace">
+        <SettingsRow
+          id="general.refresh"
+          highlighted={hl("general.refresh")}
+          title="Live refresh interval"
+          description="How often dashboards re-fetch prices."
+          stackOnMobile
+        >
+          <Select value={String(prefs.refreshMs)} onValueChange={(v) => onPrefsChange({ refreshMs: Number(v) })}>
+            <SelectTrigger className="w-full sm:w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {REFRESH_OPTIONS.map((ms) => (
+                <SelectItem key={ms} value={String(ms)}>{ms / 1000}s</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsSection>
 
-      {/* Setup — re-run the first-run questions without touching data. */}
-      <SubSection icon={Wrench} title="Setup">
-        <Panel className="p-5 md:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <Label className="text-xs text-muted-foreground font-medium">Run setup again</Label>
-              <p className="text-[10px] text-muted-foreground/70 mt-0.5">
-                Reopens the welcome, AI and data questions. Keys, chats, portfolio and research
-                are kept; you can change any answer.
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="cursor-pointer rounded-xl"
-              disabled={setupBusy}
-              onClick={() => void restartOnboarding()}
-            >
-              {setupBusy ? <Loader2 size={14} className="animate-spin" /> : <Wrench size={14} />}
-              Run setup again
-            </Button>
-          </div>
-        </Panel>
-      </SubSection>
+      {/* Setup & Safety */}
+      <SettingsSection title="Setup & Safety" icon={ShieldCheck} scope="mixed">
+        <SettingsRow
+          id="general.confirm-destructive"
+          highlighted={hl("general.confirm-destructive")}
+          title="Confirm before clearing data"
+          description="Ask first before wiping local chats, watchlist, or portfolio from System & Data."
+          scope="device"
+        >
+          <SettingsToggle
+            checked={general.confirmDestructive}
+            onChange={(v) => updateGeneral({ confirmDestructive: v })}
+            label="Confirm before clearing data"
+          />
+        </SettingsRow>
 
-      {/* Safety — destructive-action guardrails. */}
-      <SubSection icon={ShieldCheck} title="Behavior & Safety">
-        <Panel className="p-5 md:p-6">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <Label className="text-xs text-muted-foreground font-medium">Confirm before clearing data</Label>
-              <p className="text-[10px] text-muted-foreground/70 mt-0.5">
-                Ask first before wiping local chats, watchlist or portfolio from the Data &amp; Storage tab.
-              </p>
-            </div>
-            <Toggle
-              checked={general.confirmDestructive}
-              onChange={(v) => updateGeneral({ confirmDestructive: v })}
-            />
-          </div>
-        </Panel>
-      </SubSection>
-
-      {/* Updates moved to their own Settings › Updates section, where the full
-          check → stage → restart flow (and the auto-check preference) lives. */}
-
-      {/* Background + landing wordmark moved to Customization › ChatBot Page,
-          alongside the conversation font, so every ChatBot-page look lives in
-          one place. */}
+        <SettingsRow
+          id="general.setup"
+          highlighted={hl("general.setup")}
+          title="Run setup again"
+          description="Reopens the welcome, AI, and data questions. Your keys, chats, and portfolio are kept."
+          scope="workspace"
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            className="cursor-pointer rounded-lg"
+            disabled={setupBusy}
+            onClick={() => void restartOnboarding()}
+          >
+            {setupBusy ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Wrench size={13} className="mr-1.5" />}
+            Run setup
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
 
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" className="cursor-pointer rounded-xl" onClick={resetAll}>
-          <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reset General to defaults
+        <Button variant="ghost" size="sm" className="cursor-pointer rounded-lg text-muted-foreground hover:text-foreground" onClick={resetAll}>
+          <RotateCcw size={13} className="mr-1.5" /> Reset General defaults
         </Button>
       </div>
     </div>

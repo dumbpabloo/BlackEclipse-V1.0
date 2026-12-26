@@ -32,7 +32,9 @@ describe("chart palette storage lifecycle", () => {
     expect(getChartPalette().lines.primary).toBe("#aabbcc");
     getChartPalette();
     useChartPaletteStore.getState().hydrate();
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.getItem).toHaveBeenCalledTimes(2);
+    expect(storage.getItem).toHaveBeenCalledWith(key);
+    expect(storage.getItem).toHaveBeenCalledWith("be_chart_palette_follow_v1");
     expect(window.addEventListener).toHaveBeenCalledTimes(1);
     expect(storage.setItem).not.toHaveBeenCalled();
   });
@@ -167,6 +169,32 @@ describe("chart palette storage lifecycle", () => {
     useChartPaletteStore.getState().setPreview(null);
     expect(listener).toHaveBeenCalledTimes(2);
     unsubscribe();
+  });
+
+  it("follows the active theme palette unless the user overrides it", async () => {
+    const { getChartPalette, useChartPaletteStore } = await import("./chart-palette-store");
+    const themePalette = {
+      candles: { up: "#111111", down: "#222222", neutral: "#333333" },
+      lines: { primary: "#444444", series: ["#444444", "#555555", "#666666", "#777777", "#888888", "#999999"] },
+      heatmap: { up: "#aaaaaa", mid: "#bbbbbb", down: "#cccccc" },
+    };
+    useChartPaletteStore.getState().setThemePalette(themePalette);
+    expect(getChartPalette().lines.primary).toBe("#444444");
+    // Editing a color pins a manual override based on the theme palette.
+    useChartPaletteStore.getState().setSection("candles", { up: "#abcdef" });
+    expect(getChartPalette().candles.up).toBe("#abcdef");
+    expect(getChartPalette().lines.primary).toBe("#444444");
+    expect(useChartPaletteStore.getState().override).toBe(true);
+    // A new theme no longer changes the chart while a manual override is active.
+    useChartPaletteStore.getState().setThemePalette({
+      ...themePalette,
+      lines: { ...themePalette.lines, primary: "#eeeeee" },
+    });
+    expect(getChartPalette().lines.primary).toBe("#444444");
+    // Following the theme again adopts the latest theme palette.
+    useChartPaletteStore.getState().followTheme();
+    expect(useChartPaletteStore.getState().override).toBe(false);
+    expect(getChartPalette().lines.primary).toBe("#eeeeee");
   });
 
   it("does not mark server reads as hydrated or prevent later client hydration", async () => {

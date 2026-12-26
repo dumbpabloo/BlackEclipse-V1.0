@@ -9,15 +9,34 @@ import { memo, useEffect, useMemo } from 'react';
 import { Markdown } from './markdown';
 import { PROSE_MEASURE, STRUCTURED_MEASURE } from './chat-layout';
 import { ResponseView } from '@/components/response/response-view';
+import { EclipseVisualFrame } from '@/components/visuals';
 import { registerEclipseToolRenderers } from '@/components/response/tool-renderers';
 import { registerNativeUiToolRenderers } from '@/components/chat/v2/native-tool-renderers';
 import { hasResponseFence } from '@/lib/response/fence-check';
 import { planMarkdown, plannerUpgraded } from '@/lib/response/planner';
+import type { VisualRenderRef } from '@/types/chat';
 import {
   ActivitySurfaceRenderer,
   ToolCallRenderer,
   type StreamedToolCall,
 } from '@/lib/ui-runtime';
+
+/** A visual_render tool call result can carry the published reference directly. */
+function visualAttachmentIdFromResult(result: unknown): string | null {
+  let parsed: unknown = result;
+  if (typeof result === 'string') {
+    try {
+      parsed = JSON.parse(result);
+    } catch {
+      return null;
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const ref = (parsed as Record<string, unknown>).visualRender;
+  if (!ref || typeof ref !== 'object') return null;
+  const id = (ref as Record<string, unknown>).attachmentId;
+  return typeof id === 'string' && id ? id : null;
+}
 
 /** A model-authored app fence — Markdown must own it so it renders live. */
 const APP_FENCE = /(^|\n)\s*```(?:html|htm|xhtml|svg|eclipse-app)\b/i;
@@ -44,6 +63,10 @@ export const AssistantContent = memo(function AssistantContent({
   compact,
   streaming,
   onFollowup,
+  visuals,
+  highlightedVisualId,
+  onQuoteVisual,
+  onShortcut,
   uiToolCalls,
   uiActivities,
   uiSuggestions,
@@ -53,6 +76,10 @@ export const AssistantContent = memo(function AssistantContent({
   compact: boolean;
   streaming: boolean;
   onFollowup?: (prompt: string) => void;
+  visuals?: VisualRenderRef[];
+  highlightedVisualId?: string | null;
+  onQuoteVisual?: (text: string, sourceTitle: string) => void;
+  onShortcut?: (shortcut: 'escape' | 'find' | 'command' | 'sidebar' | 'workbench') => void;
   uiToolCalls?: StreamedToolCall[];
   uiActivities?: StreamedActivity[];
   uiSuggestions?: string[];
@@ -70,7 +97,8 @@ export const AssistantContent = memo(function AssistantContent({
     return plannerUpgraded(response) ? response : null;
   }, [content, streaming]);
 
-  const body = planned ? (
+  const hasContent = content.trim().length > 0;
+  const body = !hasContent ? null : planned ? (
     // Structured answers (charts, tables, diagrams) fill the transcript column
     // — no measure cap; see `chat-layout.ts`.
     <div className={STRUCTURED_MEASURE}>
@@ -89,8 +117,19 @@ export const AssistantContent = memo(function AssistantContent({
     />
   );
 
+  const publishedVisuals = (visuals ?? []).filter(
+    (visual): visual is VisualRenderRef & { url: string } =>
+      typeof visual.url === 'string' && visual.url.length > 0,
+  );
+  const publishedIds = new Set(publishedVisuals.map((visual) => visual.attachmentId));
+  const visibleToolCalls = (uiToolCalls ?? []).filter((tc) => {
+    if (tc.name !== 'visual_render') return true;
+    const id = visualAttachmentIdFromResult(tc.result);
+    return !(id !== null && publishedIds.has(id));
+  });
   const hasOutOfBandUi =
-    (uiToolCalls && uiToolCalls.length > 0) ||
+    publishedVisuals.length > 0 ||
+    visibleToolCalls.length > 0 ||
     (uiActivities && uiActivities.length > 0) ||
     (uiSuggestions && uiSuggestions.length > 0 && !streaming);
   if (!hasOutOfBandUi) return body;
@@ -98,7 +137,22 @@ export const AssistantContent = memo(function AssistantContent({
   return (
     <div className="flex w-full flex-col gap-2.5">
       {body}
-      {uiToolCalls?.map((tc) => (
+      {publishedVisuals.map((visual) => (
+        <EclipseVisualFrame
+          key={visual.attachmentId}
+          id={visual.attachmentId}
+          title={visual.title}
+          url={visual.url}
+          initialHeight={visual.height}
+          heights={visual.heights}
+          provenance={visual.provenance}
+          dataSources={visual.dataSources}
+          highlighted={highlightedVisualId === visual.attachmentId}
+          onQuote={onQuoteVisual}
+          onShortcut={onShortcut}
+        />
+      ))}
+      {visibleToolCalls.map((tc) => (
         <ToolCallRenderer
           key={tc.toolCallId}
           toolCall={tc}

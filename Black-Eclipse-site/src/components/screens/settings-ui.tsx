@@ -40,38 +40,11 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-/** Compact switch control (not the shadcn Switch — matches the Settings look). */
-export function Toggle({
-  checked,
-  onChange,
-  disabled,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center border rounded-full transition-colors",
-        disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
-        checked ? "bg-primary/25 border-primary/50" : "bg-muted/60 border-border",
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-3.5 w-3.5 transform rounded-full shadow-sm transition-transform",
-          checked ? "translate-x-[18px] bg-primary" : "translate-x-[2px] bg-muted-foreground/70",
-        )}
-      />
-    </button>
-  );
-}
+import { SettingsToggle } from "@/components/settings/primitives";
+import { useOptionalSettingsContext } from "@/components/settings/settings-context";
+
+/** Re-export of the canonical Settings switch so legacy imports share one control. */
+export const Toggle = SettingsToggle;
 
 /** Parse hex (#rgb / #rrggbb) or rgb()/rgba() into canonical lowercase #rrggbb. */
 export function colorInputToHex(raw: string): string | null {
@@ -212,11 +185,16 @@ export function SectionHeader({
   icon: Icon,
   title,
   description,
+  alwaysShow = false,
 }: {
   icon: React.ElementType;
   title: string;
   description: React.ReactNode;
+  /** Keep visible inside SettingsShell when used as a sub-tab heading. */
+  alwaysShow?: boolean;
 }) {
+  const inSettingsShell = Boolean(useOptionalSettingsContext());
+  if (inSettingsShell && !alwaysShow) return null;
   return (
     <div className="mb-6">
       <div className="flex items-center gap-3">

@@ -22,6 +22,7 @@ vi.mock('@/lib/notifications/focus', () => ({ isViewerFocused: () => true }));
 
 import { runManager } from './run-manager';
 import { attachRunStream, getRunSnapshot, loadActiveRun } from './registry';
+import type { HarnessUiEvent } from './events';
 
 function args(chatId: string) {
   return {
@@ -244,6 +245,30 @@ describe('conversation-scoped run manager', () => {
     expect(last.status).toBe('error');
     expect(last.error?.code).toBe('RUN_ORPHANED');
     expect(runManager.get('chat_reattach_fail').active).toBe(false);
+  });
+
+  it('keeps the persisted narration when reattaching to a live run', async () => {
+    vi.mocked(loadActiveRun).mockReturnValueOnce({ runId: 'run_live_seed', chatId: 'chat_reattach_seed', at: Date.now() });
+    vi.mocked(getRunSnapshot).mockResolvedValueOnce({ status: 'running' });
+    vi.mocked(attachRunStream).mockImplementationOnce(
+      async (_runId: string, options?: { onEvent?: (event: HarnessUiEvent) => void }) => {
+        options?.onEvent?.({ kind: 'delta', text: 'Next I check the preview.' });
+        return 'Next I check the preview.';
+      },
+    );
+    const onTurn = vi.fn();
+
+    runManager.reattach('chat_reattach_seed', onTurn, (runId) =>
+      runId === 'run_live_seed' ? "I'll inspect the current session first." : undefined,
+    );
+
+    const first = onTurn.mock.calls[0]?.[0] as { text: string };
+    expect(first.text).toBe("I'll inspect the current session first.");
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const last = onTurn.mock.calls.at(-1)?.[0] as { text: string };
+    expect(last.text).toContain("I'll inspect the current session first.");
+    expect(last.text).toContain('Next I check the preview.');
   });
 
   it('cancel on a reattached live run stops immediately even if the runtime ignores it', async () => {

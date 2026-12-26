@@ -871,7 +871,8 @@ function StockChatContent() {
           goalStartMessage(turn.goalId, goalObjectiveFromPrompt(userMsg.content)), turn.done);
         return;
       }
-      const persistKey = `${turn.status}:${turn.activities?.length ?? 0}:${turn.changes?.length ?? 0}`;
+      const visualKey = (turn.visuals ?? []).map((v) => v.attachmentId).join(',');
+      const persistKey = `${turn.status}:${turn.activities?.length ?? 0}:${turn.changes?.length ?? 0}:${turn.uiToolCalls?.length ?? 0}:${visualKey}`;
       const clock = persistClocks.current.get(placeholderId);
       const at = Date.now();
       const persist = turn.done || !clock || clock.key !== persistKey || at - clock.at > 2_000;
@@ -897,6 +898,7 @@ function StockChatContent() {
         error: turn.error,
         pendingApproval: turn.pendingApproval,
         pendingClarification: turn.pendingClarification,
+        visuals: turn.visuals,
         uiToolCalls: turn.uiToolCalls,
         uiActivities: turn.uiActivities,
         uiSharedState: turn.uiSharedState,
@@ -1666,9 +1668,10 @@ function StockChatContent() {
         modal={!themePreviewMode}
       >
         <DialogContent
+          showCloseButton={false}
           overlayClassName={cn(themePreviewMode && 'hidden')}
           className={cn(
-            'w-[calc(100%-2rem)] max-w-6xl sm:max-w-6xl h-[min(90dvh,880px)] p-0 gap-0 overflow-hidden rounded-2xl border border-white/10 glass-card-strong shadow-2xl text-foreground',
+            'w-[calc(100%-2rem)] max-w-[min(1440px,96vw)] sm:max-w-[min(1440px,96vw)] h-[min(92dvh,920px)] p-0 gap-0 overflow-hidden rounded-2xl border border-white/10 glass-card-strong shadow-2xl text-foreground',
             // Full-screen preview: keep the panel MOUNTED (draft state survives)
             // but hidden, so the real app is visible behind the floating bar.
             themePreviewMode && 'hidden',
