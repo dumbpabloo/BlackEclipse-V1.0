@@ -536,6 +536,10 @@ class AgenticService:
         # config; nothing is launched until `start_mcp()`. Selected read-only MCP
         # tools register into THIS registry, so execution stays authoritative.
         self.mcp = build_mcp_manager() if MCP_AVAILABLE else None
+        if self.mcp is not None:
+            # Attach the registry now so saving the first MCP server after boot
+            # (reload without a prior start_mcp call) can register its tools.
+            self.mcp.set_registry(self.registry)
         self.mcp_registered_tools: list[str] = []
         # Effectful-tool approvals (5G): persisted in the runtime's own DB and
         # consulted by every run's effect authorizer.

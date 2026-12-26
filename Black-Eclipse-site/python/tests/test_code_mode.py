@@ -62,7 +62,9 @@ async def test_code_mode_is_disabled_without_the_operator_flag(monkeypatch):
 def test_code_mode_limits_match_the_analysis_sandbox_headroom():
     from harness import code_mode
 
-    assert code_mode.DEFAULT_TIMEOUT_S >= 300
+    # Bounded 90 s default prevents runaway scripts; heavy work can still pass
+    # an explicit timeout_s up to the 600 s ceiling.
+    assert code_mode.DEFAULT_TIMEOUT_S == 90
     assert code_mode.MAX_TIMEOUT_S >= 600
     assert code_mode.DEFAULT_MEMORY_MB >= 4096
 
@@ -258,6 +260,7 @@ def test_bound_surface_hides_read_only_schemas_but_keeps_the_program_entry():
 
     for name, permission in (
         ("market_get_quote", "read"),
+        ("long_tail_read", "read"),
         ("portfolio_write", "write"),
         ("tool_code", "read"),
         ("harness_inspect", "read"),
@@ -267,14 +270,17 @@ def test_bound_surface_hides_read_only_schemas_but_keeps_the_program_entry():
             handler=_handler, permission=permission,
         ))
 
-    allowed = ["market_get_quote", "portfolio_write", "tool_code", "harness_inspect"]
+    allowed = ["market_get_quote", "long_tail_read", "portfolio_write", "tool_code", "harness_inspect"]
     surface = bound_surface(get_agent("eclipse-agent"), allowed, registry)
-    assert "market_get_quote" not in surface
+    # Everyday market reads stay visible; an unrelated read-only long tail is
+    # collapsed behind the program bridge.
+    assert "market_get_quote" in surface
+    assert "long_tail_read" not in surface
     assert "portfolio_write" in surface        # effectful is never hidden
     assert "tool_code" in surface
     assert "harness_inspect" in surface
     # Dispatch is untouched: the allowlist itself still permits the read.
-    assert "market_get_quote" in allowed
+    assert "long_tail_read" in allowed
 
 
 def test_bound_surface_keeps_the_native_strategy_chain_directly_visible():
@@ -299,7 +305,7 @@ def test_bound_surface_keeps_the_native_strategy_chain_directly_visible():
         "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
         "list_method_families", "recommend_methods", "mine_methods",
     ]
-    allowed = [*strategy, "market_get_quote", "tool_code", "tool_search", "tool_invoke"]
+    allowed = [*strategy, "market_get_quote", "long_tail_read", "tool_code", "tool_search", "tool_invoke"]
     for name in allowed:
         registry.register(ToolDefinition(
             name=name, description=name, input_schema={"type": "object"},
@@ -310,7 +316,7 @@ def test_bound_surface_keeps_the_native_strategy_chain_directly_visible():
     assert set(strategy) <= set(surface)
     assert {"tool_code", "tool_search", "tool_invoke"} <= set(surface)
     # The unrelated read-only long tail is still collapsed behind the bridge.
-    assert "market_get_quote" not in surface
+    assert "long_tail_read" not in surface
 
 
 def test_bound_surface_never_hides_reads_the_surface_cannot_reach():

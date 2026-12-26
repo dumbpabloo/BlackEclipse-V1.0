@@ -1044,9 +1044,9 @@ def effective_timeout_ms(
     what tests use to drive the floor.
 
     A `long_running` tool ignores the agent ceiling and uses its OWN declared
-    budget (still clamped to the global `TIMEOUT_CEILING_MS`). Such a tool is
-    responsible for bounding itself; the graph additionally caps it at the run's
-    remaining deadline.
+    budget, clamped only to the higher `LONG_RUNNING_TIMEOUT_CEILING_MS` (15
+    minutes). Such a tool is responsible for bounding itself; the graph
+    additionally caps it at the run's remaining deadline.
     """
     if long_running:
         raw = int(tool_timeout_ms) if tool_timeout_ms is not None else DEFAULT_TIMEOUT_MS

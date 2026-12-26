@@ -121,6 +121,15 @@ class MCPManager(IntrospectionMixin, OAuthFlowMixin, VerifyMixin, ExecutionMixin
         # the event is only logged.
         self._event_sink: Any = None
 
+    def set_registry(self, registry: ToolRegistry) -> None:
+        """Attach the ONE tool registry this manager registers MCP tools into.
+
+        Called at service construction so a first-time `reload()` (saving a
+        server when none was configured at boot) can register tools immediately
+        instead of silently dropping them because no registry was attached.
+        """
+        self._registry = registry
+
     def set_event_sink(self, sink: Any) -> None:
         """Attach an async `(event_type, data) -> None` sink for MCP events."""
         self._event_sink = sink

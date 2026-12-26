@@ -1,7 +1,7 @@
 {
-  "digest": "e03d900d1268d101",
+  "digest": "06f3a4fb4e5ef0b2",
   "manifestVersion": "1",
-  "toolCount": 1258,
+  "toolCount": 1257,
   "tools": [
     {
       "deprecated": false,
@@ -224,75 +224,6 @@
       "permission": "read",
       "replacement": null,
       "risk": "none",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Dynamically discover Firecrawl Alexandria structured financial data tools (SEC EDGAR, Fiscal.ai, EODHD, FINRA, FRED, etc.) with their JSON schemas and credit costs. FREE (0 credits). Requires FIRECRAWL_API_KEY.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "detail": {
-            "default": "full",
-            "enum": [
-              "compact",
-              "summary",
-              "full"
-            ],
-            "type": "string"
-          },
-          "limit": {
-            "default": 10,
-            "type": "integer"
-          },
-          "query": {
-            "description": "Natural language description of needed financial data.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "query"
-        ],
-        "type": "object"
-      },
-      "name": "alexandria_discover",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Execute a discovered Firecrawl Alexandria tool (provider/capability). PAID credit-based (cached calls cost 0 credits; guarded by per-run credit cap). Preserves provenance, timestamps, UNTRUSTED wrapping, and optional strict point-in-time admissibility.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "as_of": {
-            "type": "string"
-          },
-          "capability": {
-            "type": "string"
-          },
-          "max_credits": {
-            "type": "integer"
-          },
-          "options": {
-            "type": "object"
-          },
-          "provider": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "provider",
-          "capability"
-        ],
-        "type": "object"
-      },
-      "name": "alexandria_query",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
       "version": "1.0.0"
     },
     {
@@ -12772,6 +12703,43 @@
     },
     {
       "deprecated": false,
+      "description": "Read recent live Eclipse runtime, frontend, Rust, and tool errors (plus recent capability gaps) for self-debugging and self-improvement. Read-only and secret-redacted.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "includeCapabilityGaps": {
+            "description": "Also include recent unfulfilled capability requests/gaps (default true).",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum number of recent diagnostic events to return (default 15).",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source": {
+            "description": "Filter live errors by source (default 'all').",
+            "enum": [
+              "all",
+              "frontend",
+              "python",
+              "rust",
+              "tool"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "eclipse_diagnostics",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Assemble and save a real report the user asked for: PDF, Word, Excel, PowerPoint, HTML, Markdown or plain text. Give a title and `blocks` (heading/paragraph/bullets/numbers/table/chart/metrics/sources/page_break) or `sheets` for Excel. An HTML report is one self-contained file: inline CSS + print stylesheet, escaped text, no scripts and no external assets, with a contents list, metric cards, vector charts and right-aligned numeric tables; `data` is embedded as inert JSON (10MB cap) and `asOf` dates the report. `format=\"pdf\"` prints that same designed HTML through a headless browser (metrics, charts and sources included), falling back to a plain writer only when no browser exists. Computed values must be labelled as computed, with their inputs and method. The file is registered in the Artifact Center AND written to a real folder (Documents/Eclipse by default, or `saveTo`); the result names its ABSOLUTE path — give that path to the user. A missing writer or storage layer is reported honestly, never replaced by a fake file.",
       "effect": null,
       "inputSchema": {
@@ -14615,7 +14583,7 @@
     },
     {
       "deprecated": false,
-      "description": "Retrieve SEC EDGAR filings via the Financial Data Gateway (free native SEC first, Alexandria fallback).",
+      "description": "Retrieve SEC EDGAR filings via the Financial Data Gateway (free native SEC first).",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -14847,7 +14815,7 @@
     },
     {
       "deprecated": false,
-      "description": "Run an end-to-end stock research dossier: free-first baseline (JDdS/SEC/yfinance/FRED), optional Alexandria enrichment (filings, transcripts, 13F, short interest, dark pool, analyst ratings), point-in-time checks, conflict detection, deterministic quantitative analysis (ratios/valuation/risk), and a Free vs. Paid Credits breakdown.",
+      "description": "Run an end-to-end stock research dossier: free-first baseline (JDdS/SEC/yfinance/FRED), point-in-time checks, conflict detection, deterministic quantitative analysis (ratios/valuation/risk), and source provenance breakdown.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -14856,10 +14824,6 @@
           },
           "fundamentals": {
             "type": "object"
-          },
-          "include_alexandria": {
-            "default": true,
-            "type": "boolean"
           },
           "market": {
             "default": "US",
@@ -15324,99 +15288,6 @@
     },
     {
       "deprecated": false,
-      "description": "A-share announcements (tencent; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_a_share_announcements",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Academic papers (arXiv / OpenAlex) (arxiv; licence tier open; PIT=False). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_academic_papers",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Block trades (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_block_trades",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
       "description": "Get normalized bond / Treasury data (price, yield, coupon, maturity, duration, spread, rating). Unsupported analytics are never fabricated.",
       "effect": null,
       "inputSchema": {
@@ -15456,68 +15327,6 @@
         "type": "object"
       },
       "name": "get_capability_matrix",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "A-share individual/sector/market fund flow (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_china_fund_flow",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Sell-side research reports + consensus EPS (gildata; licence tier commercial; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_consensus_eps",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -15676,68 +15485,6 @@
     },
     {
       "deprecated": false,
-      "description": "Dragon-Tiger seat list (龙虎榜) (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_dragon_tiger",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "ETF look-through holdings (akshare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_etf_holdings",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
       "description": "Status of an experiment (by id) or a background run (by runId). Also returns the persisted walk-forward windows and OOS coverage; accepts 'v2.0.1' and '2.0.1' identically when a strategy version is supplied.",
       "effect": null,
       "inputSchema": {
@@ -15761,37 +15508,6 @@
         "type": "object"
       },
       "name": "get_experiment_status",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Fund NAV history (akshare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_fund_nav",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -15968,37 +15684,6 @@
     },
     {
       "deprecated": false,
-      "description": "Lockup expiry schedule (tushare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_lockup_expiry",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
       "description": "Get the global long/short account ratio history for a futures pair (long %, short %, ratio, series). Requires a CoinGlass key; absent it is UNAVAILABLE.",
       "effect": null,
       "inputSchema": {
@@ -16032,37 +15717,6 @@
         "type": "object"
       },
       "name": "get_long_short_ratio",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Margin trading balances (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_margin_trading",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -16230,37 +15884,6 @@
         "type": "object"
       },
       "name": "get_news",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Northbound / Southbound net flow (eastmoney; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_northbound_flow",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -16446,37 +16069,6 @@
     },
     {
       "deprecated": false,
-      "description": "Prediction market odds (Polymarket / Kalshi) (polymarket; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_prediction_markets",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
       "description": "Report live provider health: success/failure counts, circuit-breaker state, observed latency and the durable health mirror. A tripped provider is skipped by routing rather than silently returning nothing.",
       "effect": null,
       "inputSchema": {
@@ -16549,68 +16141,6 @@
         "type": "object"
       },
       "name": "get_run_manifest",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Sector / concept boards (eastmoney; licence tier personal; PIT=False). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_sector_boards",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Shareholder count history (tushare; licence tier personal; PIT=True). Returns typed UNAVAILABLE when the source is disabled or no adapter exists; never substitutes another dataset.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "market": {
-            "type": "string"
-          },
-          "source": {
-            "description": "Explicit provider selection.",
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "get_shareholder_count",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -19379,6 +18909,45 @@
         "type": "object"
       },
       "name": "hybrid_search",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Use the configured LLM plus market-structure diagnostics and optional web literature search to propose genuinely new, falsifiable trading hypotheses without repeating previously tested ideas.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "useLiterature": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "name": "ideate_quant_hypotheses",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -23070,6 +22639,49 @@
     },
     {
       "deprecated": false,
+      "description": "Read pre-computed, age-stamped Market-Intel snapshots (overview, macro_signals, etf_flows, grouped news, stock_latest, stock_history). Strictly read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "category": {
+            "enum": [
+              "equities",
+              "macro",
+              "crypto",
+              "commodities"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "overview",
+              "macro_signals",
+              "etf_flows",
+              "news",
+              "stock_latest",
+              "stock_history"
+            ],
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "market_intel_snapshot",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Install ONE preset MCP integration from the catalog as a DISABLED config with no tools selected. This is not activation: the user enables it and selects tools in Settings → MCP. Requires an operator approval bound to this exact integration id. Ask the user before calling this.",
       "effect": "external_action",
       "inputSchema": {
@@ -25498,6 +25110,77 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Resolve a Polymarket prediction market by slug, condition_id, or token_id to get outcomes, clobTokenIds, prices, and resolution status (read-only).",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "condition_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "token_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "polymarket_get_market",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read the public Polymarket CLOB orderbook (best bid, ask, mid) for an outcome token_id.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "token_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_id"
+        ],
+        "type": "object"
+      },
+      "name": "polymarket_get_orderbook",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Search public Polymarket prediction markets (read-only Gamma API).",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "active_only": {
+            "type": "boolean"
+          },
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "polymarket_search_markets",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
       "version": "1.0.0"
     },
     {
@@ -29259,6 +28942,36 @@
     },
     {
       "deprecated": false,
+      "description": "Run the unified Break Suite (Risk X-Ray + Adversarial Falsifier + optional 2x cost stress) over a stored experimentId and return exact breakCodes and invalidation triggers.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "costStress2xSharpe": {
+            "type": "number"
+          },
+          "experimentId": {
+            "type": "string"
+          },
+          "minTrades": {
+            "type": "integer"
+          },
+          "persona": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "experimentId"
+        ],
+        "type": "object"
+      },
+      "name": "quant_break_suite",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Build the durable Quant Research Dossier (literature, equations, comparison, reproduction, validation, limitations) and register it in the Artifact Center.",
       "effect": null,
       "inputSchema": {
@@ -29417,6 +29130,66 @@
     },
     {
       "deprecated": false,
+      "description": "Search academic trading & math-alpha papers via arXiv (q-fin/stat.ML) and OpenAlex with strict point-in-time `asOf` filtering, DOI/arXiv dedupe, and citation ranking.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "asOf": {
+            "type": "string"
+          },
+          "assetClass": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "regime": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "quant_mine_papers",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Auto-detect broker CSV format (generic, ibkr, tradingview, schwab), parse fills without guessing missing values, report skipped rows with reasons, and summarize fees/notional.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "csv": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "type": "object"
+      },
+      "name": "quant_parse_broker_csv",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Register a validated method specification. A 'validated' lifecycle requires a reproduction whose validation passed.",
       "effect": null,
       "inputSchema": {
@@ -29510,6 +29283,48 @@
         "type": "object"
       },
       "name": "quant_reproduce_method",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run the consolidated Risk X-Ray (drawdown, tail risk/Monte Carlo, walk-forward divergence, regime attribution, overfitting flags) over a stored experimentId. Missing sections report explicit UNAVAILABLE.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "experimentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "experimentId"
+        ],
+        "type": "object"
+      },
+      "name": "quant_risk_xray",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Build a canonical, SHA-256 content-addressed Run Card (digest, data fingerprint, warnings, and replay command) for a stored experimentId or manifest digest.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "experimentId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "quant_run_card",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -32327,6 +32142,51 @@
         "type": "object"
       },
       "name": "run_quant_bench",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run an iterative LLM-driven quant research loop: diagnose market structure, search literature, ideate novel hypotheses, synthesize full StrategySpecs with auto-repair, backtest IS/OOS + 2x cost stress, count every trial in DSR, and critique/pivot across rounds.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "candidatesPerRound": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "maxRounds": {
+            "type": "integer"
+          },
+          "oosFraction": {
+            "type": "number"
+          },
+          "start": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "useLiterature": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "name": "run_quant_research_session",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -36566,6 +36426,35 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "List persisted 5-dimension signal quality scores filtered by agent_id, symbol, or source_type.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "signal_quality_inspect",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
       "version": "1.0.0"
     },
     {
@@ -43449,6 +43338,152 @@
         "type": "object"
       },
       "name": "visual_localize",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Validate and preview an inline HTML/SVG visual in isolated headless Chromium. Rejects viewport-height units (vh/svh/lvh/dvh/vb/vmax) and returns contentHeight, consoleMessages, missingImages, and a PNG screenshot attached for you to inspect.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "appearance": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dark",
+                  "light"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Color scheme; defaults to the active viewer theme.",
+            "title": "Appearance"
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Inline HTML document or fragment (mutually exclusive with path).",
+            "title": "Html"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Absolute path to a local .html/.htm file.",
+            "title": "Path"
+          },
+          "width": {
+            "default": 728,
+            "description": "Viewport width in CSS pixels.",
+            "maximum": 1600,
+            "minimum": 240,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "title": "VisualPreviewArgs",
+        "type": "object"
+      },
+      "name": "visual_preview",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Publish a durable, sandboxed inline visual artifact to the current thread. Measures heights across 9 widths and extracts a .html.txt sidecar for Find-in-Thread.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "dataSources": {
+            "description": "Optional list of source/asOf strings shown in the host badge.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Datasources",
+            "type": "array"
+          },
+          "height": {
+            "default": 420,
+            "description": "Initial height (use contentHeight from visual_preview).",
+            "maximum": 2000,
+            "minimum": 80,
+            "title": "Height",
+            "type": "integer"
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Inline HTML document or fragment (mutually exclusive with path).",
+            "title": "Html"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Absolute path to a local .html/.htm file.",
+            "title": "Path"
+          },
+          "provenance": {
+            "default": "computed",
+            "description": "Honest provenance label rendered outside the iframe.",
+            "enum": [
+              "jdds_verified",
+              "computed",
+              "illustrative"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
+          "title": {
+            "description": "Short visual title.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "VisualRenderArgs",
+        "type": "object"
+      },
+      "name": "visual_render",
       "permission": "read",
       "replacement": null,
       "risk": "low",

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from harness.channels.secrets import SecretUnavailable
 from harness.channels.service import ChannelService
 from harness.persistence import AgentMemoryStore
 from harness.tools import ToolRegistry
@@ -75,12 +76,18 @@ def test_delete_config_purges_secrets(service):
 
 def test_fallback_when_vault_unavailable(service):
     store, svc = service  # store is AgentMemoryStore; svc.store is ChannelStore
-    # Simulate a missing crypto backend: the vault reports unavailable and a
-    # sensitive value falls back to the config JSON (zero-config preserved).
+    # Simulate a missing crypto backend: the vault reports unavailable and
+    # saving a sensitive value fails closed instead of writing plaintext.
     svc.secretbox._fernet = None  # noqa: SLF001
     svc.secretbox._reason = "cryptography unavailable"  # noqa: SLF001
-    svc.configure("telegram", enabled=True, config={"botToken": "legacy-literal"})
-    assert store.get_config("telegram")["config"]["botToken"] == "legacy-literal"
+    with pytest.raises(SecretUnavailable):
+        svc.configure("telegram", enabled=True, config={"botToken": "legacy-literal"})
+    assert store.get_config("telegram") is None
+    assert svc.describe_config("telegram")["secretsEncrypted"] is False
+
+    # A legacy plaintext value already in the config row still resolves for
+    # existing installs, and the honest flag reports it is not encrypted.
+    store.set_config("telegram", enabled=True, config={"botToken": "legacy-literal"})
     assert svc.secret_value("telegram", "botToken") == "legacy-literal"
     assert svc.describe_config("telegram")["secretsEncrypted"] is False
 

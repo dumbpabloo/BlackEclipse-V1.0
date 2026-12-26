@@ -114,11 +114,15 @@ def main():
         if ZoneInfo is None:
             print(json.dumps({"error": "cron: timezone support unavailable"}))
             return
-        try:
-            tz = ZoneInfo(tz_name)
-        except Exception:
-            print(json.dumps({"error": f'cron: unknown timezone "{tz_name}"'}))
-            return
+        if tz_name in ("UTC", "Etc/UTC", "GMT", "Z"):
+            # UTC needs no IANA database (Windows Python lacks tzdata here).
+            tz = timezone.utc
+        else:
+            try:
+                tz = ZoneInfo(tz_name)
+            except Exception:
+                print(json.dumps({"error": f'cron: unknown timezone "{tz_name}"'}))
+                return
         start_ms = (from_ms // 60000) * 60000 + 60000
         for i in range(MAX_SEARCH_MINUTES):
             cand_ms = start_ms + i * 60000

@@ -101,10 +101,10 @@ def test_remote_body_operator_boolean_cannot_analytze_run(monkeypatch):
 
 
 def test_remote_execute_operator_flag_is_downgraded(monkeypatch):
-    # Skill execution is allowed for non-operators, so it is not blanket-gated;
-    # but a remote caller's body `operator: true` must NOT widen the actor beyond
-    # the safe set. Capture the request the endpoint hands to `run_skill` and
-    # assert the operator flag was cleared for a remote, token-less caller.
+    # Skill execution is operator-gated by transport/token at the Python
+    # boundary: a remote token-less caller is refused outright, and its body
+    # `operator: true` can never widen the actor. With the runtime secret the
+    # request proceeds and the body flag is honoured.
     from starlette.testclient import TestClient as TC
 
     import harness.main as main_module
@@ -122,17 +122,18 @@ def test_remote_execute_operator_flag_is_downgraded(monkeypatch):
 
     with TC(main_module.app, client=REMOTE) as c:
         res = c.post("/skills/research.planning/execute", json={"operator": True, "input": {"objective": "x"}})
-    assert res.status_code == 200, res.text
-    assert captured["operator"] is False, "remote body operator must be downgraded"
+    assert res.status_code == 403, res.text
+    assert "operator" not in captured, "a remote token-less caller must never reach run_skill"
 
     # With the runtime secret, the same body flag IS honoured.
     monkeypatch.setenv("CRON_SECRET", SECRET)
     with TC(main_module.app, client=REMOTE) as c:
-        c.post(
+        res = c.post(
             "/skills/research.planning/execute",
             json={"operator": True, "input": {"objective": "x"}},
             headers={"X-Harness-Operator": SECRET},
         )
+    assert res.status_code == 200, res.text
     assert captured["operator"] is True
 
 

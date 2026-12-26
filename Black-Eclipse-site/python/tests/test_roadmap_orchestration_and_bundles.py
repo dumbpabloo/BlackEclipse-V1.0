@@ -49,6 +49,6 @@ def test_investment_research_protocol_triggers_on_single_ticker_queries():
     proto = investment_research_protocol("Research AAPL and tell me if it's a good investment")
     assert proto is not None
     assert "AAPL" in proto
-    assert "parallel_execute" in proto
+    assert "Ground in parallel" in proto
     assert "UNAVAILABLE" in proto
     assert investment_research_protocol("hello there") is None

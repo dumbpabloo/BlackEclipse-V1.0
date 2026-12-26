@@ -249,13 +249,18 @@ def diagnose_experiment_data(
             )
 
     max_dd = _num(metrics.get("max_drawdown"))
-    if max_dd is not None and abs(max_dd) > 25.0:
-        issues.append({
-            "kind": "deep_drawdown",
-            "severity": "high",
-            "evidence": f"Max drawdown reached {max_dd:.1f}%.",
-        })
-        suggestions.append("Reduce position sizing, add a volatility target, or introduce a regime exit.")
+    if max_dd is not None:
+        # Metrics store max_drawdown as a percent (-32.0 -> -32%) in the native
+        # engine, but imported/legacy experiments may carry the raw fraction
+        # (-0.32). Normalise fractions before the 25% threshold and display.
+        ddpct = max_dd * 100.0 if abs(max_dd) <= 1.0 else max_dd
+        if abs(ddpct) > 25.0:
+            issues.append({
+                "kind": "deep_drawdown",
+                "severity": "high",
+                "evidence": f"Max drawdown reached {ddpct:.1f}%.",
+            })
+            suggestions.append("Reduce position sizing, add a volatility target, or introduce a regime exit.")
 
     sharpe = _num(metrics.get("sharpe"))
     if sharpe is not None and sharpe < 0.5 and trade_count >= 15:

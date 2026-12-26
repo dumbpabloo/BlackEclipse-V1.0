@@ -8,6 +8,7 @@ fetch it instead of carrying its own copy.
 
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 from .prompts import (
@@ -81,8 +82,18 @@ from .trade.tools import BROKER_TOOLS
 # registry; imported as the ONE canonical list so the allowlist cannot drift.
 from .ml.tools import ML_TOOLS
 from .market.flow_tools import FLOW_TOOL_NAMES
+from .market.polymarket import POLYMARKET_TOOLS
+from .market.intel_snapshots import MARKET_INTEL_TOOLS
+from .trade_learning.signal_quality import SIGNAL_QUALITY_TOOLS
 from .paper.tools import PAPER_TOOLS
 from .paper.shadow_tools import SHADOW_TOOLS
+
+# Flow stubs are registered only when the operator opts in (see
+# `market/bootstrap.py`); advertising their names otherwise would promise the
+# model tools that are never registered.
+_FLOW_AGENT_TOOLS = FLOW_TOOL_NAMES if (
+    os.environ.get("HARNESS_FLOW_STUBS") or ""
+).strip().lower() in ("1", "true", "yes", "on") else ()
 
 # Native video generation: projects, draft/final renders, frame inspection and
 # job control via the Execution Fabric. Imported as the ONE canonical list so
@@ -525,8 +536,11 @@ ECLIPSE_AGENT = AgentConfig(
         # Durable training runs go through the Execution Fabric. A name whose
         # layer failed to install is simply unregistered and never advertised.
         *ML_TOOLS,
-        # Forward paper ledger + shadow strategy (simulation only) and flow data.
-        *PAPER_TOOLS, *SHADOW_TOOLS, *FLOW_TOOL_NAMES,
+        # Forward paper ledger + shadow strategy (simulation only), signal
+        # quality scoring, prediction-market reads, pre-computed market-intel
+        # snapshots, and opt-in flow data.
+        *PAPER_TOOLS, *SHADOW_TOOLS, *SIGNAL_QUALITY_TOOLS,
+        *POLYMARKET_TOOLS, *MARKET_INTEL_TOOLS, *_FLOW_AGENT_TOOLS,
         # Phase-1 JDdS tools (still available)
         "get_market_snapshot",
         "get_fundamentals",
