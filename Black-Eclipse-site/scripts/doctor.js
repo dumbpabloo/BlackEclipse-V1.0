@@ -110,8 +110,9 @@ if (!fs.existsSync(path.join(root, "node_modules", ".package-lock.json"))) {
 }
 
 // 3. Prisma client
-if (!fs.existsSync(path.join(root, "src", "generated", "prisma", "client.js")) &&
-    fs.readdirSync(path.join(root, "src", "generated", "prisma")).length === 0) {
+const prismaGenDir = path.join(root, "src", "generated", "prisma");
+if (!fs.existsSync(path.join(prismaGenDir, "client.js")) &&
+    (!fs.existsSync(prismaGenDir) || fs.readdirSync(prismaGenDir).length === 0)) {
   fix("Prisma client", "npx prisma generate");
 }
 
@@ -236,7 +237,12 @@ if (process.platform === "win32" && !vendorReady && fs.existsSync(vendorScript))
 }
 
 const pyCmds = process.platform === "win32" ? ["python", "python3", "py"] : ["python3", "python"];
-const vendoredPy = path.join(__dirname, "vendor", "python", "python.exe");
+const vendoredPy = path.join(
+  __dirname,
+  "vendor",
+  "python",
+  process.platform === "win32" ? "python.exe" : path.join("bin", "python3")
+);
 const pyCandidates = fs.existsSync(vendoredPy) ? [vendoredPy, ...pyCmds] : pyCmds;
 const py = pyCandidates.find((c) => run(`"${c}" --version`).status === 0);
 if (py) {
@@ -384,8 +390,11 @@ if (py) {
   //     honest UNAVAILABLE with a reason (never a fake desktop), so these are
   //     best-effort repairs. Pillow powers capture; uiautomation is the rich
   //     accessibility tree; winsdk is the OS-native OCR engine.
-  const cuaModules = [["PIL", "Pillow (computer-use capture)"], ["uiautomation", "UI Automation (computer-use accessibility)"]];
-  if (process.platform === "win32") cuaModules.push(["winsdk", "Windows OCR (computer-use OCR)"]);
+  const cuaModules = [["PIL", "Pillow (computer-use capture)"]];
+  if (process.platform === "win32") {
+    cuaModules.push(["uiautomation", "UI Automation (computer-use accessibility)"]);
+    cuaModules.push(["winsdk", "Windows OCR (computer-use OCR)"]);
+  }
   for (const [mod, label] of cuaModules) {
     if (run(`"${py}" -c "import ${mod}"`, { timeout: 20000 }).status !== 0) {
       const requirements = path.join(root, "python", "requirements.txt");

@@ -164,11 +164,28 @@ fn parse_pack_manifest(raw: &Value) -> Option<PackManifest> {
 }
 
 fn site_packages_dir(root: &Path) -> PathBuf {
-    root.join("scripts")
-        .join("vendor")
-        .join("python")
-        .join("Lib")
-        .join("site-packages")
+    let py_root = root.join("scripts").join("vendor").join("python");
+    let win = py_root.join("Lib").join("site-packages");
+    if win.exists() {
+        return win;
+    }
+    let lib_dir = py_root.join("lib");
+    if let Ok(entries) = std::fs::read_dir(&lib_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if name.to_string_lossy().starts_with("python") {
+                let candidate = entry.path().join("site-packages");
+                if candidate.is_dir() {
+                    return candidate;
+                }
+            }
+        }
+    }
+    if cfg!(windows) {
+        win
+    } else {
+        lib_dir.join("python3.12").join("site-packages")
+    }
 }
 
 fn manifest_path(root: &Path) -> PathBuf {

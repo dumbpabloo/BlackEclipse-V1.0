@@ -49,10 +49,18 @@ function shellPathFor(channel) {
  * there. Reading it from the checkout root instead left `black stop` unable to
  * stop the app's server — every next launch hit "port 3100 is in use".
  */
+function hasPackagedApp(dir) {
+  return (
+    fs.existsSync(path.join(dir, "be-server.exe")) ||
+    fs.existsSync(path.join(dir, "be-server")) ||
+    fs.existsSync(path.join(dir, "server.js"))
+  );
+}
+
 function channelDataDir(channel) {
   if (channel.id !== "stable") return channel.dataDir;
   if (process.env.BE_DATA_DIR) return path.resolve(process.env.BE_DATA_DIR);
-  const packaged = fs.existsSync(path.join(INSTALL, "app", "server.js"));
+  const packaged = hasPackagedApp(path.join(INSTALL, "app"));
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
   return packaged ? path.join(local, "BlackEclipse", "data") : channel.dataDir;
 }
@@ -74,7 +82,7 @@ function pidAlive(pid) {
 function appRootFor(channel) {
   if (channel.id !== "stable") return ROOT;
   const packaged = path.join(INSTALL, "app");
-  return fs.existsSync(path.join(packaged, "server.js")) ? packaged : ROOT;
+  return hasPackagedApp(packaged) ? packaged : ROOT;
 }
 
 function commandLineOf(pid) {

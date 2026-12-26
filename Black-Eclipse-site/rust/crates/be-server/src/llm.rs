@@ -161,6 +161,15 @@ async fn set_active_model(State(state): State<LlmState>, body: Bytes) -> Respons
         .and_then(|v| v.as_object().cloned())
         .unwrap_or_default();
     cfg.remove("providerId");
+    for stale_key in [
+        "connectionId",
+        "apiStyle",
+        "apiKeyHeader",
+        "apiKeyPrefix",
+        "extraHeaders",
+    ] {
+        cfg.remove(stale_key);
+    }
     cfg.insert("provider".into(), json!(provider_id));
     cfg.insert("baseUrl".into(), json!(base_url));
     cfg.insert("model".into(), json!(model));
@@ -179,6 +188,7 @@ async fn set_active_model(State(state): State<LlmState>, body: Bytes) -> Respons
         )
             .into_response();
     }
+    crate::settings_api::invalidate_settings_cache();
     Json(json!({"ok": true, "message": format!("Using {model}")})).into_response()
 }
 

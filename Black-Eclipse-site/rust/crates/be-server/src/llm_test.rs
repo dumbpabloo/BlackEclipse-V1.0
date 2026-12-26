@@ -105,26 +105,36 @@ pub(crate) async fn effective_saved_config(db: &JddsDb) -> Map<String, Value> {
         let anthropic = std::env::var("ANTHROPIC_API_KEY").ok().filter(|v| !v.trim().is_empty());
         let openai = std::env::var("OPENAI_API_KEY").ok().filter(|v| !v.trim().is_empty());
         if anthropic.is_some() || openai.is_some() {
-            let (prov, key) = if let Some(k) = anthropic {
-                ("anthropic", k)
+            let (prov, key, default_base, default_model) = if let Some(k) = anthropic {
+                (
+                    "anthropic",
+                    k,
+                    std::env::var("ANTHROPIC_BASE_URL")
+                        .ok()
+                        .filter(|v| !v.trim().is_empty())
+                        .unwrap_or_else(|| "https://api.anthropic.com".into()),
+                    std::env::var("ANTHROPIC_MODEL")
+                        .ok()
+                        .filter(|v| !v.trim().is_empty())
+                        .unwrap_or_else(|| "claude-sonnet-4-20250514".into()),
+                )
             } else {
-                ("openai", openai.unwrap_or_default())
+                (
+                    "openai",
+                    openai.unwrap_or_default(),
+                    std::env::var("OPENAI_BASE_URL")
+                        .ok()
+                        .filter(|v| !v.trim().is_empty())
+                        .unwrap_or_else(|| "https://api.openai.com/v1".into()),
+                    std::env::var("OPENAI_MODEL")
+                        .ok()
+                        .filter(|v| !v.trim().is_empty())
+                        .unwrap_or_else(|| "gpt-4o-mini".into()),
+                )
             };
             cfg.insert("provider".into(), json!(prov));
-            cfg.insert(
-                "baseUrl".into(),
-                json!(std::env::var("OPENAI_BASE_URL")
-                    .ok()
-                    .filter(|v| !v.trim().is_empty())
-                    .unwrap_or_else(|| "https://api.openai.com/v1".into())),
-            );
-            cfg.insert(
-                "model".into(),
-                json!(std::env::var("OPENAI_MODEL")
-                    .ok()
-                    .filter(|v| !v.trim().is_empty())
-                    .unwrap_or_else(|| "gpt-4o-mini".into())),
-            );
+            cfg.insert("baseUrl".into(), json!(default_base));
+            cfg.insert("model".into(), json!(default_model));
             cfg.insert("apiKey".into(), json!(key));
             return cfg;
         }
@@ -132,7 +142,7 @@ pub(crate) async fn effective_saved_config(db: &JddsDb) -> Map<String, Value> {
         return cfg;
     }
     // Vault fallback for a saved key.
-    let has_key = config_str(&cfg, "apiKey").is_some();
+    let has_key = config_str(&cfg, "apiKey").is_some_and(|k| k != "local");
     if !has_key && provider != "mock" {
         let connection_id = config_str(&cfg, "connectionId").map(str::to_string);
         let env_var = if provider == "custom" {
@@ -251,8 +261,11 @@ async fn post_llm_test(
                 .await
                 .unwrap_or_default();
         }
-        if api_key.is_empty() {
-            api_key = config_str(&saved, "apiKey").unwrap_or("").to_string();
+        if api_key.is_empty() && saved_provider == provider_id {
+            api_key = config_str(&saved, "apiKey")
+                .filter(|k| *k != "local")
+                .unwrap_or("")
+                .to_string();
         }
     }
     let input = TestConnectionInput {

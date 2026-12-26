@@ -204,6 +204,7 @@ async fn save_or_test(
         )
             .into_response();
     }
+    crate::settings_api::invalidate_settings_cache();
     let keys = list_provider_key_status(&state.db).await;
     Json(json!({"ok": true, "keys": keys})).into_response()
 }

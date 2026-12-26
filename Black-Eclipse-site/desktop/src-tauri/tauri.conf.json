@@ -17,6 +17,8 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Black Eclipse",
+    "copyright": "Copyright (c) Black Eclipse Contributors (MIT License)",
     "icon": ["icons/icon.ico", "icons/icon.png"]
   }
 }

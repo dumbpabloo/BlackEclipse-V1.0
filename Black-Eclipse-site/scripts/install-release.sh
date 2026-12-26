@@ -163,9 +163,14 @@ else
   step "Installing to /Applications (your data is kept)..."
   $SUDO ditto "$MOUNT/Black Eclipse.app" "/Applications/Black Eclipse.app"
   hdiutil detach -quiet "$MOUNT" || true
+  # Ensure the installing user owns the app bundle so feature-pack installs and
+  # staged updates do not hit root permission failures.
+  if [ -n "$SUDO" ] && [ "$(id -u)" -ne 0 ]; then
+    $SUDO chown -R "$(id -un):$(id -gn)" "/Applications/Black Eclipse.app" 2>/dev/null || true
+  fi
   # The build is unsigned, so the download carries a quarantine flag Gatekeeper
   # would honour. Clearing it is what the README's right-click > Open does.
-  xattr -dr com.apple.quarantine "/Applications/Black Eclipse.app" 2>/dev/null || true
+  $SUDO xattr -dr com.apple.quarantine "/Applications/Black Eclipse.app" 2>/dev/null || true
   step "Installed: /Applications/Black Eclipse.app"
   if [ "$NO_LAUNCH" = "0" ]; then
     open -a "Black Eclipse" && step "Launched Black Eclipse."

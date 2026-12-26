@@ -15,6 +15,7 @@ pub mod alert_engine;
 pub mod alert_routes;
 pub mod alerts;
 pub mod autonomy_api;
+pub mod background_tasks;
 pub mod bots;
 pub mod bots_diag;
 pub mod charts;
@@ -66,6 +67,7 @@ pub mod investor_events;
 pub mod investor_graph;
 pub mod investor_health;
 pub mod investor_history;
+pub mod investor_ingest;
 pub mod investor_markets;
 pub mod investor_maritime;
 pub mod investor_portfolio;
@@ -301,6 +303,7 @@ pub fn build_app(deps: ServerDeps) -> Router {
             .merge(investor_markets::build_investor_markets_router(db.clone()))
             .merge(investor_risk::build_investor_risk_router(db.clone()))
             .merge(investor_state::build_investor_state_router(db.clone()))
+            .merge(investor_ingest::build_investor_ingest_router(db.clone()))
             .merge(harness_mcp_diag::build_mcp_diag_router(
                 db.clone(),
                 python_base.clone(),
@@ -510,6 +513,7 @@ enum InjectionKind {
     GraphStream,
     RunsRoot,
     Evolution,
+    ModelDiscover,
 }
 
 fn injection_kind(path: &str) -> Option<InjectionKind> {
@@ -525,6 +529,10 @@ fn injection_kind(path: &str) -> Option<InjectionKind> {
         Some(InjectionKind::GraphStream)
     } else if path == "/api/graphs/assist" || path == "/api/graphs/plan" {
         Some(InjectionKind::Graph)
+    } else if path.starts_with("/api/harness/model-runtime/providers/")
+        && path.ends_with("/discover")
+    {
+        Some(InjectionKind::ModelDiscover)
     } else if path == "/api/evolution/prompt-lab/sessions"
         || path == "/api/evolution/rsl/tick"
         || (path.starts_with("/api/evolution/candidates/") && path.ends_with("/model-propose"))
@@ -677,7 +685,20 @@ async fn maybe_inject_model_settings(
         // The retired Next wrapper accepted a flattened RunInput body and
         // built the Python RunRequest payload (runId, input, agentId,
         // modelSettings, callbacks, and optional background query).
-        let settings = service.resolve(None, false, None).await;
+        let model_override = obj
+            .get("model")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let provider_override = obj
+            .get("modelProvider")
+            .or_else(|| obj.get("provider"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && *s != "auto");
+        let settings = service
+            .resolve(model_override, false, provider_override)
+            .await;
         let mut input = serde_json::Map::new();
         for key in [
             "query", "ticker", "market", "context", "history", "documents", "images",
@@ -740,6 +761,37 @@ async fn maybe_inject_model_settings(
         return Request::from_parts(parts, Body::from(out));
     }
 
+    if kind == InjectionKind::ModelDiscover {
+        let provider_id = path
+            .strip_prefix("/api/harness/model-runtime/providers/")
+            .and_then(|rest| rest.strip_suffix("/discover"))
+            .map(str::trim)
+            .filter(|p| !p.is_empty());
+        let has_key = obj
+            .get("apiKey")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
+        if !has_key {
+            let settings = service.resolve(None, false, provider_id).await;
+            if let Some(key) = settings
+                .get("apiKey")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty() && *s != "local")
+            {
+                obj.insert("apiKey".into(), json!(key));
+            }
+            for k in ["apiKeyHeader", "apiKeyPrefix", "extraHeaders"] {
+                if !obj.contains_key(k) {
+                    if let Some(v) = settings.get(k).filter(|v| !v.is_null()) {
+                        obj.insert(k.to_string(), v.clone());
+                    }
+                }
+            }
+        }
+        let out = serde_json::to_vec(&doc).unwrap_or_else(|_| bytes.to_vec());
+        return Request::from_parts(parts, Body::from(out));
+    }
+
     let (model_override, provider_override) = if kind == InjectionKind::GraphStream {
         let model = obj.get("model").and_then(Value::as_object);
         let provider = model
@@ -797,7 +849,7 @@ async fn maybe_inject_model_settings(
                 obj.insert("direct".into(), json!(false));
             }
         }
-        InjectionKind::RunsRoot => {}
+        InjectionKind::RunsRoot | InjectionKind::ModelDiscover => {}
     }
     if callback_kind {
         if obj

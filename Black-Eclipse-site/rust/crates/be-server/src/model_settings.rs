@@ -81,14 +81,14 @@ impl ModelSettingsService {
                 .is_some_and(|v| !v.trim().is_empty())
             {
                 provider = "anthropic".into();
-                base_url = std::env::var("OPENAI_BASE_URL")
+                base_url = std::env::var("ANTHROPIC_BASE_URL")
                     .ok()
                     .filter(|s| !s.trim().is_empty())
-                    .unwrap_or_else(|| "https://api.openai.com/v1".into());
-                model = std::env::var("OPENAI_MODEL")
+                    .unwrap_or_else(|| "https://api.anthropic.com".into());
+                model = std::env::var("ANTHROPIC_MODEL")
                     .ok()
                     .filter(|s| !s.trim().is_empty())
-                    .unwrap_or_else(|| "gpt-4o-mini".into());
+                    .unwrap_or_else(|| "claude-sonnet-4-20250514".into());
                 api_key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
             } else if std::env::var("OPENAI_API_KEY")
                 .ok()
@@ -109,21 +109,41 @@ impl ModelSettingsService {
             }
         }
 
-        let resolved_provider = provider_override
+        let active_provider_id = resolve_provider_id(&provider, &base_url);
+        let override_provider = provider_override
             .map(str::trim)
-            .filter(|p| !p.is_empty())
+            .filter(|p| !p.is_empty());
+        let provider_changed = override_provider
+            .is_some_and(|p| p != active_provider_id);
+        let resolved_provider = override_provider
             .map(str::to_string)
-            .unwrap_or_else(|| resolve_provider_id(&provider, &base_url));
-        let connection_id = cfg
-            .get("connectionId")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
+            .unwrap_or_else(|| active_provider_id.clone());
+        let connection_id = if provider_changed {
+            None
+        } else {
+            cfg.get("connectionId")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        };
+        if provider_changed {
+            if let Some((default_url, default_model, _)) = provider_defaults(&resolved_provider) {
+                if !default_url.is_empty() {
+                    base_url = default_url.to_string();
+                }
+                if model_override.map(str::trim).filter(|s| !s.is_empty()).is_none()
+                    && !default_model.is_empty()
+                {
+                    model = default_model.to_string();
+                }
+            }
+            api_key.clear();
+        }
         if api_key.is_empty() || api_key == "local" {
             if is_local_url(&base_url) {
                 api_key = "local".into();
             } else {
-                let key_env = if provider == "custom" && connection_id.is_some() {
+                let key_env = if resolved_provider == "custom" && connection_id.is_some() {
                     Some(crate::provider_vault::custom_connection_key_env_var(
                         connection_id.unwrap_or(""),
                     ))
@@ -137,7 +157,10 @@ impl ModelSettingsService {
                         crate::provider_vault::stored_provider_key(self.db.pool(), &env_var).await
                     {
                         api_key = v;
-                    } else if env_var != "CUSTOM_LLM_API_KEY" && connection_id.is_none() {
+                    } else if !provider_changed
+                        && env_var != "CUSTOM_LLM_API_KEY"
+                        && connection_id.is_none()
+                    {
                         if let Ok((Some(v), _)) = self.vault.resolve("CUSTOM_LLM_API_KEY") {
                             api_key = v;
                         } else if let Some(v) = crate::provider_vault::stored_provider_key(
@@ -191,11 +214,14 @@ impl ModelSettingsService {
             ("reasoningEffort", "reasoningEffort"),
             ("apiStyle", "apiStyle"),
         ] {
+            if provider_changed && key != "reasoningEffort" {
+                continue;
+            }
             if let Some(v) = cfg.get(key).filter(|v| !v.is_null()) {
                 obj.insert(target.to_string(), v.clone());
             }
         }
-        if provider == "custom" {
+        if !provider_changed && provider == "custom" {
             if let Some(connection_id) = connection_id {
                 if let Some(connection) =
                     crate::llm_connections::get_custom_connection(self.db.pool(), connection_id).await
@@ -287,6 +313,16 @@ impl ModelSettingsService {
             Ok(_) => {}
             Err(_) => vault_error = true,
         }
+        if api_key.is_none() {
+            if let Some(stored) =
+                crate::provider_vault::stored_provider_key(self.db.pool(), env_var).await
+            {
+                if !stored.trim().is_empty() {
+                    api_key = Some(stored);
+                    vault_error = false;
+                }
+            }
+        }
         Ok(json!({
             "provider": requested,
             "model": model,
@@ -374,16 +410,17 @@ fn provider_defaults(provider: &str) -> Option<(&'static str, &'static str, &'st
         "anthropic" => Some(("https://api.anthropic.com", "claude-3-5-sonnet-latest", "ANTHROPIC_API_KEY")),
         "google" => Some(("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.0-flash", "GEMINI_API_KEY")),
         "groq" => Some(("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "GROQ_API_KEY")),
-        "deepseek" => Some(("https://api.deepseek.com", "deepseek-chat", "DEEPSEEK_API_KEY")),
+        "deepseek" => Some(("https://api.deepseek.com/v1", "deepseek-chat", "DEEPSEEK_API_KEY")),
         "mistral" => Some(("https://api.mistral.ai/v1", "mistral-large-latest", "MISTRAL_API_KEY")),
         "xai" => Some(("https://api.x.ai/v1", "grok-2-latest", "XAI_API_KEY")),
         "openrouter" => Some(("https://openrouter.ai/api/v1", "openai/gpt-4o-mini", "OPENROUTER_API_KEY")),
-        "opencode" => Some(("https://opencode.ai/zen/v1", "gpt-4.1", "OPENCODE_API_KEY")),
+        "opencode" => Some(("https://opencode.ai/inference/openai/v1", "glm-5.3", "OPENCODE_API_KEY")),
         "opencode-go" => Some(("https://opencode.ai/inference/go/openai/v1", "deepseek-v4.1-flash", "OPENCODE_GO_API_KEY")),
         "ollama" => Some(("http://localhost:11434/v1", "llama3.1", "OLLAMA_API_KEY")),
-        "ollama-cloud" => Some(("https://ollama.com/v1", "llama3.3", "OLLAMA_API_KEY")),
+        "ollama-cloud" => Some(("https://ollama.com/v1", "gemma4:31b", "OLLAMA_API_KEY")),
+        "lmstudio" => Some(("http://localhost:1234/v1", "local-model", "LMSTUDIO_API_KEY")),
         "together" => Some(("https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo", "TOGETHER_API_KEY")),
-        "perplexity" => Some(("https://api.perplexity.ai", "sonar-pro", "PERPLEXITY_API_KEY")),
+        "perplexity" => Some(("https://api.perplexity.ai", "sonar", "PERPLEXITY_API_KEY")),
         "fireworks" => Some(("https://api.fireworks.ai/inference/v1", "accounts/fireworks/models/llama-v3p3-70b-instruct", "FIREWORKS_API_KEY")),
         "custom" => Some(("", "", "CUSTOM_LLM_API_KEY")),
         _ => None,

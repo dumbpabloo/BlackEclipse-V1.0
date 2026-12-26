@@ -4,6 +4,8 @@
 //!   forwarded to the Python runtime with the operator flag derived from the
 //!   mutation guard.
 
+use std::path::{Component, Path as FsPath, PathBuf};
+
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -34,25 +36,165 @@ pub fn build_harness_api_router(
         })
 }
 
+fn is_safe_segment(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+}
+
+fn resolve_within_root(root: &FsPath, rel: &str) -> Option<PathBuf> {
+    let rel_path = FsPath::new(rel);
+    if rel_path.is_absolute() {
+        return None;
+    }
+    let mut clean = PathBuf::new();
+    for comp in rel_path.components() {
+        match comp {
+            Component::Normal(seg) => clean.push(seg),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        return None;
+    }
+    Some(root.join(clean))
+}
+
+/// Pure-Rust emergency rollback of a promoted snapshot.
+/// Runs inside `be-server` when the Python runtime fails to boot after a
+/// self-host restart — zero dependency on Python being alive.
+fn restore_promotion_rollback(root: &FsPath, rollback_id: &str) -> Result<usize, String> {
+    if !is_safe_segment(rollback_id) {
+        return Err("invalid rollbackId".to_string());
+    }
+    let promo_dir = root
+        .join(".black-eclipse")
+        .join("promotions")
+        .join(rollback_id);
+    let manifest_path = promo_dir.join("manifest.json");
+    let raw = std::fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("unable to read rollback manifest: {e}"))?;
+    let manifest: Value =
+        serde_json::from_str(&raw).map_err(|e| format!("invalid rollback manifest: {e}"))?;
+    let files = manifest
+        .get("files")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "rollback manifest missing files".to_string())?;
+    let mut restored = 0usize;
+    for entry in files {
+        let Some(rel) = entry.get("path").and_then(Value::as_str) else {
+            continue;
+        };
+        let op = entry.get("op").and_then(Value::as_str).unwrap_or("");
+        let target = resolve_within_root(root, rel)
+            .ok_or_else(|| format!("unsafe rollback path: {rel}"))?;
+        if op == "create" {
+            if target.exists() {
+                std::fs::remove_file(&target)
+                    .map_err(|e| format!("failed to remove created file {rel}: {e}"))?;
+            }
+            restored += 1;
+        } else {
+            let backup_name = entry
+                .get("backup")
+                .and_then(Value::as_str)
+                .ok_or_else(|| format!("missing backup filename for {rel}"))?;
+            if !is_safe_segment(&backup_name.replace('.', "_")) {
+                return Err(format!("unsafe backup filename: {backup_name}"));
+            }
+            let backup_path = promo_dir.join(backup_name);
+            let bytes = std::fs::read(&backup_path)
+                .map_err(|e| format!("failed to read backup for {rel}: {e}"))?;
+            if let Some(parent) = target.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            std::fs::write(&target, bytes)
+                .map_err(|e| format!("failed to restore {rel}: {e}"))?;
+            restored += 1;
+        }
+    }
+    Ok(restored)
+}
+
 async fn restart_runtime(
     State(state): State<HarnessApiState>,
     headers: HeaderMap,
+    body: Bytes,
 ) -> Response {
     if let Err(resp) = guard::mutation_allowed(&headers) {
         return resp.into_response();
     }
+    let parsed: Map<String, Value> = serde_json::from_slice::<Value>(&body)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    let rollback_id = parsed
+        .get("rollbackId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
     state.supervisor.shutdown().await;
     match state.supervisor.ensure().await {
-        Ok(_) => Json(json!({"success": true, "healthy": true})).into_response(),
-        Err(err) => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({
-                "success": false,
-                "healthy": false,
-                "error": err.to_string(),
-            })),
-        )
-            .into_response(),
+        Ok(_) => Json(json!({
+            "success": true,
+            "healthy": true,
+            "rolledBack": false,
+        }))
+        .into_response(),
+        Err(err) => {
+            if let Some(rb_id) = rollback_id {
+                let root = std::env::current_dir().unwrap_or_default();
+                match restore_promotion_rollback(&root, &rb_id) {
+                    Ok(restored_files) => {
+                        let recovered = state.supervisor.ensure().await.is_ok();
+                        return (
+                            if recovered {
+                                StatusCode::OK
+                            } else {
+                                StatusCode::SERVICE_UNAVAILABLE
+                            },
+                            Json(json!({
+                                "success": false,
+                                "healthy": false,
+                                "rolledBack": true,
+                                "recovered": recovered,
+                                "restoredFiles": restored_files,
+                                "error": err.to_string(),
+                            })),
+                        )
+                            .into_response();
+                    }
+                    Err(rb_err) => {
+                        return (
+                            StatusCode::SERVICE_UNAVAILABLE,
+                            Json(json!({
+                                "success": false,
+                                "healthy": false,
+                                "rolledBack": false,
+                                "rollbackError": rb_err,
+                                "error": err.to_string(),
+                            })),
+                        )
+                            .into_response();
+                    }
+                }
+            }
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({
+                    "success": false,
+                    "healthy": false,
+                    "rolledBack": false,
+                    "error": err.to_string(),
+                })),
+            )
+                .into_response()
+        }
     }
 }
 
@@ -250,5 +392,47 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn pure_rust_rollback_restores_overwritten_and_deletes_created() {
+        let dir = std::env::temp_dir().join(format!(
+            "be-rollback-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join("python/harness")).unwrap();
+        std::fs::write(dir.join("python/harness/mod.py"), "broken(").unwrap();
+        std::fs::write(dir.join("python/harness/extra.py"), "new").unwrap();
+
+        let promo = dir.join(".black-eclipse/promotions/rb_test_1");
+        std::fs::create_dir_all(&promo).unwrap();
+        std::fs::write(promo.join("python__harness__mod.py"), "ok = True\n").unwrap();
+        std::fs::write(
+            promo.join("manifest.json"),
+            serde_json::to_string(&json!({
+                "rollbackId": "rb_test_1",
+                "files": [
+                    {"path": "python/harness/mod.py", "op": "overwrite", "backup": "python__harness__mod.py"},
+                    {"path": "python/harness/extra.py", "op": "create"}
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let restored = restore_promotion_rollback(&dir, "rb_test_1").unwrap();
+        assert_eq!(restored, 2);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("python/harness/mod.py")).unwrap(),
+            "ok = True\n"
+        );
+        assert!(!dir.join("python/harness/extra.py").exists());
+
+        // Path traversal rollbackId must be refused.
+        assert!(restore_promotion_rollback(&dir, "../escape").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

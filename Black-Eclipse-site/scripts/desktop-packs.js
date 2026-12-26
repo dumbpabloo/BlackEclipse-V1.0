@@ -33,7 +33,18 @@ function manifest() {
 }
 
 function sitePackages(target) {
-  return path.join(target, "app", "scripts", "vendor", "python", "Lib", "site-packages");
+  const pyRoot = path.join(target, "app", "scripts", "vendor", "python");
+  const win = path.join(pyRoot, "Lib", "site-packages");
+  if (fs.existsSync(win)) return win;
+  const libDir = path.join(pyRoot, "lib");
+  if (fs.existsSync(libDir)) {
+    const match = fs.readdirSync(libDir).find((name) => name.startsWith("python"));
+    if (match) {
+      const candidate = path.join(libDir, match, "site-packages");
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return process.platform === "win32" ? win : path.join(libDir, "python3.12", "site-packages");
 }
 
 function args() {
