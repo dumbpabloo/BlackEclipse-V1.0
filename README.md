@@ -75,7 +75,7 @@ plan, tool calls, sources and receipts included.
 | **Watch a level** | *"Every 15 minutes, alert me if any watchlist name breaks its 50-day high on twice average volume."* | A condition bot that fires only when the condition is true |
 | **Teach a skill** | *"/skill earnings-breakdown Review a new filing and extract revenue, margins, guidance and risks."* | A reusable, versioned skill saved in your Skills library |
 | **Fix a failing skill** | *"My filing-summary skill fails on paywalled pages — diagnose it and propose a fix."* | A diagnosis and tested patch, waiting for your approval |
-| **Reconcile your book** | *"Import these broker trades and tell me what does not match my journal."* | Allocation, risk and a discrepancy list |
+| **Build a trading bot team** | *"Create a trading bot team: one bot finds setups, one checks risk, and one sends me a daily digest."* | A working bot team with scheduled runs, shared memory and every step recorded |
 
 **Who it is for:** investors who want to check the reasoning, quants who want the
 infrastructure, researchers who want the data and the math in one place, and
