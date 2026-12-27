@@ -394,22 +394,47 @@ export function useHomeData(active: boolean): HomeData {
       : null;
 
     void (async () => {
-      const [regimeResult, marketResult, overviewResult, benchmarkResult, alertResult] = await Promise.all([
-        fetchJson<RegimeResult>(regimeUrl, controller.signal),
-        marketUrl ? fetchJson<HeatmapPayload>(marketUrl, controller.signal) : Promise.resolve<Fetched<HeatmapPayload>>({ data: null, error: false }),
-        overviewUrl ? fetchJson<{ groups?: GlobalOverviewGroup[] }>(overviewUrl, controller.signal) : Promise.resolve<Fetched<{ groups?: GlobalOverviewGroup[] }>>({ data: null, error: false }),
-        benchmarkUrl && meta ? fetchJson<unknown>(benchmarkUrl, controller.signal) : Promise.resolve<Fetched<unknown>>({ data: null, error: false }),
-        fetchJson<unknown>('/api/alerts', controller.signal),
-      ]);
+      let regimeError = false;
+      let marketError = false;
+      let benchmarkError = false;
+      const load = async <T,>(
+        promise: Promise<Fetched<T>>,
+        apply: (result: Fetched<T>) => void,
+      ) => {
+        const result = await promise;
+        if (cancelled) return;
+        apply(result);
+        setUpdatedAt(new Date());
+      };
+      // Paint fast endpoints (overview/heatmap/alerts) immediately instead of
+      // holding the whole Dashboard on skeletons behind regime or benchmark.
+      const marketTask = marketUrl
+        ? load(fetchJson<HeatmapPayload>(marketUrl, controller.signal), (result) => {
+            marketError = result.error;
+            if (result.data) setHeatmap(result.data);
+            setLoading(false);
+          })
+        : load(fetchJson<{ groups?: GlobalOverviewGroup[] }>(overviewUrl!, controller.signal), (result) => {
+            marketError = result.error;
+            if (Array.isArray(result.data?.groups)) setOverview(result.data.groups);
+            setLoading(false);
+          });
+      const regimeTask = load(fetchJson<RegimeResult>(regimeUrl, controller.signal), (result) => {
+        regimeError = result.error;
+        setRegime(result.data);
+      });
+      const benchmarkTask = benchmarkUrl && meta
+        ? load(fetchJson<unknown>(benchmarkUrl, controller.signal), (result) => {
+            benchmarkError = result.error;
+            setBenchmark(result.data ? parseBenchmark(result.data, meta) : null);
+          })
+        : Promise.resolve();
+      const alertsTask = load(fetchJson<unknown>('/api/alerts', controller.signal), (result) => {
+        setAlerts(parseAlerts(result.data));
+      });
+      await Promise.all([regimeTask, marketTask, benchmarkTask, alertsTask]);
       if (cancelled) return;
-      setRegime(regimeResult.data);
-      setHeatmap(marketResult.data);
-      setOverview(Array.isArray(overviewResult.data?.groups) ? overviewResult.data.groups : []);
-      setBenchmark(benchmarkResult.data && meta ? parseBenchmark(benchmarkResult.data, meta) : null);
-      setAlerts(parseAlerts(alertResult.data));
-      const marketFeed = market === 'GLOBAL' ? overviewResult : marketResult;
-      setLoadError([regimeResult, marketFeed, benchmarkResult].every((result) => result.error));
-      setUpdatedAt(new Date());
+      setLoadError(regimeError && marketError && benchmarkError);
       setLoading(false);
     })();
 
