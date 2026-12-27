@@ -51,5 +51,27 @@ export default defineConfig({
     outDir: 'dist-spa',
     emptyOutDir: true,
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+            return 'vendor-react';
+          }
+          if (id.includes('@radix-ui')) return 'vendor-radix';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (
+            id.includes('react-markdown') ||
+            id.includes('remark-') ||
+            id.includes('rehype-') ||
+            id.includes('unified') ||
+            id.includes('micromark')
+          ) {
+            return 'vendor-markdown';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

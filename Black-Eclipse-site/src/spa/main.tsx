@@ -30,18 +30,18 @@ if (boot) {
   const dismiss = () => {
     if (dismissed) return;
     dismissed = true;
+    // Allow immediate typing/clicks even while the short fade finishes.
+    boot.style.pointerEvents = 'none';
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        boot.classList.add('be-boot-done');
-        let removed = false;
-        const remove = () => {
-          if (removed) return;
-          removed = true;
-          boot.remove();
-        };
-        boot.addEventListener('transitionend', remove, { once: true });
-        setTimeout(remove, 400);
-      });
+      boot.classList.add('be-boot-done');
+      let removed = false;
+      const remove = () => {
+        if (removed) return;
+        removed = true;
+        boot.remove();
+      };
+      boot.addEventListener('transitionend', remove, { once: true });
+      setTimeout(remove, 180);
     });
   };
   if (document.documentElement.dataset.beAppReady === '1') {

@@ -130,7 +130,10 @@ const PagesScreen = dynamic(
   () => import('@/components/screens/pages/pages-screen').then((m) => m.PagesScreen),
   { ssr: false, loading: () => <ScreenSkeleton /> }
 );
-import { CodeTab } from '@/components/screens/code/code-tab';
+const CodeTab = dynamic(
+  () => import('@/components/screens/code/code-tab').then((m) => m.CodeTab),
+  { ssr: false, loading: () => <ScreenSkeleton /> }
+);
 const BacktestScreen = dynamic(() => import('@/components/screens/backtest/backtest-screen').then((m) => m.BacktestScreen), { ssr: false, loading: () => <ScreenSkeleton /> });
 const StrategyStudioScreen = dynamic(() => import('@/components/screens/strategy-studio/strategy-studio-screen').then((m) => m.StrategyStudioScreen), { ssr: false, loading: () => <ScreenSkeleton /> });
 const ResearchDataScreen = dynamic(() => import('@/components/screens/research-data/research-data-screen').then((m) => m.ResearchDataScreen), { ssr: false, loading: () => <ScreenSkeleton /> });

@@ -100,9 +100,58 @@ function renderStandaloneRoute(pathname: string): React.ReactNode | null {
  * Checks `/api/setup` once before mounting `StockChat` so a first-run wizard
  * keeps the same HTTP/1.1 connection headroom.
  */
+const SETUP_COMPLETED_CACHE_KEY = 'be_setup_completed_v1';
+
+function readCachedSetupCompleted(): boolean {
+  try {
+    return window.localStorage.getItem(SETUP_COMPLETED_CACHE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeCachedSetupCompleted(completed: boolean): void {
+  try {
+    if (completed) window.localStorage.setItem(SETUP_COMPLETED_CACHE_KEY, '1');
+    else window.localStorage.removeItem(SETUP_COMPLETED_CACHE_KEY);
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
 export function SpaApp() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
-  const [setupState, setSetupState] = useState<'loading' | 'incomplete' | 'complete'>('loading');
+  // Returning users mount StockChat on frame 1 from the cached flag while
+  // `/api/setup` revalidates in the background.
+  const [setupState, setSetupState] = useState<'loading' | 'incomplete' | 'complete'>(() =>
+    readCachedSetupCompleted() ? 'complete' : 'loading',
+  );
+  // Defer non-first-paint root chrome & watchers by one idle tick so React
+  // commits <StockChat /> + the composer textarea first.
+  const [chromeReady, setChromeReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const enable = () => {
+      if (!cancelled) setChromeReady(true);
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(enable, { timeout: 250 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(enable, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const onPop = () => setPathname(window.location.pathname);
@@ -115,11 +164,9 @@ export function SpaApp() {
     fetchSetupState<SetupState>()
       .then((data) => {
         if (cancelled) return;
-        if (data.completed === false) {
-          setSetupState('incomplete');
-        } else {
-          setSetupState('complete');
-        }
+        const completed = data.completed !== false;
+        writeCachedSetupCompleted(completed);
+        setSetupState(completed ? 'complete' : 'incomplete');
       })
       .catch(() => {
         if (!cancelled) setSetupState('complete');
@@ -145,19 +192,23 @@ export function SpaApp() {
       <ThemeHydrator />
       <AppActivity pending={setupPending || setupState === 'loading'}>
         <GlobalLoader />
-        <AgentationMount />
-        <GlobalSearchMount />
-        <KeyboardShortcuts />
-        <TerminalKeybind />
-        <WorkspaceKeybind />
-        <SoundProvider />
-        <TtsProvider />
-        <AlertNotificationProvider />
-        <BrowserTabIndicator />
-        <DesktopTaskbarBadge />
-        <DesktopSession />
-        <DesktopShellGuards />
-        <DeferredRootChrome />
+        {chromeReady ? (
+          <>
+            <AgentationMount />
+            <GlobalSearchMount />
+            <KeyboardShortcuts />
+            <TerminalKeybind />
+            <WorkspaceKeybind />
+            <SoundProvider />
+            <TtsProvider />
+            <AlertNotificationProvider />
+            <BrowserTabIndicator />
+            <DesktopTaskbarBadge />
+            <DesktopSession />
+            <DesktopShellGuards />
+            <DeferredRootChrome />
+          </>
+        ) : null}
       </AppActivity>
       <OfflineBanner />
       <OnboardingGate setupPending={setupPending} />
@@ -170,8 +221,12 @@ export function SpaApp() {
       ) : (
         <ErrorBoundary>
           <ChunkReloadGuard />
-          <GraphScreenPrefetch />
-          <UiCatalogSync />
+          {chromeReady ? (
+            <>
+              <GraphScreenPrefetch />
+              <UiCatalogSync />
+            </>
+          ) : null}
           <StockChat />
         </ErrorBoundary>
       )}
