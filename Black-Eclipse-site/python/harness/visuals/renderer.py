@@ -157,7 +157,7 @@ def _pick_page_ws(port: int) -> str:
     import httpx  # noqa: PLC0415
 
     base = f"http://127.0.0.1:{port}"
-    with httpx.Client(timeout=2.0) as client:
+    with httpx.Client(timeout=8.0) as client:  # 8 s: a cold Chrome on a loaded CI runner answers slowly
         listing = client.get(f"{base}/json/list").json()
         for target in listing if isinstance(listing, list) else []:
             if isinstance(target, dict) and target.get("type") == "page":
