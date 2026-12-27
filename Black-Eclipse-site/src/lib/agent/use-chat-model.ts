@@ -14,6 +14,44 @@ import { discoverRuntimeModels } from "@/lib/harness/clients/model-runtime-brows
 import { CHAT_MODEL_CHOICE_KEY, onLlmConfigChanged } from "./llm-config-events";
 
 const STORAGE_KEY = CHAT_MODEL_CHOICE_KEY;
+const MODELS_SNAPSHOT_KEY = "be_chat_models_snapshot_v1";
+
+interface ChatModelsSnapshot {
+  providers: ChatModelProvider[];
+  savedProvider: string;
+  savedModel: string;
+  activeContextWindow: number | null;
+}
+
+function readModelsSnapshot(): ChatModelsSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(MODELS_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ChatModelsSnapshot>;
+    if (!Array.isArray(parsed.providers) || parsed.providers.length === 0) return null;
+    return {
+      providers: parsed.providers as ChatModelProvider[],
+      savedProvider: typeof parsed.savedProvider === "string" ? parsed.savedProvider : "auto",
+      savedModel: typeof parsed.savedModel === "string" ? parsed.savedModel : "",
+      activeContextWindow:
+        typeof parsed.activeContextWindow === "number" && parsed.activeContextWindow > 0
+          ? parsed.activeContextWindow
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeModelsSnapshot(snapshot: ChatModelsSnapshot): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(MODELS_SNAPSHOT_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota / private mode errors.
+  }
+}
 
 export interface ChatModelProvider {
   id: string;
@@ -167,25 +205,28 @@ function writeStored(choice: Choice | null): void {
 }
 
 export function useChatModel(): ChatModelState {
-  const [providers, setProviders] = useState<ChatModelProvider[]>([]);
-  const [savedProvider, setSavedProvider] = useState<string>("auto");
-  const [savedModel, setSavedModel] = useState<string>("");
-  const [activeContextWindow, setActiveContextWindow] = useState<number | null>(null);
-  const [choice, setChoice] = useState<Choice | null>(null);
+  const initialSnapshot = useMemo(() => readModelsSnapshot(), []);
+  const [providers, setProviders] = useState<ChatModelProvider[]>(
+    () => initialSnapshot?.providers ?? [],
+  );
+  const [savedProvider, setSavedProvider] = useState<string>(
+    () => initialSnapshot?.savedProvider ?? "auto",
+  );
+  const [savedModel, setSavedModel] = useState<string>(
+    () => initialSnapshot?.savedModel ?? "",
+  );
+  const [activeContextWindow, setActiveContextWindow] = useState<number | null>(
+    () => initialSnapshot?.activeContextWindow ?? null,
+  );
+  const [choice, setChoice] = useState<Choice | null>(() => readStored());
   const [discovering, setDiscovering] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialSnapshot);
   const [error, setError] = useState<string | null>(null);
   // Bumped when the saved LLM config changes (Settings/onboarding connect, a
   // named-connection activation, a disconnect, or the window regaining focus).
   // The composer is already mounted in those flows, so a mount-only fetch kept
   // showing the boot-time catalog (keyless Ollama) after a real API was added.
   const [reloadToken, setReloadToken] = useState(0);
-
-  // The per-chat choice is read once; reloads must not resurrect a choice that
-  // the operator just replaced by connecting a provider.
-  useEffect(() => {
-    setChoice(readStored());
-  }, []);
 
   useEffect(() => {
     let live = true;
@@ -196,16 +237,31 @@ export function useChatModel(): ChatModelState {
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
         .then((body) => {
           if (!live || !body) return;
-          if (Array.isArray(body.providers)) setProviders(body.providers as ChatModelProvider[]);
+          const nextProviders = Array.isArray(body.providers)
+            ? (body.providers as ChatModelProvider[])
+            : [];
+          if (nextProviders.length > 0) setProviders(nextProviders);
+          const nextProvider =
+            typeof body.active?.provider === "string" ? body.active.provider : "auto";
+          const nextModel =
+            typeof body.active?.model === "string" ? body.active.model : "";
           if (body.active) {
-            setSavedProvider(typeof body.active.provider === "string" ? body.active.provider : "auto");
-            setSavedModel(typeof body.active.model === "string" ? body.active.model : "");
+            setSavedProvider(nextProvider);
+            setSavedModel(nextModel);
           }
-          setActiveContextWindow(
+          const nextWindow =
             typeof body.activeContextWindow === "number" && body.activeContextWindow > 0
               ? body.activeContextWindow
-              : null,
-          );
+              : null;
+          setActiveContextWindow(nextWindow);
+          if (nextProviders.length > 0) {
+            writeModelsSnapshot({
+              providers: nextProviders,
+              savedProvider: nextProvider,
+              savedModel: nextModel,
+              activeContextWindow: nextWindow,
+            });
+          }
         })
         .catch(() => {
           // The runtime can be cold-starting on the first page load. Retrying lets
