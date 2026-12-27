@@ -7,7 +7,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::SystemTime;
 
 use axum::extract::{Query, State};
@@ -19,12 +18,11 @@ use be_db::JddsDb;
 use serde_json::{json, Map, Value};
 use sqlx::{Row, SqlitePool};
 
-use crate::econ_calendar::fetch_economic_calendar;
+use crate::econ_calendar::get_calendar_cached;
 use crate::journal::iso_z;
 use crate::journal_trades::{iso_from_ms, parse_ms};
 
 const SOURCE_PREFS_KEY: &str = "data_source_prefs_v1";
-const ALERTS_CAL_CACHE_MS: i64 = 10 * 60 * 1000;
 
 #[derive(Clone)]
 struct NewsFeedState {
@@ -1173,23 +1171,8 @@ fn iso_plus_offset(ms: i64) -> String {
     format!("{}+00:00", iso.trim_end_matches('Z'))
 }
 
-fn alerts_calendar_cache() -> &'static Mutex<Option<(i64, Vec<Value>, String)>> {
-    static CACHE: Mutex<Option<(i64, Vec<Value>, String)>> = Mutex::new(None);
-    &CACHE
-}
-
-async fn get_alerts_calendar(root: &Path, now: i64) -> (Vec<Value>, String) {
-    {
-        let guard = alerts_calendar_cache()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        if let Some((at, events, source)) = guard.clone() {
-            if now - at < ALERTS_CAL_CACHE_MS {
-                return (events, source);
-            }
-        }
-    }
-    let data = fetch_economic_calendar(root).await;
+async fn get_alerts_calendar(db: &JddsDb, root: &Path, _now: i64) -> (Vec<Value>, String) {
+    let data = get_calendar_cached(db, root, false).await;
     let events = data
         .get("events")
         .and_then(Value::as_array)
@@ -1200,19 +1183,6 @@ async fn get_alerts_calendar(root: &Path, now: i64) -> (Vec<Value>, String) {
         .and_then(Value::as_str)
         .unwrap_or("unavailable")
         .to_string();
-    let mut guard = alerts_calendar_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    // If the fresh fetch failed completely and we still have cached events,
-    // keep serving those (honest: source stays cached/unavailable).
-    if events.is_empty() {
-        if let Some((_, prev_events, prev_source)) = guard.as_ref() {
-            if !prev_events.is_empty() {
-                return (prev_events.clone(), prev_source.clone());
-            }
-        }
-    }
-    *guard = Some((now, events.clone(), source.clone()));
     (events, source)
 }
 
@@ -1316,8 +1286,9 @@ async fn get_news_alerts(
         "SELECT {NEWS_COLUMNS} FROM NewsItem WHERE timestamp >= ? ORDER BY timestamp DESC LIMIT 600"
     );
     let rows_res = sqlx::query(&sql).bind(&threshold).fetch_all(pool);
+    let cal_db = state.db.clone();
     let cal_root = state.root.clone();
-    let calendar_fut = async move { get_alerts_calendar(&cal_root, now).await };
+    let calendar_fut = async move { get_alerts_calendar(&cal_db, &cal_root, now).await };
     let job_fut = sqlx::query_scalar::<_, String>(
         "SELECT lastRunAt FROM CronJob WHERE type = 'news_refresh' LIMIT 1",
     )

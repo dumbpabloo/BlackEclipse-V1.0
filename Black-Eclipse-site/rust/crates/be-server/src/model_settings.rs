@@ -5,19 +5,37 @@
 //! (`src/lib/settings.ts::getLLMConfig` + `modelAuthFields` + run-service).
 //! Secrets are only placed in the forwarded JSON body, never logged.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
 use be_db::JddsDb;
 use be_secrets::SecretVault;
 use serde_json::{json, Value};
+
+const SETTINGS_CACHE_TTL: Duration = Duration::from_secs(30);
+static SETTINGS_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Bump the model-settings cache generation so every live `ModelSettingsService`
+/// re-resolves from JDdS + OS vault on its next call.
+pub(crate) fn bump_model_settings_generation() {
+    SETTINGS_GENERATION.fetch_add(1, Ordering::Relaxed);
+}
 
 #[derive(Clone)]
 pub struct ModelSettingsService {
     db: JddsDb,
     vault: SecretVault,
+    default_cache: Arc<Mutex<Option<(u64, Instant, Value)>>>,
 }
 
 impl ModelSettingsService {
     pub fn new(db: JddsDb, vault: SecretVault) -> Self {
-        Self { db, vault }
+        Self {
+            db,
+            vault,
+            default_cache: Arc::new(Mutex::new(None)),
+        }
     }
 
     pub async fn resolve(
@@ -26,6 +44,25 @@ impl ModelSettingsService {
         coding_role: bool,
         provider_override: Option<&str>,
     ) -> Value {
+        let is_default_lookup = model_override
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .is_none()
+            && !coding_role
+            && provider_override
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .is_none();
+        let generation = SETTINGS_GENERATION.load(Ordering::Relaxed);
+        if is_default_lookup {
+            if let Ok(guard) = self.default_cache.lock() {
+                if let Some((cached_gen, at, val)) = guard.as_ref() {
+                    if *cached_gen == generation && at.elapsed() < SETTINGS_CACHE_TTL {
+                        return val.clone();
+                    }
+                }
+            }
+        }
         let cfg = self
             .db
             .get_config("llm_config")
@@ -245,6 +282,11 @@ impl ModelSettingsService {
         if !has_model_choice {
             if let Some(v) = cfg.get("contextWindow").filter(|v| v.is_number()) {
                 obj.insert("contextWindow".to_string(), v.clone());
+            }
+        }
+        if is_default_lookup {
+            if let Ok(mut guard) = self.default_cache.lock() {
+                *guard = Some((generation, Instant::now(), settings.clone()));
             }
         }
         settings

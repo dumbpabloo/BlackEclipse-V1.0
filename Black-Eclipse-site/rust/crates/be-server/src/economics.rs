@@ -1581,6 +1581,26 @@ fn start_snapshot_rebuild(db: JddsDb) {
     });
 }
 
+/// Pre-hydrate the in-memory economics snapshot cache from `SystemConfig` on
+/// boot so the first `/api/economics/snapshot` request returns instantly.
+pub async fn warm_snapshot_from_db(pool: &SqlitePool) {
+    let empty = snapshot_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_none();
+    if !empty {
+        return;
+    }
+    if let Some(last) = read_last_good(pool, "snapshot").await {
+        if let Some(data) = last.get("data").cloned() {
+            if data.get("metrics").and_then(Value::as_array).map(|a| !a.is_empty()).unwrap_or(false) {
+                let mut cache = snapshot_cache().lock().unwrap_or_else(|e| e.into_inner());
+                *cache = Some(SnapshotCache { t: 0, data });
+            }
+        }
+    }
+}
+
 async fn get_snapshot(
     State(state): State<EconomicsState>,
     Query(query): Query<HashMap<String, String>>,
@@ -1599,6 +1619,20 @@ async fn get_snapshot(
             }
             start_snapshot_rebuild(state.db.clone());
             return Json(data).into_response();
+        }
+        // Cold boot: serve last-good snapshot from SQLite immediately and
+        // refresh live FRED/World Bank series in the background.
+        if let Some(last) = read_last_good(pool, "snapshot").await {
+            if let Some(data) = last.get("data").cloned() {
+                if data.get("metrics").and_then(Value::as_array).map(|a| !a.is_empty()).unwrap_or(false) {
+                    {
+                        let mut cache = snapshot_cache().lock().unwrap_or_else(|e| e.into_inner());
+                        *cache = Some(SnapshotCache { t: 0, data: data.clone() });
+                    }
+                    start_snapshot_rebuild(state.db.clone());
+                    return Json(data).into_response();
+                }
+            }
         }
     }
     let fresh = build_snapshot(pool).await;

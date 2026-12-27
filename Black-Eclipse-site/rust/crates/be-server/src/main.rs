@@ -101,6 +101,12 @@ async fn main() {
         );
     }
 
+    let warm_db = db.clone();
+    let warm_vault = vault.clone();
+    let warm_py_base = supervisor.target().base_url.clone();
+    let warm_sup = supervisor.clone();
+    let should_prewarm_python = auto_spawn && cfg.harness.should_spawn_local();
+
     let bind_addr = cfg.app_bind_addr();
     let app = build_app(ServerDeps {
         db,
@@ -116,6 +122,25 @@ async fn main() {
         eprintln!("[be-server] failed to bind {bind_addr}: {err}");
         std::process::exit(1);
     });
+
+    // Non-blocking startup warm-up: hydrate in-memory caches from SQLite and
+    // start booting the Python sidecar in parallel while the window renders.
+    if let Some(wdb) = warm_db {
+        tokio::spawn(async move {
+            be_server::econ_calendar::warm_calendar_from_db(wdb.pool()).await;
+            be_server::economics::warm_snapshot_from_db(wdb.pool()).await;
+            be_server::public_data::warm_public_data_from_db(wdb.pool()).await;
+            be_server::global_overview::warm_overview_from_db(&wdb).await;
+            be_server::harness_chat_models::warm_chat_models(wdb, warm_py_base, warm_vault).await;
+        });
+    }
+    if should_prewarm_python {
+        tokio::spawn(async move {
+            if let Err(err) = warm_sup.ensure().await {
+                eprintln!("[be-server] Python sidecar pre-warm failed: {err}");
+            }
+        });
+    }
 
     eprintln!(
         "[be-server] listening on http://{bind_addr} (channel={}, python={})",

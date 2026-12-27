@@ -810,17 +810,17 @@ pub(crate) async fn write_last_good(pool: &sqlx::SqlitePool, name: &str, data: &
     .await;
 }
 
-async fn finalize(state: &EconCalendarState, data: Value) -> Value {
+pub(crate) async fn finalize_calendar(pool: &sqlx::SqlitePool, data: Value) -> Value {
     let has_events = data
         .get("events")
         .and_then(Value::as_array)
         .map(|a| !a.is_empty())
         .unwrap_or(false);
     if has_events {
-        write_last_good(state.db.pool(), "calendar", &data).await;
+        write_last_good(pool, "calendar", &data).await;
         return data;
     }
-    if let Some(last) = read_last_good(state.db.pool(), "calendar").await {
+    if let Some(last) = read_last_good(pool, "calendar").await {
         let last_data = last.get("data");
         let last_has_events = last_data
             .and_then(|d| d.get("events"))
@@ -848,6 +848,32 @@ async fn finalize(state: &EconCalendarState, data: Value) -> Value {
     data
 }
 
+fn format_last_good_calendar(last: &Value) -> Option<Value> {
+    let last_data = last.get("data")?;
+    let last_has_events = last_data
+        .get("events")
+        .and_then(Value::as_array)
+        .map(|a| !a.is_empty())
+        .unwrap_or(false);
+    if !last_has_events {
+        return None;
+    }
+    let mut obj = last_data.as_object()?.clone();
+    obj.insert("source".into(), json!("cached"));
+    let saved_at = last.get("savedAt").and_then(Value::as_str).unwrap_or("");
+    let date_part: String = saved_at.chars().take(10).collect();
+    let mut warnings = obj
+        .get("warnings")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if !date_part.is_empty() {
+        warnings.push(json!(format!("serving last good calendar from {date_part}")));
+    }
+    obj.insert("warnings".into(), Value::Array(warnings));
+    Some(Value::Object(obj))
+}
+
 /* ------------------------------------------------------------ route */
 
 fn calendar_cache() -> &'static Mutex<Option<(i64, Value)>> {
@@ -860,18 +886,78 @@ fn rebuild_flag() -> &'static AtomicBool {
     &FLAG
 }
 
-fn start_background_rebuild(state: &EconCalendarState) {
+fn resolve_root(root: &Path) -> PathBuf {
+    if root.join("scripts").join("econ_calendar_parse.py").exists() {
+        root.to_path_buf()
+    } else {
+        repo_root_fallback()
+    }
+}
+
+/// Pre-hydrate the in-memory calendar cache from `SystemConfig` on boot so the
+/// very first `/api/economics/calendar`, `/api/regime`, or `/api/news/alerts`
+/// request returns immediately without blocking on 15 live scrapes.
+pub async fn warm_calendar_from_db(pool: &sqlx::SqlitePool) {
+    if calendar_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_some()
+    {
+        return;
+    }
+    if let Some(last) = read_last_good(pool, "calendar").await {
+        if let Some(data) = format_last_good_calendar(&last) {
+            // Mark timestamp as 0 so the first consumer serves cached data and
+            // triggers a single background refresh.
+            *calendar_cache().lock().unwrap_or_else(|e| e.into_inner()) = Some((0, data));
+        }
+    }
+}
+
+fn start_background_rebuild(db: &JddsDb, root: &Path) {
     if rebuild_flag().swap(true, Ordering::SeqCst) {
         return;
     }
-    let state = state.clone();
+    let db = db.clone();
+    let root = resolve_root(root);
     tokio::spawn(async move {
-        let root = current_root(&state);
         let fresh = fetch_economic_calendar(&root).await;
-        let data = finalize(&state, fresh).await;
+        let data = finalize_calendar(db.pool(), fresh).await;
         *calendar_cache().lock().unwrap_or_else(|e| e.into_inner()) = Some((now_ms(), data));
         rebuild_flag().store(false, Ordering::SeqCst);
     });
+}
+
+/// Shared SQLite-backed SWR entry point used by `/api/economics/calendar`,
+/// `/api/regime`, and `/api/news/alerts` so cold boot never triggers duplicate
+/// 15-site scrapes or blocks on Python HTML parsing.
+pub(crate) async fn get_calendar_cached(db: &JddsDb, root: &Path, force: bool) -> Value {
+    if !force {
+        if let Some((at, data)) = calendar_cache()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        {
+            if now_ms() - at < TTL_MS {
+                return data;
+            }
+            start_background_rebuild(db, root);
+            return data;
+        }
+        if let Some(last) = read_last_good(db.pool(), "calendar").await {
+            if let Some(data) = format_last_good_calendar(&last) {
+                *calendar_cache().lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some((0, data.clone()));
+                start_background_rebuild(db, root);
+                return data;
+            }
+        }
+    }
+    let resolved = resolve_root(root);
+    let fresh = fetch_economic_calendar(&resolved).await;
+    let data = finalize_calendar(db.pool(), fresh).await;
+    *calendar_cache().lock().unwrap_or_else(|e| e.into_inner()) = Some((now_ms(), data.clone()));
+    data
 }
 
 fn respond(mut data: Value, days: Option<f64>, past: bool) -> Value {
@@ -912,23 +998,8 @@ async fn get_calendar(
         },
     };
 
-    if !force {
-        if let Some((at, data)) = calendar_cache()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
-        {
-            if now_ms() - at < TTL_MS {
-                return Json(respond(data, days, past)).into_response();
-            }
-            start_background_rebuild(&state);
-            return Json(respond(data, days, past)).into_response();
-        }
-    }
     let root = current_root(&state);
-    let fresh = fetch_economic_calendar(&root).await;
-    let data = finalize(&state, fresh).await;
-    *calendar_cache().lock().unwrap_or_else(|e| e.into_inner()) = Some((now_ms(), data.clone()));
+    let data = get_calendar_cached(&state.db, &root, force).await;
     Json(respond(data, days, past)).into_response()
 }
 
@@ -1152,13 +1223,13 @@ mod tests {
             "source": "mirror",
             "warnings": []
         });
-        let out = finalize(&state, fresh.clone()).await;
+        let out = finalize_calendar(state.db.pool(), fresh.clone()).await;
         assert_eq!(out["source"], "mirror");
         let stored = read_last_good(pool, "calendar").await.unwrap();
         assert_eq!(stored["data"]["events"][0]["id"], "fresh");
 
         let empty = json!({"events": [], "source": "unavailable", "warnings": ["mirror down"]});
-        let cached = finalize(&state, empty).await;
+        let cached = finalize_calendar(state.db.pool(), empty).await;
         assert_eq!(cached["source"], "cached");
         assert_eq!(cached["events"][0]["id"], "fresh");
         let warnings = cached["warnings"].as_array().unwrap();

@@ -31,8 +31,16 @@ pub fn build_harness_models_router(db: JddsDb, python_base: impl Into<String>) -
 }
 
 pub(crate) async fn py_get_json(base: &str, path: &str) -> Result<Value, bool> {
+    py_get_json_timeout(base, path, std::time::Duration::from_secs(30)).await
+}
+
+pub(crate) async fn py_get_json_timeout(
+    base: &str,
+    path: &str,
+    timeout: std::time::Duration,
+) -> Result<Value, bool> {
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout(timeout)
         .build()
         .map_err(|_| true)?;
     let mut req = client.get(format!("{}{path}", base.trim_end_matches('/')));

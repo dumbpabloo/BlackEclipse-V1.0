@@ -20,7 +20,7 @@ use be_db::JddsDb;
 use serde_json::{json, Map, Value};
 use sqlx::{Row, SqlitePool};
 
-use crate::econ_calendar::fetch_economic_calendar;
+use crate::econ_calendar::get_calendar_cached;
 use crate::global_overview::to_market_id;
 use crate::journal_trades::{iso_from_ms, now_ms, parse_ms};
 
@@ -746,8 +746,8 @@ fn event_str(event: &Value, key: &str) -> Option<String> {
     })
 }
 
-async fn build_macro(root: &Path) -> (RawComponent, Vec<Value>) {
-    let calendar = fetch_economic_calendar(root).await;
+async fn build_macro(db: &JddsDb, root: &Path) -> (RawComponent, Vec<Value>) {
+    let calendar = get_calendar_cached(db, root, false).await;
     build_macro_from_calendar(&calendar)
 }
 
@@ -1004,14 +1004,15 @@ struct Components {
     drivers: Vec<Value>,
 }
 
-async fn build_components(pool: &SqlitePool, root: &Path, market: &str) -> Result<Components, String> {
+async fn build_components(db: &JddsDb, root: &Path, market: &str) -> Result<Components, String> {
+    let pool = db.pool();
     let price = build_price_breadth(pool, market)
         .await
         .map_err(|e| e.to_string())?;
     let volatility = build_volatility(pool, market)
         .await
         .map_err(|e| e.to_string())?;
-    let (macro_component, macro_drivers) = build_macro(root).await;
+    let (macro_component, macro_drivers) = build_macro(db, root).await;
     let (news_component, news_drivers) = build_news(pool, market, now_ms())
         .await
         .map_err(|e| e.to_string())?;
@@ -1056,8 +1057,7 @@ fn start_background_rebuild(db: JddsDb, root: PathBuf, market: String) {
         }
     }
     tokio::spawn(async move {
-        let pool = db.pool().clone();
-        if let Ok(data) = build_components(&pool, &root, &market).await {
+        if let Ok(data) = build_components(&db, &root, &market).await {
             let mut cache = component_cache().lock().unwrap_or_else(|e| e.into_inner());
             if cache.len() >= 64 && !cache.contains_key(&market) {
                 cache.clear();
@@ -1115,8 +1115,7 @@ async fn get_components(
         start_background_rebuild(db.clone(), root.to_path_buf(), market.to_string());
         return Ok(data);
     }
-    let pool = db.pool();
-    let data = build_components(pool, root, market).await?;
+    let data = build_components(db, root, market).await?;
     {
         let mut cache = component_cache().lock().unwrap_or_else(|e| e.into_inner());
         if cache.len() >= 64 && !cache.contains_key(market) {

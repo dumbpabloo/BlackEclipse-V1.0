@@ -365,6 +365,16 @@ fn start_background_rebuild(db: JddsDb) {
     });
 }
 
+/// Pre-hydrate the in-memory global-overview cache from JDdS on boot.
+pub async fn warm_overview_from_db(db: &JddsDb) {
+    if cached().is_some() {
+        return;
+    }
+    if let Ok(data) = build_overview(db).await {
+        store(data);
+    }
+}
+
 async fn get_overview(State(state): State<GlobalOverviewState>) -> Response {
     if let Some(data) = cached() {
         if let Some(age) = cache_age() {

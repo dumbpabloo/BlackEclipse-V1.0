@@ -362,7 +362,7 @@ pub fn build_app(deps: ServerDeps) -> Router {
             .merge(notifications::build_notifications_router(db.clone()))
             .merge(orderflow::build_orderflow_router(db.clone()))
             .merge(orderflow_depth::build_orderflow_depth_router(db.clone()))
-            .merge(public_data::build_public_data_router(voice_vault.clone()))
+            .merge(public_data::build_public_data_router(db.clone(), voice_vault.clone()))
             .merge(provider_keys::build_provider_keys_router(db.clone()))
             .merge(search_global::build_search_global_router(
                 db.clone(),
@@ -391,7 +391,11 @@ pub fn build_app(deps: ServerDeps) -> Router {
                 .merge(agent::build_agent_router(db.clone(), service.clone()))
                 .merge(agent_api::build_agent_api_router(service.clone()))
                 .merge(investor_ai::build_investor_ai_router(db.clone(), service.clone()))
-                .merge(harness_chat::build_harness_chat_router(service.clone(), python_base.clone()))
+                .merge(harness_chat::build_harness_chat_router_with_supervisor(
+                    service.clone(),
+                    python_base.clone(),
+                    Some(workflow_runtime_supervisor.clone()),
+                ))
                 .merge(harness_command::build_harness_command_router(service.clone(), python_base.clone()))
                 .merge(agent_research::build_agent_research_router(db.clone(), service.clone()))
                 .merge(journal_agent::build_journal_agent_router(
@@ -1023,7 +1027,15 @@ async fn serve_spa_asset(spa_dir: &Path, request_path: &str) -> Option<Response>
         let candidate = spa_dir.join(rel);
         if candidate.is_file() {
             let bytes = tokio::fs::read(&candidate).await.ok()?;
-            return Some(bytes_response(bytes, content_type_for(&candidate)));
+            let mut resp = bytes_response(bytes, content_type_for(&candidate));
+            // Hashed Vite assets under /assets/ are content-addressed and immutable.
+            if clean.starts_with("assets/") {
+                resp.headers_mut().insert(
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("public, max-age=31536000, immutable"),
+                );
+            }
+            return Some(resp);
         }
         // Unknown asset with an explicit file extension stays a 404 (not index.html).
         if rel.extension().is_some() {

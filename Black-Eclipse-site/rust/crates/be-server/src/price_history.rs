@@ -377,6 +377,13 @@ async fn respond_with_psx_index(
         if now - at < ttl {
             return payload;
         }
+        start_background_refresh(state, &key, symbol, "PK", "6mo", interval);
+        return payload;
+    }
+    if let Some(persisted) = load_persisted_history(state.db.pool(), &key).await {
+        cache_set(&key, now - ttl, persisted.clone());
+        start_background_refresh(state, &key, symbol, "PK", "6mo", interval);
+        return persisted;
     }
     let bars = fetch_psx_index_chart(symbol).await;
     if bars.len() >= 2 {
@@ -384,9 +391,6 @@ async fn respond_with_psx_index(
         cache_set(&key, now, payload.clone());
         persist_history(state.db.pool(), &key, &payload).await;
         return payload;
-    }
-    if let Some(persisted) = load_persisted_history(state.db.pool(), &key).await {
-        return persisted;
     }
     unavailable_payload(symbol, interval, now)
 }

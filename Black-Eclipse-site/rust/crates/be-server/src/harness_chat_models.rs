@@ -4,6 +4,8 @@
 //! newest-first recency ordering. Mirrors the former Next route.
 
 use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
@@ -15,9 +17,25 @@ use serde_json::{json, Value};
 use sqlx::Row;
 
 use crate::harness_models::{
-    py_get_json, read_discovered_snapshot, sort_newest_first,
+    py_get_json_timeout, read_discovered_snapshot, sort_newest_first,
 };
 use crate::model_settings::{is_local_url, ModelSettingsService};
+
+const CHAT_MODELS_TTL: Duration = Duration::from_secs(15);
+const PY_MODELS_TIMEOUT: Duration = Duration::from_millis(1_500);
+
+fn chat_models_cache() -> &'static Mutex<Option<(Instant, Value)>> {
+    static CACHE: OnceLock<Mutex<Option<(Instant, Value)>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(None))
+}
+
+/// Clear the short-lived `/api/harness/chat/models` cache when LLM config or
+/// provider keys are updated.
+pub(crate) fn invalidate_chat_models_cache() {
+    if let Ok(mut guard) = chat_models_cache().lock() {
+        *guard = None;
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Preset {
@@ -196,8 +214,71 @@ async fn active_config(state: &ChatModelsState) -> (Value, bool, Option<String>)
     (Value::Object(active), active_has_key, connection_id)
 }
 
+/// Pre-warm `/api/harness/chat/models` on server startup so the composer's
+/// model picker gets an instant (< 5 ms) cache hit on launch.
+pub async fn warm_chat_models(db: JddsDb, python_base: String, vault: SecretVault) {
+    let state = ChatModelsState {
+        db,
+        python_base,
+        vault,
+    };
+    let payload = build_chat_models_payload(&state).await;
+    if let Ok(mut guard) = chat_models_cache().lock() {
+        *guard = Some((Instant::now(), payload));
+    }
+}
+
 async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
-    let (active, active_has_key, active_connection_id) = active_config(&state).await;
+    if let Ok(guard) = chat_models_cache().lock() {
+        if let Some((at, payload)) = guard.as_ref() {
+            if at.elapsed() < CHAT_MODELS_TTL {
+                return Json(payload.clone()).into_response();
+            }
+            let stale = payload.clone();
+            drop(guard);
+            let bg_state = state.clone();
+            tokio::spawn(async move {
+                let fresh = build_chat_models_payload(&bg_state).await;
+                if let Ok(mut g) = chat_models_cache().lock() {
+                    *g = Some((Instant::now(), fresh));
+                }
+            });
+            return Json(stale).into_response();
+        }
+    }
+    let payload = build_chat_models_payload(&state).await;
+    if let Ok(mut guard) = chat_models_cache().lock() {
+        *guard = Some((Instant::now(), payload.clone()));
+    }
+    Json(payload).into_response()
+}
+
+async fn build_chat_models_payload(state: &ChatModelsState) -> Value {
+    // Run SQLite reads and Python catalog fetches IN PARALLEL with a short
+    // timeout so a cold/busy Python sidecar never stalls the composer picker.
+    let (
+        (active, active_has_key, active_connection_id),
+        (mut discovered_by_provider, served_snapshot),
+        catalog_res,
+        runtime_res,
+        stored_keys_map,
+    ) = tokio::join!(
+        active_config(state),
+        read_discovered_snapshot(&state.db),
+        py_get_json_timeout(&state.python_base, "/models", PY_MODELS_TIMEOUT),
+        py_get_json_timeout(&state.python_base, "/model-runtime/models", PY_MODELS_TIMEOUT),
+        async {
+            let mut map = HashMap::<String, bool>::new();
+            for row in crate::provider_vault::list_provider_key_status(&state.db).await {
+                if let Some(env_var) = row.get("envVar").and_then(Value::as_str) {
+                    if row.get("configured").and_then(Value::as_bool) == Some(true) {
+                        map.insert(env_var.to_string(), true);
+                    }
+                }
+            }
+            map
+        },
+    );
     let active_provider = active
         .get("provider")
         .and_then(Value::as_str)
@@ -214,8 +295,7 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
         .unwrap_or("")
         .to_string();
 
-    let catalog: Vec<Value> = py_get_json(&state.python_base, "/models")
-        .await
+    let catalog: Vec<Value> = catalog_res
         .ok()
         .and_then(|body| body.get("providers").and_then(Value::as_array).cloned())
         .unwrap_or_default();
@@ -235,8 +315,6 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
                 .or_else(|| entry.get("contextWindow").and_then(Value::as_u64))
         });
 
-    let (mut discovered_by_provider, served_snapshot) =
-        read_discovered_snapshot(&state.db).await;
     let mut fresh_by_provider: HashMap<String, Vec<String>> = HashMap::new();
     let mut served_by_provider: HashMap<String, Vec<String>> = HashMap::new();
     for (id, ids) in &served_snapshot {
@@ -248,7 +326,7 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
             add_unique(list, model);
         }
     }
-    if let Ok(runtime) = py_get_json(&state.python_base, "/model-runtime/models").await {
+    if let Ok(runtime) = runtime_res {
         if let Some(models) = runtime.get("models").and_then(Value::as_array) {
             for model in models {
                 let Some(provider_id) = model.get("providerId").and_then(Value::as_str) else {
@@ -334,17 +412,12 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
                 preset.env_var.map(str::to_string)
             };
             if let Some(env_var) = env_var {
-                available = match state.vault.resolve(&env_var) {
-                    Ok((Some(value), _)) => !value.trim().is_empty(),
-                    _ => false,
-                };
+                available = stored_keys_map.get(&env_var).copied().unwrap_or(false);
                 if !available {
-                    available = crate::provider_vault::stored_provider_key(
-                        state.db.pool(),
-                        &env_var,
-                    )
-                    .await
-                    .is_some_and(|v| !v.trim().is_empty());
+                    available = match state.vault.resolve(&env_var) {
+                        Ok((Some(value), _)) => !value.trim().is_empty(),
+                        _ => false,
+                    };
                 }
             }
         }
@@ -387,13 +460,12 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
         }));
     }
 
-    Json(json!({
+    json!({
         "success": true,
         "active": active,
         "activeContextWindow": active_context_window,
         "providers": providers
-    }))
-    .into_response()
+    })
 }
 
 #[cfg(test)]

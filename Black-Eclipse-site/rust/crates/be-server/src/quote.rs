@@ -4,7 +4,8 @@
 //!
 //! Mirrors `src/app/api/quote/route.ts` + `src/lib/scraper/live-quote.ts`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -341,6 +342,92 @@ fn looks_like_index(symbol: &str) -> bool {
     resolve_index(symbol).is_some() || symbol.starts_with('^')
 }
 
+fn live_refresh_in_flight() -> &'static Mutex<HashSet<String>> {
+    static SET: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    SET.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+async fn persist_live_quotes(
+    pool: &SqlitePool,
+    quotes: &HashMap<String, crate::live_quote::LiveQuote>,
+) {
+    if quotes.is_empty() {
+        return;
+    }
+    let now_iso = iso_from_ms(now_ms());
+    for q in quotes.values() {
+        if !(q.price > 0.0 && q.price.is_finite()) {
+            continue;
+        }
+        let change_pct = q.change_pct.filter(|v| v.is_finite());
+        let _ = if let Some(cp) = change_pct {
+            sqlx::query(
+                r#"UPDATE Price
+                   SET price = ?1, changePct = ?2, updatedAt = ?3
+                   WHERE assetId IN (
+                     SELECT id FROM Asset WHERE UPPER(symbol) = ?4 AND marketId = ?5
+                   )"#,
+            )
+            .bind(q.price)
+            .bind(cp)
+            .bind(&now_iso)
+            .bind(q.symbol.to_uppercase())
+            .bind(&q.market)
+            .execute(pool)
+            .await
+        } else {
+            sqlx::query(
+                r#"UPDATE Price
+                   SET price = ?1, updatedAt = ?2
+                   WHERE assetId IN (
+                     SELECT id FROM Asset WHERE UPPER(symbol) = ?3 AND marketId = ?4
+                   )"#,
+            )
+            .bind(q.price)
+            .bind(&now_iso)
+            .bind(q.symbol.to_uppercase())
+            .bind(&q.market)
+            .execute(pool)
+            .await
+        };
+    }
+}
+
+fn spawn_background_live_quotes(db: JddsDb, stale_assets: Vec<(String, String)>) {
+    let mut to_fetch = Vec::new();
+    {
+        let mut set = live_refresh_in_flight()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        for (sym, market) in stale_assets {
+            let key = format!("{}|{}", sym.to_uppercase(), market.to_uppercase());
+            if set.insert(key) {
+                to_fetch.push((sym, market));
+            }
+        }
+    }
+    if to_fetch.is_empty() {
+        return;
+    }
+    struct ReleaseGuard(Vec<(String, String)>);
+    impl Drop for ReleaseGuard {
+        fn drop(&mut self) {
+            let mut set = live_refresh_in_flight()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            for (sym, market) in &self.0 {
+                let key = format!("{}|{}", sym.to_uppercase(), market.to_uppercase());
+                set.remove(&key);
+            }
+        }
+    }
+    tokio::spawn(async move {
+        let guard = ReleaseGuard(to_fetch);
+        let fetched = get_live_quotes(&guard.0, 6).await;
+        persist_live_quotes(db.pool(), &fetched).await;
+    });
+}
+
 async fn get_quote(
     State(state): State<QuoteState>,
     Query(query): Query<HashMap<String, String>>,
@@ -436,8 +523,16 @@ async fn get_quote(
         }
     }
 
+    let force_live = query
+        .get("live")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
     let now = now_ms();
     // Stored rows older than the freshness window get a live read-through.
+    // By default (non-blocking SWR), return the stored JDdS price immediately
+    // with its honest `updatedAt`/`ageMs`/`freshness: "stale"` metadata and
+    // refresh Yahoo in the background (writing back to JDdS `Price`). Pass
+    // `?live=1` to force a synchronous read-through.
     let mut stale_assets: Vec<(String, String)> = Vec::new();
     for sym in &asset_symbols {
         let key = asset_key(sym);
@@ -459,8 +554,13 @@ async fn get_quote(
     }
     let live = if stale_assets.is_empty() {
         HashMap::new()
+    } else if force_live {
+        let fetched = get_live_quotes(&stale_assets, 6).await;
+        persist_live_quotes(state.db.pool(), &fetched).await;
+        fetched
     } else {
-        get_live_quotes(&stale_assets, 6).await
+        spawn_background_live_quotes(state.db.clone(), stale_assets);
+        HashMap::new()
     };
 
     let mut quotes: Vec<Value> = Vec::new();

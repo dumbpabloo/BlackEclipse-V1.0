@@ -8,6 +8,7 @@
 //! operator token for the data bridge. When the runtime/provider is unavailable
 //! the routes fail honestly (503) instead of inventing an answer.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use axum::body::Bytes;
@@ -17,6 +18,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use be_supervisor::PythonSupervisor;
 use serde_json::{json, Map, Value};
 
 use crate::guard;
@@ -29,15 +31,41 @@ const MAX_DOCUMENTS: usize = 20;
 const MAX_DOCUMENT_CHARS: usize = 100_000;
 const MAX_TOTAL_DOCUMENT_CHARS: usize = 200_000;
 
+/// Shared warm keep-alive HTTP client for loopback Python harness calls so
+/// every chat send skips client/pool construction and socket setup.
+fn shared_py_client() -> reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .no_proxy()
+                .connect_timeout(Duration::from_secs(5))
+                .pool_idle_timeout(Duration::from_secs(90))
+                .pool_max_idle_per_host(16)
+                .build()
+                .expect("shared harness python client")
+        })
+        .clone()
+}
+
 #[derive(Clone)]
 struct ChatState {
     model_settings: ModelSettingsService,
     python_base: String,
+    supervisor: Option<PythonSupervisor>,
 }
 
 pub fn build_harness_chat_router(
     model_settings: ModelSettingsService,
     python_base: impl Into<String>,
+) -> Router {
+    build_harness_chat_router_with_supervisor(model_settings, python_base, None)
+}
+
+pub fn build_harness_chat_router_with_supervisor(
+    model_settings: ModelSettingsService,
+    python_base: impl Into<String>,
+    supervisor: Option<PythonSupervisor>,
 ) -> Router {
     Router::new()
         .route("/api/harness/chat", post(chat_route))
@@ -46,7 +74,14 @@ pub fn build_harness_chat_router(
         .with_state(ChatState {
             model_settings,
             python_base: python_base.into(),
+            supervisor,
         })
+}
+
+async fn ensure_python_ready(state: &ChatState) {
+    if let Some(sup) = &state.supervisor {
+        let _ = sup.ensure().await;
+    }
 }
 
 fn parse_body(bytes: &[u8]) -> Map<String, Value> {
@@ -490,14 +525,8 @@ async fn chat_route(
             Ok(v) => v,
             Err(resp) => return resp,
         };
-    let client = match reqwest::Client::builder()
-        .no_proxy()
-        .timeout(Duration::from_secs(160))
-        .build()
-    {
-        Ok(c) => c,
-        Err(_) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "client error"),
-    };
+    ensure_python_ready(&state).await;
+    let client = shared_py_client();
     let base = state.python_base.trim_end_matches('/');
     let make_req = |resume: bool, id: &str, payload: &Value| {
         let url = if resume {
@@ -505,7 +534,10 @@ async fn chat_route(
         } else {
             format!("{base}/runs")
         };
-        python_headers(client.post(url).json(payload), &headers)
+        python_headers(
+            client.post(url).json(payload).timeout(Duration::from_secs(160)),
+            &headers,
+        )
     };
     let mut resp = match make_req(is_resume, &run_id, &payload).send().await {
         Ok(resp) => resp,
@@ -608,14 +640,8 @@ async fn chat_stream_route(
             Ok(v) => v,
             Err(resp) => return resp,
         };
-    let client = match reqwest::Client::builder()
-        .no_proxy()
-        .connect_timeout(Duration::from_secs(5))
-        .build()
-    {
-        Ok(c) => c,
-        Err(_) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "client error"),
-    };
+    ensure_python_ready(&state).await;
+    let client = shared_py_client();
     let base = state.python_base.trim_end_matches('/');
     let make_start_req = |resume: bool, id: &str, payload: &Value| {
         let url = if resume {
@@ -717,14 +743,8 @@ async fn run_stream_route(
     if !valid_run_id(&run_id) {
         return error_json(StatusCode::BAD_REQUEST, "INVALID_INPUT", "invalid run id");
     }
-    let client = match reqwest::Client::builder()
-        .no_proxy()
-        .connect_timeout(Duration::from_secs(5))
-        .build()
-    {
-        Ok(c) => c,
-        Err(_) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "client error"),
-    };
+    ensure_python_ready(&state).await;
+    let client = shared_py_client();
     let base = state.python_base.trim_end_matches('/');
     let url = format!("{base}/runs/{run_id}/stream");
     let stream_req = python_headers(

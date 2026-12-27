@@ -2,6 +2,7 @@
 //! - `GET /api/investor-eye/satellites` — CelesTrak TLE groups (2h cache).
 //! - `GET /api/earnings` — Alpha Vantage CSV with keyless Nasdaq fallback (6h cache).
 
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Mutex as StdMutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,9 +11,18 @@ use axum::http::{header, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use be_db::JddsDb;
 use be_secrets::SecretVault;
 use futures_util::future::join_all;
 use serde_json::{json, Value};
+
+const EARNINGS_PERSIST_KEY: &str = "api_cache:earnings";
+const SATELLITES_PERSIST_KEY: &str = "api_cache:satellites";
+const REFRESH_FAILURE_BACKOFF_MS: i64 = 5 * 60 * 1000;
+static EARNINGS_REBUILDING: AtomicBool = AtomicBool::new(false);
+static SATELLITES_REBUILDING: AtomicBool = AtomicBool::new(false);
+static EARNINGS_LAST_FAIL_MS: AtomicI64 = AtomicI64::new(0);
+static SATELLITES_LAST_FAIL_MS: AtomicI64 = AtomicI64::new(0);
 
 const SATELLITE_ATTRIBUTION: &str =
     "TLEs: CelesTrak (celestrak.org). Propagation: SGP4 via satellite.js.";
@@ -21,14 +31,65 @@ const SATELLITE_DISCLAIMER: &str =
 
 #[derive(Clone)]
 struct PublicDataState {
+    db: JddsDb,
     vault: SecretVault,
 }
 
-pub fn build_public_data_router(vault: SecretVault) -> Router {
+pub fn build_public_data_router(db: JddsDb, vault: SecretVault) -> Router {
     Router::new()
         .route("/api/investor-eye/satellites", get(get_satellites))
         .route("/api/earnings", get(get_earnings))
-        .with_state(PublicDataState { vault })
+        .with_state(PublicDataState { db, vault })
+}
+
+async fn load_persisted_json(pool: &sqlx::SqlitePool, key: &str) -> Option<Value> {
+    let raw: Option<String> = sqlx::query_scalar("SELECT value FROM SystemConfig WHERE key = ?1 LIMIT 1")
+        .bind(key)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    serde_json::from_str::<Value>(&raw?).ok()
+}
+
+async fn persist_json(pool: &sqlx::SqlitePool, key: &str, data: &Value) {
+    let value = data.to_string();
+    let _ = sqlx::query(
+        "INSERT INTO SystemConfig (key, value) VALUES (?1, ?2) \
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )
+    .bind(key)
+    .bind(value)
+    .execute(pool)
+    .await;
+}
+
+/// Pre-hydrate earnings & satellite caches from `SystemConfig` on boot.
+pub async fn warm_public_data_from_db(pool: &sqlx::SqlitePool) {
+    let earnings_empty = earnings_cache().lock().map(|g| g.is_none()).unwrap_or(false);
+    if earnings_empty {
+        if let Some(data) = load_persisted_json(pool, EARNINGS_PERSIST_KEY).await {
+            if data.get("source").and_then(Value::as_str) != Some("unavailable") {
+                if let Ok(mut guard) = earnings_cache().lock() {
+                    if guard.is_none() {
+                        *guard = Some((0, data));
+                    }
+                }
+            }
+        }
+    }
+    let satellites_empty = satellite_cache().lock().map(|g| g.is_none()).unwrap_or(false);
+    if satellites_empty {
+        if let Some(data) = load_persisted_json(pool, SATELLITES_PERSIST_KEY).await {
+            if data.get("status").and_then(Value::as_str) == Some("ok") {
+                if let Ok(mut guard) = satellite_cache().lock() {
+                    if guard.is_none() {
+                        *guard = Some((0, data));
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn now_ms() -> i64 {
@@ -144,7 +205,57 @@ fn satellite_cache() -> &'static StdMutex<Option<(i64, Value)>> {
     CACHE.get_or_init(|| StdMutex::new(None))
 }
 
-async fn get_satellites() -> Response {
+fn spawn_satellites_refresh(db: JddsDb) {
+    let last_fail = SATELLITES_LAST_FAIL_MS.load(Ordering::Relaxed);
+    if last_fail > 0 && now_ms() - last_fail < REFRESH_FAILURE_BACKOFF_MS {
+        return;
+    }
+    if SATELLITES_REBUILDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    tokio::spawn(async move {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(25))
+            .build()
+            .unwrap_or_else(|_| crate::safe_http::shared_client());
+        let results = join_all(
+            SATELLITE_GROUPS
+                .iter()
+                .map(|spec| fetch_group(&client, spec)),
+        )
+        .await;
+        let mut satellites = Vec::new();
+        let mut errors = Vec::new();
+        for result in results {
+            match result {
+                Ok(mut rows) => satellites.append(&mut rows),
+                Err(err) => errors.push(err),
+            }
+        }
+        let status = if satellites.is_empty() { "unavailable" } else { "ok" };
+        if status == "ok" {
+            SATELLITES_LAST_FAIL_MS.store(0, Ordering::Relaxed);
+            let payload = json!({
+                "generatedAt": iso_now(),
+                "status": status,
+                "source": "CELESTRAK",
+                "satellites": satellites,
+                "errors": errors,
+                "attribution": SATELLITE_ATTRIBUTION,
+                "disclaimer": SATELLITE_DISCLAIMER,
+            });
+            if let Ok(mut guard) = satellite_cache().lock() {
+                *guard = Some((now_ms(), payload.clone()));
+            }
+            persist_json(db.pool(), SATELLITES_PERSIST_KEY, &payload).await;
+        } else {
+            SATELLITES_LAST_FAIL_MS.store(now_ms(), Ordering::Relaxed);
+        }
+        SATELLITES_REBUILDING.store(false, Ordering::SeqCst);
+    });
+}
+
+async fn get_satellites(State(state): State<PublicDataState>) -> Response {
     let now = now_ms();
     if let Ok(guard) = satellite_cache().lock() {
         if let Some((at, payload)) = guard.as_ref() {
@@ -156,6 +267,29 @@ async fn get_satellites() -> Response {
                 );
                 return resp;
             }
+            let cached = payload.clone();
+            drop(guard);
+            spawn_satellites_refresh(state.db.clone());
+            let mut resp = Json(cached).into_response();
+            resp.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("private, max-age=300"),
+            );
+            return resp;
+        }
+    }
+    if let Some(persisted) = load_persisted_json(state.db.pool(), SATELLITES_PERSIST_KEY).await {
+        if persisted.get("status").and_then(Value::as_str) == Some("ok") {
+            if let Ok(mut guard) = satellite_cache().lock() {
+                *guard = Some((0, persisted.clone()));
+            }
+            spawn_satellites_refresh(state.db.clone());
+            let mut resp = Json(persisted).into_response();
+            resp.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("private, max-age=300"),
+            );
+            return resp;
         }
     }
     let client = reqwest::Client::builder()
@@ -190,6 +324,7 @@ async fn get_satellites() -> Response {
         if let Ok(mut guard) = satellite_cache().lock() {
             *guard = Some((now, payload.clone()));
         }
+        persist_json(state.db.pool(), SATELLITES_PERSIST_KEY, &payload).await;
     }
     let mut resp = Json(payload).into_response();
     resp.headers_mut().insert(
@@ -550,6 +685,33 @@ fn earnings_cache_ttl_ms(result: &Value) -> i64 {
     }
 }
 
+fn spawn_earnings_refresh(db: JddsDb, vault: SecretVault) {
+    let last_fail = EARNINGS_LAST_FAIL_MS.load(Ordering::Relaxed);
+    if last_fail > 0 && now_ms() - last_fail < REFRESH_FAILURE_BACKOFF_MS {
+        return;
+    }
+    if EARNINGS_REBUILDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    tokio::spawn(async move {
+        let result = fetch_earnings(&vault).await;
+        let source = result
+            .get("source")
+            .and_then(Value::as_str)
+            .unwrap_or("unavailable");
+        if source != "unavailable" {
+            EARNINGS_LAST_FAIL_MS.store(0, Ordering::Relaxed);
+            if let Ok(mut guard) = earnings_cache().lock() {
+                *guard = Some((now_ms(), result.clone()));
+            }
+            persist_json(db.pool(), EARNINGS_PERSIST_KEY, &result).await;
+        } else {
+            EARNINGS_LAST_FAIL_MS.store(now_ms(), Ordering::Relaxed);
+        }
+        EARNINGS_REBUILDING.store(false, Ordering::SeqCst);
+    });
+}
+
 async fn get_earnings(State(state): State<PublicDataState>) -> Response {
     let now = now_ms();
     if let Ok(guard) = earnings_cache().lock() {
@@ -557,6 +719,19 @@ async fn get_earnings(State(state): State<PublicDataState>) -> Response {
             if now - at < earnings_cache_ttl_ms(result) {
                 return Json(result.clone()).into_response();
             }
+            let cached = result.clone();
+            drop(guard);
+            spawn_earnings_refresh(state.db.clone(), state.vault.clone());
+            return Json(cached).into_response();
+        }
+    }
+    if let Some(persisted) = load_persisted_json(state.db.pool(), EARNINGS_PERSIST_KEY).await {
+        if persisted.get("source").and_then(Value::as_str) != Some("unavailable") {
+            if let Ok(mut guard) = earnings_cache().lock() {
+                *guard = Some((0, persisted.clone()));
+            }
+            spawn_earnings_refresh(state.db.clone(), state.vault.clone());
+            return Json(persisted).into_response();
         }
     }
     let result = fetch_earnings(&state.vault).await;
@@ -573,6 +748,9 @@ async fn get_earnings(State(state): State<PublicDataState>) -> Response {
             }
         }
         *guard = Some((now, result.clone()));
+    }
+    if source != "unavailable" {
+        persist_json(state.db.pool(), EARNINGS_PERSIST_KEY, &result).await;
     }
     Json(result).into_response()
 }

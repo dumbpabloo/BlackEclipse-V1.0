@@ -756,6 +756,8 @@ fn settings_cache() -> &'static Mutex<Option<(i64, Value)>> {
 
 /// Drop the cached settings payload (used after setup writes LLM/source state).
 pub(crate) fn invalidate_settings_cache() {
+    crate::model_settings::bump_model_settings_generation();
+    crate::harness_chat_models::invalidate_chat_models_cache();
     *settings_cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
