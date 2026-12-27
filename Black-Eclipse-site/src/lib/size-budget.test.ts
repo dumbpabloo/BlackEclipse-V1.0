@@ -98,7 +98,9 @@ const RATCHET: Record<string, number> = {
   // for trading bots (`bots.behaviour.misfire.tradingLocked`). May only shrink.
   // Re-pinned 1402→1408 (2026-12-25) for the shared-tree i18n keys added with
   // the latest UI features (browser/market-data settings). May only shrink.
-  "src/lib/i18n/dictionaries/en.ts": 1408,
+  // Re-pinned 1408->1427 (2026-12-26) for the usage-analytics labels and the
+  // rewritten sidebar Analytics hint. May only shrink.
+  "src/lib/i18n/dictionaries/en.ts": 1427,
   // The canonical command catalog crossed the hard ceiling when the P2
   // read-only workspace commands (alerts/news/theses/journal/jobs/artifacts/
   // sessions/git/stop) landed. Re-pinned 1379->1411 for `/history`, the

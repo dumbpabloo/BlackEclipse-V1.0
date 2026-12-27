@@ -23,7 +23,10 @@ describe('the Builder surface is mounted', () => {
   const registry = source('../../../lib/search/registry.ts');
 
   it('the shell imports and renders the Builds wrapper', () => {
-    expect(shell).toContain("import { CodeTab } from '@/components/screens/code/code-tab'");
+    // CodeTab is lazy-loaded so its chunk stays out of the first paint; the
+    // mount must still be a real import of the wrapper plus a rendered element.
+    expect(shell).toContain("import('@/components/screens/code/code-tab')");
+    expect(shell).toContain('.then((m) => m.CodeTab)');
     expect(shell).toContain('<CodeTab active={activeTab === \'code\'} />');
   });
 
