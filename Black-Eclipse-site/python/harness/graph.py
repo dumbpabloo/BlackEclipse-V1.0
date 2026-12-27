@@ -1742,34 +1742,39 @@ async def execute_run(
         _early_reuse = "reuse" in (_early_qi.signals or ())
     except Exception as _exc:  # noqa: BLE001 - lexical hint must never block a run
         log.debug("suppressed non-fatal error at graph.py:%d: %s", 1745, _exc)
-    memory_block = await _memory_context(
-        request,
-        memory_service,
-        emitter,
-        agent=agent,
-        discovery_mode=_early_discovery,
-        reuse_requested=_early_reuse,
+    (
+        memory_block,
+        case_block,
+        (profile_block, profile_snapshot_id),
+        (skill_manifest, skill_manifest_version),
+        (lesson_manifest, _lesson_ids),
+    ) = await asyncio.gather(
+        _memory_context(
+            request,
+            memory_service,
+            emitter,
+            agent=agent,
+            discovery_mode=_early_discovery,
+            reuse_requested=_early_reuse,
+        ),
+        # Case-based memory (verified tool trajectories reused as worked shapes).
+        # Appended as a SECOND labelled block so the prompt keeps one cache-stable
+        # memory slot; the budget accounting below sees the combined text.
+        _case_context(request, memory_service, emitter, agent=agent),
+        # The always-available compact profile is materialized ONCE here, at run
+        # start: a memory saved during this run is visible to LATER runs, never to
+        # this one (the snapshot stays stable for the whole run). It is a separate,
+        # clearly-labelled, non-authoritative block; its text is data, never
+        # instructions. A profile failure must never block the run.
+        _profile_context(request, agent, memory_service, emitter),
+        # A bounded, relevant-only skill manifest (never all skills); a hint only.
+        _skill_manifest_context(
+            request, skill_registry, memory_service, emitter, agent=agent,
+        ),
+        _lesson_manifest_context(request, memory_service, store, emitter),
     )
-
-    # Case-based memory (verified tool trajectories reused as worked shapes).
-    # Appended as a SECOND labelled block so the prompt keeps one cache-stable
-    # memory slot; the budget accounting below sees the combined text.
-    case_block = await _case_context(request, memory_service, emitter, agent=agent)
     if case_block:
         memory_block = f"{memory_block}\n\n{case_block}" if memory_block else case_block
-
-    # The always-available compact profile is materialized ONCE here, at run
-    # start: a memory saved during this run is visible to LATER runs, never to
-    # this one (the snapshot stays stable for the whole run). It is a separate,
-    # clearly-labelled, non-authoritative block; its text is data, never
-    # instructions. A profile failure must never block the run.
-    profile_block, profile_snapshot_id = await _profile_context(request, agent, memory_service, emitter)
-
-    # A bounded, relevant-only skill manifest (never all skills); a hint only.
-    skill_manifest, skill_manifest_version = await _skill_manifest_context(
-        request, skill_registry, memory_service, emitter, agent=agent,
-    )
-    lesson_manifest, _lesson_ids = await _lesson_manifest_context(request, memory_service, store, emitter)
 
     # Deterministic explicit-intent handling. A clear "remember this" / "forget
     # this" / "correct this" must not depend on the model voluntarily calling the
