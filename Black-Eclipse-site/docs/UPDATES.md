@@ -110,7 +110,7 @@ fetch). `scripts/desktop-doctor.js` follows the same health-first order.
 | Server mirror used by the route | `src/lib/updates/core.ts` |
 | Shared types (client-safe) | `src/lib/updates/types.ts` |
 | Repo slug, manifest URLs, allowed hosts | `config/updates.json` |
-| Committed public key / key id `3e5f4f12096f06ac` | `config/update-signing-key.pub` |
+| Committed public key / key id `f9ae37c238d6b77b` | `config/update-signing-key.pub` |
 | Generate / print fingerprint | `scripts/update-keys.js` (`npm run update:keys`) |
 | Sign a release manifest | `scripts/update-sign.js` (`npm run update:sign`) |
 | `black update` / `npm run update` | `scripts/update.js`, wired in `bin/black.js` |
@@ -155,7 +155,14 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.40 is the current release** (2026-12-10). It fixes the desktop launch
+**v0.4.41 is the current release** (2026-12-26), signed with the rotated key id
+`f9ae37c238d6b77b`. The private half of the previous key (`47e545f302249385`)
+was unavailable, so it cannot sign further manifests. Because a build verifies
+manifests against the `.pub` it shipped with, every install on v0.4.40 or older
+must install v0.4.41 manually once; v0.4.41 and later ship the new key and
+resume automatic updates. The v0.4.40 release notes below remain as history.
+
+**v0.4.40** (2026-12-10). It fixes the desktop launch
 dead end: a crashed bootstrap or a packaged install left `next start` holding
 the channel port with no reclaimable owner marker, so every later launch parked
 on "port in use — stop it in Task Manager". Ownership now records the listener
@@ -326,13 +333,13 @@ release is still a draft**. Publish without it and
 `releases/latest/download/stable.json` 404s for every
 user (order: *sign → upload → publish*).
 
-**Signing key id `47e545f302249385`.** The previous key
-(`3e5f4f12096f06ac`) was retired on 2026-11-21 because its private half was
-unavailable, so nothing could be signed with it. Rotating leaves a one-time
-scar: a build verifies manifests against the `.pub` it shipped with, so anyone
-on **0.4.20 or older** cannot verify a manifest signed by the new key. They keep
-running, get no notice, and rejoin the update path by installing 0.4.21 manually
-once; 0.4.21 and later ship the new key and update normally.
+**Signing key id `f9ae37c238d6b77b`.** Rotated on 2026-12-26 because the
+private half of `47e545f302249385` was unavailable; that key had replaced
+`3e5f4f12096f06ac` on 2026-11-21 for the same reason. Rotating leaves a
+one-time scar: a build verifies manifests against the `.pub` it shipped with,
+so anyone on **v0.4.40 or older** cannot verify a manifest signed by the new
+key. They keep running, get no notice, and rejoin the update path by installing
+v0.4.41 manually once; v0.4.41 and later ship the new key and update normally.
 
 Every release asset gap is visible from outside, so check it after publishing:
 `node scripts/update.js --check` prints `HTTP 404` when the **latest** release
