@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, FileText } from '@/lib/icons';
 import { destinationToHref } from '@/lib/search/deep-link';
 import { eclipseSdk } from '@/lib/sdk';
-import { isSetupOverlayOpen, subscribeSetupOverlay } from '@/lib/setup/overlay';
+import { isSetupOverlayOpen } from '@/lib/setup/overlay';
+import { subscribeUiStream } from '@/lib/ui-engineering/ui-stream-client';
 import { isDashboardMirrorPath } from '@/lib/ui-engineering/live-page';
 import { useT } from '@/lib/i18n';
 
@@ -58,33 +59,14 @@ export function SavedPagesNav({
     window.addEventListener('popstate', onPop);
     // The runtime pushes `changed` when any blueprint revision moves (including
     // a page the agent just created), so the nav updates without a reload.
-    // While the setup wizard is overlaid it would hold one of the browser's six
-    // per-origin connections, so the stream is closed until the wizard leaves.
-    let source: EventSource | null = null;
-    const connect = () => {
-      if (source || isSetupOverlayOpen()) return;
-      try {
-        source = new EventSource('/api/ui/stream');
-        source.addEventListener('changed', () => void refresh());
-      } catch {
-        source = null; // SSE unavailable — focus/poll still refresh the list
-      }
-    };
-    const disconnect = () => {
-      source?.close();
-      source = null;
-    };
-    connect();
-    const unsubscribeOverlay = subscribeSetupOverlay((open) => {
-      if (open) disconnect();
-      else connect();
-    });
+    // All UI surfaces share one EventSource connection to preserve HTTP/1.1
+    // socket headroom.
+    const unsubscribeStream = subscribeUiStream(() => void refresh());
     return () => {
       window.removeEventListener('focus', refresh);
       window.removeEventListener('popstate', onPop);
       window.clearInterval(timer);
-      unsubscribeOverlay();
-      disconnect();
+      unsubscribeStream();
     };
   }, [refresh]);
 

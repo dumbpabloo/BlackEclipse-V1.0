@@ -34,7 +34,8 @@ import {
   pageStorageKey,
 } from '@/lib/ui-engineering/live-page';
 import { setUiFocus } from '@/lib/ui-engineering/ui-focus';
-import { isSetupOverlayOpen, subscribeSetupOverlay } from '@/lib/setup/overlay';
+import { subscribeSetupOverlay } from '@/lib/setup/overlay';
+import { subscribeUiStream } from '@/lib/ui-engineering/ui-stream-client';
 import { eclipseSdk } from '@/lib/sdk';
 
 /** The page requested by `?tab=pages&page=<id|path>` (SDK/sidebar deep link). */
@@ -175,41 +176,18 @@ export function PagesScreen() {
     };
     window.addEventListener('focus', check);
 
-    let source: EventSource | null = null;
     let fallback: ReturnType<typeof setInterval> | null = null;
     const startFallback = () => {
       if (!fallback) fallback = setInterval(() => void check(), 60_000);
     };
-    // Closed while the setup wizard is overlaid so it cannot hold one of the
-    // browser's six per-origin connections against the wizard's save.
-    const connect = () => {
-      if (source || isSetupOverlayOpen()) return;
-      try {
-        source = new EventSource('/api/ui/stream');
-        source.addEventListener('changed', () => void check());
-        source.addEventListener('error', () => {
-          // Browser will auto-reconnect; add a poll as a safety net meanwhile.
-          startFallback();
-        });
-      } catch {
-        source = null;
-        startFallback();
-      }
-    };
-    const disconnect = () => {
-      source?.close();
-      source = null;
-    };
-    connect();
+    const unsubscribeStream = subscribeUiStream(() => void check(), startFallback);
     const unsubscribeOverlay = subscribeSetupOverlay((open) => {
       if (open) {
-        disconnect();
         if (fallback) {
           clearInterval(fallback);
           fallback = null;
         }
       } else {
-        connect();
         void check();
       }
     });
@@ -218,7 +196,7 @@ export function PagesScreen() {
       cancelled = true;
       window.removeEventListener('focus', check);
       unsubscribeOverlay();
-      disconnect();
+      unsubscribeStream();
       if (fallback) clearInterval(fallback);
     };
   }, [selectedId, blueprint, openPage]);
