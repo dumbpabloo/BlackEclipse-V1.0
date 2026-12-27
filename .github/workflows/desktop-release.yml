@@ -665,11 +665,14 @@ jobs:
 
             Your data lives in the platform data directory and survives uninstall.
             MT5 and computer-control are Windows-only.
+          # `packs/manifest.json` is deliberately NOT uploaded here: every platform
+          # artifact carries one under the same name, and action-gh-release fails
+          # the whole job on the basename collision. `release-publish.js` uploads
+          # one copy while signing the draft.
           files: |
             artifacts/**/*.exe
             artifacts/**/*.deb
             artifacts/**/*.dmg
             artifacts/**/SHA256SUMS.txt
             artifacts/**/packs/*.zip
-            artifacts/**/packs/manifest.json
             artifacts/**/BlackEclipse-Build-*.zip
