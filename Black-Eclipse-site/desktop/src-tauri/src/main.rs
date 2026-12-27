@@ -575,6 +575,19 @@ struct AppState {
     /// Set when the supervisor receives READY/ATTACH (which can now happen
     /// while `build_window()` is still initializing WebView2).
     server_ready: AtomicBool,
+    /// Desired WebView2 idle/low-memory state (true while minimized or
+    /// backgrounded). Shared with the async `TrySuspend` completion handler so
+    /// a suspend that lands after a restore is immediately undone.
+    webview_low: AtomicBool,
+    /// WebView2 confirmed suspended by `TrySuspend`; it must be resumed before
+    /// it paints again.
+    webview_suspended: AtomicBool,
+    /// A `TrySuspend` request is waiting for its completion callback.
+    suspend_in_flight: AtomicBool,
+    /// True after the window was minimized, until the first real-size resize
+    /// reports that it is back. Restoring re-applies the intended geometry so
+    /// Windows can never leave a maximized window at a smaller restore rect.
+    was_minimized: AtomicBool,
 }
 
 static SHELL_START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
@@ -1765,6 +1778,11 @@ fn fill_work_area(app: &AppHandle) {
     let Some(win) = app.get_webview_window("main") else {
         return;
     };
+    // Never resize a minimized window: its placeholder rect would be measured
+    // as the border and can corrupt the restore placement.
+    if win.is_minimized().unwrap_or(false) {
+        return;
+    }
     let Some((x, y, width, height)) = work_area_of(app) else {
         return;
     };
@@ -1797,12 +1815,33 @@ fn restore_windowed(app: &AppHandle) {
     };
     let state = app.state::<AppState>();
     let (width, height, x, y) = match state.prefs.lock() {
-        Ok(prefs) => (prefs.width, prefs.height, prefs.x, prefs.y),
+        Ok(prefs) => (
+            prefs.width,
+            prefs.height,
+            prefs.x.filter(|_| prefs.y.is_some()),
+            prefs.y,
+        ),
         Err(_) => return,
     };
     let _ = win.set_size(tauri::PhysicalSize::new(width, height));
     if let (Some(x), Some(y)) = (x, y) {
-        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+        if is_plausible_window_position(x, y) {
+            let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+        }
+    }
+}
+
+/// Re-assert the window's geometry after Windows restores it from minimized.
+/// A painted resize can otherwise come back with an old/smaller restore rect
+/// (e.g. the windowed 1440x908 bounds instead of the full work area).
+fn restore_after_unminimize(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if state.maximized.load(Ordering::SeqCst) {
+        log_line("[window] unminimized -> re-fill work area");
+        fill_work_area(app);
+    } else {
+        log_line("[window] unminimized -> restore windowed bounds");
+        restore_windowed(app);
     }
 }
 
@@ -1883,8 +1922,9 @@ fn perform_window_action(app: &AppHandle, action: &str) {
     log_line(&format!("[window] {action}"));
     match action {
         "minimize" => {
+            app.state::<AppState>().was_minimized.store(true, Ordering::SeqCst);
             let _ = win.minimize();
-            set_webview_memory_low(app, true);
+            set_webview_memory(app, WebviewMemoryMode::Idle);
         }
         "toggle-maximize" => toggle_maximize(app),
         "close" => {
@@ -2344,51 +2384,146 @@ fn show_window(app: &AppHandle) {
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();
-        set_webview_memory_low(app, false);
+        set_webview_memory(app, WebviewMemoryMode::Active);
     }
+}
+
+/// How the shell wants WebView2 to treat memory/paint state right now.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WebviewMemoryMode {
+    /// Visible/focused window: normal memory target, resume if suspended.
+    Active,
+    /// Minimized or closed-to-tray: lower the target and try to suspend.
+    Idle,
+    /// `--background` startup: lower the target, but do not suspend until the
+    /// first navigation and app hydration have had time to finish.
+    Boot,
 }
 
 /// Ask WebView2 to lower its memory target while the window is minimized or
 /// closed-to-tray, and restore normal usage when it is shown again. Best-effort:
 /// older WebView2 runtimes without `ICoreWebView2_19` simply ignore it.
+///
+/// Suspension is tracked because `TrySuspend` completes asynchronously. If the
+/// window is restored while a suspend is in flight, the completion handler
+/// sees the new `Active` state and resumes instead of leaving a blank window.
+fn set_webview_memory(app: &AppHandle, mode: WebviewMemoryMode) {
+    let state = app.state::<AppState>();
+    let target_low = mode != WebviewMemoryMode::Active;
+    let was_low = state.webview_low.swap(target_low, Ordering::SeqCst);
+    if mode == WebviewMemoryMode::Active
+        && !was_low
+        && !state.webview_suspended.load(Ordering::SeqCst)
+        && !state.suspend_in_flight.load(Ordering::SeqCst)
+    {
+        // Already active; resized/focus events are frequent, keep this cheap.
+        return;
+    }
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let app_for_webview = app.clone();
+    let _ = win.with_webview(move |platform| {
+        apply_webview_memory(app_for_webview, platform, target_low, mode);
+    });
+}
+
 #[cfg(windows)]
-fn set_webview_memory_low(app: &AppHandle, low: bool) {
+fn apply_webview_memory(
+    app: AppHandle,
+    platform: tauri::webview::PlatformWebview,
+    target_low: bool,
+    mode: WebviewMemoryMode,
+) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL,
     };
     use webview2_com::TrySuspendCompletedHandler;
     use windows_core::Interface;
-    let Some(win) = app.get_webview_window("main") else {
+
+    let controller = platform.controller();
+    let Ok(core) = (unsafe { controller.CoreWebView2() }) else {
         return;
     };
-    let _ = win.with_webview(move |platform| {
-        let controller = platform.controller();
-        let Ok(core) = (unsafe { controller.CoreWebView2() }) else {
-            return;
-        };
-        if let Ok(webview) = core.cast::<ICoreWebView2_19>() {
-            let level = COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL(if low { 1 } else { 0 });
-            let _ = unsafe { webview.SetMemoryUsageTargetLevel(level) };
+    if let Ok(webview) = core.cast::<ICoreWebView2_19>() {
+        let level = COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL(if target_low { 1 } else { 0 });
+        let _ = unsafe { webview.SetMemoryUsageTargetLevel(level) };
+    }
+    let Ok(webview3) = core.cast::<ICoreWebView2_3>() else {
+        return;
+    };
+    match mode {
+        WebviewMemoryMode::Active => {
+            app.state::<AppState>()
+                .webview_suspended
+                .store(false, Ordering::SeqCst);
+            let _ = unsafe { webview3.Resume() };
         }
-        if let Ok(webview3) = core.cast::<ICoreWebView2_3>() {
-            if low {
-                let handler = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
-                let _ = unsafe { webview3.TrySuspend(&handler) };
-            } else {
-                let _ = unsafe { webview3.Resume() };
+        WebviewMemoryMode::Boot => {
+            // Low target only; the deferred background task suspends later.
+        }
+        WebviewMemoryMode::Idle => {
+            let state = app.state::<AppState>();
+            if !state.webview_low.load(Ordering::SeqCst) {
+                return; // restored before this ran
+            }
+            if state.webview_suspended.load(Ordering::SeqCst) {
+                return;
+            }
+            if state.suspend_in_flight.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            let resume_handle = app.clone();
+            let handler = TrySuspendCompletedHandler::create(Box::new(move |result, ok| {
+                let state = resume_handle.state::<AppState>();
+                state.suspend_in_flight.store(false, Ordering::SeqCst);
+                if result.is_ok() && ok {
+                    state.webview_suspended.store(true, Ordering::SeqCst);
+                }
+                if !state.webview_low.load(Ordering::SeqCst) {
+                    // The window came back while the suspend was completing.
+                    set_webview_memory(&resume_handle, WebviewMemoryMode::Active);
+                }
+                Ok(())
+            }));
+            if unsafe { webview3.TrySuspend(&handler) }.is_err() {
+                state.suspend_in_flight.store(false, Ordering::SeqCst);
             }
         }
-    });
+    }
 }
 
 #[cfg(not(windows))]
-fn set_webview_memory_low(_app: &AppHandle, _low: bool) {}
+fn apply_webview_memory(
+    _app: AppHandle,
+    _platform: tauri::webview::PlatformWebview,
+    _target_low: bool,
+    _mode: WebviewMemoryMode,
+) {
+}
+
+/// Windows parks minimized (and some hidden) windows at the `(-32000, -32000)`
+/// sentinel. Legitimately negative coordinates exist for monitors left of or
+/// above the primary one, but those are thousands, not tens of thousands.
+const MINIMIZED_POSITION_SENTINEL: i32 = -30_000;
+
+/// True for real restore coordinates; false for Windows' minimized sentinel.
+fn is_plausible_window_position(x: i32, y: i32) -> bool {
+    x > MINIMIZED_POSITION_SENTINEL && y > MINIMIZED_POSITION_SENTINEL
+}
 
 /// Saved bounds can exceed the monitor's WORK AREA (a previous resize, a
 /// different taskbar size, a resolution change). Restoring them verbatim puts
 /// the bottom of the frameless window under the Windows taskbar. Clamp both the
 /// size and the position to the work area of the monitor the window belongs to.
 fn clamped_bounds(app: &AppHandle, prefs: &Prefs) -> (f64, f64, Option<(f64, f64)>) {
+    // A minimized sentinel left behind by an older build is not a real point:
+    // treat it as unset so the window centers on the primary monitor instead of
+    // being clamped to its top-left corner.
+    let saved_position = prefs
+        .x
+        .zip(prefs.y)
+        .filter(|&(x, y)| is_plausible_window_position(x, y));
     // Pick the monitor that physically contains the saved point. `monitor_from_point`
     // takes LOGICAL coordinates, while prefs are physical, so scan the monitor
     // rects directly and fall back to the primary monitor.
@@ -2399,14 +2534,14 @@ fn clamped_bounds(app: &AppHandle, prefs: &Prefs) -> (f64, f64, Option<(f64, f64
             monitors.into_iter().find(|monitor| {
                 let origin = monitor.position();
                 let size = monitor.size();
-                match (prefs.x, prefs.y) {
-                    (Some(x), Some(y)) => {
+                match saved_position {
+                    Some((x, y)) => {
                         x >= origin.x
                             && x < origin.x + size.width as i32
                             && y >= origin.y
                             && y < origin.y + size.height as i32
                     }
-                    _ => false,
+                    None => false,
                 }
             })
         })
@@ -2416,7 +2551,7 @@ fn clamped_bounds(app: &AppHandle, prefs: &Prefs) -> (f64, f64, Option<(f64, f64
         return (
             prefs.width as f64,
             prefs.height as f64,
-            prefs.x.zip(prefs.y).map(|(x, y)| (x as f64, y as f64)),
+            saved_position.map(|(x, y)| (x as f64, y as f64)),
         );
     };
 
@@ -2430,7 +2565,7 @@ fn clamped_bounds(app: &AppHandle, prefs: &Prefs) -> (f64, f64, Option<(f64, f64
     let width_px = (prefs.width as f64).clamp(min_w, max_w);
     let height_px = (prefs.height as f64).clamp(min_h, max_h);
 
-    let position = prefs.x.zip(prefs.y).map(|(x, y)| {
+    let position = saved_position.map(|(x, y)| {
         let max_x = (work.position.x + work.size.width as i32 - width_px as i32).max(work.position.x);
         let max_y = (work.position.y + work.size.height as i32 - height_px as i32).max(work.position.y);
         (
@@ -2560,6 +2695,12 @@ fn persist_bounds(app: &AppHandle) {
         Some(w) => w,
         None => return,
     };
+    // Minimizing emits Moved/Resized with Windows' -32000 sentinel position
+    // and a 0x0 size. Never let that overwrite the remembered restore geometry
+    // (and do not consume the throttle slot, so a quick restore still saves).
+    if win.is_minimized().unwrap_or(false) {
+        return;
+    }
 
     if win.is_maximized().unwrap_or(false) {
         // Never record the maximized geometry as the restore geometry.
@@ -2602,8 +2743,10 @@ fn write_bounds(state: &AppState, size: Option<tauri::PhysicalSize<u32>>, pos: O
             }
         }
         if let Some(pos) = pos {
-            prefs.x = Some(pos.x);
-            prefs.y = Some(pos.y);
+            if is_plausible_window_position(pos.x, pos.y) {
+                prefs.x = Some(pos.x);
+                prefs.y = Some(pos.y);
+            }
         }
         prefs.maximized = false;
         save_prefs(&state.prefs_file, &prefs);
@@ -2739,6 +2882,10 @@ fn main() {
             recovering: AtomicBool::new(false),
             watchdog: AtomicBool::new(false),
             server_ready: AtomicBool::new(false),
+            webview_low: AtomicBool::new(false),
+            webview_suspended: AtomicBool::new(false),
+            suspend_in_flight: AtomicBool::new(false),
+            was_minimized: AtomicBool::new(false),
         })
         .invoke_handler(tauri::generate_handler![
             desktop_notify,
@@ -2777,8 +2924,31 @@ fn main() {
             // never hidden, because a hidden window has no taskbar button and
             // the operator needs to see that it is running.
             if std::env::args().any(|arg| arg == "--background") {
+                handle
+                    .state::<AppState>()
+                    .was_minimized
+                    .store(true, Ordering::SeqCst);
                 let _ = win.minimize();
-                set_webview_memory_low(&handle, true);
+                // Lower the memory target now, but do not TrySuspend while the
+                // splash, server handshake and first app navigation are still
+                // booting: a suspended WebView can strand the first paint until
+                // a later focus event resumes it. Suspend once boot has settled.
+                set_webview_memory(&handle, WebviewMemoryMode::Boot);
+                let boot_app = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(10));
+                    let state = boot_app.state::<AppState>();
+                    if state.quitting.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    let still_minimized = boot_app
+                        .get_webview_window("main")
+                        .and_then(|w| w.is_minimized().ok())
+                        .unwrap_or(false);
+                    if still_minimized && state.webview_low.load(Ordering::SeqCst) {
+                        set_webview_memory(&boot_app, WebviewMemoryMode::Idle);
+                    }
+                });
                 log_line("[shell] started with --background (minimized)");
             }
 
@@ -2802,8 +2972,12 @@ fn main() {
                         // also what the reference apps do.
                         api.prevent_close();
                         log_line("[shell] window minimized (keep-warm)");
+                        app_for_events
+                            .state::<AppState>()
+                            .was_minimized
+                            .store(true, Ordering::SeqCst);
                         let _ = win_for_events.minimize();
-                        set_webview_memory_low(&app_for_events, true);
+                        set_webview_memory(&app_for_events, WebviewMemoryMode::Idle);
                     } else {
                         log_line("[shell] window closed — quitting");
                         let _ = win_for_events.hide();
@@ -2813,11 +2987,41 @@ fn main() {
                         app_for_events.exit(0);
                     }
                 }
-                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                WindowEvent::Moved(_) => {
+                    persist_bounds(&app_for_events);
+                }
+                WindowEvent::Resized(size) => {
+                    let state = app_for_events.state::<AppState>();
+                    // Minimized windows report 0x0 / the tiny taskbar
+                    // placeholder and tao also emits a frame-change resize
+                    // while minimizing. Neither is a restore.
+                    let minimized = win_for_events.is_minimized().unwrap_or(false)
+                        || size.width == 0
+                        || size.height == 0
+                        || (size.width < 320 && size.height < 120);
+                    if minimized {
+                        state.was_minimized.store(true, Ordering::SeqCst);
+                        return;
+                    }
+                    // A real size after minimize is the restore. Re-apply the
+                    // intended geometry (full work area when maximized, or the
+                    // saved windowed bounds) so Windows cannot settle on a
+                    // smaller restore rect. This also covers restores that
+                    // never produce Focused(true).
+                    if state.was_minimized.swap(false, Ordering::SeqCst) {
+                        restore_after_unminimize(&app_for_events);
+                    }
+                    set_webview_memory(&app_for_events, WebviewMemoryMode::Active);
                     persist_bounds(&app_for_events);
                 }
                 WindowEvent::Focused(true) => {
-                    set_webview_memory_low(&app_for_events, false);
+                    let state = app_for_events.state::<AppState>();
+                    if !win_for_events.is_minimized().unwrap_or(false)
+                        && state.was_minimized.swap(false, Ordering::SeqCst)
+                    {
+                        restore_after_unminimize(&app_for_events);
+                    }
+                    set_webview_memory(&app_for_events, WebviewMemoryMode::Active);
                     on_window_focused(&app_for_events);
                 }
                 _ => {}
@@ -3470,5 +3674,31 @@ mod login_item_tests {
         let (_, delete) = login_item_command(false, exe);
         assert_eq!(delete[0], "delete");
         assert!(delete.iter().any(|arg| arg == "Black Eclipse"));
+    }
+}
+
+/// Minimized windows live at Windows' (-32000, -32000) sentinel; saving that
+/// as the restore position made the next launch jump to the primary monitor's
+/// top-left corner. Legitimately negative positions (a monitor left of/above
+/// the primary one) must still be accepted.
+#[cfg(test)]
+mod window_bounds_tests {
+    use super::is_plausible_window_position;
+
+    #[test]
+    fn a_minimized_sentinel_position_is_never_saved() {
+        assert!(!is_plausible_window_position(-32000, -32000));
+        assert!(!is_plausible_window_position(-32000, 120));
+        assert!(!is_plausible_window_position(120, -32000));
+        assert!(!is_plausible_window_position(-30_001, -30_001));
+    }
+
+    #[test]
+    fn real_positions_including_secondary_monitors_are_saved() {
+        assert!(is_plausible_window_position(0, 0));
+        assert!(is_plausible_window_position(120, 80));
+        assert!(is_plausible_window_position(-1920, 40));
+        assert!(is_plausible_window_position(40, -1080));
+        assert!(is_plausible_window_position(-29_999, -29_999));
     }
 }

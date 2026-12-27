@@ -1,7 +1,7 @@
 ---
 title: Memory & Lightweight Runtime
 status: Current
-last-verified: 2026-12-23
+last-verified: 2026-12-26
 ---
 
 # Memory & Lightweight Runtime
@@ -47,7 +47,7 @@ reachable, heavy work is deferred until needed, and caches are hard-bounded.
 | SPA caches | `DataSubscriptionManager` bars (16), chart figure fetch caches (24/16/16), sparkline cache (64), quote cache (32) |
 | SPA charts | `src/lib/chart/echarts.ts` registers only used charts/components/renderer on `echarts/core`; the shared ECharts chunk dropped 1,137.7 KB → 948.9 KB raw (382.8 → 317.9 KB gzip) |
 - `be-server` summary | `live_quote` (256), `market_series` PSX quotes (256), `stock_filings` PSX/cache (256), `econ_filings` feed/search (64), `econ_calendar` official cache (128), `stock_verification` (256), `updates` status (32), `crypto_alt_data` (64) |
-| WebView2 | `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` adds a 512 MB JS heap cap; minimized/keep-warm calls `SetMemoryUsageTargetLevel(LOW)` + `ICoreWebView2_3::TrySuspend`, and show/focus restores `NORMAL` + `Resume()` (`desktop/src-tauri/src/main.rs`) |
+| WebView2 | `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` adds a 512 MB JS heap cap; minimized/keep-warm calls `SetMemoryUsageTargetLevel(LOW)` + `ICoreWebView2_3::TrySuspend` with tracked state, and show/focus/visible-resize restores `NORMAL` + `Resume()` — a suspend completing after a restore is resumed by its completion handler; `--background` startup lowers the target without suspending until boot settles (`desktop/src-tauri/src/main.rs`). Minimized sentinel bounds (`-32000`) are never persisted |
 | `be-server` | `orderflow` stream producer exits when the client channel closes; imagery cache (32 entries / 24 MB); economics series cache (64 entries, TTL-swept); stock-intelligence lock entries removed once unused; `safe_http` caches one shared `reqwest::Client` per timeout profile |
 | Tauri browser | `hide-all` closes and drains hidden child webviews instead of leaving their renderer processes resident (`desktop/src-tauri/src/browser.rs`) |
 | Python startup | `deps.service` lazy proxy; `routes.py` eager vs deferred router groups loaded on first matching path / OpenAPI; `graph.execute_run` deferred; warmers moved to `_deferred_warmers()` (20 s default). `import harness.main`: **173 MB / 2,259 modules** (from 269 MB / 3,580) |
