@@ -57,6 +57,43 @@ interface TopicState {
 }
 
 const DEFAULT_TTL = 60_000;
+const STORAGE_PREFIX = 'be_hub_v1:';
+const MAX_PERSIST_BYTES = 150_000;
+
+function readPersistedEntry(id: string): HubEntry | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${id}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<HubEntry>;
+    if (parsed.data === null || parsed.data === undefined) return null;
+    return {
+      data: parsed.data,
+      // Always label persisted snapshots honestly as CACHED until revalidated.
+      source: 'CACHED',
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : null,
+      sourceId: typeof parsed.sourceId === 'string' ? parsed.sourceId : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedEntry(id: string, entry: HubEntry): void {
+  if (typeof window === 'undefined') return;
+  if (entry.data === null || entry.source === 'UNAVAILABLE') return;
+  try {
+    const raw = JSON.stringify({
+      data: entry.data,
+      updatedAt: entry.updatedAt,
+      sourceId: entry.sourceId,
+    });
+    if (raw.length > MAX_PERSIST_BYTES) return;
+    window.localStorage.setItem(`${STORAGE_PREFIX}${id}`, raw);
+  } catch {
+    /* ignore storage quota / private mode */
+  }
+}
 
 const DATA_SOURCES: readonly DataSource[] = [
   'LIVE', 'CACHED', 'HISTORICAL', 'DEMO', 'ESTIMATED', 'CUSTOM', 'UNAVAILABLE',
@@ -99,8 +136,9 @@ class DataHub {
   /** Register a topic definition (idempotent). */
   register(topic: HubTopic): void {
     if (this.topics.has(topic.id)) return;
+    const hydrated = readPersistedEntry(topic.id);
     this.topics.set(topic.id, {
-      entry: { data: null, source: 'UNAVAILABLE', updatedAt: null },
+      entry: hydrated ?? { data: null, source: 'UNAVAILABLE', updatedAt: null },
       listeners: new Set(),
       lastFetch: 0,
       timer: null,
@@ -113,7 +151,7 @@ class DataHub {
     const state = this.topics.get(id);
     if (!state) return () => {};
     state.listeners.add(listener);
-    // If we have fresh data, deliver it immediately.
+    // If we have cached/live data, deliver it immediately (zero skeleton flash).
     if (state.entry.data !== null) listener(state.entry);
     // Start the auto-refresh timer if configured and not already running.
     const topic = this.topicDef(id);
@@ -127,8 +165,13 @@ class DataHub {
         void this.refresh(id);
       }, topic.interval);
     }
-    // Kick off a fetch if we have nothing yet.
-    if (state.entry.data === null) void this.refresh(id);
+    // Kick off a background fetch when empty or when hydrated from persistence
+    // (stale-while-revalidate).
+    const isStale =
+      state.entry.data === null ||
+      state.lastFetch === 0 ||
+      Date.now() - state.lastFetch >= (topic?.ttl ?? DEFAULT_TTL);
+    if (isStale) void this.refresh(id);
     return () => this.unsubscribe(id, listener);
   }
 
@@ -163,14 +206,27 @@ class DataHub {
         sourceId: envelope.sourceId,
       };
       state.lastFetch = now;
+      if (envelope.data !== null) {
+        writePersistedEntry(id, state.entry);
+      }
       this.emit(id);
     } catch (err) {
-      state.entry = {
-        data: null,
-        source: 'UNAVAILABLE',
-        updatedAt: Date.now(),
-        error: err instanceof Error ? err.message : String(err),
-      };
+      // Preserve an existing cached snapshot on transient refresh failure
+      // (labelled CACHED) instead of wiping the UI to empty.
+      if (state.entry.data !== null) {
+        state.entry = {
+          ...state.entry,
+          source: 'CACHED',
+          error: err instanceof Error ? err.message : String(err),
+        };
+      } else {
+        state.entry = {
+          data: null,
+          source: 'UNAVAILABLE',
+          updatedAt: Date.now(),
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
       this.emit(id);
     } finally {
       state.inFlight = false;
