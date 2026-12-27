@@ -138,7 +138,11 @@ if (usable()) {
 
   fs.rmSync(VENDOR, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(VENDOR), { recursive: true });
-  fs.cpSync(inner, VENDOR, { recursive: true });
+  // `verbatimSymlinks` keeps the tree's relative links (bin/python3 -> python3.12)
+  // relative. Without it cpSync rewrites them to absolute paths inside the
+  // unpack cache, so the interpreter resolves its prefix there and pip installs
+  // site-packages into `.black-eclipse/python-cache` instead of the vendored tree.
+  fs.cpSync(inner, VENDOR, { recursive: true, verbatimSymlinks: true });
   console.log(`[python] installed ${PY_VERSION} into ${path.relative(ROOT, VENDOR)}`);
 }
 

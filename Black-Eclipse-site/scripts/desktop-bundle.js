@@ -44,7 +44,9 @@ function sh(cmd, args, opts = {}) {
 }
 
 function copyTree(from, to) {
-  fs.cpSync(from, to, { recursive: true });
+  // Preserve relative symlinks in the bundled runtime (e.g. bin/python3 ->
+  // python3.12); the default cpSync rewrite would point them at build-machine paths.
+  fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true });
 }
 
 // The payload's binary is named per platform. A dry run on Windows must find

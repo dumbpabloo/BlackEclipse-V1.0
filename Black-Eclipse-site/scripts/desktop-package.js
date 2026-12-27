@@ -217,7 +217,9 @@ function copyTree(from, to, label, { excludeTop = new Set() } = {}) {
           return !rel || !excludeTop.has(rel.split(path.sep)[0]);
         }
       : undefined;
-    fs.cpSync(from, to, { recursive: true, filter });
+    // Keep the vendored interpreter's relative symlinks relative; the default
+    // cpSync rewrite would pin bin/python3 to this build machine's absolute path.
+    fs.cpSync(from, to, { recursive: true, filter, verbatimSymlinks: true });
     console.log(`  copy ${label}`);
   }
   return true;
