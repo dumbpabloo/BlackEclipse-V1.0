@@ -762,6 +762,7 @@ export function ChatPane({
                   onQueueRunNow={handleQueueRunNow}
                   onQueueClear={() => messageQueue.clear(conversationId)}
                   focusActive={focused}
+                  autoFocus={focused}
                 />
                 {pendingApproval && (
                   <ApprovalCard
