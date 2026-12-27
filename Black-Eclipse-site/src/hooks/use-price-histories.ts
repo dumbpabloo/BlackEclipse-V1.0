@@ -140,32 +140,27 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
     }
 
     (async () => {
-      // 1) FX rate first (parallel with history fetches would double-fetch forex
-      //    cache; a single quick call here keeps maths consistent per run).
-      const pkrToUsd = await fetchFx();
-      if (cancelled || runId !== runIdRef.current) return;
-
-      // 2) Fetch per-symbol in parallel — only symbols NOT freshly cached.
+      // Fetch FX and price history IN PARALLEL so slow FX never stalls charts.
       const toFetch = uniq.filter(sym => !fresh.has(sym));
-      let batched: Record<string, { series?: unknown }> = {};
-      if (toFetch.length > 0) {
-        try {
-          const res = await fetch('/api/price-history/batch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              symbols: toFetch.map(sym => ({ symbol: sym, market: marketsHint[sym] ?? 'US' })),
-              range: HISTORY_RANGE,
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            batched = data?.seriesBySymbol ?? {};
-          }
-        } catch {
-          /* fall back to per-symbol fetches below */
-        }
-      }
+      const batchPromise: Promise<Record<string, { series?: unknown }>> =
+        toFetch.length > 0
+          ? fetch('/api/price-history/batch', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                symbols: toFetch.map(sym => ({ symbol: sym, market: marketsHint[sym] ?? 'US' })),
+                range: HISTORY_RANGE,
+              }),
+            })
+              .then(async (res) => {
+                if (!res.ok) return {};
+                const data = await res.json();
+                return (data?.seriesBySymbol ?? {}) as Record<string, { series?: unknown }>;
+              })
+              .catch(() => ({}))
+          : Promise.resolve({});
+      const [pkrToUsd, batched] = await Promise.all([fetchFx(), batchPromise]);
+      if (cancelled || runId !== runIdRef.current) return;
       const results = await Promise.all(
         toFetch.map(async sym => {
           try {
