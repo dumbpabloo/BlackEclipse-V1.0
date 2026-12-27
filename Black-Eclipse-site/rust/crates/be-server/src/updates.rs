@@ -1345,7 +1345,7 @@ mod tests {
                 "schema": 1,
                 "enabled": true,
                 "published": true,
-                "repository": "dumbpabloo/BlackEclipse-V1.0",
+                "repository": "dumbpabloo/BlackEclipseAgent-V2",
                 "manifestUrls": {"stable": "https://github.com/{repository}/stable.json"},
                 "allowedHosts": ["GitHub.com"]
             })
@@ -1354,7 +1354,7 @@ mod tests {
         .unwrap();
         std::fs::write(dir.join("package.json"), json!({"version": "1.2.3"}).to_string()).unwrap();
         let config = read_update_config(&dir).unwrap();
-        assert_eq!(config.repository, "dumbpabloo/BlackEclipse-V1.0");
+        assert_eq!(config.repository, "dumbpabloo/BlackEclipseAgent-V2");
         assert_eq!(config.allowed_hosts, vec!["github.com".to_string()]);
         assert!(is_source_checkout(&dir));
         assert_eq!(current_version(&dir), "1.2.3");

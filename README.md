@@ -14,17 +14,17 @@ Ask it to value a company, screen markets, backtest a strategy, or brief your wa
 
 <br />
 
-[![Download for Windows](.github/assets/button-download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe)&nbsp;&nbsp;&nbsp;&nbsp;[![Download for macOS](.github/assets/button-download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg)
+[![Download for Windows](.github/assets/button-download-windows.svg)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases/latest/download/BlackEclipse-Setup.exe)&nbsp;&nbsp;&nbsp;&nbsp;[![Download for macOS](.github/assets/button-download-macos.svg)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases/latest/download/BlackEclipse-mac-arm64.dmg)
 
 <br />
 
-<sub>Windows 10/11 x64 · macOS (Apple silicon) · Linux has no published installer yet · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
+<sub>Windows 10/11 x64 · macOS (Apple silicon) · Linux has no published installer yet · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases)</sub>
 
 <br />
 
-[![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE) [![release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdumbpabloo%2FBlackEclipse-V1.0%2Fmain%2FBlack-Eclipse-site%2Fpackage.json&query=%24.version&label=release&prefix=v&style=flat-square&color=blue)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases) [![commits](https://img.shields.io/github/commit-activity/t/dumbpabloo/BlackEclipse-V1.0?style=flat-square&label=commits)](https://github.com/dumbpabloo/BlackEclipse-V1.0/commits/main) [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](Black-Eclipse-site/docs/QUICKSTART.md) [![platform Windows · macOS](https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS-16181a?style=flat-square)](#needs)
+[![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE) [![release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdumbpabloo%2FBlackEclipseAgent-V2%2Fmain%2FBlack-Eclipse-site%2Fpackage.json&query=%24.version&label=release&prefix=v&style=flat-square&color=blue)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases) [![commits](https://img.shields.io/github/commit-activity/t/dumbpabloo/BlackEclipseAgent-V2?style=flat-square&label=commits)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/commits/main) [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](Black-Eclipse-site/docs/QUICKSTART.md) [![platform Windows · macOS](https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS-16181a?style=flat-square)](#needs)
 
-[![discord join](https://img.shields.io/badge/discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/vR6MPAYcuW) [![stars](https://img.shields.io/github/stars/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/stargazers) [![forks](https://img.shields.io/github/forks/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/forks) [![issues closed](https://img.shields.io/github/issues-closed/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/issues?q=is%3Aissue+is%3Aclosed) [![last commit](https://img.shields.io/github/last-commit/dumbpabloo/BlackEclipse-V1.0?style=flat-square)](https://github.com/dumbpabloo/BlackEclipse-V1.0/commits/main)
+[![discord join](https://img.shields.io/badge/discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/vR6MPAYcuW) [![stars](https://img.shields.io/github/stars/dumbpabloo/BlackEclipseAgent-V2?style=flat-square)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/stargazers) [![forks](https://img.shields.io/github/forks/dumbpabloo/BlackEclipseAgent-V2?style=flat-square)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/forks) [![issues closed](https://img.shields.io/github/issues-closed/dumbpabloo/BlackEclipseAgent-V2?style=flat-square)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/issues?q=is%3Aissue+is%3Aclosed) [![last commit](https://img.shields.io/github/last-commit/dumbpabloo/BlackEclipseAgent-V2?style=flat-square)](https://github.com/dumbpabloo/BlackEclipseAgent-V2/commits/main)
 
 <br />
 
@@ -130,11 +130,11 @@ capability instead of blocking the install.
 
 | Platform | File |
 |---|---|
-| Windows 10/11 (x64) | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
-| macOS (Apple silicon) | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
+| Windows 10/11 (x64) | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases/latest/download/BlackEclipse-Setup.exe) |
+| macOS (Apple silicon) | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
 | Linux | Not published yet — no installer |
 
-It is a native desktop app, not a web app. [All releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases).
+It is a native desktop app, not a web app. [All releases](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases).
 
 **On macOS, first open needs one extra step.** The `.dmg` is not notarised yet, so
 Gatekeeper says it cannot verify the developer. That is expected, not a corrupt
@@ -149,13 +149,13 @@ download:
 
 ```powershell
 # Windows (per-user, no administrator prompt)
-irm https://raw.githubusercontent.com/dumbpabloo/BlackEclipse-V1.0/main/Black-Eclipse-site/scripts/install-release.ps1 -OutFile install-release.ps1
+irm https://raw.githubusercontent.com/dumbpabloo/BlackEclipseAgent-V2/main/Black-Eclipse-site/scripts/install-release.ps1 -OutFile install-release.ps1
 ./install-release.ps1
 ```
 
 ```bash
 # macOS Apple silicon — fetches the .dmg, verifies it and copies the app
-curl -fsSL https://raw.githubusercontent.com/dumbpabloo/BlackEclipse-V1.0/main/Black-Eclipse-site/scripts/install-release.sh -o install-release.sh
+curl -fsSL https://raw.githubusercontent.com/dumbpabloo/BlackEclipseAgent-V2/main/Black-Eclipse-site/scripts/install-release.sh -o install-release.sh
 bash install-release.sh
 ```
 
@@ -285,7 +285,7 @@ investors who want to build, extend and customize their own financial AI environ
 - [**Contributing**](Black-Eclipse-site/CONTRIBUTING.md) — setup, DCO, CLA, release gate
 - [**Discord**](https://discord.gg/vR6MPAYcuW) — questions, setups and releases
 - [**Security**](SECURITY.md) — private advisories, never a public issue
-- [**Issues**](https://github.com/dumbpabloo/BlackEclipse-V1.0/issues) — bug reports and feature requests
+- [**Issues**](https://github.com/dumbpabloo/BlackEclipseAgent-V2/issues) — bug reports and feature requests
 - [**Code of conduct**](CODE_OF_CONDUCT.md) · [**Trademark**](TRADEMARK.md) · [**Code signing policy**](CODE_SIGNING_POLICY.md)
 
 The original code in this repository is **MIT** — see [`LICENSE`](LICENSE). The name,

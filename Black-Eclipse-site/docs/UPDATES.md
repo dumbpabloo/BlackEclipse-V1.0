@@ -151,7 +151,7 @@ Do not replace the helper with a direct `.git` check.
 ## Release state (current)
 
 Updates are **published**: the repository is
-`dumbpabloo/BlackEclipse-V1.0` (public) and `config/updates.json` has
+`dumbpabloo/BlackEclipseAgent-V2` (public) and `config/updates.json` has
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 

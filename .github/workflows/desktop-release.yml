@@ -629,8 +629,8 @@ jobs:
 
             | Platform | File |
             |---|---|
-            | **Windows 10/11 (x64)** | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
-            | **macOS (Apple silicon)** | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
+            | **Windows 10/11 (x64)** | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases/latest/download/BlackEclipse-Setup.exe) |
+            | **macOS (Apple silicon)** | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipseAgent-V2/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
 
             These are the same files the README buttons serve. The versioned
             `BlackEclipse-Setup-<version>*.exe` is an identical copy.

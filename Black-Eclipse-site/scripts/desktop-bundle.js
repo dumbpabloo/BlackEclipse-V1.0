@@ -26,7 +26,7 @@ const DIST = path.join(ROOT, "dist");
 const APP_ROOT = path.join(DIST, "BlackEclipse");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const VERSION = pkg.version;
-const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipse-V1.0")
+const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipseAgent-V2")
   .replace(/^git\+/, "")
   .replace(/\.git$/, "");
 const TARGET = `${process.platform}-${process.arch}`;

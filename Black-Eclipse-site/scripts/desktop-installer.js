@@ -123,7 +123,7 @@ function writeChecksumsAndWinget() {
   const WINGET_DIR = path.join(DIST, "winget", "BlackEclipse.BlackEclipse", VERSION);
   fs.mkdirSync(WINGET_DIR, { recursive: true });
 
-  const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipse-V1.0")
+  const REPO_HTTPS = String((pkg.repository && pkg.repository.url) || "https://github.com/dumbpabloo/BlackEclipseAgent-V2")
     .replace(/^git\+/, "")
     .replace(/\.git$/, "");
   const installerUrl = `${REPO_HTTPS}/releases/download/v${VERSION}/BlackEclipse-Setup-${VERSION}.exe`;

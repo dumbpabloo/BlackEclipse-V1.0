@@ -6,7 +6,7 @@ Free code signing provided by [SignPath.io](https://signpath.io/), certificate b
 
 All participants with code-signing roles use multi-factor authentication (MFA) on both GitHub and SignPath.
 
-- **Authors / Committers:** Contributors who submit pull requests to `dumbpabloo/BlackEclipse-V1.0`.
+- **Authors / Committers:** Contributors who submit pull requests to `dumbpabloo/BlackEclipseAgent-V2`.
 - **Reviewers & Maintainers:** Repository maintainers with write access (`@dumbpabloo`).
 - **Approvers:** Repository maintainers authorized in SignPath to approve release signing requests (`@dumbpabloo`).
 
@@ -26,7 +26,7 @@ Windows release binaries built directly from this public repository by GitHub Ac
 
 ## Build provenance
 
-Signed releases are built exclusively by automated GitHub Actions workflows from tagged/tracked commits in `dumbpabloo/BlackEclipse-V1.0`. Local developer machines never hold signing keys.
+Signed releases are built exclusively by automated GitHub Actions workflows from tagged/tracked commits in `dumbpabloo/BlackEclipseAgent-V2`. Local developer machines never hold signing keys.
 
 ## Verifying a download
 

@@ -5,11 +5,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dumbpabloo/BlackEclipse-V1.0.git"
+    "url": "git+https://github.com/dumbpabloo/BlackEclipseAgent-V2.git"
   },
   "homepage": "https://dumbpabloo.github.io/black-eclipse/",
   "bugs": {
-    "url": "https://github.com/dumbpabloo/BlackEclipse-V1.0/issues"
+    "url": "https://github.com/dumbpabloo/BlackEclipseAgent-V2/issues"
   },
   "bin": {
     "black": "bin/black.js",

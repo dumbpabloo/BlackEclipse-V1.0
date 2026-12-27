@@ -357,13 +357,13 @@ different copy:
 |---|---|
 | The hero is the exact positioning sentence, then one line on what the harness does | Same first impression as the repo |
 | Sections are **Features → Use → Needs**, then How it works / Install | A visitor who lands from a search gets the same three answers |
-| Every repository URL is `dumbpabloo/BlackEclipse-V1.0` | The older `dumbpabloo/black-eclipse` path 404s; the Pages canonical URL is `https://dumbpabloo.github.io/BlackEclipse-V1.0/` |
+| Every repository URL is `dumbpabloo/BlackEclipseAgent-V2` | The older `dumbpabloo/black-eclipse` path 404s; the Pages canonical URL is `https://dumbpabloo.github.io/BlackEclipseAgent-V2/` |
 | The page stays a single static HTML file — no build, no Node, no server | It must not reintroduce the deleted browser lane |
 | It links the README and Quickstart rather than duplicating the benchmark table | One canonical copy of each number |
 
 Publish path: `site/**` or `pages.yml` on `main` → Actions → Pages. Pages is
 enabled for this repository with **Source: GitHub Actions** (2026-11-26); the live
-site is `https://dumbpabloo.github.io/BlackEclipse-V1.0/`. A push that only touches
+site is `https://dumbpabloo.github.io/BlackEclipseAgent-V2/`. A push that only touches
 the README or assets does **not** redeploy it — run the workflow manually
 (`gh workflow run pages.yml --ref main`) when the landing page itself changes. If
 the repository is renamed again, update the README links, the Pages canonical/OG

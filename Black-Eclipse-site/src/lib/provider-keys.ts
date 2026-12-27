@@ -76,7 +76,7 @@ export const PROVIDER_KEYS: ProviderKeyDef[] = [
   // key; the local endpoint itself never does.
   // No `test`: ollama.com lists its models publicly, so a 2xx there proves nothing
   // about the key. The honest check is a real chat run.
-  { envVar: 'HARNESS_RUNTIME_OPERATOR_TOKEN', label: 'Always-on host token', provider: 'Eclipse host', category: 'ai', description: 'Shared secret the desktop sends as the operator token when it talks to a self-hosted always-on host. Falls back to CRON_SECRET / HARNESS_AUTH_SECRET when unset.', docsUrl: 'https://github.com/dumbpabloo/BlackEclipse-V1.0/blob/main/Black-Eclipse-site/docs/harness/headless-host.md' },
+  { envVar: 'HARNESS_RUNTIME_OPERATOR_TOKEN', label: 'Always-on host token', provider: 'Eclipse host', category: 'ai', description: 'Shared secret the desktop sends as the operator token when it talks to a self-hosted always-on host. Falls back to CRON_SECRET / HARNESS_AUTH_SECRET when unset.', docsUrl: 'https://github.com/dumbpabloo/BlackEclipseAgent-V2/blob/main/Black-Eclipse-site/docs/harness/headless-host.md' },
   { envVar: 'OLLAMA_API_KEY', label: 'Ollama Cloud', provider: 'Ollama', category: 'ai', description: 'Key for ollama.com hosted models (the "Ollama Cloud" provider). Local models need none.', docsUrl: 'https://ollama.com/settings/keys' },
   { envVar: 'GROQ_API_KEY', label: 'Groq', provider: 'Groq', category: 'ai', description: 'Fast OpenAI-compatible inference.', docsUrl: 'https://console.groq.com/keys',
     test: { url: 'https://api.groq.com/openai/v1/models', auth: { kind: 'header', name: 'authorization', prefix: 'Bearer ' } } },
