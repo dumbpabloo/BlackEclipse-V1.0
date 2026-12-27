@@ -137,6 +137,10 @@ jobs:
     # (v0.4.9–v0.4.11) and two full compiles per release.
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      # `desktop:payload` re-runs the Vite SPA build inside this job; Node's
+      # default heap (~2 GB on the macOS arm64 runner) is not enough for the
+      # manual vendor chunk graph, so give it the same ceiling as `payload`.
+      NODE_OPTIONS: --max-old-space-size=6144
       # The packaged agent runtime may be cold on a runner (a first import of
       # the whole harness). Its own start budget defaults to 300 s; give CI
       # double that, and let the smoke wait long enough to observe it.
