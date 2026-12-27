@@ -54,7 +54,8 @@ const STATE_TONE: Record<AutomationState, Tone> = {
   draft: 'muted',
   validating: 'info',
   active: 'positive',
-  paused: 'warning',
+  // Paused bots rest in cold storage (grey), not a warning state (amber).
+  paused: 'muted',
   disabled: 'muted',
   archived: 'muted',
 };

@@ -359,6 +359,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
         </button>
         {sortedBots.slice(0, 12).map((bot) => {
           const active = bot.id === selectedId;
+          const paused = bot.state === 'paused';
           return (
             <button
               key={bot.id}
@@ -367,7 +368,8 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
               onPointerEnter={() => setHoveredBotId(bot.id)}
               onPointerLeave={() => setHoveredBotId((prev) => (prev === bot.id ? null : prev))}
               title={bot.name}
-              aria-label={bot.name}
+              aria-label={paused ? `${bot.name} — ${t('bots.state.paused')}` : bot.name}
+              data-bot-state={bot.state}
               className={cn(
                 'relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors',
                 active ? 'bg-white/[0.08]' : 'hover:bg-accent/60',
@@ -378,11 +380,20 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                 spec={avatarFor(avatars, bot.id)}
                 size={28}
                 title={bot.name}
-                live
-                mood={sidebarMoodFor(statusById[bot.id])}
-                hovered={hoveredBotId === bot.id}
+                live={!paused}
+                paused={paused}
+                mood={paused ? 'idle' : sidebarMoodFor(statusById[bot.id])}
+                hovered={!paused && hoveredBotId === bot.id}
               />
-              {isUnread(bot.id) && (
+              {paused && (
+                <span
+                  className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-background bg-black text-neutral-400"
+                  aria-hidden
+                >
+                  <Pause size={7} fill="currentColor" />
+                </span>
+              )}
+              {!paused && isUnread(bot.id) && (
                 <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />
               )}
             </button>
@@ -537,20 +548,33 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
           {visibleBots.map((bot) => {
             const active = bot.id === selectedId;
             const pinned = pinnedIds.includes(bot.id);
+            const paused = bot.state === 'paused';
             const live = statusById[bot.id]?.lastExecution;
-            const unread = isUnread(bot.id);
-            const subtitle = live
-              ? executionLabel(live.state)
-              : isDesk(bot)
-                ? 'desk'
-                : bot.state === 'active'
-                  ? t('bots.state.active')
-                  : bot.state;
+            // Paused rows never show live/read accents: they rest in grey/black.
+            const unread = !paused && isUnread(bot.id);
+            const subtitle = paused
+              ? t('bots.state.paused')
+              : live
+                ? executionLabel(live.state)
+                : isDesk(bot)
+                  ? 'desk'
+                  : bot.state === 'active'
+                    ? t('bots.state.active')
+                    : bot.state;
+            const pinnedIcon = pinned && (
+              <Pin
+                size={10}
+                className={cn('shrink-0', paused ? 'text-neutral-500' : 'text-primary/70')}
+                aria-label={t('sidebar.pinned')}
+              />
+            );
             return (
               <li
                 key={bot.id}
+                data-bot-state={bot.state}
+                data-active={active ? 'true' : undefined}
                 className={cn(
-                  'group flex items-center gap-0.5 rounded-xl pr-1 transition-colors',
+                  'be-bot-row group flex items-center gap-0.5 rounded-xl pr-1 transition-colors',
                   active ? 'bg-white/[0.08] text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
                 )}
               >
@@ -559,75 +583,95 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                   onClick={() => open(bot.id)}
                   onPointerEnter={() => setHoveredBotId(bot.id)}
                   onPointerLeave={() => setHoveredBotId((prev) => (prev === bot.id ? null : prev))}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left"
+                  className="be-bot-row-main flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <BotAvatar
                     botId={bot.id}
                     spec={avatarFor(avatars, bot.id)}
-                    size={30}
+                    size={paused ? 34 : 30}
                     title={bot.name}
-                    live
-                    mood={sidebarMoodFor(statusById[bot.id])}
-                    hovered={hoveredBotId === bot.id}
+                    live={!paused}
+                    paused={paused}
+                    mood={paused ? 'idle' : sidebarMoodFor(statusById[bot.id])}
+                    hovered={!paused && hoveredBotId === bot.id}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1">
-                      <span className={cn('truncate text-xs', unread ? 'font-semibold text-foreground' : 'font-semibold')}>{bot.name}</span>
-                      {pinned && <Pin size={10} className="shrink-0 text-primary/70" aria-label={t('sidebar.pinned')} />}
+                      <span className={cn('be-bot-row-name truncate text-xs', unread ? 'font-semibold text-foreground' : 'font-semibold')}>{bot.name}</span>
+                      {pinnedIcon}
                     </span>
-                    <span className="block truncate text-[10px] capitalize opacity-80">{subtitle}</span>
+                    <span className="be-bot-row-sub block truncate text-[10px] capitalize opacity-80">{subtitle}</span>
                   </span>
                   {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />}
                 </button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <button
-                        type="button"
-                        className="shrink-0 rounded-md p-1 text-muted-foreground opacity-60 transition-opacity hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 max-md:opacity-100"
-                        aria-label={t('bots.more')}
-                        title={t('bots.more')}
-                      />
-                    }
-                  >
-                    <MoreHorizontal size={14} />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" alignOffset={6} sideOffset={6} className="w-52">
-                    <DropdownMenuItem onClick={() => openSettings(bot)}>
-                      <Settings size={14} /> {t('bots.detail.settings')}
-                    </DropdownMenuItem>
-                    {bot.state === 'active' ? (
-                      <DropdownMenuItem onClick={() => void setLifecycle(bot, 'pause')}>
-                        <Pause size={14} /> {t('bots.pause')}
+                {paused && (
+                  <span className="be-bot-row-rest" aria-hidden>
+                    <Pause size={10} fill="currentColor" />
+                  </span>
+                )}
+                <div className="be-bot-row-actions flex shrink-0 items-center gap-0.5">
+                  {paused && (
+                    <button
+                      type="button"
+                      onClick={() => void setLifecycle(bot, 'resume')}
+                      className="be-bot-row-resume inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[9px] font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`${t('bots.resume')} ${bot.name}`}
+                      title={t('bots.resume')}
+                    >
+                      <Play size={9} fill="currentColor" />
+                      {t('bots.resume')}
+                    </button>
+                  )}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <button
+                          type="button"
+                          className="be-bot-row-menu shrink-0 rounded-md p-1 text-muted-foreground opacity-60 transition-opacity hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 max-md:opacity-100"
+                          aria-label={t('bots.more')}
+                          title={t('bots.more')}
+                        />
+                      }
+                    >
+                      <MoreHorizontal size={14} />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" alignOffset={6} sideOffset={6} className="w-52">
+                      <DropdownMenuItem onClick={() => openSettings(bot)}>
+                        <Settings size={14} /> {t('bots.detail.settings')}
                       </DropdownMenuItem>
-                    ) : bot.state === 'paused' ? (
-                      <DropdownMenuItem onClick={() => void setLifecycle(bot, 'resume')}>
-                        <Play size={14} /> {t('bots.resume')}
+                      {bot.state === 'active' ? (
+                        <DropdownMenuItem onClick={() => void setLifecycle(bot, 'pause')}>
+                          <Pause size={14} /> {t('bots.pause')}
+                        </DropdownMenuItem>
+                      ) : bot.state === 'paused' ? (
+                        <DropdownMenuItem onClick={() => void setLifecycle(bot, 'resume')}>
+                          <Play size={14} /> {t('bots.resume')}
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => togglePin(bot.id)}>
+                        {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                        {pinned ? t('sidebar.unpin') : t('sidebar.pin')}
                       </DropdownMenuItem>
-                    ) : null}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => togglePin(bot.id)}>
-                      {pinned ? <PinOff size={14} /> : <Pin size={14} />}
-                      {pinned ? t('sidebar.unpin') : t('sidebar.pin')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => startRename(bot)}>
-                      <Pencil size={14} /> {t('sidebar.rename')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => void duplicate(bot)}>
-                      <Copy size={14} /> {t('bots.duplicate')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => downloadBot(bot)}>
-                      <Download size={14} /> {t('bots.export')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => void archive(bot)}>
-                      <Archive size={14} /> {t('bots.archive')}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(bot)}>
-                      <Trash2 size={14} /> {t('bots.delete')}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                      <DropdownMenuItem onClick={() => startRename(bot)}>
+                        <Pencil size={14} /> {t('sidebar.rename')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => void duplicate(bot)}>
+                        <Copy size={14} /> {t('bots.duplicate')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => downloadBot(bot)}>
+                        <Download size={14} /> {t('bots.export')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => void archive(bot)}>
+                        <Archive size={14} /> {t('bots.archive')}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(bot)}>
+                        <Trash2 size={14} /> {t('bots.delete')}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </li>
             );
           })}

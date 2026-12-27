@@ -41,6 +41,12 @@ export interface BotAvatarProps {
   hovered?: boolean;
   /** Attentive lean-in while the user is actively typing to this bot. */
   listening?: boolean;
+  /**
+   * Paused bots rest in cold storage: the avatar renders static (no WebGL /
+   * live animation) and drains to greyscale. Style details live in
+   * `globals.css` under `.be-paused-avatar`.
+   */
+  paused?: boolean;
 }
 
 export function BotAvatar({
@@ -55,11 +61,13 @@ export function BotAvatar({
   mood,
   hovered = false,
   listening = false,
+  paused = false,
 }: BotAvatarProps) {
   const image = useBotAvatarStore((s) => s.images[botId]);
   const mode = useBotAvatarStore((s) => avatarModeFor(s.modes, botId));
   const savedGhost = useBotAvatarStore((s) => s.ghosts[botId]);
   const ghostSpec = useMemo(() => savedGhost ?? ghostSpecFromId(botId), [savedGhost, botId]);
+  const rootClass = cn('be-bot-avatar', paused && 'be-paused-avatar', className);
   if (image) {
     return (
       <img
@@ -67,7 +75,7 @@ export function BotAvatar({
         alt={title ?? ''}
         width={size}
         height={size}
-        className={cn('shrink-0 select-none rounded-full object-cover', className)}
+        className={cn('shrink-0 select-none rounded-full object-cover', rootClass)}
         style={{ width: size, height: size }}
       />
     );
@@ -77,21 +85,22 @@ export function BotAvatar({
       <GhostAvatar
         spec={ghostSpec}
         size={size}
-        className={className}
+        className={rootClass}
         title={title}
-        mood={mood}
-        live
-        interactive={interactive}
-        hovered={hovered}
+        mood={paused ? 'idle' : mood}
+        // A paused ghost is a still, greyscale frame: never register WebGL.
+        live={!paused}
+        interactive={!paused && interactive}
+        hovered={!paused && hovered}
       />
     );
   }
-  if (live || interactive) {
+  if (!paused && (live || interactive)) {
     return (
       <LivePixelAvatar
         spec={spec}
         size={size}
-        className={className}
+        className={rootClass}
         title={title}
         mood={mood}
         interactive={interactive}
@@ -101,5 +110,5 @@ export function BotAvatar({
       />
     );
   }
-  return <PixelAvatar spec={spec} size={size} className={className} title={title} />;
+  return <PixelAvatar spec={spec} size={size} className={rootClass} title={title} />;
 }

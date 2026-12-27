@@ -786,7 +786,8 @@ export function BotChat({
                     className={cn(
                       'flex h-8 items-center gap-1.5 rounded-full border border-border/50 px-2.5 text-[11px] text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-50',
                       bot.state === 'active' && 'border-emerald-500/30 text-emerald-300/90',
-                      bot.state === 'paused' && 'border-amber-500/30 text-amber-300/90',
+                      // Paused is cold storage, not a warning: neutral grey.
+                      bot.state === 'paused' && 'border-white/10 bg-white/[0.03] text-neutral-400',
                     )}
                     aria-label={t('bots.status')}
                   />
@@ -794,7 +795,7 @@ export function BotChat({
               >
                 <span className={cn(
                   'h-1.5 w-1.5 rounded-full',
-                  bot.state === 'active' ? 'bg-emerald-400' : bot.state === 'paused' ? 'bg-amber-400' : 'bg-muted-foreground',
+                  bot.state === 'active' ? 'bg-emerald-400' : bot.state === 'paused' ? 'bg-neutral-400' : 'bg-muted-foreground',
                 )} />
                 {bot.state === 'active' ? t('bots.state.active') : bot.state === 'paused' ? t('bots.state.paused') : bot.state}
               </DropdownMenuTrigger>

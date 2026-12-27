@@ -27,6 +27,15 @@ Deep links are `?tab=bots&bot=<id>` / `?tab=bots&group=<id>`. Escape closes an
 open conversation and returns to the empty state (suppressed while a field or
 dialog owns Escape).
 
+**Paused rows are cold storage.** A paused bot stays in recency order, but its
+sidebar row leaves the 8px list gutter to span the full 264px rail, turns pure
+black with hairline edges, and grows from 44px to 58px. The ghost renders as a
+static 34px greyscale frame (no WebGL registration / live animation) and the
+paused status loses amber and lime. Hover, keyboard focus or a coarse pointer
+reveals Resume beside the existing menu; click still opens the conversation.
+The collapsed icon rail keeps the greyscale avatar with a small pause marker.
+The Bots `StatusPill` lifecycle tone for `paused` is muted, matching the rail.
+
 ## A bot's parts
 
 - **Identity**: name, title/description, a 64×64 pixel corporate portrait
