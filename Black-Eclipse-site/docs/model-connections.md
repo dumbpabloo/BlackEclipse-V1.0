@@ -274,6 +274,18 @@ The rows come from `GET /api/harness/model-runtime/usage` → `quotas`
 `HARNESS_MODEL_FALLBACK`, requires a credential for the fallback provider and
 passes the declared-quality guard; same-provider fallbacks always come first.
 
+The same Usage surface (sidebar **Analytics** and Model Control Center › Usage)
+charts the persisted `ModelRequest` ledger through `GET
+/api/harness/model-runtime/usage?days=7|30|90` → `analytics`
+(`ModelRuntimeStore.usage_analytics`). Charts: tokens per day (fresh input /
+cache read / output), requests per day (worked vs failed), typical response
+time, estimated API cost per day, response-time spread, token share grouped by
+model/provider/task, and requests by UTC hour; below them sit per-model rows
+(success, cache reuse, latency, cost), errors, budgets, allowances and recent
+requests. Unknown pricing stays `null` and renders **Not priced** — the cost
+chart never plots a fabricated `$0`. Percentiles and daily buckets are computed
+from the same ledger; missing days are zero-filled on the time axis.
+
 Choosing **Custom / other** reveals the named-connection fields: connection
 name, required base URL, auth style (Bearer / x-api-key / api-key / custom
 header+prefix), optional model. Settings lists every named connection with

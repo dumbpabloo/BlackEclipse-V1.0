@@ -11,6 +11,7 @@ unknown is stored as NULL, never 0, so the UI renders the honest "unknown" state
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
 from typing import Any, Optional
 
@@ -164,6 +165,250 @@ class ModelRuntimeStore:
             "SELECT * FROM ModelHealth ORDER BY samples DESC"
         ).fetchall()
         return [dict(r) for r in rows]
+
+    # ── Usage analytics (charts) ────────────────────────────────────────────
+    # Aggregated from the persisted ModelRequest ledger so the Usage view can
+    # chart history across runtime restarts. Unknown cost stays NULL/None (never
+    # 0) and is surfaced as `unpricedRequests` so the UI can say "not priced".
+    def usage_analytics(self, days: int = 30) -> dict[str, Any]:
+        days = max(1, min(int(days), 365))
+        now = _dt.datetime.now(_dt.timezone.utc)
+        since_dt = now - _dt.timedelta(days=days)
+        since = since_dt.strftime("%Y-%m-%dT%H:%M:%S") + ".000Z"
+
+        totals = self._db.execute(
+            """SELECT
+                 COUNT(*)                                   AS requests,
+                 COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0) AS successful,
+                 COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+                 COALESCE(SUM(inputTokens), 0)              AS inputTokens,
+                 COALESCE(SUM(outputTokens), 0)             AS outputTokens,
+                 COALESCE(SUM(cachedTokens), 0)             AS cachedTokens,
+                 COALESCE(SUM(totalTokens), 0)              AS totalTokens,
+                 COALESCE(SUM(CASE WHEN costTotal IS NOT NULL THEN 1 ELSE 0 END), 0) AS pricedRequests,
+                 COALESCE(SUM(CASE WHEN costTotal IS NULL THEN 1 ELSE 0 END), 0)     AS unpricedRequests,
+                 COALESCE(SUM(costTotal), 0)                AS costTotal,
+                 COALESCE(SUM(CASE WHEN tokensEstimated = 1 THEN 1 ELSE 0 END), 0) AS estimatedTokensRequests,
+                 COALESCE(SUM(CASE WHEN fallback = 1 THEN 1 ELSE 0 END), 0) AS fallbacks,
+                 COALESCE(SUM(retries), 0)                  AS retries,
+                 AVG(CASE WHEN latencyMs > 0 THEN latencyMs END) AS avgLatencyMs,
+                 MIN(createdAt)                             AS firstRequestAt,
+                 MAX(createdAt)                             AS lastRequestAt
+               FROM ModelRequest WHERE createdAt >= ?""",
+            (since,),
+        ).fetchone()
+
+        latencies = [
+            float(r["latencyMs"])
+            for r in self._db.execute(
+                "SELECT latencyMs FROM ModelRequest WHERE createdAt >= ? AND latencyMs > 0",
+                (since,),
+            ).fetchall()
+        ]
+
+        by_day_rows = self._db.execute(
+            """SELECT substr(createdAt, 1, 10) AS date,
+                      COUNT(*) AS requests,
+                      COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0) AS successful,
+                      COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+                      COALESCE(SUM(inputTokens), 0)  AS inputTokens,
+                      COALESCE(SUM(outputTokens), 0) AS outputTokens,
+                      COALESCE(SUM(cachedTokens), 0) AS cachedTokens,
+                      COALESCE(SUM(totalTokens), 0)  AS totalTokens,
+                      SUM(costTotal) AS costTotal,
+                      COALESCE(SUM(CASE WHEN costTotal IS NULL THEN 1 ELSE 0 END), 0) AS unpricedRequests,
+                      AVG(CASE WHEN latencyMs > 0 THEN latencyMs END) AS avgLatencyMs
+               FROM ModelRequest WHERE createdAt >= ?
+               GROUP BY date ORDER BY date ASC""",
+            (since,),
+        ).fetchall()
+
+        def group_rows(column: str, label: str) -> list[dict[str, Any]]:
+            rows = self._db.execute(
+                f"""SELECT COALESCE({column}, 'untagged') AS {label},
+                          COUNT(*) AS requests,
+                          COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0) AS successful,
+                          COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+                          COALESCE(SUM(inputTokens), 0)  AS inputTokens,
+                          COALESCE(SUM(outputTokens), 0) AS outputTokens,
+                          COALESCE(SUM(cachedTokens), 0) AS cachedTokens,
+                          COALESCE(SUM(totalTokens), 0)  AS totalTokens,
+                          COALESCE(SUM(CASE WHEN costTotal IS NOT NULL THEN 1 ELSE 0 END), 0) AS pricedRequests,
+                          COALESCE(SUM(CASE WHEN costTotal IS NULL THEN 1 ELSE 0 END), 0) AS unpricedRequests,
+                          COALESCE(SUM(costTotal), 0) AS costTotal,
+                          AVG(CASE WHEN latencyMs > 0 THEN latencyMs END) AS avgLatencyMs,
+                          MAX(createdAt) AS lastSeenAt
+                   FROM ModelRequest WHERE createdAt >= ?
+                   GROUP BY {column}
+                   ORDER BY totalTokens DESC, requests DESC""",
+                (since,),
+            ).fetchall()
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                item = dict(r)
+                priced = int(item.get("pricedRequests") or 0)
+                item["costTotal"] = round(float(item["costTotal"]), 6) if priced else None
+                out.append(item)
+            return out
+
+        model_rows = self._db.execute(
+            """SELECT COALESCE(provider, 'unknown') AS provider,
+                      COALESCE(model, 'unknown') AS model,
+                      COUNT(*) AS requests,
+                      COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0) AS successful,
+                      COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+                      COALESCE(SUM(inputTokens), 0)  AS inputTokens,
+                      COALESCE(SUM(outputTokens), 0) AS outputTokens,
+                      COALESCE(SUM(cachedTokens), 0) AS cachedTokens,
+                      COALESCE(SUM(totalTokens), 0)  AS totalTokens,
+                      COALESCE(SUM(CASE WHEN costTotal IS NOT NULL THEN 1 ELSE 0 END), 0) AS pricedRequests,
+                      COALESCE(SUM(CASE WHEN costTotal IS NULL THEN 1 ELSE 0 END), 0) AS unpricedRequests,
+                      COALESCE(SUM(costTotal), 0) AS costTotal,
+                      AVG(CASE WHEN latencyMs > 0 THEN latencyMs END) AS avgLatencyMs,
+                      MAX(createdAt) AS lastSeenAt
+               FROM ModelRequest WHERE createdAt >= ?
+               GROUP BY provider, model
+               ORDER BY totalTokens DESC, requests DESC""",
+            (since,),
+        ).fetchall()
+        by_model: list[dict[str, Any]] = []
+        for r in model_rows:
+            item = dict(r)
+            priced = int(item.get("pricedRequests") or 0)
+            item["costTotal"] = round(float(item["costTotal"]), 6) if priced else None
+            by_model.append(item)
+
+        # Provider rollup via the same SQL aggregation so latency averages stay
+        # exact (weighted by measured requests, not by total requests).
+        by_provider = group_rows("provider", "provider")
+        by_task = group_rows("task", "task")
+
+        hour_rows = self._db.execute(
+            """SELECT CAST(substr(createdAt, 12, 2) AS INTEGER) AS hour,
+                      COUNT(*) AS requests,
+                      COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+                      COALESCE(SUM(inputTokens), 0)  AS inputTokens,
+                      COALESCE(SUM(outputTokens), 0) AS outputTokens,
+                      COALESCE(SUM(cachedTokens), 0) AS cachedTokens,
+                      COALESCE(SUM(totalTokens), 0)  AS totalTokens,
+                      AVG(CASE WHEN latencyMs > 0 THEN latencyMs END) AS avgLatencyMs
+               FROM ModelRequest WHERE createdAt >= ?
+               GROUP BY hour ORDER BY hour ASC""",
+            (since,),
+        ).fetchall()
+        hour_map = {int(r["hour"]): r for r in hour_rows if r["hour"] is not None}
+        by_hour = []
+        for h in range(24):
+            r = hour_map.get(h)
+            by_hour.append(
+                {
+                    "hour": h,
+                    "requests": int(r["requests"]) if r else 0,
+                    "failed": int(r["failed"]) if r else 0,
+                    "inputTokens": int(r["inputTokens"]) if r else 0,
+                    "outputTokens": int(r["outputTokens"]) if r else 0,
+                    "cachedTokens": int(r["cachedTokens"]) if r else 0,
+                    "totalTokens": int(r["totalTokens"]) if r else 0,
+                    "avgLatencyMs": round(float(r["avgLatencyMs"]), 2)
+                    if r and r["avgLatencyMs"] is not None else None,
+                }
+            )
+
+        bucket_defs = [
+            ("<1s", "latencyMs < 1000"),
+            ("1-3s", "latencyMs >= 1000 AND latencyMs < 3000"),
+            ("3-10s", "latencyMs >= 3000 AND latencyMs < 10000"),
+            ("10-30s", "latencyMs >= 10000 AND latencyMs < 30000"),
+            (">30s", "latencyMs >= 30000"),
+        ]
+        bucket_cols = ", ".join(
+            f"COALESCE(SUM(CASE WHEN {cond} THEN 1 ELSE 0 END), 0) AS b{i}"
+            for i, (_, cond) in enumerate(bucket_defs)
+        )
+        bucket_row = self._db.execute(
+            f"SELECT {bucket_cols} FROM ModelRequest WHERE createdAt >= ? AND latencyMs > 0",
+            (since,),
+        ).fetchone()
+        latency_buckets = [
+            {"label": label, "count": int(bucket_row[f"b{i}"])}
+            for i, (label, _) in enumerate(bucket_defs)
+        ]
+
+        error_rows = self._db.execute(
+            """SELECT COALESCE(errorClass, 'unknown') AS errorClass, COUNT(*) AS count
+               FROM ModelRequest WHERE createdAt >= ? AND success = 0
+               GROUP BY errorClass ORDER BY count DESC LIMIT 10""",
+            (since,),
+        ).fetchall()
+
+        # Continuous day axis: a missing day is 0 activity, not a shorter axis.
+        day_rollup = {r["date"]: r for r in by_day_rows}
+        start_date = since_dt.date()
+        end_date = now.date()
+        by_day: list[dict[str, Any]] = []
+        cursor = start_date
+        while cursor <= end_date:
+            key = cursor.isoformat()
+            r = day_rollup.get(key)
+            priced = r is not None and r["costTotal"] is not None
+            by_day.append(
+                {
+                    "date": key,
+                    "requests": int(r["requests"]) if r else 0,
+                    "successful": int(r["successful"]) if r else 0,
+                    "failed": int(r["failed"]) if r else 0,
+                    "inputTokens": int(r["inputTokens"]) if r else 0,
+                    "outputTokens": int(r["outputTokens"]) if r else 0,
+                    "cachedTokens": int(r["cachedTokens"]) if r else 0,
+                    "totalTokens": int(r["totalTokens"]) if r else 0,
+                    "costTotal": round(float(r["costTotal"]), 6) if priced else None,
+                    "unpricedRequests": int(r["unpricedRequests"]) if r else 0,
+                    "avgLatencyMs": round(float(r["avgLatencyMs"]), 2)
+                    if r and r["avgLatencyMs"] is not None else None,
+                }
+            )
+            cursor += _dt.timedelta(days=1)
+
+        def percentile(values: list[float], q: float) -> Optional[float]:
+            if not values:
+                return None
+            ordered = sorted(values)
+            index = max(0, min(len(ordered) - 1, int(round(q * (len(ordered) - 1)))))
+            return round(ordered[index], 2)
+
+        priced_requests = int(totals["pricedRequests"] or 0)
+        return {
+            "windowDays": days,
+            "since": since,
+            "totals": {
+                "requests": int(totals["requests"] or 0),
+                "successful": int(totals["successful"] or 0),
+                "failed": int(totals["failed"] or 0),
+                "inputTokens": int(totals["inputTokens"] or 0),
+                "outputTokens": int(totals["outputTokens"] or 0),
+                "cachedTokens": int(totals["cachedTokens"] or 0),
+                "totalTokens": int(totals["totalTokens"] or 0),
+                "pricedRequests": priced_requests,
+                "unpricedRequests": int(totals["unpricedRequests"] or 0),
+                "costTotal": round(float(totals["costTotal"]), 6) if priced_requests else None,
+                "tokensEstimatedRequests": int(totals["estimatedTokensRequests"] or 0),
+                "fallbacks": int(totals["fallbacks"] or 0),
+                "retries": int(totals["retries"] or 0),
+                "avgLatencyMs": round(float(totals["avgLatencyMs"]), 2)
+                if totals["avgLatencyMs"] is not None else None,
+                "p50LatencyMs": percentile(latencies, 0.50),
+                "p95LatencyMs": percentile(latencies, 0.95),
+                "firstRequestAt": totals["firstRequestAt"],
+                "lastRequestAt": totals["lastRequestAt"],
+            },
+            "byDay": by_day,
+            "byModel": by_model,
+            "byProvider": by_provider,
+            "byTask": by_task,
+            "byHour": by_hour,
+            "latencyBuckets": latency_buckets,
+            "errors": [dict(r) for r in error_rows],
+        }
 
 
 __all__ = ["MODEL_RUNTIME_SCHEMA", "ModelRuntimeStore"]

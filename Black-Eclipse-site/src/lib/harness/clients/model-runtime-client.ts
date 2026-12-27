@@ -83,6 +83,83 @@ export interface ProviderQuotaView {
   limit: number | null;
 }
 
+export interface UsageAnalyticsTotals {
+  requests: number;
+  successful: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  totalTokens: number;
+  pricedRequests: number;
+  unpricedRequests: number;
+  costTotal: number | null;
+  tokensEstimatedRequests: number;
+  fallbacks: number;
+  retries: number;
+  avgLatencyMs: number | null;
+  p50LatencyMs: number | null;
+  p95LatencyMs: number | null;
+  firstRequestAt: string | null;
+  lastRequestAt: string | null;
+}
+
+export interface UsageAnalyticsDay {
+  date: string;
+  requests: number;
+  successful: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  totalTokens: number;
+  costTotal: number | null;
+  unpricedRequests: number;
+  avgLatencyMs: number | null;
+}
+
+export interface UsageAnalyticsBreakdownRow {
+  provider?: string;
+  model?: string;
+  task?: string;
+  requests: number;
+  successful: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  totalTokens: number;
+  pricedRequests: number;
+  unpricedRequests: number;
+  costTotal: number | null;
+  avgLatencyMs: number | null;
+  lastSeenAt: string | null;
+}
+
+export interface UsageAnalyticsHour {
+  hour: number;
+  requests: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  totalTokens: number;
+  avgLatencyMs: number | null;
+}
+
+export interface UsageAnalytics {
+  windowDays: number;
+  since: string;
+  totals: UsageAnalyticsTotals;
+  byDay: UsageAnalyticsDay[];
+  byModel: Array<UsageAnalyticsBreakdownRow & { provider: string; model: string }>;
+  byProvider: Array<UsageAnalyticsBreakdownRow & { provider: string }>;
+  byTask: Array<UsageAnalyticsBreakdownRow & { task: string }>;
+  byHour: UsageAnalyticsHour[];
+  latencyBuckets: Array<{ label: string; count: number }>;
+  errors: Array<{ errorClass: string; count: number }>;
+}
+
 export interface RuntimeUsageView {
   requests: number;
   successful: number;
@@ -95,6 +172,7 @@ export interface RuntimeUsageView {
   cost?: number;
   budgets?: Array<Record<string, unknown>>;
   quotas?: ProviderQuotaView[];
+  analytics?: UsageAnalytics;
   persisted?: {
     recentRequests: Array<Record<string, unknown>>;
     health: Array<Record<string, unknown>>;

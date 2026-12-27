@@ -27,30 +27,31 @@ export function SidebarAnalyticsDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useT();
+  const [days, setDays] = useState(30);
   const [usage, setUsage] = useState<RuntimeUsageView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (windowDays = days) => {
     setLoading(true);
     setError(null);
     try {
-      setUsage(await getRuntimeUsage());
+      setUsage(await getRuntimeUsage(windowDays));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('sidebar.analyticsUnavailable'));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [days, t]);
 
   useEffect(() => {
     if (!open) return;
-    void load();
-  }, [open, load]);
+    void load(days);
+  }, [open, days, load]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(85dvh,760px)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-white/10 glass-card-strong p-0 text-foreground sm:max-w-4xl">
+      <DialogContent className="flex h-[min(88dvh,860px)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-white/10 glass-card-strong p-0 text-foreground sm:max-w-5xl">
         <DialogHeader className="flex shrink-0 flex-col gap-1 border-b border-border/10 px-5 py-3.5">
           <div className="flex items-center gap-1.5">
             <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
@@ -59,7 +60,7 @@ export function SidebarAnalyticsDialog({
             </DialogTitle>
             <button
               type="button"
-              onClick={() => void load()}
+              onClick={() => void load(days)}
               disabled={loading}
               className="be-side-icon-btn"
               aria-label={t('sidebar.analyticsRefresh')}
@@ -82,7 +83,7 @@ export function SidebarAnalyticsDialog({
               {t('sidebar.analyticsLoading')}
             </div>
           ) : (
-            <UsagePane usage={usage} />
+            <UsagePane usage={usage} days={days} onDaysChange={setDays} />
           )}
         </div>
       </DialogContent>

@@ -379,7 +379,7 @@ def model_runtime_health(_: bool = Depends(require_operator)) -> dict[str, Any]:
 
 
 @app.get("/model-runtime/usage")
-def model_runtime_usage(_: bool = Depends(require_operator)) -> dict[str, Any]:
+def model_runtime_usage(days: int = 30, _: bool = Depends(require_operator)) -> dict[str, Any]:
     runtime = get_runtime()
     summary = {**runtime.usage_summary(), "quotas": runtime.quota_status()}
     store = getattr(service, "model_runtime_store", None)
@@ -388,6 +388,7 @@ def model_runtime_usage(_: bool = Depends(require_operator)) -> dict[str, Any]:
             "recentRequests": store.list_model_requests(50),
             "health": store.model_health_summary(),
         }
+        summary["analytics"] = store.usage_analytics(days)
     return {"success": True, **summary}
 
 @app.get("/agents")

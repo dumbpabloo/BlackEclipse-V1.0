@@ -14,6 +14,11 @@ import type {
   RuntimeRoutingView,
   ProviderQuotaView,
   RuntimeUsageView,
+  UsageAnalytics,
+  UsageAnalyticsBreakdownRow,
+  UsageAnalyticsDay,
+  UsageAnalyticsHour,
+  UsageAnalyticsTotals,
   RouteQuery,
 } from "./model-runtime-client";
 
@@ -29,6 +34,11 @@ export type {
   RuntimeRoutingView,
   ProviderQuotaView,
   RuntimeUsageView,
+  UsageAnalytics,
+  UsageAnalyticsBreakdownRow,
+  UsageAnalyticsDay,
+  UsageAnalyticsHour,
+  UsageAnalyticsTotals,
   RouteQuery,
 } from "./model-runtime-client";
 
@@ -113,8 +123,8 @@ export async function getRuntimeHealth(): Promise<RuntimeHealthView> {
   return api<RuntimeHealthView>("/api/harness/model-runtime/health");
 }
 
-export async function getRuntimeUsage(): Promise<RuntimeUsageView> {
-  return api<RuntimeUsageView>("/api/harness/model-runtime/usage");
+export async function getRuntimeUsage(days = 30): Promise<RuntimeUsageView> {
+  return api<RuntimeUsageView>(`/api/harness/model-runtime/usage?days=${encodeURIComponent(String(days))}`);
 }
 
 // ── Pure, client-safe render helpers ────────────────────────────────────────

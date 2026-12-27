@@ -145,7 +145,7 @@ export const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
   {
     id: "analytics",
     label: "Analytics",
-    description: "Token usage, model spend, and agent run diagnostics.",
+    description: "Model usage over time: tokens, requests, response time, cost and where usage goes.",
     group: "Intelligence",
     icon: BarChart3,
     scope: "workspace",
