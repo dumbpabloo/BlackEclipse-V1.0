@@ -28,7 +28,7 @@ Ask it to value a company, screen markets, backtest a strategy, or brief your wa
 
 <br />
 
-[**What it is**](#what-it-is) · [**What you can do**](#what-you-can-do) · [**How it works**](#how-it-works) · [**Needs**](#needs) · [**Install**](#install) · [**Safety**](#safety) · [**Proof**](#proof) · [**Docs**](#documentation)
+[**What it is**](#what-it-is) · [**How it works**](#how-it-works) · [**What you can do**](#what-you-can-do) · [**Needs**](#needs) · [**Install**](#install) · [**Safety**](#safety) · [**Proof**](#proof) · [**Docs**](#documentation)
 
 </div>
 
@@ -59,6 +59,25 @@ Three ideas shape it:
 
 ---
 
+## How it works
+
+<img src=".github/assets/diagrams/how-it-works.svg" alt="How Eclipse Agent works: Ask, Research, Test, Break, Improve, Output. Bad or missing data stops at UNAVAILABLE; nothing works ends in honest REJECTED." width="100%" />
+
+You ask a question or bring a strategy. Eclipse Agent researches real data, tests the
+idea, tries to break it, fixes only what broke, and gates the output. Missing data or a
+failed idea exits honestly.
+
+1. **Ask** — a question or a strategy. Pick a lane: quick answer, audit, or full lab run.
+2. **Research** — real data as of your date and a quality check first. Bad or missing data stops at `UNAVAILABLE`.
+3. **Test** — train and validation only. The final holdout stays locked until the end.
+4. **Break** — lookahead bias, doubled costs, risk stress and falsifiers try to break the idea.
+5. **Improve** — fix only what broke and test again. If nothing works, honest `REJECTED`.
+6. **Output** — the release gate checks real URLs and real numbers, then ships the brief, run card and invalidation triggers.
+
+More detail: [docs/OVERVIEW.md](Black-Eclipse-site/docs/OVERVIEW.md).
+
+---
+
 ## What you can do
 
 Ten things people actually do with it. Each one is a run you can inspect afterwards —
@@ -80,25 +99,6 @@ plan, tool calls, sources and receipts included.
 **Who it is for:** investors who want to check the reasoning, quants who want the
 infrastructure, researchers who want the data and the math in one place, and
 developers who want to build on the harness.
-
----
-
-## How it works
-
-<img src=".github/assets/diagrams/how-it-works.svg" alt="How Eclipse Agent works: Ask, Research, Test, Break, Improve, Output. Bad or missing data stops at UNAVAILABLE; nothing works ends in honest REJECTED." width="100%" />
-
-You ask a question or bring a strategy. Eclipse Agent researches real data, tests the
-idea, tries to break it, fixes only what broke, and gates the output. Missing data or a
-failed idea exits honestly.
-
-1. **Ask** — a question or a strategy. Pick a lane: quick answer, audit, or full lab run.
-2. **Research** — real data as of your date and a quality check first. Bad or missing data stops at `UNAVAILABLE`.
-3. **Test** — train and validation only. The final holdout stays locked until the end.
-4. **Break** — lookahead bias, doubled costs, risk stress and falsifiers try to break the idea.
-5. **Improve** — fix only what broke and test again. If nothing works, honest `REJECTED`.
-6. **Output** — the release gate checks real URLs and real numbers, then ships the brief, run card and invalidation triggers.
-
-More detail: [docs/OVERVIEW.md](Black-Eclipse-site/docs/OVERVIEW.md).
 
 ---
 
