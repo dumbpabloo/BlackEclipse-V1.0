@@ -49,7 +49,7 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1162,  # re-pinned DOWN 2026-12-26 after the lifespan/setup extraction to boot.py; may only shrink  # +2 (2026-12-22) native research mode router import/include  # +2 (2026-12-16) chart_tools router import/include; +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
+    "main.py": 1163,  # +1 (2026-12-26): `days` window param on the model-runtime usage route (analytics charts); re-pinned DOWN 2026-12-26 after the lifespan/setup extraction to boot.py; may only shrink  # +2 (2026-12-22) native research mode router import/include  # +2 (2026-12-16) chart_tools router import/include; +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
     "routers/code.py": 1310,  # re-pinned to measured tree 2026-12-26 (coding-runtime status/start routes + shared-tree growth)
     # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
     # immediately instead of after the pool's parked hour. Split candidate
@@ -171,7 +171,7 @@ RATCHET_PY: dict[str, int] = {
     # 1775->1818 (2026-12-14): measured shared-tree growth from 5e7498db (the
     # long-tool liveness/quant-to_thread change on HEAD); unrelated to YOLO mode.
     "quant/live.py": 1226,  # 2026-12-15: re-pinned to measured tree (preflight_prepare split + current edits)
-    "quant/tools.py": 1858,  # re-pinned to measured tree 2026-12-26 (python-sdk strategy fixes + local datasets/diagnostics seams)
+    "quant/tools.py": 1973,  # re-pinned to measured tree 2026-12-26 (strategy fidelity contract: Challenger clone updates/specDiff + fidelityMode args; python-sdk strategy fixes + local datasets/diagnostics seams)
     "quant/store.py": 1236,  # re-pinned to measured tree 2026-12-24 (python-sdk strategy persistence)
     # committed strategy-recovery / edge-grading / optimizer-floor surface plus
     # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
@@ -282,7 +282,7 @@ RATCHET_PY: dict[str, int] = {
     # computed-value seam, case-context wiring and the value-fidelity event all
     # ride this graph. Split candidate remains the subsystem-wiring block.
     # 3070->3074 (2026-12-12): measured shared-tree growth. May only shrink.
-    "graph.py": 3145,  # re-pinned to measured tree 2026-12-26  # re-pinned 3074->3082->3088->3101->3112 (2026-12-15): lease stamp after fresh run-create (attach_run_lease seams); prior: automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
+    "graph.py": 3148,  # +3 (2026-12-26): run context blocks (memory/case/profile/skill/lesson) loaded concurrently via asyncio.gather; re-pinned to measured tree 2026-12-26  # re-pinned 3074->3082->3088->3101->3112 (2026-12-15): lease stamp after fresh run-create (attach_run_lease seams); prior: automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.

@@ -1,5 +1,5 @@
 {
-  "digest": "06f3a4fb4e5ef0b2",
+  "digest": "2a96704157f26dd4",
   "manifestVersion": "1",
   "toolCount": 1257,
   "tools": [
@@ -7338,7 +7338,7 @@
     },
     {
       "deprecated": false,
-      "description": "Clone a strategy under a new id/name at version 1.0.0.",
+      "description": "Clone a strategy under a new id/name at version 1.0.0 as a Challenger variant, preserving parent/baseline provenance and computing specDiff when updates are passed.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -7350,6 +7350,9 @@
           },
           "strategyId": {
             "type": "string"
+          },
+          "updates": {
+            "type": "object"
           },
           "version": {
             "type": "string"
@@ -10613,8 +10616,21 @@
           "description": {
             "type": "string"
           },
+          "fidelityMode": {
+            "description": "Strategy fidelity contract. 'exact' locks the baseline against in-place mutation.",
+            "enum": [
+              "exact",
+              "exact_plus_challenger",
+              "explore"
+            ],
+            "type": "string"
+          },
           "force": {
             "description": "Override the duplicate check.",
+            "type": "boolean"
+          },
+          "locked": {
+            "description": "Lock baseline against in-place update_strategy edits.",
             "type": "boolean"
           },
           "strategy": {
@@ -41562,7 +41578,7 @@
     },
     {
       "deprecated": false,
-      "description": "Patch a strategy (partial merge), bump its version (default patch) and re-save.",
+      "description": "Patch a strategy (partial merge), bump its version (default patch) and re-save. Refuses locked ('exact') baselines unless unlock=true; use clone_strategy to build a Challenger.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -41577,8 +41593,19 @@
           "bumpVersion": {
             "type": "boolean"
           },
+          "fidelityMode": {
+            "enum": [
+              "exact",
+              "exact_plus_challenger",
+              "explore"
+            ],
+            "type": "string"
+          },
           "strategyId": {
             "type": "string"
+          },
+          "unlock": {
+            "type": "boolean"
           },
           "updates": {
             "type": "object"
