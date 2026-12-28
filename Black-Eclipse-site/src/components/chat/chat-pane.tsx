@@ -58,7 +58,6 @@ import { CHAT_FOCUS_EVENT } from '@/hooks/use-chat-focus-keybind';
 import { sound } from '@/lib/sounds';
 import { cn } from '@/lib/utils';
 import { conversationHasCode } from '@/lib/chat/code-session';
-import { useWorkbenchStore } from '@/lib/workbench/store';
 import { CornersOut, X } from '@/lib/icons';
 import { EmptyState } from './empty-state';
 import { ChatHistory } from './chat-history';
@@ -280,24 +279,8 @@ export function ChatPane({
   const goalActive = goalRun.running;
   const agentBusy = agentRun.active || delegationBusy;
 
-  // Open the Notebook once, when Eclipse starts producing code in this live
-  // turn. Historical code conversations stay untouched until the user opens
-  // the notebook themselves, and plain chats never see it at all.
-  const liveCodeRef = useRef<{ chatId: string | null; hasCode: boolean }>({
-    chatId: conversationId,
-    hasCode: codeConversation,
-  });
-  useEffect(() => {
-    const previous = liveCodeRef.current;
-    if (previous.chatId !== conversationId) {
-      liveCodeRef.current = { chatId: conversationId, hasCode: codeConversation };
-      return;
-    }
-    liveCodeRef.current = { chatId: conversationId, hasCode: codeConversation };
-    if (!previous.hasCode && codeConversation && agentRun.active && focused && conversationId) {
-      useWorkbenchStore.getState().openView('notebook');
-    }
-  }, [codeConversation, conversationId, agentRun.active, focused]);
+  // The Notebook never opens by itself: the user opens it from the Notebook
+  // button or the Workbench launcher.
 
   // A finished run re-lists the session's output files on the bar.
   const wasActive = useRef(agentRun.active);
