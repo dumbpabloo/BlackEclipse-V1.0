@@ -53,6 +53,8 @@ export const PYTHON_CHART_DEPS = ["matplotlib", "plotly"] as const;
  */
 export const PYTHON_CHART_PACKAGES = [
   "matplotlib",
+  "seaborn",
+  "mplfinance",
   "numpy",
   "plotly",
   "pydantic",
@@ -78,6 +80,8 @@ export const PYTHON_RUNTIME_PACKAGES = [
   // a 503 with no mention of matplotlib. Enumerate them here so every install
   // and repair path covers them.
   "matplotlib",
+  "seaborn",
+  "mplfinance",
   "numpy",
   "plotly",
   // Optional but default: a real PTY for persistent shells. Platform-marked in

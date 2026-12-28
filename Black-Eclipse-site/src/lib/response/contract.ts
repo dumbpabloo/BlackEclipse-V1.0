@@ -18,6 +18,7 @@
 
 import { z } from 'zod';
 import { anatomyBlock } from './blocks/anatomy';
+import { computedFigureBlock } from './blocks/computed-figure';
 import { interactiveBlock } from './blocks/interactive';
 import { model3dBlock } from './blocks/model3d';
 import { financialChartHighlightSchema, FINANCIAL_CHART_HIGHLIGHT_MAX } from './blocks/financial-highlight';
@@ -29,7 +30,6 @@ export const RESPONSE_FENCE_LANGUAGE = 'eclipse-response';
 // cycle. Re-exported here because this is the contract's public entry point.
 import { RESPONSE_LIMITS } from './limits';
 export { RESPONSE_LIMITS } from './limits';
-
 // Block normalization (type aliases + field synonyms) lives in ./normalize so
 // this module stays within its size ratchet. Re-exported for existing callers.
 import { normalizeBlockAlias } from './normalize';
@@ -1118,6 +1118,7 @@ export const ResponseBlockSchema = z.discriminatedUnion('type', [
   anatomyBlock,
   model3dBlock,
   interactiveBlock,
+  computedFigureBlock,
 ]);
 
 /**
@@ -1233,6 +1234,7 @@ export type SimulationBlock = z.infer<typeof simulationBlock>;
 export type AnatomyBlock = z.infer<typeof anatomyBlock>;
 export type Model3dBlock = z.infer<typeof model3dBlock>;
 export type InteractiveBlock = z.infer<typeof interactiveBlock>;
+export type { ComputedFigureBlock } from './blocks/computed-figure';
 export type LayoutBlock = z.infer<typeof layoutBlock>;
 export type DividerBlock = z.infer<typeof dividerBlock>;
 export type InputsBlock = z.infer<typeof inputsBlock>;

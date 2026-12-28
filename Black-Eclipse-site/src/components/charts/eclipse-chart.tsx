@@ -10,7 +10,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ECharts, EChartsOption } from 'echarts';
-import { Bot, RotateCcw } from '@/lib/icons';
+import { Bot, Code, Loader2, RotateCcw } from '@/lib/icons';
+import { generateChartSource } from '@/lib/harness/clients/notebook-client';
+import { openChartInNotebook } from '@/lib/chat/notebook-handoff';
+import type { ChartSpec } from '@/lib/harness/charts';
 import { cn } from '@/lib/utils';
 import { useChartPalette } from '@/lib/chart-palette-store';
 import { useThemeStore } from '@/lib/theme/store';
@@ -457,10 +460,93 @@ export function buildEclipseChartOption(
   };
 }
 
+/** Best-effort ChartSpec for the generated notebook starter, from ECharts props. */
+export function eclipseChartSpec(props: EclipseChartProps): ChartSpec | null {
+  const rawSeries = Array.isArray(props.series) ? props.series : [];
+  if (rawSeries.length === 0) return null;
+  const toNumber = (point: EclipseChartSeries['data'][number]): number | null => {
+    if (typeof point === 'number' && Number.isFinite(point)) return point;
+    if (Array.isArray(point)) {
+      const value = Number(point.length >= 2 ? point[1] : point[0]);
+      return Number.isFinite(value) ? value : null;
+    }
+    if (point && typeof point === 'object' && 'value' in point) {
+      const value = Number((point as { value: unknown }).value);
+      return Number.isFinite(value) ? value : null;
+    }
+    return null;
+  };
+  const rawKind = props.chartType ?? 'line';
+  const base = {
+    title: props.title,
+    subtitle: props.subtitle,
+    source: props.source,
+  };
+  if (rawKind === 'pie') {
+    const data = rawSeries[0].data;
+    return {
+      kind: 'pie',
+      ...base,
+      labels: props.categories?.length ? props.categories : data.map((_, i) => `Item ${i + 1}`),
+      values: data.map((point) => toNumber(point) ?? 0),
+    };
+  }
+  if (rawKind === 'scatter') {
+    const points = rawSeries[0].data
+      .map((point, index) => {
+        if (Array.isArray(point) && point.length >= 2) {
+          const x = Number(point[0]);
+          const y = Number(point[1]);
+          return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+        }
+        const y = toNumber(point);
+        return y == null ? null : { x: index, y };
+      })
+      .filter((point): point is { x: number; y: number } => point !== null);
+    return points.length ? { kind: 'scatter', ...base, points } : null;
+  }
+  const allowed = new Set([
+    'line', 'area', 'bar', 'stackedBar', 'heatmap', 'candlestick', 'radar',
+    'gauge', 'treemap', 'sunburst', 'funnel', 'waterfall',
+  ]);
+  const kind = (rawKind === 'stacked_bar' ? 'stackedBar' : rawKind) as ChartSpec['kind'];
+  return {
+    kind: allowed.has(String(kind)) ? kind : 'line',
+    ...base,
+    ...(props.unit ? { yLabel: props.unit } : {}),
+    ...(props.categories?.length ? { categories: props.categories } : {}),
+    series: rawSeries.map((item) => ({
+      name: item.name || 'Series',
+      data: item.data.map(toNumber),
+      ...(item.color ? { color: item.color } : {}),
+    })),
+  } as ChartSpec;
+}
+
 export function EclipseChart(props: EclipseChartProps) {
   const { title, subtitle, controls = [], source, asOf, height = 280, onApplyControls, className } = props;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ECharts | null>(null);
+  const [openingNotebook, setOpeningNotebook] = useState(false);
+  const [notebookError, setNotebookError] = useState<string | null>(null);
+  const notebookSpec = useMemo(() => eclipseChartSpec(props), [props]);
+  const openInNotebook = async () => {
+    if (!notebookSpec || openingNotebook) return;
+    setOpeningNotebook(true);
+    setNotebookError(null);
+    try {
+      const generated = await generateChartSource(notebookSpec);
+      openChartInNotebook({
+        source: generated.source,
+        inputs: { chart: generated.spec ?? notebookSpec },
+        unsupported: generated.unsupported,
+      });
+    } catch (err) {
+      setNotebookError(err instanceof Error ? err.message : 'Could not open this chart in the notebook');
+    } finally {
+      setOpeningNotebook(false);
+    }
+  };
 
   const initialValues = useMemo(() => {
     const map: Record<string, number | boolean> = {};
@@ -511,10 +597,26 @@ export function EclipseChart(props: EclipseChartProps) {
 
   return (
     <div className={cn('glass-card-subtle w-full rounded-xl p-3.5', className)}>
-      {(title || subtitle) && (
-        <div className="mb-2 flex flex-col gap-0.5 pr-16">
-          {title && <h4 className="text-sm font-semibold text-foreground">{title}</h4>}
-          {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+      {(title || subtitle || notebookSpec) && (
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            {title && <h4 className="text-sm font-semibold text-foreground">{title}</h4>}
+            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+            {notebookError && <p className="text-[10px] text-amber-400/80">{notebookError}</p>}
+          </div>
+          {notebookSpec && (
+            <button
+              type="button"
+              onClick={() => void openInNotebook()}
+              disabled={openingNotebook}
+              aria-label="Open in Notebook"
+              title="Open this chart's Python code in the notebook"
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border/50 px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer"
+            >
+              {openingNotebook ? <Loader2 size={12} className="animate-spin" /> : <Code size={12} />}
+              <span>Open in Notebook</span>
+            </button>
+          )}
         </div>
       )}
 

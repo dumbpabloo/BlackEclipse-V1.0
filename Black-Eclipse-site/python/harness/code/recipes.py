@@ -448,6 +448,7 @@ def run_recipe(
     name: str, inputs: dict[str, Any], *, output_dir: Optional[Path] = None,
     timeout_s: int = 120, tool_resolver: Optional[ToolResolver] = None,
     kernel: Optional[Any] = None, cancel_event: Optional[Any] = None,
+    chart_theme: str = "eclipse-dark", chart_palette: Optional[dict[str, Any]] = None,
 ) -> AnalysisResult:
     """Run a named recipe, or REFUSE honestly when a required input is missing.
 
@@ -522,6 +523,8 @@ def run_recipe(
             timeout_s=timeout_s,
             extra_imports=recipe.extra_imports,
             allow_tools=tool_resolver is not None,
+            chart_theme=chart_theme,
+            chart_palette=chart_palette,
         )
     except Exception as exc:  # noqa: BLE001 - a malformed recipe call is a refusal
         raise AnalysisError(INPUT_INVALID, str(exc)) from exc
@@ -542,12 +545,25 @@ def run_recipe(
                 seed = int(provided[recipe.figure_seed_input])
             except (TypeError, ValueError):
                 seed = None
-        result.figure = FigurePayload(
+        figure = FigurePayload(
             kind=recipe.figure_kind,
             artifact=recipe.artifact_name,
+            media_type="image/png",
+            sha256=next(
+                (a.sha256 for a in result.artifacts if a.name == recipe.artifact_name),
+                None,
+            ),
+            bytes=next(
+                (a.bytes for a in result.artifacts if a.name == recipe.artifact_name),
+                None,
+            ),
+            origin="recipe",
+            format="png",
             series=[{"name": name, "points": len(provided.get(name) or [])} for name in names],
             seed=seed,
         )
+        result.figure = figure
+        result.figures = [figure]
     return result
 
 

@@ -12,6 +12,7 @@
 
 'use client';
 
+import { mergeAnalysisResult } from './analysis-merge';
 import {
   attachRunStream,
   ChatRequestError,
@@ -526,20 +527,7 @@ class RunManager {
         break;
       }
       case 'analysis': {
-        const incoming = event.result as Record<string, unknown> | null;
-        const previous = t.analysis as Record<string, unknown> | null;
-        if (incoming && previous && typeof incoming === 'object' && typeof previous === 'object') {
-          t.analysis = {
-            ...previous,
-            ...incoming,
-            outputs: {
-              ...((previous.outputs as Record<string, unknown>) ?? {}),
-              ...((incoming.outputs as Record<string, unknown>) ?? {}),
-            },
-          };
-        } else {
-          t.analysis = event.result;
-        }
+        t.analysis = mergeAnalysisResult(t.analysis, event.result);
         this.emit(run, true);
         break;
       }

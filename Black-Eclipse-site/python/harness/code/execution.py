@@ -46,6 +46,16 @@ from .quant_imports import (
     preload_modules,
     requested_imports,
 )
+from .figure_capture import (
+    FIGURE_CAPTURE_PRELUDE,
+    FigurePayload,
+    build_figures,
+    chart_theme_payload,
+    chart_themes_payload,
+    collect_artifacts as _collect_artifacts,
+    media_type as _media_type,
+    missing_library_message,
+)
 from .sandbox_guard import GUARD_SOURCE
 
 _CAMEL = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
@@ -225,6 +235,9 @@ class AnalysisRequest(BaseModel):
     allow_tools: bool = False
     # Phase 21: notebook cells keep one globals dict; analysis_run never sets it.
     persist_namespace: bool = False
+    # Active app chart theme/palette so captured figures match the UI.
+    chart_theme: str = "eclipse-dark"
+    chart_palette: Optional[dict[str, Any]] = None
 
 
 class ArtifactRef(BaseModel):
@@ -237,36 +250,6 @@ class ArtifactRef(BaseModel):
     media_type: str = "application/octet-stream"
 
 
-class FigurePayload(BaseModel):
-    """Phase 18 (§6.1): the metadata of a figure that crossed the sandbox.
-
-    A figure is a computed artifact, so it carries what it was drawn from (the
-    named series and their point counts), the recorded seed when the computation
-    was stochastic, and the `computed` label — the same honesty rule numbers
-    follow. `is_evidence` is False for anything a figure carries: a picture is
-    the easiest way to break the retrieved-vs-computed rule, so the label is
-    part of the contract, not a caption.
-    """
-
-    model_config = _CAMEL
-
-    kind: Literal["line", "histogram", "heatmap", "paths", "scatter"]
-    label: str = "computed"
-    artifact: Optional[str] = None
-    series: list[dict[str, Any]] = Field(default_factory=list)
-    seed: Optional[int] = None
-
-    @property
-    def is_evidence(self) -> bool:
-        return False
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind, "label": self.label, "artifact": self.artifact,
-            "series": list(self.series), "seed": self.seed, "isEvidence": False,
-        }
-
-
 class AnalysisResult(BaseModel):
     model_config = _CAMEL
 
@@ -276,6 +259,13 @@ class AnalysisResult(BaseModel):
     # Phase 18 (additive): the figure payload when a recipe drew one — the
     # plotted-series metadata that rides the run blob beside the numbers.
     figure: Optional[FigurePayload] = None
+    # Auto-captured figures (Matplotlib/Seaborn/mplfinance/Plotly/image files):
+    # always computed, never evidence; `figure` stays the first for backward
+    # compatibility with recipe callers.
+    figures: list[FigurePayload] = Field(default_factory=list)
+    # The program source that produced this result (bounded at request time), so
+    # the chat's "Edit code" button can open it in the conversation notebook.
+    source: Optional[str] = None
     # Read-only `eclipse_tools` calls this run resolved. Metadata only: names,
     # argument/result digests and status — NEVER a fetched payload (Phase 3 RPC).
     tool_calls: list[st.ToolCallRef] = Field(default_factory=list)
@@ -304,6 +294,8 @@ class AnalysisResult(BaseModel):
             "outputs": _bounded_outputs(self.outputs),
             "artifacts": [a.model_dump(by_alias=True) for a in self.artifacts[:20]],
             "figure": self.figure.to_dict() if self.figure else None,
+            "figures": [f.to_dict() for f in self.figures[:20]],
+            "source": self.source,
             "sourceDigest": self.source_digest,
             "inputDigests": self.input_digests,
             "toolCalls": [call.model_dump(by_alias=True) for call in self.tool_calls],
@@ -620,7 +612,7 @@ def _tool_module(names, memo, pending_path):
         setattr(module, item, _make(str(item)))
     return module
 
-"""
+""" + FIGURE_CAPTURE_PRELUDE
 
 _RUNNER_SOURCE = ANALYSIS_PRELUDE + """
 
@@ -651,15 +643,39 @@ def main():
         payload.get("read_roots") or [],
         payload.get("write_roots") or [],
     )
+    _themes = payload.get("chart_themes") or {}
+    _apply_chart_theme(payload.get("chart_theme") or {})
+    g["eclipse_chart_theme"] = lambda name="eclipse-dark": (
+        _apply_chart_theme(_themes.get(name) or _themes.get("eclipse-dark") or {}), name
+    )[1]
+    _captured_plotly = []
+    _install_plotly_capture(_captured_plotly)
     src = payload["source"]
     code = compile(src, "<analysis>", "exec")
     exec(code, g)
     out = g.get("result")
+    if out is not None and hasattr(out, "to_json") and hasattr(out, "data"):
+        try:
+            _captured_plotly.append(json.loads(out.to_json()))
+            out = {}
+        except Exception:
+            pass
     if out is None:
         out = {
             k: v for k, v in g.items()
-            if not k.startswith("_") and k not in ("inputs", "attachments", "write_artifact", "eclipse_tools")
+            if not k.startswith("_") and k not in (
+                "inputs", "attachments", "write_artifact", "eclipse_tools",
+                "eclipse_chart_theme",
+            )
         }
+    _captured_matplotlib = _capture_matplotlib_figures()
+    if isinstance(out, dict):
+        if _captured_matplotlib:
+            out = dict(out)
+            out["__matplotlib_figures__"] = _captured_matplotlib
+        if _captured_plotly:
+            out = dict(out)
+            out["__plotly_figures__"] = _captured_plotly
     with open(sys.argv[2], "w", encoding="utf-8") as handle:
         json.dump({"ok": True, "outputs": out}, handle, default=str)
 
@@ -766,6 +782,14 @@ def prepare_analysis(
                 f"The importable modules are: "
                 f"{', '.join(sorted(tuple(_active_import_allowlist()) + tuple(extra_allowlist)))}."
             ),
+        )
+
+    missing_lib = missing_library_message(requested_imports(request.source))
+    if missing_lib is not None:
+        code, reason = missing_lib
+        return AnalysisResult(
+            status="refused", code=code, source_digest=source_digest,
+            duration_ms=int((time.monotonic() - t0) * 1000), stderr=reason,
         )
 
     try:
@@ -994,6 +1018,8 @@ def run_analysis(
         payload: dict[str, Any] = {
             "source": request.source, "inputs": inputs, "extra_paths": extra_paths,
             "attachments": {name: path for name, path in prepared.attachments},
+            "chart_theme": chart_theme_payload(request.chart_theme, request.chart_palette),
+            "chart_themes": chart_themes_payload(),
         }
         payload.update(guard_payload(prepared, stage, extra_paths))
         if allow_tools:
@@ -1138,11 +1164,13 @@ def run_analysis(
             artifacts = _collect_artifacts(output_dir, stage) if output_dir else []
             break
 
+    figures = build_figures(outputs, artifacts)
     return AnalysisResult(
         status="ok", outputs=outputs, artifacts=artifacts, source_digest=source_digest,
         input_digests=digests, interpreter=interpreter,
         package_lock_digest=package_lock_digest(), duration_ms=duration_ms,
-        tool_calls=tool_calls,
+        tool_calls=tool_calls, figures=figures, figure=figures[0] if figures else None,
+        source=request.source,
         cpu_ms=raw.cpu_ms, memory_peak_mb=raw.memory_peak_mb,
         process_count=raw.process_count, resource_limit=raw.resource_limit,
         exit_code=raw.exit_code,
@@ -1181,56 +1209,6 @@ def _validate_input(item: AnalysisInput) -> None:
             raise AnalysisError(
                 INPUT_INVALID, f"{item.name}: the value is not JSON-serialisable"
             ) from exc
-
-
-def _collect_artifacts(output_dir: Path, stage: Path) -> list[ArtifactRef]:
-    """Collect only the files the run wrote into its declared `output/` folder.
-
-    The digest is the identity: identical bytes ⇒ identical digest. A file outside
-    `output/` (a stray `__pycache__`, a cache) is NOT collected. Collected copies
-    land under the run's artefact directory (gitignored).
-    """
-    refs: list[ArtifactRef] = []
-    source_dir = stage / "output"
-    if not source_dir.is_dir():
-        return refs
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for path in sorted(source_dir.iterdir()):
-        if not path.is_file():
-            continue
-        # A file the program wrote is copied only when it is this big: an
-        # unbounded copy would let a program fill the host's disk (W14).
-        try:
-            if path.stat().st_size > MAX_ARTIFACT_BYTES:
-                continue
-        except OSError:
-            continue
-        data = path.read_bytes()
-        digest = hashlib.sha256(data).hexdigest()
-        name = path.name
-        dest = output_dir / name
-        try:
-            dest.write_bytes(data)
-        except OSError:
-            continue
-        refs.append(ArtifactRef(
-            name=name, path=str(dest), sha256=digest, bytes=len(data),
-            media_type=_media_type(name),
-        ))
-    return refs
-
-
-def _media_type(name: str) -> str:
-    lowered = name.lower()
-    if lowered.endswith(".csv"):
-        return "text/csv"
-    if lowered.endswith(".json"):
-        return "application/json"
-    if lowered.endswith(".png"):
-        return "image/png"
-    if lowered.endswith(".txt") or lowered.endswith(".md"):
-        return "text/plain"
-    return "application/octet-stream"
 
 
 __all__ = [

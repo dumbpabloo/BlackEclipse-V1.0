@@ -11,9 +11,10 @@ const FEATURE_PACKS = {
   ml: ["xgboost", "sklearn", "scipy", "scipy.libs"],
   documents: ["pymupdf"],
   computer: ["winsdk"],
+  bayesian: ["pymc", "arviz"],
 };
 
 /** Packages that must stay in the core site-packages for chat charts to draw. */
-const CORE_CHART_PACKAGES = ["matplotlib", "plotly", "numpy"];
+const CORE_CHART_PACKAGES = ["matplotlib", "seaborn", "mplfinance", "plotly", "numpy"];
 
 module.exports = { FEATURE_PACKS, CORE_CHART_PACKAGES };

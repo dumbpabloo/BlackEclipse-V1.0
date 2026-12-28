@@ -13,12 +13,14 @@
 #   requirements-quant-ml.txt           catboost / optuna / shap (sklearn/xgb/lgbm
 #                                        are already in requirements.txt)
 #   requirements-quant-indicators.txt   TA-Lib (C-backed, optional)
+#   requirements-quant-bayesian.txt     PyMC + ArviZ (optional Bayesian pack)
 #
 # Version pins are the versions the bridge is tested against in this repo.
 # `arch>=9` is required for pandas 3.x; `arch` 7.x fails on import.
 
 scipy>=1.18.1,<2
 statsmodels>=0.15,<1
+linearmodels>=7,<8
 arch>=9,<10
 PyPortfolioOpt>=1.6,<2
 QuantLib>=1.44.1,<2

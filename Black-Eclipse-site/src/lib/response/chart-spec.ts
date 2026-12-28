@@ -312,7 +312,7 @@ function sceneSpec(block: ChartBlock, options: ChartPlanOptions): ChartSpec {
     panels,
     theme: options.theme ?? 'eclipse-dark',
     width: options.width ?? 960,
-    height: options.height ?? 520,
+    height: options.height ?? 600,
   };
 }
 
@@ -389,7 +389,7 @@ export function chartBlockToSpec(
         yLabel: block.yLabel ?? undefined,
         theme: options.theme ?? 'eclipse-dark',
         width: options.width ?? 960,
-        height: options.height ?? 420,
+        height: options.height ?? 600,
         panels: [
           {
             xLabel: block.xLabel ?? undefined,
@@ -417,7 +417,7 @@ export function chartBlockToSpec(
       yLabel: block.yLabel ?? undefined,
       theme: options.theme ?? 'eclipse-dark',
       width: options.width ?? 960,
-      height: options.height ?? 420,
+      height: options.height ?? 600,
       panels: [
         {
           xLabel: block.xLabel ?? undefined,
@@ -455,7 +455,7 @@ export function chartBlockToSpec(
         source: block.source ?? undefined,
         theme: options.theme ?? 'eclipse-dark',
         width: options.width ?? 960,
-        height: options.height ?? 420,
+        height: options.height ?? 600,
         panels: [{
           marks: [{
             type: blockType,
@@ -487,7 +487,7 @@ export function chartBlockToSpec(
       source: block.source ?? undefined,
       theme: options.theme ?? 'eclipse-dark',
       width: options.width ?? 960,
-      height: options.height ?? 420,
+      height: options.height ?? 600,
       tiles,
     };
     return { spec, kind: 'treemap', notes: [] };
@@ -506,7 +506,7 @@ export function chartBlockToSpec(
       source: block.source ?? undefined,
       theme: options.theme ?? 'eclipse-dark',
       width: options.width ?? 960,
-      height: options.height ?? 420,
+      height: options.height ?? 600,
       value,
       gaugeMax: Math.max(100, value),
     };
@@ -526,7 +526,7 @@ export function chartBlockToSpec(
     yLabel: block.yLabel ?? undefined,
     theme: options.theme ?? 'eclipse-dark',
     width: options.width ?? 960,
-    height: options.height ?? 420,
+    height: options.height ?? 600,
   };
 
   // Carry the block's own units onto the figure. Without this a value axis of

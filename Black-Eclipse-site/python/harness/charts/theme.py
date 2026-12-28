@@ -99,6 +99,8 @@ DARK_THEME = ChartTheme(
         "axes.spines.top": False,
         "axes.spines.right": False,
         "font.size": 10,
+        "font.family": "sans-serif",
+        "font.sans-serif": ["DejaVu Sans", "Bitstream Vera Sans", "Computer Modern Sans Serif"],
         "axes.titlesize": 13,
         "axes.titleweight": "bold",
         "axes.labelsize": 10,
@@ -106,6 +108,7 @@ DARK_THEME = ChartTheme(
         "ytick.labelsize": 9,
         "legend.frameon": False,
         "legend.fontsize": 9,
+        "figure.figsize": [9.0, 5.6],
         "figure.autolayout": False,
     },
 )
@@ -137,6 +140,8 @@ LIGHT_THEME = ChartTheme(
         "axes.spines.top": False,
         "axes.spines.right": False,
         "font.size": 10,
+        "font.family": "sans-serif",
+        "font.sans-serif": ["DejaVu Sans", "Bitstream Vera Sans", "Computer Modern Sans Serif"],
         "axes.titlesize": 13,
         "axes.titleweight": "bold",
         "axes.labelsize": 10,
@@ -144,6 +149,7 @@ LIGHT_THEME = ChartTheme(
         "ytick.labelsize": 9,
         "legend.frameon": False,
         "legend.fontsize": 9,
+        "figure.figsize": [9.0, 5.6],
         "figure.autolayout": False,
     },
 )
@@ -159,6 +165,30 @@ def get_theme(name: Optional[str]) -> ChartTheme:
     if not name:
         return DARK_THEME
     return THEMES.get(str(name), DARK_THEME)
+
+
+def apply_matplotlib_theme(name: Optional[str] = "eclipse-dark", *, path=None) -> ChartTheme:
+    """Apply the named Eclipse theme to Matplotlib (and Seaborn when loaded).
+
+    Used by the sandbox prelude and available to scripts/tests as the single
+    preset definition; a missing Matplotlib is a no-op on the rcParams side.
+    """
+    theme = get_theme(name)
+    try:
+        import matplotlib as mpl  # noqa: PLC0415
+    except ImportError:
+        mpl = None
+    if mpl is not None:
+        mpl.rcParams.update(theme.rc)
+        mpl.rcParams["axes.prop_cycle"] = mpl.cycler(color=list(theme.palette))
+    try:
+        import seaborn as sns  # noqa: PLC0415
+    except ImportError:
+        sns = None
+    if sns is not None:
+        style = "darkgrid" if "light" not in theme.name else "whitegrid"
+        sns.set_theme(style=style, rc=theme.rc)
+    return theme
 
 
 def resolve_theme(
@@ -191,6 +221,7 @@ __all__ = [
     "SERIES_COLORS",
     "THEMES",
     "UP_COLOR",
+    "apply_matplotlib_theme",
     "get_theme",
     "resolve_theme",
 ]

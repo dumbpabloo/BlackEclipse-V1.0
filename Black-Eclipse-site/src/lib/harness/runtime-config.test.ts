@@ -135,6 +135,8 @@ describe("chart engine dependency contract", () => {
       status: "OK",
       python: "C:/venv/python.exe",
       matplotlib: true,
+      seaborn: true,
+      mplfinance: true,
       plotly: true,
       numpy: true,
       canDraw: true,
@@ -145,6 +147,8 @@ describe("chart engine dependency contract", () => {
       status: "OK",
       python: "C:/venv/python.exe",
       matplotlib: true,
+      seaborn: true,
+      mplfinance: true,
       plotly: false,
       numpy: true,
     });

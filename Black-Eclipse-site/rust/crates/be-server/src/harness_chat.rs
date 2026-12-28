@@ -251,6 +251,35 @@ fn reasoning_level(raw: Option<&Value>) -> Option<&'static str> {
     }
 }
 
+fn valid_hex_color(value: &str) -> bool {
+    value.len() == 7
+        && value.starts_with('#')
+        && value[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+fn sanitize_chart_palette(raw: &Value) -> Option<Value> {
+    let obj = raw.as_object()?;
+    let mut out = Map::new();
+    if let Some(series) = obj.get("series").and_then(Value::as_array) {
+        let colors: Vec<Value> = series
+            .iter()
+            .filter_map(Value::as_str)
+            .filter(|color| valid_hex_color(color))
+            .take(12)
+            .map(|color| json!(color.to_ascii_lowercase()))
+            .collect();
+        if !colors.is_empty() {
+            out.insert("series".into(), Value::Array(colors));
+        }
+    }
+    for key in ["up", "down"] {
+        if let Some(color) = obj.get(key).and_then(Value::as_str).filter(|c| valid_hex_color(c)) {
+            out.insert(key.into(), json!(color.to_ascii_lowercase()));
+        }
+    }
+    if out.is_empty() { None } else { Some(Value::Object(out)) }
+}
+
 fn mode_flag(raw: Option<&Value>) -> Option<&'static str> {
     match raw.and_then(Value::as_str) {
         Some("on") => Some("on"),
@@ -353,6 +382,19 @@ async fn build_run_payload(
     }
     if let Some(v) = reasoning_level(body.get("reasoningEffort")) {
         context.insert("reasoning".into(), json!(v));
+    }
+    if let Some(theme) = body
+        .get("chartTheme")
+        .and_then(Value::as_str)
+        .filter(|t| *t == "eclipse-dark" || *t == "eclipse-light")
+    {
+        context.insert("chartTheme".into(), json!(theme));
+    }
+    if let Some(palette) = body
+        .get("chartPalette")
+        .and_then(sanitize_chart_palette)
+    {
+        context.insert("chartPalette".into(), palette);
     }
     let mut raw_documents: Vec<Value> = body
         .get("documents")

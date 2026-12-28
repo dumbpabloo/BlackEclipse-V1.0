@@ -17,6 +17,8 @@ import type {
 } from '@/lib/chat/notebook-types';
 import type { ChartSpec } from '@/lib/harness/charts';
 import { downloadUrl as artifactDownloadUrl } from '@/lib/harness/clients/artifacts-browser';
+import { useThemeStore } from '@/lib/theme';
+import { getChartPalette } from '@/lib/chart-palette-store';
 
 export interface NotebookRunResult {
   status: string;
@@ -88,12 +90,20 @@ export async function runNotebookCell(
   inputs: Record<string, unknown> = {},
   timeoutS = 120,
 ): Promise<NotebookRunResult> {
+  const activeTheme = useThemeStore.getState().previewTheme ?? useThemeStore.getState().theme;
+  const palette = getChartPalette();
+  const chartTheme = activeTheme.scheme === 'light' ? 'eclipse-light' : 'eclipse-dark';
+  const chartPalette = {
+    series: palette.lines.series.slice(0, 8),
+    up: palette.candles.up,
+    down: palette.candles.down,
+  };
   const res = await fetch(
     `/api/harness/notebook/cells/${encodeURIComponent(cellId)}/run`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chatId, source, inputs, timeoutS }),
+      body: JSON.stringify({ chatId, source, inputs, timeoutS, chartTheme, chartPalette }),
       cache: 'no-store',
       signal: AbortSignal.timeout(150_000),
     },

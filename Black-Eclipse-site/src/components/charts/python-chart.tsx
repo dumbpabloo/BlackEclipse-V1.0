@@ -22,6 +22,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chartImageSrc, renderChart, type ChartFigure, type ChartSpec } from "@/lib/harness/charts";
 import { useChartPalette } from "@/lib/chart-palette-store";
+import { generateChartSource } from "@/lib/harness/clients/notebook-client";
+import { openChartInNotebook } from "@/lib/chat/notebook-handoff";
+import { Code, Loader2 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 export interface PythonChartProps {
@@ -62,6 +65,8 @@ export function PythonChart({
   onError,
 }: PythonChartProps) {
   const [state, setState] = useState<State>({ status: "idle" });
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
   const requestId = useRef(0);
   const palette = useChartPalette();
 
@@ -120,10 +125,44 @@ export function PythonChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specKey]);
 
-  const header = title || hint ? (
-    <div className="mb-2 flex items-center justify-between gap-2">
-      {title && <h3 className="text-sm font-semibold text-foreground truncate">{title}</h3>}
-      {hint && <span className="font-mono text-[10px] text-muted-foreground/70 shrink-0">{hint}</span>}
+  const openInNotebook = async () => {
+    if (!themedSpec || opening) return;
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const generated = await generateChartSource(themedSpec);
+      openChartInNotebook({
+        source: generated.source,
+        inputs: { chart: generated.spec ?? themedSpec },
+        unsupported: generated.unsupported,
+      });
+    } catch (err) {
+      setOpenError(err instanceof Error ? err.message : "Could not open this chart in the notebook");
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const header = title || hint || spec ? (
+    <div className="mb-2 flex items-start justify-between gap-2">
+      <div className="min-w-0 flex-1">
+        {title && <h3 className="text-sm font-semibold text-foreground truncate">{title}</h3>}
+        {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
+        {openError && <p className="mt-0.5 text-[10px] text-amber-400/80">{openError}</p>}
+      </div>
+      {spec && (
+        <button
+          type="button"
+          onClick={() => void openInNotebook()}
+          disabled={opening}
+          aria-label="Open in Notebook"
+          title="Open this chart's Python code in the notebook"
+          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border/50 px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer"
+        >
+          {opening ? <Loader2 size={12} className="animate-spin" /> : <Code size={12} />}
+          <span>Open in Notebook</span>
+        </button>
+      )}
     </div>
   ) : null;
 

@@ -205,6 +205,11 @@ class ToolContext:
     # conversation for an ordinary chat turn, where `conversation_id` is None.
     # Used to associate produced artifacts with the conversation they came from.
     session_id: Optional[str] = None
+    # The run's wall-clock deadline and the seconds reserved for the final
+    # answer. Tool handlers that own an internal timeout (code mode, approvals)
+    # clamp to the remaining WORK budget so they cannot spend the reserve.
+    deadline: Any = None
+    final_answer_reserve_s: float = 0.0
     # The actual user turn text for THIS run. A model-facing `memory` write is
     # authorized against it by the shared decision gate — tool output, retrieved
     # memory and documents are never user intent.
@@ -325,6 +330,10 @@ class ToolContext:
     # False: discovery is not activation. Set by the graph from
     # `RunRequest.analysisEnabled`.
     analysis_enabled: bool = False
+    # Active app chart theme/palette (presentation only): captured figures in
+    # the analysis sandbox match the UI's dark/light scheme and chart colors.
+    chart_theme: str = "eclipse-dark"
+    chart_palette: Optional[dict[str, Any]] = None
     # The run's cancellation signal (an `asyncio.Event`). A long-running
     # sandbox call watches it and kills its process tree, so a cancelled run
     # does not leave a child behind (W14).

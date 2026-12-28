@@ -20,6 +20,8 @@ export interface ComputedArtifact {
   sha256: string;
   bytes: number;
   mediaType: string;
+  /** Artifact Center id when the runtime registered it. */
+  artifactId?: string | null;
 }
 
 /** Phase 18: the figure payload that rides a computed result (never evidence). */
@@ -30,6 +32,17 @@ export interface ComputedFigure {
   series: { name: string; points: number }[];
   seed: number | null;
   isEvidence: boolean;
+  /** Artifact Center id (resolves the image bytes through /api/artifacts). */
+  artifactId?: string | null;
+  mediaType?: string | null;
+  sha256?: string | null;
+  bytes?: number | null;
+  /** Where the figure came from: matplotlib | seaborn | plotly | recipe | artifact. */
+  origin?: string | null;
+  /** png | svg | plotly. */
+  format?: string | null;
+  width?: number | null;
+  height?: number | null;
 }
 
 export interface ComputedResult {
@@ -38,6 +51,10 @@ export interface ComputedResult {
   outputs: Record<string, unknown>;
   artifacts: ComputedArtifact[];
   figure: ComputedFigure | null;
+  /** Every auto-captured / recipe figure on the result (never evidence). */
+  figures: ComputedFigure[];
+  /** The source program that produced this result (for the Edit code button). */
+  source?: string;
   sourceDigest?: string;
   durationMs?: number;
   /** The analysis recipe that produced this result, when one ran. */
@@ -89,14 +106,24 @@ function coerceFigure(raw: unknown): ComputedFigure | null {
         .filter((s) => s && typeof s.name === 'string')
         .map((s) => ({ name: String(s.name), points: Number(s.points) || 0 }))
     : [];
+  const strOrNull = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  const numOrNull = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
   return {
     kind,
     label: typeof blob.label === 'string' ? blob.label : 'computed',
-    artifact: typeof blob.artifact === 'string' ? blob.artifact : null,
+    artifact: strOrNull(blob.artifact),
     series,
     seed: typeof blob.seed === 'number' ? blob.seed : null,
     // A figure is computed, never evidence — the wire may not claim otherwise.
     isEvidence: false,
+    artifactId: strOrNull(blob.artifactId),
+    mediaType: strOrNull(blob.mediaType),
+    sha256: strOrNull(blob.sha256),
+    bytes: numOrNull(blob.bytes),
+    origin: strOrNull(blob.origin),
+    format: strOrNull(blob.format),
+    width: numOrNull(blob.width),
+    height: numOrNull(blob.height),
   };
 }
 
@@ -112,13 +139,31 @@ export function coerceComputedResult(raw: unknown): ComputedResult | null {
     blob.outputs && typeof blob.outputs === 'object' && !Array.isArray(blob.outputs)
       ? (blob.outputs as Record<string, unknown>)
       : {};
-  const artifacts = Array.isArray(blob.artifacts) ? (blob.artifacts as ComputedArtifact[]) : [];
+  const artifacts = Array.isArray(blob.artifacts)
+    ? (blob.artifacts as ComputedArtifact[]).map((artifact) => ({
+        ...artifact,
+        artifactId:
+          typeof (artifact as { artifactId?: unknown }).artifactId === 'string'
+            ? (artifact as { artifactId: string }).artifactId
+            : null,
+      }))
+    : [];
+  const figure = coerceFigure(blob.figure);
+  const rawFigures = Array.isArray(blob.figures) ? blob.figures : [];
+  const figures = rawFigures
+    .map((entry) => coerceFigure(entry))
+    .filter((entry): entry is ComputedFigure => entry !== null);
+  if (figure && !figures.some((f) => f.artifact === figure.artifact && f.kind === figure.kind)) {
+    figures.unshift(figure);
+  }
   return {
     status,
     provenance: coerceProvenance(blob.provenance),
     outputs,
     artifacts,
-    figure: coerceFigure(blob.figure),
+    figure: figure ?? figures[0] ?? null,
+    figures,
+    source: typeof blob.source === 'string' && blob.source.length > 0 ? blob.source : undefined,
     sourceDigest: typeof blob.sourceDigest === 'string' ? blob.sourceDigest : undefined,
     durationMs: typeof blob.durationMs === 'number' ? blob.durationMs : undefined,
     recipe: typeof blob.recipe === 'string' && blob.recipe.length > 0 ? blob.recipe : undefined,

@@ -293,7 +293,7 @@ if (py) {
     // One cheap probe (module specs, not imports) so a healthy boot pays ~1 s
     // instead of importing four heavy packages.
     const probe = run(
-      `"${py}" -c "import importlib.util; mods=['numpy','pandas','matplotlib','plotly']; print(','.join(m for m in mods if importlib.util.find_spec(m) is None))"`,
+      `"${py}" -c "import importlib.util; mods=['numpy','pandas','matplotlib','seaborn','mplfinance','plotly']; print(','.join(m for m in mods if importlib.util.find_spec(m) is None))"`,
       { timeout: 30000 }
     );
     const missingCharts = (probe.stdout || "").trim().split(",").filter(Boolean);
@@ -308,17 +308,17 @@ if (py) {
         // find_spec). A pip install that exits 0 but leaves matplotlib
         // unimportable used to pass silently, and doctor still said "healthy"
         // while every chart was a 503.
-        let verify = run(`"${py}" -c "import matplotlib, plotly, numpy"`, { timeout: 90000 });
+        let verify = run(`"${py}" -c "import matplotlib, seaborn, mplfinance, plotly, numpy"`, { timeout: 90000 });
         if (verify.status !== 0) {
           // The common real-world state is a dist-info that exists while the
           // package directory is gone, so `pip install` says "satisfied" and
           // changes nothing. Force a genuine reinstall once.
           console.log("[setup] Chart libraries installed but unimportable — force-reinstalling...");
           run(
-            `"${py}" -m pip install --force-reinstall "matplotlib>=3.8" "plotly>=5.20" "numpy>=1.26" --disable-pip-version-check`,
+            `"${py}" -m pip install --force-reinstall "matplotlib>=3.8" "seaborn>=0.13" "mplfinance>=0.12.10b0" "plotly>=5.20" "numpy>=1.26" --disable-pip-version-check`,
             { stdio: ["ignore", "inherit", "inherit"], timeout: 600000 }
           );
-          verify = run(`"${py}" -c "import matplotlib, plotly, numpy"`, { timeout: 90000 });
+          verify = run(`"${py}" -c "import matplotlib, seaborn, mplfinance, plotly, numpy"`, { timeout: 90000 });
         }
         if (verify.status !== 0) {
           console.error(
@@ -439,7 +439,7 @@ if (py) {
     if (!sandboxPy) {
       console.log("[setup] analysis stack: not reported (no vendored interpreter)");
     } else {
-      const versions = ["numpy", "pandas", "matplotlib", "plotly"]
+      const versions = ["numpy", "pandas", "matplotlib", "seaborn", "mplfinance", "plotly"]
         .map((mod) => {
           try {
             const out = execSync(`"${sandboxPy}" -c "import ${mod} as m; print(m.__version__)"`, {

@@ -20,6 +20,9 @@ import { ChatPane, CHAT_DRAFT_EVENT, CHAT_QUOTE_EVENT } from '@/components/chat/
 import { ChatSplitHost } from '@/components/chat/chat-split-host';
 import { ChatWordmark } from '@/components/chat/chat-wordmark';
 import { turnTextForHarness } from '@/lib/chat/quote';
+import { conversationHasCode } from '@/lib/chat/code-session';
+import { useNotebookAvailability } from '@/lib/chat/notebook-availability';
+import { useNotebookBridge } from '@/lib/chat/notebook-workbench-bridge';
 import { useChatConversationActions } from '@/lib/chat/use-chat-conversation-actions';
 import { mostRecentConversation, saveConversationsCache } from '@/lib/chat/chat-organization';
 import { useChatOrganization } from '@/lib/chat/use-chat-organization';
@@ -284,6 +287,15 @@ function StockChatContent() {
     () => conversations.find((conversation) => conversation.id === activeConversationId)?.messages ?? [],
     [conversations, activeConversationId],
   );
+
+  // The Notebook workbench is only offered for conversations where Eclipse
+  // wrote or ran code, or where the user explicitly opted in this session.
+  const isCodeConversation = useMemo(() => conversationHasCode(messages), [messages]);
+  const notebookForced = useNotebookAvailability((state) => state.forced);
+  const notebookBridgeChatId = useNotebookBridge((state) => state.active?.chatId ?? null);
+  const notebookEnabled =
+    Boolean(activeConversationId && (isCodeConversation || notebookForced[activeConversationId])) ||
+    (activeTab !== 'chat' && Boolean(notebookBridgeChatId && notebookForced[notebookBridgeChatId]));
 
   // Refs mirror the two pieces of state an async send handler reads AFTER an
   // await. React state setters do not update the render closure, so reading
@@ -1637,6 +1649,7 @@ function StockChatContent() {
           conversations={conversations}
           onOpenConversation={handleSelectConversation}
           hidden={investorEyeFullPage}
+          notebookEnabled={notebookEnabled}
         />
         </div>
         </div>

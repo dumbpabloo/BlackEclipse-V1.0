@@ -44,6 +44,8 @@ describe('notebook client', () => {
       chatId: 'chat_1',
       source: 'result = 3',
       inputs: { chart: { kind: 'line' } },
+      chartTheme: expect.stringMatching(/^eclipse-(dark|light)$/),
+      chartPalette: { series: expect.any(Array), up: expect.any(String), down: expect.any(String) },
     });
   });
 

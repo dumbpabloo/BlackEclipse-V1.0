@@ -61,6 +61,11 @@ export const PACK_INFO: Record<
     summary: "UI automation used when a task has to drive the desktop itself.",
     unlocks: ["Desktop actions", "Window control"],
   },
+  bayesian: {
+    label: "Bayesian quant",
+    summary: "PyMC and ArviZ for Bayesian inference, hierarchical models and posterior plots.",
+    unlocks: ["MCMC sampling", "Posterior diagnostics", "Bayesian econometrics"],
+  },
 };
 
 export interface PackEntry {

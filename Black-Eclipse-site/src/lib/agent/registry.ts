@@ -5,6 +5,8 @@ import { getQuantMode } from './quant-mode';
 import { getChoicesMode } from './choices-mode';
 import { getPlanMode } from './plan-mode';
 import { getYoloMode } from './yolo-mode';
+import { useThemeStore } from '@/lib/theme';
+import { getChartPalette } from '@/lib/chart-palette-store';
 import { ingestHarnessFrame } from '@/lib/agent-workspace/ingest';
 import { getActiveProjectId } from '@/lib/projects/project-client';
 import { isTransientFetchError, fetchWithRetry } from '@/lib/fetch-retry';
@@ -322,6 +324,14 @@ function buildPayload(messages: ChatMessage[], options?: ChatOptions) {
   // The project this turn is scoped to (a local preference, not a grant). The
   // runtime resolves it and puts the project's members in front of the model.
   const projectId = getActiveProjectId() ?? undefined;
+  const activeTheme = useThemeStore.getState().previewTheme ?? useThemeStore.getState().theme;
+  const palette = getChartPalette();
+  const chartTheme = activeTheme.scheme === 'light' ? 'eclipse-light' : 'eclipse-dark';
+  const chartPalette = {
+    series: palette.lines.series.slice(0, 8),
+    up: palette.candles.up,
+    down: palette.candles.down,
+  };
   return {
     query,
     history,
@@ -338,6 +348,8 @@ function buildPayload(messages: ChatMessage[], options?: ChatOptions) {
     planMode: options?.planMode ?? getPlanMode(),
     yoloMode: options?.yoloMode ?? getYoloMode(),
     uiContext: options?.uiContext,
+    chartTheme,
+    chartPalette,
     memoryScope: options?.memoryScope,
     projectId,
     images: options?.images,

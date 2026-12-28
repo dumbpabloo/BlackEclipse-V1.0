@@ -135,4 +135,26 @@ describe('response contract', () => {
     expect(parsed.blocks).toHaveLength(1);
     expect(parsed.metadata).toBeUndefined();
   });
+
+  it('validates computed_figure blocks: plotly JSON or an artifact, never arbitrary URLs', () => {
+    const ok = parseResponsePayload({
+      blocks: [
+        { type: 'computed_figure', title: 'ACF', plotly: { data: [{ type: 'scatter', y: [1, 2] }] } },
+        { type: 'computed_figure', artifact: { artifactId: 'art_1', name: 'figure-1.png', mediaType: 'image/png' }, code: 'plt.plot([1,2])' },
+      ],
+    });
+    expect(ok.blocks.map((b) => b.type)).toEqual(['computed_figure', 'computed_figure']);
+    expect(ok.diagnostics).toHaveLength(0);
+
+    const bad = parseResponsePayload({
+      blocks: [
+        { type: 'computed_figure' },
+        { type: 'computed_figure', artifact: { name: 'x.png', url: 'javascript:alert(1)' } },
+        { type: 'markdown', markdown: 'kept' },
+      ],
+    });
+    expect(bad.blocks[0].type).toBe('unknown');
+    expect(bad.blocks[1].type).toBe('unknown');
+    expect(bad.blocks[2].type).toBe('markdown');
+  });
 });

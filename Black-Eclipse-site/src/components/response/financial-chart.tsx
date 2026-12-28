@@ -8,6 +8,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ChartWidget } from '@/components/chart/chart-widget';
+import { useNotebook } from '@/components/chat/notebook-provider';
+import { Code } from '@/lib/icons';
 import {
   defaultChartState,
   type ChartState,
@@ -21,7 +23,28 @@ export interface ResponseFinancialChartProps {
   height?: number;
 }
 
-export function ResponseFinancialChart({ block, height = 440 }: ResponseFinancialChartProps) {
+export function financialChartStarterSource(block: FinancialChartBlock): string {
+  const symbol = block.symbol.toUpperCase();
+  const timeframe = block.timeframe ?? '1D';
+  const market = block.market ? ` (${block.market})` : '';
+  return [
+    `# Starter notebook cell for ${symbol}${market} · ${timeframe}`,
+    '# Replace the empty series below with real data (for example from eclipse_tools) and run.',
+    'import matplotlib.pyplot as plt',
+    'eclipse_chart_theme()',
+    'prices = []  # e.g. [bar["close"] for bar in bars]',
+    'fig, ax = plt.subplots()',
+    'if prices:',
+    '    ax.plot(prices)',
+    `    ax.set_title("${symbol} · ${timeframe}")`,
+    '    result = {"symbol": "' + symbol + '", "points": len(prices)}',
+    'else:',
+    '    result = {"status": "UNAVAILABLE", "reason": "no price series loaded yet"}',
+  ].join('\n');
+}
+
+export function ResponseFinancialChart({ block, height = 500 }: ResponseFinancialChartProps) {
+  const notebook = useNotebook();
   const initialState = useMemo(
     () =>
       defaultChartState({
@@ -43,8 +66,24 @@ export function ResponseFinancialChart({ block, height = 440 }: ResponseFinancia
   }, [highlightsKey]);
 
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-white/10" style={{ height }}>
-      <ChartWidget state={state} onStateChange={setState} className="h-full" />
+    <div className="w-full overflow-hidden rounded-xl border border-white/10">
+      {notebook && (
+        <div className="flex items-center justify-end px-2 pt-1.5">
+          <button
+            type="button"
+            onClick={() => notebook.openWithCode(financialChartStarterSource(block))}
+            aria-label="Open in Notebook"
+            title="Open a starter Python cell for this chart in the notebook"
+            className="inline-flex h-6 items-center gap-1 rounded-md border border-border/50 px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+          >
+            <Code size={12} />
+            <span>Open in Notebook</span>
+          </button>
+        </div>
+      )}
+      <div className="w-full" style={{ height }}>
+        <ChartWidget state={state} onStateChange={setState} className="h-full" />
+      </div>
     </div>
   );
 }

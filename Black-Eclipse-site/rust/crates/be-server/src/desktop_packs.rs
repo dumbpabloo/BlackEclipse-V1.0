@@ -277,6 +277,11 @@ fn pack_info(name: &str) -> (&'static str, &'static str, Vec<&'static str>) {
             "UI automation used when a task has to drive the desktop itself.",
             vec!["Desktop actions", "Window control"],
         ),
+        "bayesian" => (
+            "Bayesian quant",
+            "PyMC and ArviZ for Bayesian inference, hierarchical models and posterior plots.",
+            vec!["MCMC sampling", "Posterior diagnostics", "Bayesian econometrics"],
+        ),
         _ => ("", "Optional capability pack.", Vec::new()),
     }
 }

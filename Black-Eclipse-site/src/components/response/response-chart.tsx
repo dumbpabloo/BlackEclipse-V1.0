@@ -131,7 +131,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
           } else {
             const hydrated = await hydrateChartBlock(block);
             if (cancelled) return;
-            plan = chartBlockToSpec(hydrated, { theme: chartTheme, width: 1000, height: 560 });
+            plan = chartBlockToSpec(hydrated, { theme: chartTheme, width: 960, height: 600 });
           }
           if (!plan) {
             setState({ status: 'empty', message: 'No data series available to chart.' });
@@ -240,8 +240,8 @@ export function ResponseChart({ block, height = 260, className, focusable = true
                   ? Math.round(window.innerHeight * 0.78)
                   : 640
                 : (block.panels?.length ?? 0) > 1
-                  ? Math.max(420, height, (block.panels?.length ?? 1) * 280)
-                  : Math.max(420, height)
+                  ? Math.max(480, height, (block.panels?.length ?? 1) * 320)
+                  : Math.max(480, height)
             }
             alt={block.title ?? 'Chart'}
             className="w-full"
@@ -351,11 +351,12 @@ export function ResponseChart({ block, height = 260, className, focusable = true
               type="button"
               onClick={() => void editCode()}
               disabled={editingCode}
-              aria-label="Edit code"
-              title="Edit the code behind this chart"
-              className="flex h-6 w-6 items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
+              aria-label="Open in Notebook"
+              title="Open this chart's Python code in the notebook"
+              className="inline-flex h-6 items-center gap-1 rounded-md border border-border/50 px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer"
             >
               {editingCode ? <Loader2 size={12} className="animate-spin" /> : <Code size={12} />}
+              <span>Open in Notebook</span>
             </button>
           )}
           <button

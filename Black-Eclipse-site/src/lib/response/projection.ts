@@ -341,6 +341,20 @@ function blockToMarkdown(block: ValidatedBlock): string {
         .filter(Boolean)
         .join('\n\n');
     }
+    case 'computed_figure': {
+      const ref = block.artifact
+        ? `Artifact: ${block.artifact.name}${block.artifact.mediaType ? ` (${block.artifact.mediaType})` : ''}`
+        : 'Interactive Plotly figure';
+      return [
+        block.title ? heading(block.title) : '',
+        `_Computed figure (${block.label || 'computed'}, never evidence)._`,
+        ref,
+        block.caption ?? '',
+        block.source ?? '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+    }
     case 'unknown':
       return '';
     default:

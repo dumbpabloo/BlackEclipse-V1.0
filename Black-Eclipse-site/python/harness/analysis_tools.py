@@ -89,8 +89,12 @@ def analysis_schema() -> dict[str, Any]:
                     "the attachment path. It may `import eclipse_tools` "
                     f"and call the read-only bindings {tool_signatures()} (the required "
                     "argument has no '?'); arguments are "
-                    "JSON values and fetched data stays out of the conversation. No network, "
-                    "no writes, no files outside its own folder."
+                    "Plotting libraries matplotlib, seaborn, mplfinance, plotly, "
+                    "statsmodels, linearmodels, shap, pymc and arviz are available "
+                    "(pymc/arviz only when the Bayesian pack is installed); open "
+                    "matplotlib figures and returned/.show() Plotly figures are "
+                    "auto-captured as computed artifacts and shown inline in chat. "
+                    "No network, no writes, no files outside its own folder."
                 ),
             },
             "inputs": {
@@ -344,6 +348,12 @@ def _computed_text(result: AnalysisResult, purpose: str) -> str:
         # ids ride the result), NOT written into the project tree — otherwise
         # the model hunts the filesystem for a file that was never there.
         lines.append(f"Saved: {names} (registered in the Artifact Center; the ids ride this result)")
+    figures = list(result.figures or ([] if result.figure is None else [result.figure]))
+    if figures:
+        lines.append(
+            f"Figures: {len(figures)} computed figure(s) captured and shown inline in chat "
+            "(always labelled computed, never evidence)."
+        )
     return "\n".join(lines)
 
 
@@ -473,6 +483,11 @@ async def analysis_run(
         for item in list_context_files(getattr(ctx, "session_id", None))
     ]
 
+    chart_theme = str(getattr(ctx, "chart_theme", None) or "eclipse-dark")
+    chart_palette = getattr(ctx, "chart_palette", None)
+    if not isinstance(chart_palette, dict):
+        chart_palette = None
+
     def _run_sync() -> AnalysisResult:
         # The persistent kernel is an execution strategy, never a second data
         # path. A spawn failure returns None and the one-shot runner is used,
@@ -499,7 +514,8 @@ async def analysis_run(
                 return run_recipe(
                     model.recipe, model.inputs, output_dir=output_dir,
                     timeout_s=model.timeout_s, tool_resolver=resolver, kernel=kernel,
-                    cancel_event=cancel,
+                    cancel_event=cancel, chart_theme=chart_theme,
+                    chart_palette=chart_palette,
                 )
             request = AnalysisRequest(
                 source=model.source or "",
@@ -519,6 +535,8 @@ async def analysis_run(
                 # never does, so its imports and namespace stay unchanged.
                 extra_imports=tuple(extra_imports),
                 persist_namespace=bool(persist_namespace),
+                chart_theme=chart_theme,
+                chart_palette=chart_palette,
             )
             return run_analysis(
                 request, output_dir=output_dir, tool_resolver=resolver, kernel=kernel,
@@ -556,15 +574,34 @@ async def analysis_run(
     # Universal registration: every file the sandbox produced is recorded in the
     # Artifact Center (idempotent per run+digest) so it is discoverable, not just
     # mentioned in this response. Best-effort; never fails the analysis.
+    entries: list[Any] = []
     try:
         from .artifacts.producers import register_run_artifacts  # noqa: PLC0415
 
-        register_run_artifacts(
+        entries = register_run_artifacts(
             ctx, result.artifacts, source_tool="analysis_run",
             agent_id=getattr(ctx, "agent_id", None),
         )
     except Exception:  # noqa: BLE001
-        pass
+        entries = []
+
+    def _result_blob() -> dict[str, Any]:
+        blob = result.to_blob()
+        by_key = {
+            (getattr(entry, "name", None), getattr(entry, "checksum", None)): entry
+            for entry in entries
+        }
+        for art in blob.get("artifacts") or []:
+            entry = by_key.get((art.get("name"), art.get("sha256")))
+            if entry is not None:
+                art["artifactId"] = getattr(entry, "id", None)
+        for fig in [blob.get("figure"), *(blob.get("figures") or [])]:
+            if not fig or fig.get("artifactId"):
+                continue
+            entry = by_key.get((fig.get("artifact"), fig.get("sha256")))
+            if entry is not None:
+                fig["artifactId"] = getattr(entry, "id", None)
+        return blob
     # Phase 19: verify what was produced — the recorded reference is an
     # OBSERVATION, never a claim. The records ride the run's ledger so a sentence
     # about the artifact is backed or marked UNVERIFIED. Best-effort; never fails
@@ -578,14 +615,15 @@ async def analysis_run(
                 ledger.record_artifact(record)
         except Exception:  # noqa: BLE001
             pass
+    result_blob = _result_blob()
     await emit_code_event(ctx, "analysis.completed", {
         "status": result.status, "code": result.code,
         "artifacts": len(result.artifacts),
         "durationMs": result.duration_ms,
-        # The bounded result blob (outputs, artifacts, provenance) rides the event
-        # so the chat can show what Eclipse WORKED OUT — the same shape that is
-        # persisted to `AnalysisRecord`, never a second rendering contract (R3-06).
-        "result": result.to_blob(),
+        # The bounded result blob (outputs, artifacts, figures, provenance) rides
+        # the event so the chat can show what Eclipse WORKED OUT — the same shape
+        # that is persisted to `AnalysisRecord`, never a second rendering contract.
+        "result": result_blob,
     })
 
     # A missing-input refusal ASKS; it never substitutes a default.
@@ -613,10 +651,14 @@ async def analysis_run(
         "recipe": model.recipe or None,
         "provenance": result.provenance.to_dict() if result.provenance else None,
         "outputs": result.outputs,
-        "artifacts": [a.model_dump(by_alias=True) for a in result.artifacts],
+        "artifacts": result_blob.get("artifacts") or [
+            a.model_dump(by_alias=True) for a in result.artifacts
+        ],
         # Phase 18 (§6.1): the figure payload when a recipe drew one — drawn from
         # which recorded series, with the seed, and always the computed label.
-        "figure": result.figure.to_dict() if result.figure else None,
+        "figure": result_blob.get("figure"),
+        "figures": result_blob.get("figures") or [],
+        "source": result.source,
         "sourceDigest": result.source_digest,
         "inputDigests": result.input_digests,
         # Phase 3: read-only host calls (metadata only, never the fetched value).

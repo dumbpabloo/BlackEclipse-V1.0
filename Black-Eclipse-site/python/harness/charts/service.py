@@ -171,7 +171,10 @@ def chart_health() -> dict[str, Any]:
         except (ImportError, ValueError):
             return False
 
-    modules = {name: present(name) for name in ("matplotlib", "plotly", "numpy")}
+    modules = {
+        name: present(name)
+        for name in ("matplotlib", "seaborn", "mplfinance", "plotly", "numpy")
+    }
     return {
         "status": "OK",
         "python": sys.executable,

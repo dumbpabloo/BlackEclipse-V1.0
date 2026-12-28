@@ -49,6 +49,8 @@ class _RunBody(BaseModel):
     source: str = Field(..., min_length=1, max_length=20_000)
     inputs: dict[str, Any] = Field(default_factory=dict)
     timeout_s: int = Field(_NOTEBOOK_TIMEOUT_DEFAULT, ge=1, le=600)
+    chart_theme: Optional[str] = None
+    chart_palette: Optional[dict[str, Any]] = None
 
 
 class _RestartBody(BaseModel):
@@ -76,7 +78,11 @@ def _input_kind(value: Any) -> str:
     return "scalar"
 
 
-def _context(chat_id: str, cell_id: str) -> ToolContext:
+def _context(
+    chat_id: str, cell_id: str, *,
+    chart_theme: Optional[str] = None,
+    chart_palette: Optional[dict[str, Any]] = None,
+) -> ToolContext:
     """The minimal run context a notebook cell needs.
 
     `session_id` is the kernel key, so every cell in one conversation shares the
@@ -93,6 +99,8 @@ def _context(chat_id: str, cell_id: str) -> ToolContext:
         memory_store=getattr(service, "memory_store", None),
         # Same kernel key as the agent's `notebook_cell` tool.
         agent_id=NOTEBOOK_AGENT_ID,
+        chart_theme=chart_theme if chart_theme in ("eclipse-dark", "eclipse-light") else "eclipse-dark",
+        chart_palette=chart_palette if isinstance(chart_palette, dict) else None,
     )
     setattr(ctx, "artifact_service", getattr(service, "artifacts", None))
     return ctx
@@ -150,7 +158,10 @@ async def run_notebook_cell(
 ) -> dict[str, Any]:
     """Run one cell in the conversation's sandbox and return its outputs."""
     _cell_id(cell_id)
-    ctx = _context(body.chat_id, cell_id)
+    ctx = _context(
+        body.chat_id, cell_id,
+        chart_theme=body.chart_theme, chart_palette=body.chart_palette,
+    )
     output_dir = _output_dir(body.chat_id, cell_id)
     # A rerun replaces the cell's outputs; a stale PNG from the previous version
     # must not be collected as if this run made it.

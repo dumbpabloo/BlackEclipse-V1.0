@@ -90,5 +90,38 @@ describe('computed vs retrieved', () => {
   it('drops a figure payload with no kind', () => {
     const result = coerceComputedResult({ status: 'ok', provenance: null, outputs: {}, figure: { series: [] } });
     expect(result?.figure).toBeNull();
+    expect(result?.figures).toEqual([]);
+  });
+
+  it('coerces the auto-captured figures list and program source', () => {
+    const result = coerceComputedResult({
+      status: 'ok',
+      provenance: { kind: 'computed', label: 'Worked out by Eclipse', detail: 'x' },
+      outputs: { __plotly_figures__: [{ data: [], layout: {} }] },
+      artifacts: [{ name: 'figure-1.png', path: 'p', sha256: 'b'.repeat(64), bytes: 12, mediaType: 'image/png', artifactId: 'art_1' }],
+      figures: [
+        {
+          kind: 'image',
+          label: 'computed',
+          artifact: 'figure-1.png',
+          artifactId: 'art_1',
+          mediaType: 'image/png',
+          sha256: 'b'.repeat(64),
+          bytes: 12,
+          origin: 'matplotlib',
+          format: 'png',
+          isEvidence: true,
+        },
+        { kind: 'plotly', label: 'computed', artifact: null, format: 'plotly', origin: 'plotly', isEvidence: false },
+      ],
+      source: 'import matplotlib\n',
+    });
+    expect(result?.artifacts[0].artifactId).toBe('art_1');
+    expect(result?.figures).toHaveLength(2);
+    expect(result?.figures[0].artifactId).toBe('art_1');
+    expect(result?.figures[0].format).toBe('png');
+    expect(result?.figures[0].isEvidence).toBe(false);
+    expect(result?.figure?.kind).toBe('image');
+    expect(result?.source).toBe('import matplotlib\n');
   });
 });

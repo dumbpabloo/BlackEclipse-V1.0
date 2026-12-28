@@ -121,6 +121,8 @@ python-pptx>=1.0.2
 # report" fails honestly (REPORT_RENDER_UNAVAILABLE) and a computed figure
 # cannot be drawn — the numbers still work, the picture does not.
 matplotlib>=3.11.2
+seaborn>=0.13.2,<1
+mplfinance>=0.12.10b0,<1
 numpy>=2.5.5
 pandas>=3.1.2
 

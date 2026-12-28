@@ -17,13 +17,13 @@ describe("desktop feature packs", () => {
     // moving them into an optional pack makes every chart fail with
     // CHART_RENDER_UNAVAILABLE on a slim install.
     const packed = new Set(Object.values(FEATURE_PACKS).flat());
-    for (const pkg of ["matplotlib", "plotly", "numpy"]) {
+    for (const pkg of ["matplotlib", "seaborn", "mplfinance", "plotly", "numpy"]) {
       expect(CORE_CHART_PACKAGES).toContain(pkg);
       expect(packed.has(pkg)).toBe(false);
     }
   });
 
-  it("has exactly the four optional capability packs", () => {
-    expect(Object.keys(FEATURE_PACKS)).toEqual(["browser", "ml", "documents", "computer"]);
+  it("has exactly the five optional capability packs", () => {
+    expect(Object.keys(FEATURE_PACKS)).toEqual(["browser", "ml", "documents", "computer", "bayesian"]);
   });
 });

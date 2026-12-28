@@ -52,6 +52,9 @@ SANDBOX_QUANT_ALLOWLIST: tuple[str, ...] = (
     # they must preload).
     "sklearn", "lightgbm", "xgboost", "catboost", "optuna", "shap",
     "sktime", "tsfresh", "pyod", "cvxpy", "joblib", "plotly",
+    # Plotting stack (Phase 1/3): figures drawn in the sandbox are auto-captured
+    # as computed PNG/SVG artifacts; headless Agg is forced in analysis_env.
+    "matplotlib", "seaborn", "mplfinance", "linearmodels", "pymc", "arviz",
 )
 
 
@@ -111,6 +114,14 @@ def preload_modules(source: str) -> tuple[str, ...]:
     # the real import machinery is still available.
     if "statsmodels" in requested and "statsmodels.api" not in preload:
         preload.append("statsmodels.api")
+    # Plotting libraries depend on Matplotlib's rcParams/theme hooks; preload
+    # matplotlib whenever seaborn/mplfinance is requested so the theme can be
+    # applied before user code runs.
+    if requested & {
+        "seaborn", "mplfinance", "statsmodels", "linearmodels", "shap", "arviz",
+        "matplotlib",
+    } and "matplotlib" not in preload:
+        preload.insert(0, "matplotlib")
     return tuple(preload)
 
 
@@ -131,6 +142,7 @@ def analysis_env(
     names = tuple(preload) if preload is not None else preload_modules(source)
     if names:
         env["BE_ANALYSIS_PRELOAD"] = ",".join(names)
+    env.setdefault("MPLBACKEND", "Agg")
     env.setdefault("MPLCONFIGDIR", str(stage / ".cache" / "matplotlib"))
     env.setdefault("NUMBA_CACHE_DIR", str(stage / ".cache" / "numba"))
     env.setdefault("JOBLIB_TEMP_FOLDER", str(stage / ".cache" / "joblib"))

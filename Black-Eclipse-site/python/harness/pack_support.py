@@ -1,6 +1,6 @@
 """User-facing messages for the optional capability packs.
 
-The five heavy optional dependencies are imported lazily inside functions, so the
+The heavy optional dependencies are imported lazily inside functions, so the
 application runs without them. What it lacked was an *actionable* message: a
 missing pack surfaced as ``ModuleNotFoundError: No module named 'playwright'``,
 which tells a user nothing about what is missing or how to fix it.
@@ -35,6 +35,11 @@ PACKS: dict[str, dict[str, str]] = {
         "label": "Computer control",
         "modules": ("winsdk",),
         "enables": "Windows UI automation and OCR (Windows only)",
+    },
+    "bayesian": {
+        "label": "Bayesian quant",
+        "modules": ("pymc", "arviz"),
+        "enables": "Bayesian inference, MCMC diagnostics and posterior plots",
     },
     "charts": {
         "label": "Server-side charts",

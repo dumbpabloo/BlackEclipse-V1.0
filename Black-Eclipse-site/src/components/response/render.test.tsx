@@ -19,6 +19,8 @@ import { Markdown } from '@/components/chat/markdown';
 import { MetricGridBlock, CitationsBlock } from './blocks';
 import { DataTableBlock } from './data-table-block';
 import { DiagramBlock } from './diagram-block';
+import { DiagramSvg } from './diagram-svg';
+import { layoutDiagram } from '@/lib/response/diagram-layout';
 import { StepperBlock, InfographicBlock, ActionGroupBlock, ArtifactBlock } from './rich-blocks';
 import { NodeGraphBlock } from './node-graph-block';
 import {
@@ -121,44 +123,64 @@ describe('block rendering', () => {
     expect(out).not.toContain('**Asset**');
   });
 
-  it('renders a layered diagram with its nodes and an edge path', () => {
-    const out = html(
-      <DiagramBlock
-        block={{
-          type: 'diagram',
-          diagramType: 'flowchart',
-          direction: 'TB',
-          nodes: [
-            { id: 'a', label: 'Retrieve', tone: 'info' },
-            { id: 'b', label: 'Analyze', tone: 'neutral' },
-          ],
-          edges: [{ from: 'a', to: 'b', tone: 'neutral' }],
-        }}
-      />,
-    );
+  it('renders a layered diagram with its nodes and an edge path', async () => {
+    const block = {
+      type: 'diagram' as const,
+      diagramType: 'flowchart' as const,
+      direction: 'TB' as const,
+      nodes: [
+        { id: 'a', label: 'Retrieve', tone: 'info' as const },
+        { id: 'b', label: 'Analyze', tone: 'neutral' as const },
+      ],
+      edges: [{ from: 'a', to: 'b', tone: 'neutral' as const }],
+    };
+    // SSR paints an honest loading card (layout runs client-side in ELK).
+    const pending = html(<DiagramBlock block={block} />);
+    expect(pending).toContain('Laying out diagram');
+    expect(pending).toContain('Diagram with 2 nodes and 1 edges.');
+
+    const layout = await layoutDiagram(block, { maxWidth: 685 });
+    const out = html(<DiagramSvg layout={layout} markerId="test-diagram" />);
     expect(out).toContain('Retrieve');
     expect(out).toContain('Analyze');
     expect(out).toContain('<path');
+    expect(out).toContain('test-diagram-arrow');
   });
 
-  it('renders a selectable node graph with detail markers', () => {
-    const out = html(
+  it('renders a selectable node graph with detail markers', async () => {
+    const block = {
+      type: 'node_graph' as const,
+      direction: 'LR' as const,
+      nodes: [
+        { id: 'a', label: 'Ingest', tone: 'success' as const, detail: 'Reads raw bars' },
+        { id: 'b', label: 'Train', tone: 'neutral' as const },
+      ],
+      edges: [{ from: 'a', to: 'b', tone: 'neutral' as const }],
+    };
+    const pending = html(
       <NodeGraphBlock
-        block={{
-          type: 'node_graph',
-          direction: 'LR',
-          nodes: [
-            { id: 'a', label: 'Ingest', tone: 'success', detail: 'Reads raw bars' },
-            { id: 'b', label: 'Train', tone: 'neutral' },
-          ],
-          edges: [{ from: 'a', to: 'b', tone: 'neutral' }],
-        }}
+        block={block}
+      />,
+    );
+    expect(pending).toContain('Laying out graph');
+    expect(pending).toContain('Select a node to see its details.');
+
+    const layout = await layoutDiagram(
+      { type: 'diagram', diagramType: 'flowchart', direction: 'LR', nodes: block.nodes, edges: block.edges },
+      { maxWidth: 685 },
+    );
+    const out = html(
+      <DiagramSvg
+        layout={layout}
+        markerId="test-graph"
+        interactive
+        detailIds={new Set(['a'])}
       />,
     );
     expect(out).toContain('Ingest');
     expect(out).toContain('Train');
     expect(out).toContain('role="button"');
-    expect(out).toContain('Select a node to see its details.');
+    expect(out).toContain('has details');
   });
 
   it('renders a stepper with per-step status', () => {

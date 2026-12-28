@@ -44,6 +44,7 @@ import { SimulationBlock } from './simulation-block';
 import { AnatomyBlock } from './anatomy-block';
 import { Model3dBlock } from './model3d-block';
 import { InteractiveBlock } from './interactive-block';
+import { ComputedFigureBlockView } from './computed-figure';
 import { DividerBlock, LayoutBlock } from './layout-block';
 import { ActionGroupBlock, ArtifactBlock, InfographicBlock, ReportBlock, StepperBlock, WorkflowBlock } from './rich-blocks';
 import { GalleryBlockView } from './gallery-block';
@@ -184,6 +185,9 @@ const REGISTRY = {
   model3d: (b: BlockOf<'model3d'>) => <Model3dBlock block={b} />,
   interactive: (b: BlockOf<'interactive'>, ctx: RenderContext) => (
     <InteractiveBlock block={b} onFollowup={ctx.onFollowup} />
+  ),
+  computed_figure: (b: BlockOf<'computed_figure'>, ctx: RenderContext) => (
+    <ComputedFigureBlockView block={b} compact={ctx.compact} />
   ),
   layout: (b: BlockOf<'layout'>, ctx: RenderContext) => <LayoutBlock block={b} renderBlocks={ctx.renderBlocks} />,
   divider: (b: BlockOf<'divider'>) => <DividerBlock block={b} />,

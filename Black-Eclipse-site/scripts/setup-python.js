@@ -119,7 +119,7 @@ for (const cmd of candidates) {
   //    had langgraph from an earlier install used to skip it forever.
   let chartStackMissing = [];
   {
-    const chartModules = ["numpy", "pandas", "matplotlib", "plotly"];
+    const chartModules = ["numpy", "pandas", "matplotlib", "seaborn", "mplfinance", "plotly"];
     const missingBefore = chartModules.filter((m) => !hasModule(cmd, m));
     if (missingBefore.length === 0) {
       console.log("[setup] Python analysis and chart stack already installed.");
@@ -156,7 +156,7 @@ for (const cmd of candidates) {
       );
       try {
         execSync(
-          `"${cmd}" -m pip install --force-reinstall "matplotlib>=3.8" "plotly>=5.20" "numpy>=1.26" --disable-pip-version-check`,
+          `"${cmd}" -m pip install --force-reinstall "matplotlib>=3.8" "seaborn>=0.13" "mplfinance>=0.12.10b0" "plotly>=5.20" "numpy>=1.26" --disable-pip-version-check`,
           { stdio: "inherit", timeout: 600000 }
         );
       } catch {
@@ -171,7 +171,7 @@ for (const cmd of candidates) {
       console.error("         Chat charts will fail with CHART_RENDER_UNAVAILABLE until this is fixed.");
       console.error(`         Run: "${cmd}" -m pip install --force-reinstall -r "${analysisRequirements}"`);
     } else {
-      console.log("[setup] Verified the chart engine can draw (numpy, pandas, matplotlib, plotly).");
+      console.log("[setup] Verified the chart engine can draw (numpy, pandas, matplotlib, seaborn, mplfinance, plotly).");
     }
   }
 
@@ -181,7 +181,7 @@ for (const cmd of candidates) {
   //    (portfolio/backtesting/research/ml) are installed on demand from
   //    python/requirements-quant-*.txt.
   {
-    const quantModules = ["scipy", "statsmodels", "arch", "QuantLib", "pypfopt",
+    const quantModules = ["scipy", "statsmodels", "linearmodels", "arch", "QuantLib", "pypfopt",
                           "quantstats", "optuna", "hmmlearn", "ruptures", "pywt"];
     const quantMissing = quantModules.filter((m) => !hasModule(cmd, m));
     if (quantMissing.length === 0) {

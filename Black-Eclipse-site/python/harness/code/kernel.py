@@ -55,6 +55,11 @@ from .execution import (
     prepare_analysis,
     resolve_tool_request,
 )
+from .figure_capture import (
+    build_figures,
+    chart_theme_payload,
+    chart_themes_payload,
+)
 
 KERNEL_CRASHED = "KERNEL_CRASHED"
 KERNEL_KEY_INVALID = "KERNEL_KEY_INVALID"
@@ -142,33 +147,6 @@ def _bound_outputs(outputs):
     return out
 
 
-def _install_plotly_capture(bucket):
-    try:
-        import plotly.io as _pio
-        import plotly.basedatatypes as _pbd
-    except Exception:
-        return
-    try:
-        _pio.templates.default = "plotly_dark"
-    except Exception:
-        pass
-
-    def _capture_fig(fig, *args, **kwargs):
-        try:
-            raw = fig.to_json() if hasattr(fig, "to_json") else None
-            if raw:
-                bucket.append(json.loads(raw))
-        except Exception:
-            pass
-        return None
-
-    try:
-        _pio.show = _capture_fig
-        _pbd.BaseFigure.show = _capture_fig
-    except Exception:
-        pass
-
-
 def _write(response_path, payload):
     text = json.dumps(payload, ensure_ascii=False, default=str)
     if len(text.encode("utf-8")) > _MAX_RESPONSE_BYTES:
@@ -218,6 +196,11 @@ def _run(command):
         command.get("read_roots") or [],
         command.get("write_roots") or [],
     )
+    _themes = command.get("chart_themes") or {}
+    _apply_chart_theme(command.get("chart_theme") or {})
+    g["eclipse_chart_theme"] = lambda name="eclipse-dark": (
+        _apply_chart_theme(_themes.get(name) or _themes.get("eclipse-dark") or {}), name
+    )[1]
     _captured_plotly = []
     _install_plotly_capture(_captured_plotly)
     code = compile(command["source"], "<analysis>", "exec")
@@ -232,11 +215,19 @@ def _run(command):
     if out is None:
         out = {
             k: v for k, v in g.items()
-            if not k.startswith("_") and k not in ("inputs", "attachments", "write_artifact", "eclipse_tools")
+            if not k.startswith("_") and k not in (
+                "inputs", "attachments", "write_artifact", "eclipse_tools",
+                "eclipse_chart_theme",
+            )
         }
-    if _captured_plotly and isinstance(out, dict):
-        out = dict(out)
-        out["__plotly_figures__"] = _captured_plotly
+    _captured_matplotlib = _capture_matplotlib_figures()
+    if isinstance(out, dict):
+        if _captured_matplotlib:
+            out = dict(out)
+            out["__matplotlib_figures__"] = _captured_matplotlib
+        if _captured_plotly:
+            out = dict(out)
+            out["__plotly_figures__"] = _captured_plotly
     return _bound_outputs(out)
 
 
@@ -485,6 +476,8 @@ class Kernel:
                 "inputs": prepared.inputs,
                 "attachments": {name: path for name, path in prepared.attachments},
                 "persist": bool(getattr(request, "persist_namespace", False)),
+                "chart_theme": chart_theme_payload(request.chart_theme, request.chart_palette),
+                "chart_themes": chart_themes_payload(),
                 "extra_paths": (
                     [str(prepared.managed_path)]
                     if prepared.managed_path is not None and prepared.managed_path.is_dir()
@@ -607,8 +600,11 @@ class Kernel:
 
             outputs = _bounded_outputs(payload.get("outputs") or {})
             artifacts = _collect_artifacts(output_dir, self.stage) if output_dir else []
+            figures = build_figures(outputs, artifacts)
             return AnalysisResult(
                 status="ok", outputs=outputs, artifacts=artifacts,
+                figures=figures, figure=figures[0] if figures else None,
+                source=request.source,
                 source_digest=prepared.source_digest,
                 input_digests=prepared.input_digests, interpreter=prepared.interpreter,
                 package_lock_digest=prepared.package_lock_digest,

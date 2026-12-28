@@ -215,6 +215,34 @@ describe("eclipseAgent chat — a refused request", () => {
     ).toBe(true);
   });
 
+  it("forwards the active app chart theme and palette", async () => {
+    const encoder = new TextEncoder();
+    const fetchMock = vi.fn(async () => new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode('event: client.final\ndata: {"output":"ok","status":"completed"}\n\n'),
+          );
+          controller.close();
+        },
+      }),
+      { status: 200, headers: { "content-type": "text/event-stream" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    await getAgentProvider().chat([{ role: "user", content: "draw a chart" }], undefined, {
+      onEvent: () => {},
+    });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as {
+      chartTheme?: string;
+      chartPalette?: { series?: string[]; up?: string; down?: string };
+    };
+    expect(body.chartTheme).toMatch(/^eclipse-(dark|light)$/);
+    expect(Array.isArray(body.chartPalette?.series)).toBe(true);
+    expect(body.chartPalette?.up).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(body.chartPalette?.down).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+
   it("forwards a bot's own brain, private memory, model pin and images", async () => {
     // A bot turn is not a second, narrower chat: the same request carries the
     // bot's preset, its private conversation bucket, its pinned model and the

@@ -140,12 +140,13 @@ def test_drawdown_figure_writes_a_real_png_artifact_that_verifies(tmp_path):
     assert checks["artifact_exists"] and checks["artifact_digest"]
     assert checks["artifact_size"] and checks["artifact_readable"]
 
-    # The allowlist widening stays NAMED and narrow: an undeclared recipe source
-    # cannot import matplotlib.
+    # The plotting stack is now on the shared sandbox allowlist (multi-library
+    # plotting: matplotlib/seaborn/mplfinance); a non-allowlisted module such as
+    # polars is still refused.
     from harness.code.execution import check_imports
 
-    assert check_imports("import matplotlib\n") == ["matplotlib"]
-    assert check_imports("import matplotlib\n", ("matplotlib",)) == []
+    assert check_imports("import matplotlib\n") == []
+    assert check_imports("import polars\n") == ["polars"]
 
 
 def test_unknown_recipe_is_refused():
