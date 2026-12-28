@@ -98,6 +98,7 @@ const tag = `v${version}`;
 const dryRun = flag("dry-run");
 const publish = !flag("no-publish") && !dryRun;
 const fromRelease = flag("from-release");
+const keyPath = arg("key", ""); // optional path to the offline update signing key
 const timeoutMin = Number(arg("timeout-min", "120"));
 const dlDir = path.join(ROOT, ".runtime", "release-publish", tag);
 fs.mkdirSync(dlDir, { recursive: true });
@@ -157,8 +158,11 @@ if (!fromRelease) {
   }
   console.log(`[release-publish] ${tag} from train run ${runId} @ ${commit.slice(0, 8)}`);
 
+  // The prebuilt Next build archive (`release-build`) was retired in ADR-091;
+  // the train now publishes installers (win + mac) and per-target packs only.
+  // Keep it optional so an older train that still carries it is handled too.
   const artifacts = [
-    ["release-build", false],
+    ["release-build", true],
     ["black-eclipse-windows", false],
     ["black-eclipse-macos", true],
   ];
@@ -183,10 +187,12 @@ if (!fromRelease) {
     byName(new RegExp(`^BlackEclipse-Setup-${version.replace(/\./g, "\\.")}\\.exe$`)) ||
     byName(/^BlackEclipse-Setup\.exe$/);
   dmgPath = byName(/^BlackEclipse-mac-arm64\.dmg$/);
-  if (!buildPath) fail(`the run has no BlackEclipse-Build-${version}.zip`);
+  if (!buildPath) {
+    console.log("[release-publish] no BlackEclipse-Build archive in this run (retired in ADR-091); signing installers only");
+  }
   if (!setupPath) fail("the run has no Windows installer");
   console.log(
-    `[release-publish] assets: ${path.basename(setupPath)}, ${path.basename(buildPath)}` +
+    `[release-publish] assets: ${path.basename(setupPath)}, ${buildPath ? path.basename(buildPath) : "no build archive"}` +
       `${dmgPath ? `, ${path.basename(dmgPath)}` : " (no macOS dmg in this run)"}`,
   );
 
@@ -290,8 +296,8 @@ function readZipEntry(zip, entry) {
   return "";
 }
 
-const buildId = readZipEntry(buildPath, "BUILD_ID");
-if (!buildId) fail(`could not read BUILD_ID from ${path.basename(buildPath)}`);
+const buildId = buildPath ? readZipEntry(buildPath, "BUILD_ID") : "";
+if (buildPath && !buildId) fail(`could not read BUILD_ID from ${path.basename(buildPath)}`);
 const lockHash = crypto
   .createHash("sha256")
   .update(fs.readFileSync(path.join(ROOT, "package-lock.json")))
@@ -299,19 +305,25 @@ const lockHash = crypto
 const commit = fromRelease ? tagCommit : head;
 
 const out = path.join(ROOT, "release", `${channel}.json`);
-const signBase = ["--version", version, "--channel", channel, "--commit", commit, "--min-supported", "0.3.0", "--out", out];
+const signBase = ["--version", version, "--channel", channel, "--commit", commit, "--min-supported", "0.3.0", "--out", out]
+  .concat(keyPath ? ["--key", keyPath] : []);
 
 console.log("[release-publish] signing win32-x64 + build archive…");
+const buildSignArgs = buildPath
+  ? [
+      "--build-file", buildPath,
+      "--build-url", assetUrl(`BlackEclipse-Build-${version}.zip`),
+      "--build-id", buildId,
+      "--build-lock-hash", lockHash,
+    ]
+  : [];
 run(process.execPath, [
   path.join(__dirname, "update-sign.js"),
   ...signBase,
   "--installer-file", setupPath,
   "--installer-url", assetUrl(path.basename(setupPath)),
   "--installer-platform", "win32-x64",
-  "--build-file", buildPath,
-  "--build-url", assetUrl(`BlackEclipse-Build-${version}.zip`),
-  "--build-id", buildId,
-  "--build-lock-hash", lockHash,
+  ...buildSignArgs,
   "--force",
 ]);
 

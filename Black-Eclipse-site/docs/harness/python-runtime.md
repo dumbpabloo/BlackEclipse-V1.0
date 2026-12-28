@@ -1,7 +1,7 @@
 ---
 title: Python Analysis Runtime (sandbox, recipes, persistent kernel)
 status: Current
-last-verified: 2026-10-22
+last-verified: 2026-12-27
 ---
 
 # Python Analysis Runtime
@@ -94,7 +94,7 @@ interpreter (`scripts/vendor/python/python.exe`, resolved by
 
 - **The environment is pinned, not incidental.** The numerical stack the
   programs may import is pinned in `python/analysis-requirements.txt`
-  (numpy, pandas, matplotlib) plus the chart engine's live `plotly`, and
+  (numpy, pandas, matplotlib, seaborn, mplfinance) plus the chart engine's live `plotly`, and
   installed INTO that interpreter by `scripts/setup-python.js` — which, on
   Windows, provisions the vendored interpreter FIRST (a system Python cannot
   serve the sandbox). Both setup and `scripts/doctor.js` **verify by importing**
@@ -112,7 +112,28 @@ interpreter (`scripts/vendor/python/python.exe`, resolved by
 
 A program that needs a package the interpreter does not have fails with its
 own `ModuleNotFoundError` (returned to the model, so it can adapt) — never a
-fabricated result.
+fabricated result. Optional allowlisted libraries (seaborn, mplfinance,
+linearmodels, pymc, arviz) instead refuse at the gate with
+`LIBRARY_UNAVAILABLE` naming the requirements file to install.
+
+### Plotting figures from the sandbox (multi-library)
+
+`analysis_run` and notebook cells may import matplotlib, seaborn, mplfinance,
+plotly, statsmodels, linearmodels, shap and (when the optional Bayesian pack is
+installed) pymc/arviz. After the program runs, the runner applies the active
+Eclipse chart theme (Agg backend, transparent figure/axes background, Eclipse
+palette, `eclipse_chart_theme("eclipse-light")` available in-program), captures
+open Matplotlib figures as high-DPI transparent PNGs into `output/`, and records
+returned or `.show()` Plotly figures as interactive JSON (`__plotly_figures__`).
+Both one-shot and kernel runners share the same capture module
+(`code/figure_capture.py`). Captured files become Artifact Center entries and
+`AnalysisResult.figures` entries (always `label="computed"`, `isEvidence=false`)
+that the chat renders inline with focus view and **Open in Notebook** wired to
+the conversation notebook. The active app scheme (`eclipse-dark` /
+`eclipse-light`) and chart palette travel with chat/notebook runs into the
+sandbox, so Matplotlib/Seaborn/mplfinance figures and captured Plotly templates
+match the live theme (transparent figure/axes backgrounds, `figure.figsize`
+`[9.0, 5.6]` default).
 
 ### The runtime guard (round 4, W14)
 

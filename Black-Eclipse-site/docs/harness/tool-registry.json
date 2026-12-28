@@ -1,5 +1,5 @@
 {
-  "digest": "2a96704157f26dd4",
+  "digest": "6ba3dc8ce11ca755",
   "manifestVersion": "1",
   "toolCount": 1257,
   "tools": [
@@ -337,7 +337,7 @@
             "type": "boolean"
           },
           "source": {
-            "description": "Only when no recipe fits: a short Python program. It reads its data from `inputs` and puts its answer in `result`. Files attached to this conversation are available read-only in the sandbox as `attachments` (a dict mapping filename -> absolute path, e.g. `import pandas as pd; df = pd.read_csv(attachments['data.csv'])`); the full file is readable even when the prompt preview is truncated. Bare `open()` is blocked by the sandbox; use pandas/csv readers on the attachment path. It may `import eclipse_tools` and call the read-only bindings market_snapshot(symbol, market?); live_quote(symbol, market?); price_history(symbol, market?, interval?, range?, start?, end?) (the required argument has no '?'); arguments are JSON values and fetched data stays out of the conversation. No network, no writes, no files outside its own folder.",
+            "description": "Only when no recipe fits: a short Python program. It reads its data from `inputs` and puts its answer in `result`. Files attached to this conversation are available read-only in the sandbox as `attachments` (a dict mapping filename -> absolute path, e.g. `import pandas as pd; df = pd.read_csv(attachments['data.csv'])`); the full file is readable even when the prompt preview is truncated. Bare `open()` is blocked by the sandbox; use pandas/csv readers on the attachment path. It may `import eclipse_tools` and call the read-only bindings market_snapshot(symbol, market?); live_quote(symbol, market?); price_history(symbol, market?, interval?, range?, start?, end?) (the required argument has no '?'); arguments are Plotting libraries matplotlib, seaborn, mplfinance, plotly, statsmodels, linearmodels, shap, pymc and arviz are available (pymc/arviz only when the Bayesian pack is installed); open matplotlib figures and returned/.show() Plotly figures are auto-captured as computed artifacts and shown inline in chat. No network, no writes, no files outside its own folder.",
             "type": "string"
           },
           "timeout_s": {
@@ -23886,7 +23886,7 @@
     },
     {
       "deprecated": false,
-      "description": "Build a research notebook INSIDE the chat, like Google Colab. Use this for research, data exploration and building/training ML models. Call it once per cell: start with a markdown cell that states the plan, then small code cells (load data, explore, features, train, evaluate on held-out data, chart, save). Each code cell runs immediately in this conversation's Python kernel; variables persist across cells and later turns. Read each result: on an error, call again with the SAME cell_id and fixed source (at most 3 tries). Libraries: numpy, pandas, plotly (plotly.graph_objects, plotly.express), scipy, statsmodels, sklearn, lightgbm, xgboost, joblib. Never auto-install ML packages in advance: if a library (e.g. scikit-learn, lightgbm, xgboost, torch) is missing, ask the user in chat first before installing it. There is no internet and no open(): get market data through `eclipse_tools`, or pass project files with input_files (then read them from `inputs['<file stem>']`). Put the cell's answer in `result`; render interactive charts with Plotly (`fig.show()`) instead of static matplotlib PNGs; save models with joblib.dump into the working folder, and set save_model_as to keep them in the project. Never invent data; label simulated data as simulated.",
+      "description": "Build a research notebook INSIDE the chat, like Google Colab. Use this for research, data exploration and building/training ML models. Call it once per cell: start with a markdown cell that states the plan, then small code cells (load data, explore, features, train, evaluate on held-out data, chart, save). Each code cell runs immediately in this conversation's Python kernel; variables persist across cells and later turns. Read each result: on an error, call again with the SAME cell_id and fixed source (at most 3 tries). Libraries: numpy, pandas, matplotlib, seaborn, mplfinance, plotly (plotly.graph_objects, plotly.express), scipy, statsmodels, linearmodels, sklearn, lightgbm, xgboost, shap, joblib (pymc/arviz when the Bayesian pack is installed). Matplotlib/Seaborn figures are auto-captured as transparent computed PNGs; Plotly `fig.show()` stays interactive. Use Plotly for exploration/dashboards, Seaborn/Matplotlib/Statsmodels for statistical diagnostics and mplfinance/quantstats for OHLCV tearsheets. Never auto-install ML packages in advance: if a library (e.g. scikit-learn, lightgbm, xgboost, torch) is missing, ask the user in chat first before installing it. There is no internet and no open(): get market data through `eclipse_tools`, or pass project files with input_files (then read them from `inputs['<file stem>']`). Put the cell's answer in `result`; render interactive charts with Plotly (`fig.show()`) when you need linked zoom/tooltips, otherwise draw a styled matplotlib/seaborn figure; save models with joblib.dump into the working folder, and set save_model_as to keep them in the project. Never invent data; label simulated data as simulated.",
       "effect": null,
       "inputSchema": {
         "additionalProperties": false,
@@ -28182,6 +28182,7 @@
           "group": {
             "enum": [
               "backtesting",
+              "bayesian",
               "core",
               "derivatives",
               "machine-learning",
@@ -40246,7 +40247,7 @@
     },
     {
       "deprecated": false,
-      "description": "Run a short Python program that calls tools through `tools.call(name, **args)` / `tools.text(name, **args)`, fetches market/reference data through `data.fetch(kind, **params)` (quote, ohlcv, profile, fundamentals, macro, news, search), reads attached conversation files via `attachments[\"<filename>\"]` (a dict mapping name to an absolute read-only path, e.g. `pd.read_csv(attachments[\"data.csv\"])`), and sets `result`. Process-isolated, no network, 200 tool calls / 50k code chars / 300s default, 600s max / up to 4 GB memory. Use it to loop, filter or join work across several tool results and keep bulk rows out of the answer. Read-only tools run directly; an EFFECTFUL tool runs only through this run's approval chain (and is refused without one). `data.fetch` is a fixed alias over the read-only retrieval tools and records a provenance event; it cannot open a socket, name a provider or take a credential.",
+      "description": "Run a short Python program that calls tools through `tools.call(name, **args)` / `tools.text(name, **args)`, fetches market/reference data through `data.fetch(kind, **params)` (quote, ohlcv, profile, fundamentals, macro, news, search), reads attached conversation files via `attachments[\"<filename>\"]` (a dict mapping name to an absolute read-only path, e.g. `pd.read_csv(attachments[\"data.csv\"])`), and sets `result`. Process-isolated, no network, 200 tool calls / 50k code chars / 90s default, 600s max / up to 4 GB memory. Long-running tools are refused here; call them directly. Use it to loop, filter or join work across several tool results and keep bulk rows out of the answer. Read-only tools run directly; an EFFECTFUL tool runs only through this run's approval chain (and is refused without one). `data.fetch` is a fixed alias over the read-only retrieval tools and records a provenance event; it cannot open a socket, name a provider or take a credential.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -40255,7 +40256,7 @@
             "type": "string"
           },
           "timeout_s": {
-            "description": "Seconds (default 300, max 600; CPU budget tracks the timeout).",
+            "description": "Seconds (default 90, max 600; CPU budget tracks the timeout and the run's final-answer reserve always wins).",
             "type": "integer"
           }
         },

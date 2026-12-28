@@ -1,7 +1,7 @@
 ---
 title: Interactive Response Engine
 status: Current
-last-verified: 2026-12-22
+last-verified: 2026-12-27
 ---
 
 # Interactive Response Engine
@@ -175,8 +175,9 @@ renderer to keep in sync.
 | | `data_table` | sort + filter + paginate + TSV copy (all local) |
 | Visualization | `chart` | line, area, bar, stacked_bar, grouped_bar, pie, scatter, bubble, histogram, heatmap, treemap, sunburst, funnel, gauge, radar, waterfall, **candlestick**, **ohlc**, **regression** (the points, the least-squares line and its R-squared - the engine fits it, so the model never fits it itself) |
 | | `financial_chart` | live terminal view (`symbol` + optional `market`/`timeframe`/`chartType`); optional per-bar `highlights` (`{index?, time?, color, borderColor?, label?}`) recolour named candles. Strict: unknown fields reject the block instead of being silently dropped. |
-| | `diagram` | flowchart, dependency, state — native SVG, read-only |
-| | `node_graph` | selectable node/edge graph — same layout engine; a node's `detail` shows on selection |
+| | `diagram` | flowchart, dependency, state — native SVG, read-only. Layout runs on ELK's layered algorithm (`diagram-layout.ts`) with real text-measured wrapped labels, reserved edge-label boxes, orthogonal edge routing, responsive direction switching to fit the chat width, expand overlay, and a deterministic no-overlap verifier; dense graphs fall back to numbered edge badges with an HTML legend, and any ellipsized label keeps its full text in a "Full labels" disclosure. |
+| | `node_graph` | selectable node/edge graph — shares the same ELK layout, wrapped labels, verifier, legend fallback and SVG painter as `diagram`; a node's `detail` shows on selection. |
+| | `computed_figure` | a Python-generated computed figure: either captured interactive Plotly JSON (`plotly`) or a high-DPI Matplotlib/Seaborn/mplfinance/SHAP/ArviZ SVG/PNG artifact (`artifact: {artifactId?, name, sha256?, mediaType?, url?}`), with optional `code` wired to the notebook's **Open in Notebook** action. Rendered transparent on the frosted card with a focus-view modal; labelled computed/never evidence. `analysis_run` figures also render automatically below the turn. Every chart surface (`chart`, `financial_chart`, `computed_figure`, in-app `PythonChart`) exposes the explicit **Open in Notebook** action. |
 | | `anatomy` | interactive isometric **mechanism figure**: a declarative scene (slab/cylinder `parts`, `wires`, `legend`, deterministic `stages`) compiled by the Anatomy-derived kit (`lib/anatomy/`, see its `NOTICE`). A stage's `readout` is the ONLY source of live text, so the animation can never invent a value. See ADR-047 and "Isometric mechanism figures" in §3. |
 | | `model3d` | interactive **3D model**: a declarative scene graph (`parts[]` with `position`/`rotation`/`scale`, optional `parent` assemblies, `material`/`tone`/`lit`, and geometry as a primitive (`box`/`cylinder`/`cone`/`sphere`/`torus`/`lathe`/`extrude`/`tube`/`gear`) **or a mechanism recipe** (`motor`/`gearbox`/`pump`/`valve`/`gauge`/`tank`/`bearing`/`gear`/`pulley`/`belt-drive`/`frame`/`bracket`/`fan`/`heat-exchanger`/`pcb`/`lever`/`spring`)) compiled to world-space meshes and drawn in an orbitable `ogl` WebGL viewport, with a numbered key, stages and `.glb` download. See ADR-048 and "3D mechanism models" in §3. |
 | Learning | `learning_map` | prerequisite-aware learning roadmap: skills as ordered stages (edges derived from `requires`), each with objectives/exercises/assessment, clickable resource links (type/duration/thumbnail), and a completion toggle that **persists** to `/api/learning/progress` when a `pathId` is present. An "alternatives" action re-enters the agent loop; a compact text outline is the fallback. Built by the Learning Research Engine — never a generated image. |

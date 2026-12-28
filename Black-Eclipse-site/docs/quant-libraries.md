@@ -1,7 +1,7 @@
 ---
 title: Quant Library Bridge — established research libraries behind Eclipse tools
 status: Current
-last-verified: 2026-12-10
+last-verified: 2026-12-27
 ---
 
 # Quant Library Bridge
@@ -59,6 +59,7 @@ best-effort by `scripts/setup-python.js`):
 |---|---|---|---|
 | SciPy | curve fitting, constrained optimisation, distributions | BSD-3 | `ql_optimize` |
 | statsmodels | ADF/KPSS, ARIMA, cointegration | BSD-3 | `ql_timeseries` |
+| linearmodels | panel fixed/random effects, IV/2SLS/GMM, Fama-MacBeth | BSD-3 | `analysis_run` (`lib`) |
 | arch | GARCH volatility | NCSA | `ql_timeseries` |
 | hmmlearn | Gaussian HMM regimes | BSD-3 | `ql_timeseries` |
 | ruptures | change-point detection | BSD-2 | `ql_timeseries` |
@@ -83,6 +84,7 @@ Opt-in groups (not installed by the base):
 | `requirements-quant-research.txt` | Alphalens-Reloaded (Apache-2.0), tsfresh (BSD-3), sktime (BSD-3), PyOD (BSD-2), Polars (MIT), PyArrow (Apache-2.0), Pandera (MIT), Bottleneck (BSD-2) | `ql_factors`, `ql_features` |
 | `requirements-quant-ml.txt` | CatBoost (Apache-2.0), Optuna (MIT), SHAP (MIT) | `ql_ml`, ML Lab |
 | `requirements-quant-indicators.txt` | TA-Lib (BSD-3; C library/wheel) | `ql_indicators` (preferred when present) |
+| `requirements-quant-bayesian.txt` | PyMC (Apache-2.0), ArviZ (Apache-2.0) — also the `bayesian` optional feature pack | `analysis_run` direct imports (pymc/arviz); refuses `LIBRARY_UNAVAILABLE` until installed |
 | already in `requirements.txt` | scikit-learn (BSD-3), LightGBM (MIT), XGBoost (Apache-2.0) | ML Lab, `ql_ml` |
 
 The `CatBoost` family is also registered in the durable ML Lab's optional model
@@ -188,9 +190,12 @@ import QuantLib as ql
 ```
 
 `python/harness/code/quant_imports.py` defines `SANDBOX_QUANT_ALLOWLIST`:
-SciPy, statsmodels (+`statsmodels.api`), arch, hmmlearn, ruptures, PyWavelets,
-empyrical, vectorbt, backtesting.py, Backtrader, QuantLib, SymPy,
-pandas-ta-classic, TA-Lib, Numba, Bottleneck, Pandera, mlfinpy and tulipy. A
+SciPy, statsmodels (+`statsmodels.api`), linearmodels, arch, hmmlearn, ruptures,
+PyWavelets, empyrical, vectorbt, backtesting.py, Backtrader, QuantLib, SymPy,
+pandas-ta-classic, TA-Lib, Numba, Bottleneck, Pandera, mlfinpy, tulipy, plus the
+plotting stack matplotlib, seaborn, mplfinance, plotly and the optional Bayesian
+pack pymc/arviz (an uninstalled optional library refuses honestly with
+`LIBRARY_UNAVAILABLE` naming its requirements file). A
 curated library the program imports is **preloaded before the runtime guard
 installs**, so its init-time DLL/cache needs do not fight the sandbox; the guard
 is installed immediately afterwards and still denies network, processes,
