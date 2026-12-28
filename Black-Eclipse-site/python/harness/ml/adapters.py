@@ -273,6 +273,13 @@ def _leaf_value(y: np.ndarray, task: str, n_classes: int) -> np.ndarray:
 
 def _best_split(X: np.ndarray, y: np.ndarray, task: str, max_features: int,
                 rng: np.random.Generator) -> tuple[int, float, float]:
+    """Vectorised best split over candidate thresholds (all evaluated at once).
+
+    The previous implementation called `_impurity()` (which runs `np.unique`)
+    for every candidate threshold, making one node O(n^2 log n) in Python loops.
+    On a 227-row dataset a 5-fold 200-tree forest took ~26 minutes. Cumulative
+    class counts / sums make the same Gini / variance gains O(n) per feature.
+    """
     n, d = X.shape
     parent = _impurity(y, task)
     best = (-math.inf, -1, 0.0)
@@ -286,17 +293,40 @@ def _best_split(X: np.ndarray, y: np.ndarray, task: str, max_features: int,
             continue
         # candidate thresholds = midpoints between distinct consecutive values
         diff = np.nonzero(cs[1:] != cs[:-1])[0]
-        gains = []
-        for idx in diff:
-            thr = 0.5 * (cs[idx] + cs[idx + 1])
-            left, right = ys[:idx + 1], ys[idx + 1:]
-            wl, wr = left.size / n, right.size / n
-            gain = parent - (wl * _impurity(left, task) + wr * _impurity(right, task))
-            gains.append((gain, float(thr)))
-        if not gains:
+        if diff.size == 0:
             continue
-        gain, thr = max(gains, key=lambda g: g[0])
+        left_n = (diff + 1).astype(float)
+        right_n = n - left_n
+        if task == "classification":
+            yi = ys.astype(int)
+            classes = np.unique(yi)
+            one_hot = (yi[:, None] == classes[None, :]).astype(float)
+            totals = one_hot.sum(axis=0)
+            left_counts = np.cumsum(one_hot, axis=0)[diff]
+            right_counts = totals - left_counts
+            # weighted impurity after = 1 - [sum_c(l_c^2/n_l + r_c^2/n_r)] / n
+            purity = (
+                (left_counts * left_counts).sum(axis=1) / left_n
+                + (right_counts * right_counts).sum(axis=1) / right_n
+            )
+            gains = parent - (1.0 - purity / n)
+        else:
+            yf = ys.astype(float)
+            csum = np.cumsum(yf)
+            csum2 = np.cumsum(yf * yf)
+            total_sum = float(csum[-1])
+            total_sum2 = float(csum2[-1])
+            sum_l = csum[diff]
+            sum_r = total_sum - sum_l
+            sq_l = csum2[diff]
+            sq_r = total_sum2 - sq_l
+            score = (sum_l * sum_l) / left_n + (sum_r * sum_r) / right_n
+            gains = parent - (total_sum2 / n - score / n)
+        k = int(np.argmax(gains))
+        gain = float(gains[k])
         if gain > best[0]:
+            idx = int(diff[k])
+            thr = 0.5 * (float(cs[idx]) + float(cs[idx + 1]))
             best = (gain, int(f), thr)
     return best
 

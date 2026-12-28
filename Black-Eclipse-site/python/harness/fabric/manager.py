@@ -352,6 +352,16 @@ class ExecutionManager:
                                                 output=job.output, error=job.error,
                                                 error_class=job.error_class))
             self._emit_metric_from_job(job)
+            # A session-linked background job (e.g. ML compare/training) outlives
+            # the turn that submitted it. Persist a durable session notice so the
+            # next turn sees the result without polling.
+            try:
+                from ..session_job_notices import record_terminal_notice  # noqa: PLC0415
+
+                agent_store = getattr(self._store, "_store", None)
+                record_terminal_notice(agent_store, job)
+            except Exception:  # noqa: BLE001 - a notice never breaks execution
+                log.debug("session job notice failed", exc_info=True)
         self._publish(f"fabric.{event_type}", job, data)
 
     def _emit_metric(self, outcome: WorkerOutcome) -> None:
@@ -385,6 +395,7 @@ class ExecutionManager:
         payload = {
             "type": event_type, "jobId": job.id, "status": job.status,
             "queue": job.queue, "jobType": job.type, "taskId": job.task_id,
+            "sessionId": job.session_id,
             "correlationId": job.correlation_id, "data": data,
         }
         bus = getattr(self._service, "bus", None)

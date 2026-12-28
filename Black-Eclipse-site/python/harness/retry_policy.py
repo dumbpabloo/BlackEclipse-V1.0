@@ -103,6 +103,23 @@ class RunDeadline:
     def expired(self) -> bool:
         return self.remaining() <= 0.0
 
+    def work_budget(self, reserve_s: float = 0.0) -> float:
+        """Seconds available to non-final work, keeping `reserve_s` untouched.
+
+        Every wait (tool dispatch, approval pauses, model calls that are not the
+        final answer, verify/replan checks) must leave the final-answer reserve
+        on the clock. This is the ONE clamp so a later wait path cannot forget.
+        """
+        return max(0.0, self.remaining() - max(0.0, float(reserve_s or 0.0)))
+
+    def final_budget(self, grace_s: float = 0.0) -> float:
+        """Seconds available to the forced final-answer turn.
+
+        `grace_s` is a small safety margin so a stalled final model call ends
+        with time left for the deterministic partial-answer fallback.
+        """
+        return max(0.0, self.remaining() - max(0.0, float(grace_s or 0.0)))
+
 
 def retry_after_seconds(exc: BaseException) -> Optional[float]:
     """The provider's own `Retry-After`, when it carries one (bounded)."""

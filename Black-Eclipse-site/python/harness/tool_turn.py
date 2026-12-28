@@ -31,6 +31,7 @@ from langchain_core.messages import BaseMessage, ToolMessage
 from .async_timeout import await_bounded
 from .schemas import HarnessError
 from .tool_guardrails import GuardrailDecision, ToolGuardrail
+from .turn_finalization import reserve_for_run
 from .tools import ToolResult
 from .ui_events import (
     emit_tool_call_args,
@@ -818,23 +819,50 @@ class ToolTurn:
             await self._execute_batch(group, semaphore)
         await self._emit_batch(pending, groups, started, concurrency=concurrency)
 
+    def _reserve_s(self) -> float:
+        return reserve_for_run(getattr(self.d, "run_timeout_s", 0.0))
+
+    def _work_budget(self) -> float:
+        deadline = self.d.deadline
+        reserve = self._reserve_s()
+        if hasattr(deadline, "work_budget"):
+            return max(0.0, float(deadline.work_budget(reserve)))
+        return max(0.0, float(deadline.remaining()) - reserve)
+
+    async def _emit_budget_clamped(self, name: str, remaining: float, budget: float) -> None:
+        """Report when the final-answer reserve shortened a wait (best effort)."""
+        if budget >= remaining - 0.05:
+            return
+        emitter = getattr(self.d, "emitter", None)
+        if emitter is None or not hasattr(emitter, "emit"):
+            return
+        try:
+            await emitter.emit("tool.budget_clamped", {
+                "name": name,
+                "remainingS": round(float(remaining), 3),
+                "budgetS": round(float(budget), 3),
+                "reserveS": round(float(self._reserve_s()), 3),
+            })
+        except Exception:  # noqa: BLE001 - telemetry never fails a tool turn
+            pass
+
     async def _execute_serial(self, slot: _Slot) -> ToolResult:
         """Execute one serial call under a real outer deadline.
 
         The tool's own `await_bounded` is the first bound, but a handler that
         blocks the loop or suppresses cancellation could still outlive it. The
-        batch deadline used to apply ONLY to parallel-safe groups, so a serial
-        tool had no backstop and the run was left silent until the stall
-        watchdog. This keeps the run's own remaining budget authoritative.
+        RUN's remaining budget MINUS the final-answer reserve is authoritative:
+        a tool may never consume the window reserved for the final answer (or
+        for the deterministic timeout partial).
         """
         d = self.d
         remaining = max(0.0, d.deadline.remaining())
-        # The RUN's remaining budget is the outer backstop. Do NOT clamp a serial
-        # tool to the 120 s batch budget: a long-running tool's own timeout is
-        # authoritative, and the batch budget only governs multi-call groups.
-        budget = remaining
+        budget = self._work_budget()
         if budget <= 0:
-            return self._timeout_result(slot, "the run or batch deadline expired before dispatch")
+            return self._timeout_result(
+                slot, "the run's final-answer reserve is exhausted before dispatch"
+            )
+        await self._emit_budget_clamped(slot.name, remaining, budget)
         try:
             return await await_bounded(
                 self._execute_with_heartbeat(slot, lambda: self._execute_one(slot)),
@@ -842,7 +870,7 @@ class ToolTurn:
             )
         except asyncio.TimeoutError:
             return self._timeout_result(
-                slot, f"the run deadline of {int(budget)}s expired while this tool was running"
+                slot, f"the run work budget of {int(budget)}s expired while this tool was running"
             )
 
     async def _execute_with_heartbeat(
@@ -928,7 +956,10 @@ class ToolTurn:
     ) -> None:
         d = self.d
         remaining = max(0.0, d.deadline.remaining())
-        budget = min(float(d.batch_timeout_s), remaining) if remaining else 0.0
+        work_budget = self._work_budget()
+        budget = min(float(d.batch_timeout_s), work_budget) if work_budget else 0.0
+        if group:
+            await self._emit_budget_clamped(group[0].name, remaining, budget)
 
         async def _one(slot: _Slot) -> None:
             async with semaphore:

@@ -13,6 +13,7 @@ structured `BrowserError`.
 
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -40,6 +41,8 @@ from .verification import Verifier
 from .vision import VisionEngine
 
 # Bounds — every one a truncation/refusal, never a silent partial.
+log = logging.getLogger("harness.browser.session")
+
 MAX_CONSOLE_ENTRIES = 500
 MAX_NETWORK_ENTRIES = 1_000
 MAX_ERROR_ENTRIES = 200
@@ -200,8 +203,8 @@ class BrowserSession:
                 "tabCount": len(self.tabs),
                 "metadata": {"url": self.current_url(), "title": self.current_title()},
             })
-        except Exception:  # noqa: BLE001 - persistence must never break a session
-            pass
+        except Exception as exc:  # noqa: BLE001 - persistence must never break a session
+            log.debug("session record persistence failed: %s", exc)
 
     def touch(self) -> None:
         self.last_activity = time.time()
@@ -239,8 +242,8 @@ class BrowserSession:
         self._attach_listeners(page, tab_id)
         try:
             info.url = page.url
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("registering page URL failed: %s", exc)
         return tab_id
 
     def _attach_listeners(self, page: Any, tab_id: str) -> None:
@@ -254,8 +257,8 @@ class BrowserSession:
             page.on("requestfailed", lambda request: self._on_request_failed(request, tab_id))
             page.on("popup", lambda popup: self._on_popup(popup, tab_id))
             page.on("close", lambda: self._on_page_close(tab_id))
-        except Exception:  # noqa: BLE001 - a listener failure must not break the page
-            pass
+        except Exception as exc:  # noqa: BLE001 - a listener failure must not break the page
+            log.debug("attaching page listeners failed: %s", exc)
 
     def _on_console(self, msg: Any, tab_id: str) -> None:
         try:
@@ -265,16 +268,16 @@ class BrowserSession:
             })
             if len(self.console) > MAX_CONSOLE_ENTRIES:
                 del self.console[0]
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("recording console entry failed: %s", exc)
 
     def _on_pageerror(self, exc: Any, tab_id: str) -> None:
         try:
             self.errors.append({"kind": "pageerror", "message": str(exc)[:2000], "tabId": tab_id, "at": now_iso()})
             if len(self.errors) > MAX_ERROR_ENTRIES:
                 del self.errors[0]
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("recording page error failed: %s", exc)
 
     def _on_dialog(self, dialog: Any, tab_id: str) -> None:
         # Store the dialog and do NOT auto-handle: `browser_dialog` decides. The
@@ -311,8 +314,8 @@ class BrowserSession:
             })
             if len(self.network) > MAX_NETWORK_ENTRIES:
                 del self.network[0]
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("recording network request failed: %s", exc)
 
     def _on_response(self, response: Any, tab_id: str) -> None:
         try:
@@ -323,8 +326,8 @@ class BrowserSession:
             })
             if len(self.network) > MAX_NETWORK_ENTRIES:
                 del self.network[0]
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("recording network response failed: %s", exc)
 
     def _on_request_failed(self, request: Any, tab_id: str) -> None:
         try:
@@ -334,15 +337,15 @@ class BrowserSession:
                 "error": failure if isinstance(failure, str) else str(failure),
                 "tabId": tab_id, "at": now_iso(),
             })
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("recording failed network request failed: %s", exc)
 
     def _on_popup(self, popup: Any, tab_id: str) -> None:
         try:
             new_id = self._register_page(popup, opener_id=tab_id)
             self.active_tab = new_id
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("registering popup failed: %s", exc)
 
     def _on_page_close(self, tab_id: str) -> None:
         self.tabs.pop(tab_id, None)
@@ -382,8 +385,8 @@ class BrowserSession:
         for tab_id, info in self.tabs.items():
             try:
                 info.url = info.page.url
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as exc:  # noqa: BLE001
+                log.debug("refreshing tab URL failed: %s", exc)
         return [info.to_dict(self.active_tab) for info in self.tabs.values()]
 
     async def new_tab(self, url: Optional[str] = None) -> dict[str, Any]:
@@ -404,8 +407,8 @@ class BrowserSession:
         self.active_tab = tab_id
         try:
             await self.tabs[tab_id].page.bring_to_front()
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("bringing tab to front failed: %s", exc)
         return {"activeTab": tab_id}
 
     async def close_tab(self, tab_id: Optional[str] = None) -> dict[str, Any]:
@@ -497,8 +500,8 @@ class BrowserSession:
     async def stop(self) -> dict[str, Any]:
         try:
             await self.page().evaluate("window.stop()")
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("stopping page load failed: %s", exc)
         return {"stopped": True, "url": self.current_url()}
 
     async def _safe_title(self, page: Any) -> str:
@@ -625,8 +628,8 @@ class BrowserSession:
     async def _scroll_into_view(self, locator: Any) -> None:
         try:
             await locator.scroll_into_view_if_needed(timeout=3_000)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("scrolling element into view failed: %s", exc)
 
     # ── interaction (action → observe → verify) ──────────────────────────────
 
@@ -699,15 +702,15 @@ class BrowserSession:
             if clear:
                 try:
                     await locator.fill("", timeout=self._timeout(timeout))
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as exc:  # noqa: BLE001
+                    log.debug("clearing input field failed: %s", exc)
             await locator.type(text, timeout=self._timeout(timeout))
             if submit:
                 await locator.press("Enter", timeout=self._timeout(timeout))
                 try:
                     await self.page().wait_for_load_state("domcontentloaded", timeout=5_000)
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as exc:  # noqa: BLE001
+                    log.debug("waiting for load state failed: %s", exc)
         except Exception as exc:  # noqa: BLE001
             self._transition(SessionState.READY)
             if isinstance(exc, (BrowserElementNotFoundError,)):
@@ -916,8 +919,8 @@ class BrowserSession:
         if self.store is not None:
             try:
                 self.store.save_download({k: v for k, v in record.items() if k not in ("download", "tabId")})
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as exc:  # noqa: BLE001
+                log.debug("persisting download record failed: %s", exc)
         return {k: v for k, v in record.items() if k not in ("download",)}
 
     async def _safe_content_type(self, download: Any) -> Optional[str]:
@@ -1025,8 +1028,8 @@ class BrowserSession:
     async def clear_cookies(self, urls: Optional[list[str]] = None) -> None:
         try:
             await self._ps.context.clear_cookies()
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("clearing cookies failed: %s", exc)
 
     async def storage(self) -> dict[str, Any]:
         try:
@@ -1150,8 +1153,8 @@ class BrowserSession:
         self._transition(SessionState.TERMINATING)
         try:
             await self._ps.close()
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("closing browser context failed: %s", exc)
         self.tabs.clear()
         self.active_tab = None
         self._transition(SessionState.TERMINATED)

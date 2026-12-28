@@ -117,12 +117,22 @@ async def ml_plan_model(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         return _error("ml_plan_model", exc)
 
 
+def _job_link(ctx: Any) -> dict[str, Any]:
+    return {
+        "session_id": getattr(ctx, "session_id", None) or None,
+        "run_id": getattr(ctx, "run_id", None) or None,
+    }
+
+
 async def ml_run_experiment(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         if args.get("background"):
-            job = await S.submit_experiment_background(args, owner=args.get("owner"))
-            return (f"training submitted as job {job.get('jobId')} "
-                    f"(poll ml_job_status)",
+            job = await S.submit_experiment_background(
+                args, owner=args.get("owner"), **_job_link(ctx),
+            )
+            return (f"training submitted as background job {job.get('jobId')}. "
+                    f"It runs on its own; report the job id to the user and end the "
+                    f"turn. Do not poll inside this turn; check later with ml_job_status.",
                     {"status": "ok", "background": True, "job": job})
         result = await S.execute_experiment(args, owner=args.get("owner"))
         pooled = result.get("result", {}).get("pooledMetrics", {})
@@ -168,8 +178,12 @@ async def ml_compare_models(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     """Compare several families on one dataset version with the same folds."""
     try:
         if args.get("background"):
-            job = await S.submit_compare_background(dict(args), owner=args.get("owner"))
-            return (f"comparison submitted as job {job.get('jobId')} (poll ml_job_status)",
+            job = await S.submit_compare_background(
+                dict(args), owner=args.get("owner"), **_job_link(ctx),
+            )
+            return (f"comparison submitted as background job {job.get('jobId')}. "
+                    f"It runs on its own; report the job id to the user and end the "
+                    f"turn. Do not poll inside this turn; check later with ml_job_status.",
                     {"status": "ok", "background": True, "job": job})
         result = await S.compare_models(dict(args), owner=args.get("owner"))
         c = result["comparison"]
@@ -186,8 +200,12 @@ async def ml_search_hyperparameters(args: dict[str, Any], ctx: Any) -> tuple[str
     """Grid/random search over one family's hyperparameters on the same folds."""
     try:
         if args.get("background"):
-            job = await S.submit_search_background(dict(args), owner=args.get("owner"))
-            return (f"search submitted as job {job.get('jobId')} (poll ml_job_status)",
+            job = await S.submit_search_background(
+                dict(args), owner=args.get("owner"), **_job_link(ctx),
+            )
+            return (f"search submitted as background job {job.get('jobId')}. "
+                    f"It runs on its own; report the job id to the user and end the "
+                    f"turn. Do not poll inside this turn; check later with ml_job_status.",
                     {"status": "ok", "background": True, "job": job})
         result = await S.search_hyperparameters(dict(args), owner=args.get("owner"))
         best = result.get("best") or {}

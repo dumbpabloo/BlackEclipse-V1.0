@@ -367,7 +367,7 @@ def _drive(
         argv=[os.sys.executable, "-I", "-c", _RUNNER],
         cwd=workdir,
         env=sandbox.build_env(),
-        timeout_s=int(timeout_s),
+        timeout_s=max(1, int(timeout_s + 0.999)),
         output_cap_bytes=400_000,
         network=False,
         # CPU budget follows the wall-clock budget (up to MAX_TIMEOUT_S=600s),
@@ -553,6 +553,19 @@ def _answer_tool_call(
         return {"ok": False, "error": f"unknown tool {name!r}"}
     if name in ("tool_code",):
         return {"ok": False, "error": "tool_code cannot call itself"}
+    if bool(getattr(tool, "long_running", False)):
+        hint = (
+            " call it directly with background=true and report the job id; do not poll"
+            if name.startswith("ml_")
+            else " call it directly outside tool_code"
+        )
+        return {
+            "ok": False,
+            "error": (
+                f"{name!r} is a long-running tool and cannot run inside tool_code;"
+                f"{hint}."
+            ),
+        }
     surface = getattr(ctx, "allowed", None)
     if surface is not None and name not in surface:
         return {"ok": False, "error": f"{name!r} is outside this run's surface"}
@@ -617,11 +630,11 @@ async def run_code_mode(
         )
     loop = asyncio.get_running_loop()
     holder: dict[str, Any] = {}
-    budget = max(5.0, min(float(timeout_s), MAX_TIMEOUT_S))
+    budget = max(0.5, min(float(timeout_s), MAX_TIMEOUT_S))
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(_drive, code, ctx=ctx, loop=loop, timeout_s=budget, holder=holder),
-            timeout=budget + 5.0,
+            timeout=budget + 1.0,
         )
     except asyncio.TimeoutError:
         proc = holder.get("proc")
@@ -647,6 +660,20 @@ def register_code_mode_tool(registry: Any) -> None:
     async def _handler(args: dict[str, Any], ctx: Any) -> tuple[str, dict[str, Any]]:
         code = str(args.get("code") or "")
         timeout_s = int(args.get("timeout_s") or DEFAULT_TIMEOUT_S)
+        deadline = getattr(ctx, "deadline", None)
+        if deadline is not None and hasattr(deadline, "work_budget"):
+            reserve = float(getattr(ctx, "final_answer_reserve_s", 0.0) or 0.0)
+            work = float(deadline.work_budget(reserve))
+            if work <= 0.05:
+                return (
+                    "CODE MODE FAILED (reserve reached): the run's final-answer "
+                    "reserve is exhausted; stop calling tools and answer now.",
+                    {"ok": False, "error": "deadline_reserve", "codeMode": {
+                        "codeCalls": 0, "bridgedToolCalls": 0, "durationMs": 0,
+                        "resultChars": 0, "sandboxed": True, "refused": True,
+                    }},
+                )
+            timeout_s = max(1, int(min(float(timeout_s), max(1.0, work))))
         result = await run_code_mode(code, ctx=ctx, timeout_s=timeout_s)
         text = (
             f"CODE MODE {'OK' if result.ok else 'FAILED'} "
@@ -680,7 +707,8 @@ def register_code_mode_tool(registry: Any) -> None:
             "name to an absolute read-only path, e.g. `pd.read_csv(attachments"
             "[\"data.csv\"])`), and sets "
             "`result`. Process-isolated, no network, 200 tool calls / 50k code "
-            "chars / 300s default, 600s max / up to 4 GB memory. Use it to loop, filter or join work across several "
+            "chars / 90s default, 600s max / up to 4 GB memory. Long-running "
+            "tools are refused here; call them directly. Use it to loop, filter or join work across several "
             "tool results and keep bulk rows out of the answer. Read-only tools run "
             "directly; an EFFECTFUL tool runs only through this run's approval chain "
             "(and is refused without one). `data.fetch` is a fixed alias over the "
@@ -691,7 +719,7 @@ def register_code_mode_tool(registry: Any) -> None:
             "type": "object",
             "properties": {
                 "code": {"type": "string", "description": "Python source to execute."},
-                "timeout_s": {"type": "integer", "description": "Seconds (default 300, max 600; CPU budget tracks the timeout)."},
+                "timeout_s": {"type": "integer", "description": "Seconds (default 90, max 600; CPU budget tracks the timeout and the run's final-answer reserve always wins)."},
             },
             "required": ["code"],
         },

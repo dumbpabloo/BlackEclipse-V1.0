@@ -132,12 +132,16 @@ def _manager() -> Any:
     return manager
 
 
-async def submit_ml_experiment(payload: dict[str, Any], *, owner: Optional[str] = None,
-                               mode: str = "BACKGROUND", timeout_ms: Optional[int] = None) -> dict[str, Any]:
+async def submit_ml_experiment(
+    payload: dict[str, Any], *, owner: Optional[str] = None,
+    mode: str = "BACKGROUND", timeout_ms: Optional[int] = None,
+    session_id: Optional[str] = None, run_id: Optional[str] = None,
+) -> dict[str, Any]:
     """Enqueue a training experiment on the ML worker and return its job handle.
 
     Idempotent per payload: re-submitting an identical experiment while one is
-    live coalesces onto the existing job.
+    live coalesces onto the existing job. `session_id` links the job to the
+    chat session so completion is delivered back as a durable notice.
     """
     manager = _manager()
     cfg = get_ml_config()
@@ -145,16 +149,22 @@ async def submit_ml_experiment(payload: dict[str, Any], *, owner: Optional[str] 
     job_payload["mode"] = "experiment"
     if owner:
         job_payload["owner"] = owner
+    metadata = {"source": "ml", "kind": "experiment"}
+    if run_id:
+        metadata["runId"] = str(run_id)
     return await manager.submit(
         ML_JOB_TYPE, job_payload, mode=mode,
         timeout_ms=timeout_ms or cfg.worker_timeout_ms,
-        metadata={"source": "ml", "kind": "experiment"},
+        session_id=session_id,
+        metadata=metadata,
     )
 
 
-async def submit_ml_composite(payload: dict[str, Any], *, kind: str,
-                              owner: Optional[str] = None,
-                              timeout_ms: Optional[int] = None) -> dict[str, Any]:
+async def submit_ml_composite(
+    payload: dict[str, Any], *, kind: str,
+    owner: Optional[str] = None, timeout_ms: Optional[int] = None,
+    session_id: Optional[str] = None, run_id: Optional[str] = None,
+) -> dict[str, Any]:
     """Enqueue a comparison ("compare") or a hyperparameter search ("search").
 
     Same worker, same isolation and cancellation as training; the job output is a
@@ -169,10 +179,14 @@ async def submit_ml_composite(payload: dict[str, Any], *, kind: str,
     job_payload["mode"] = kind
     if owner:
         job_payload["owner"] = owner
+    metadata = {"source": "ml", "kind": kind}
+    if run_id:
+        metadata["runId"] = str(run_id)
     return await manager.submit(
         ML_JOB_TYPE, job_payload, mode="BACKGROUND",
         timeout_ms=timeout_ms or cfg.worker_timeout_ms,
-        metadata={"source": "ml", "kind": kind},
+        session_id=session_id,
+        metadata=metadata,
     )
 
 

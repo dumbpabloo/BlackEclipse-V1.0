@@ -54,6 +54,8 @@ from .goals.verifiers import checks_from_ledger
 from .retry_policy import RunDeadline
 from .run_scope import RunScope, RunSpec
 from .step import effective_call_timeout, invoke_model_step
+from . import run_timeout as _run_timeout
+from .turn_finalization import reserve_for_run, should_finalize_turn
 
 # W24: advisory, one-shot. A code-first run that is doing repeated retrieval is
 # told once that ONE program may be cheaper. The model may ignore it; nothing is
@@ -108,6 +110,7 @@ class GraphState(TypedDict, total=False):
     prompt_tokens: int
     completion_tokens: int
     final: Optional[str]
+    timeout_partial: Optional[str]
     error: Optional[dict[str, Any]]
     # Phase 11 (bounded replanning): the replan count, the failures in the most
     # recent tool step, whether that step repeated the prior one, and the details
@@ -617,6 +620,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     # whole budget and the retry policy has room to act.
     model_call_timeout_s = effective_call_timeout(run_timeout_s)
     deadline = RunDeadline(run_timeout_s)
+    answer_reserve_s = reserve_for_run(run_timeout_s)
     # A hard total tool-call budget. A skill manifest declares
     # `limits.maxToolCalls`; this ENFORCES it in the loop (a skill cannot exceed
     # its declared budget by prompting or by looping). None = unbounded (chat).
@@ -734,6 +738,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # turn this IS the user-visible conversation, so produced artifacts can
         # be associated with it (conversation_id stays None there, by design).
         session_id=request.sessionId,
+        deadline=deadline,
+        final_answer_reserve_s=answer_reserve_s,
         user_message=request.input.query,
         # A skill run is composed with an agent id of the form `skill:<id>`; its
         # memory saves carry execution-lesson provenance, not explicit-user.
@@ -774,6 +780,11 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         delegation_depth=int((request.input.context or {}).get("delegationDepth") or 0),
         # Phase 8: the analysis sandbox is OFF per run unless the caller enables it.
         analysis_enabled=bool(request.analysisEnabled), cancel_event=cancel_event,
+        # Active app chart theme/palette (presentation only) for captured figures.
+        chart_theme=(request.input.context or {}).get("chartTheme")
+        if (request.input.context or {}).get("chartTheme") in ("eclipse-dark", "eclipse-light") else "eclipse-dark",
+        chart_palette=(request.input.context or {}).get("chartPalette")
+        if isinstance((request.input.context or {}).get("chartPalette"), dict) else None,
         # The approval store, so the terminal authorizer can claim a single-use
         # approval for an `ask`-classified command.
         approvals=approvals,
@@ -781,7 +792,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # single-use requests in place ("yolo"); the wait is bounded by the run deadline.
         pause_for_approval=str(getattr(request, "approvalMode", "") or "") in ("ask", "yolo"),
         yolo_mode=str(getattr(request, "approvalMode", "") or "") == "yolo",
-        approval_timeout_s=max(30.0, run_timeout_s - 15.0),
+        approval_timeout_s=max(1.0, deadline.work_budget(answer_reserve_s)),
         # Folder-selection: a run bound to a user-chosen trusted folder edits it
         # directly (that is the point of choosing it); the built-in repo root
         # stays isolated. An explicit `request.direct` always wins.
@@ -991,6 +1002,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             state = inject_into_state(state, request.runId)
         except Exception as exc:  # noqa: BLE001 - a notice is a convenience, not the work
             log.debug("background_jobs.inject_into_state failed for %s: %s", request.runId, exc)
+        state = _run_timeout.inject_notices(state, store, request)
         # Gap #8: the coding plan is injected only when it CHANGED, so the model
         # sees its own list across steps without paying for it every turn.
         try:
@@ -1064,10 +1076,12 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # run that spent its budget in earlier steps fails honestly here instead
         # of starting one more call that can only be abandoned.
         if deadline.expired():
-            message = f"Run exceeded its {int(run_timeout_s)}s deadline."
-            await _emit_step_completed(step, status="failed", error={"code": "RUN_TIMEOUT", "message": message})
-            await emitter.emit("run.failed", {"error": {"code": "RUN_TIMEOUT", "message": message}})
-            return {**state, "step": step, "error": {"code": "RUN_TIMEOUT", "message": message}}
+            return await _run_timeout.settle_timeout(
+                request=request, state=state, step=step, emitter=emitter,
+                emit_step_completed=_emit_step_completed, code="RUN_TIMEOUT",
+                message=f"Run exceeded its {int(run_timeout_s)}s deadline.",
+                reason="deadline",
+            )
         await emitter.emit("model.requested", {"step": step, "messages": len(state["messages"])})
         # On the last allowed step, forbid tools so the model MUST answer from the
         # evidence it already gathered. Without this a tool-calling model can loop
@@ -1094,8 +1108,12 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             isinstance(m, ToolMessage) and str(getattr(m, "tool_call_id", "") or "") in stop_ids
             for m in recent
         )
-        from .turn_finalization import should_finalize_turn  # noqa: PLC0415
-        finalizing = should_finalize_turn(step=step, max_steps=max_steps, budget_spent=budget_spent, token_budget_spent=token_budget_spent, stopped_after=stopped_after, guardrail_halt=bool(state.get("guardrail_halt")), deadline=deadline)
+        finalizing = should_finalize_turn(
+            step=step, max_steps=max_steps, budget_spent=budget_spent,
+            token_budget_spent=token_budget_spent, stopped_after=stopped_after,
+            guardrail_halt=bool(state.get("guardrail_halt")), deadline=deadline,
+            reserve_s=answer_reserve_s,
+        )  # noqa: E501
         active_model = model if finalizing else model_with_tools
         # A local model often ignores an empty tool list and keeps emitting tool
         # calls from the conversation's momentum (observed hallucinating a
@@ -1134,11 +1152,15 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         from .config import flags as _flags  # noqa: PLC0415
 
         _step_started = time.monotonic()
+        call_timeout_s = _run_timeout.model_call_timeout(
+            deadline=deadline, finalizing=finalizing,
+            model_timeout_s=model_call_timeout_s, reserve_s=answer_reserve_s,
+        )
         try:
             response = await invoke_model_step(
                 active_model,
                 model_messages,
-                timeout_s=model_call_timeout_s,
+                timeout_s=call_timeout_s,
                 emitter=emitter,
                 finalizing=finalizing,
                 deadline=deadline,
@@ -1166,9 +1188,11 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
                 else "model call timed out"
             )
             code = "RUN_TIMEOUT" if deadline.expired() else "PROVIDER_TIMEOUT"
-            await _emit_step_completed(step, status="failed", error={"code": code, "message": timed_out_message})
-            await emitter.emit("run.failed", {"error": {"code": code, "message": timed_out_message}})
-            return {**state, "step": step, "error": {"code": code, "message": timed_out_message}}
+            return await _run_timeout.settle_timeout(
+                request=request, state=state, step=step, emitter=emitter,
+                emit_step_completed=_emit_step_completed, code=code,
+                message=timed_out_message, reason="model_timeout",
+            )
         except Exception as exc:  # noqa: BLE001
             # Classify a provider context-length rejection SPECIFICALLY, before the
             # generic provider error. The terminal run.failed for overflow is
@@ -1260,7 +1284,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             # to keep this loop under its size ratchet.
             from .final_answer import finish_turn  # noqa: PLC0415
 
-            return await finish_turn(
+            settled = await finish_turn(
                 request=request, emitter=emitter, state=state, response=response,
                 step=step, final_text=final_text, usage_state=usage_state,
                 plan=plan, checks=checks_from_ledger(code_ledger),
@@ -1271,6 +1295,11 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
                 emit_step_completed=_emit_step_completed,
                 write_checkpoint=_write_checkpoint,
             )
+            if finalizing:
+                settled = await _run_timeout.attach_finalization_partial(
+                    request=request, settled=settled, emitter=emitter,
+                )
+            return settled
 
         tool_state: GraphState = {
             **state, **usage_state, "step": step, "messages": [*state["messages"], response],
@@ -1346,6 +1375,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             return "exhausted" if state.get("step", 0) >= max_steps else "agent"
         if state.get("step", 0) >= max_steps:
             return "exhausted"
+        if deadline.remaining() <= answer_reserve_s + 1.0:
+            return "agent"  # reserve window: skip replan/checks, finalize now
         # Phase 11: only when the flag wired a replan node AND a bounded replan
         # remains do we divert through one revision step.
         if replan_budget is not None and should_replan(
@@ -2391,47 +2422,14 @@ async def execute_run(
         return RunResult(runId=request.runId, status="failed", error=error, toolCalls=0, toolErrors=0, modelSteps=0)
 
     if final_state.get("error"):
-        if plan_runtime is not None:
-            try:
-                plan_runtime.settle(request.runId, ok=False)
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("suppressed non-fatal error at graph.py:%d: %s", 2387, _exc)
-        err = dict(final_state["error"])
-        # An unrecovered CONTEXT_OVERFLOW is a specific, user-facing failure.
-        # Rewrite the message to state whether the tighter retry was actually
-        # attempted (honest — no claim of a retry that did not happen), and emit
-        # the terminal event here (the classifier deliberately does not) so the
-        # stream and the persisted run agree.
-        context_blob = _context_budget_blob(
-            retry_budget or budget, request, kind="overflow",
-            retried=retry_budget is not None,
+        return await _run_timeout.settle_failed_run(
+            request=request, store=store, runtime_id=runtime_id,
+            final_state=final_state, plan_runtime=plan_runtime, emitter=emitter,
+            memory_service=memory_service, skill_registry=skill_registry,
+            budget=budget, retry_budget=retry_budget,
+            flags_snapshot=flags_snapshot,
+            post_run_analysis=_post_run_analysis, log=log,
         )
-        context_blob = with_flags(context_blob, flags_snapshot)
-        if is_context_overflow(err):
-            from .models import context_overflow_error  # noqa: PLC0415
-
-            window = getattr(retry_budget or budget, "window", None)
-            _code, message = context_overflow_error(
-                request.modelSettings.provider, request.modelSettings.model,
-                window, retried=retry_budget is not None,
-            )
-            err["message"] = message
-            fenced_update_run(
-                store, request.runId, runtime_id=runtime_id, status="failed",
-                error=err, finishedAt=now_iso(), context=context_blob,
-            )
-            await emitter.emit("run.failed", {"error": err})
-        else:
-            fenced_update_run(store, request.runId, runtime_id=runtime_id, status="failed", error=err, finishedAt=now_iso())
-        # A failed run cannot count as a successful reuse of a case it was shown.
-        try:
-            close_case_uses(request, memory_service, ok=False)
-        except Exception as _exc:  # noqa: BLE001 - settling must never break the terminal path
-            log.debug("suppressed non-fatal error at graph.py:%d: %s", 2419, _exc)
-        await _post_run_analysis(request.runId, store, memory_service, skill_registry)
-        result = _result(request.runId, "failed", store, err)
-        result.context = context_blob
-        return result
 
     # The user-visible trimming signal (Defect C): emitted on the SUCCESS path
     # whenever history was actually trimmed, with counts and estimates only —

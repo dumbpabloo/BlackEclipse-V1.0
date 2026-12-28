@@ -14,6 +14,7 @@ from harness.ml.fabric import build_ml_worker
 from harness.ml.models import MLError
 from harness.ml.store import MLStore
 from harness.persistence import AgentMemoryStore
+from harness.session_job_notices import pending_notices
 
 from fabric_helpers import make_manager, wait_terminal
 
@@ -137,6 +138,34 @@ def test_background_compare_completes_through_the_fabric(env):
     assert job["status"] == "SUCCEEDED", job
     assert job["output"]["mode"] == "compare"
     assert len(job["output"]["runs"]) == 2
+
+
+def test_background_compare_links_session_and_leaves_a_durable_notice(env):
+    """A ML job submitted from chat finishes after the turn and reconnects."""
+    aml, ml = env
+    payload = _seed(ml)
+    manager = make_manager(aml)
+    manager.register_worker(build_ml_worker(None))
+
+    async def scenario():
+        await manager.start()
+        submitted = await manager.submit(
+            "ml", {"mode": "compare", "families": ["dummy", "logistic"], **payload},
+            mode="BACKGROUND", session_id="chat_ml_link",
+            metadata={"source": "ml", "kind": "compare", "runId": "run_origin"},
+        )
+        job = await wait_terminal(manager, submitted["jobId"], timeout=90)
+        await manager.stop()
+        return submitted, job
+
+    submitted, job = asyncio.run(scenario())
+    assert job["status"] == "SUCCEEDED", job
+    assert job.get("sessionId") == "chat_ml_link"
+    pending = pending_notices(aml, "chat_ml_link")
+    assert len(pending) == 1
+    assert pending[0]["jobId"] == submitted["jobId"]
+    assert "SUCCEEDED" in pending[0]["content"]
+    assert "compare" in pending[0]["content"]
 
 
 def test_background_search_completes_through_the_fabric(env):

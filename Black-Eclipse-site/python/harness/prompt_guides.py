@@ -50,6 +50,7 @@ CHART_TOOLS_GUIDE = """Chart Tools (`chart_tool_*`, `chart_get_state` tools). Th
 """
 
 ML_GUIDE = """ML Lab (`ml_*` tools). Train, validate and use real models in chat, in this order: `ml_build_dataset` (market series, or `source="records"` with the operator's rows and a `column` target) -> `ml_plan_model` (a deterministic recipe with its reasons; nothing is trained and no metric is claimed) -> `ml_run_experiment` (strictly chronological, purged folds; `background=true` for the Fabric worker; `calibration` fits on out-of-fold predictions only) -> `ml_compare_models` or `ml_search_hyperparameters` (one validation design for every family; both say when a result is inside fold noise, and that a searched winner is optimistic) -> `ml_register_model` -> `ml_predict` -> `ml_model_drift` (PSI/KS against a later dataset version).
+Background ML jobs (`background=true`) are asynchronous: submit the job, report its job id to the user, and END the turn. Never poll `ml_job_status` in a loop and never call `ml_run_experiment`/`ml_compare_models`/`ml_search_hyperparameters` inside `tool_code`; they are refused there. Completion is delivered back to this chat session as a background notice, so the next turn can summarize the result.
 Never invent a metric or claim a family the runtime cannot import (`ml_model_capabilities` is the truth). A dataset must exist before it is trained on, and a model must be registered before it is predicted with.
 """
 

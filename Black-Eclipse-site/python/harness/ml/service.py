@@ -356,15 +356,11 @@ async def execute_experiment(payload: dict[str, Any], *, owner: Optional[str] = 
     return outcome
 
 
-async def submit_experiment_background(payload: dict[str, Any], *, owner: Optional[str] = None) -> dict[str, Any]:
-    """Submit a training experiment as a durable Execution Fabric job.
-
-    Returns ``{jobId, status, mode}`` immediately; the job runs on the dedicated
-    ML worker (isolated, timeout-bounded, cancellable, resource-limited). Poll
-    with `get_job`."""
+async def submit_experiment_background(payload: dict[str, Any], *, owner: Optional[str] = None,
+                                       session_id: Optional[str] = None, run_id: Optional[str] = None) -> dict[str, Any]:
+    """Submit training as a durable Fabric job; completion notice returns to the session."""
     from .fabric import submit_ml_experiment  # noqa: PLC0415
-
-    return await submit_ml_experiment(payload, owner=owner)
+    return await submit_ml_experiment(payload, owner=owner, session_id=session_id, run_id=run_id)
 
 
 async def compare_models(payload: dict[str, Any], *, owner: Optional[str] = None,
@@ -644,18 +640,16 @@ async def search_hyperparameters(payload: dict[str, Any], *,
             "note": note}
 
 
-async def submit_compare_background(payload: dict[str, Any], *, owner: Optional[str] = None) -> dict[str, Any]:
-    """Submit an arena comparison as a durable Fabric job (poll with get_job)."""
+async def submit_compare_background(payload: dict[str, Any], *, owner: Optional[str] = None,
+                                    session_id: Optional[str] = None, run_id: Optional[str] = None) -> dict[str, Any]:
     from .fabric import submit_ml_composite  # noqa: PLC0415
+    return await submit_ml_composite(payload, kind="compare", owner=owner, session_id=session_id, run_id=run_id)
 
-    return await submit_ml_composite(payload, kind="compare", owner=owner)
 
-
-async def submit_search_background(payload: dict[str, Any], *, owner: Optional[str] = None) -> dict[str, Any]:
-    """Submit a hyperparameter search as a durable Fabric job (poll with get_job)."""
+async def submit_search_background(payload: dict[str, Any], *, owner: Optional[str] = None,
+                                   session_id: Optional[str] = None, run_id: Optional[str] = None) -> dict[str, Any]:
     from .fabric import submit_ml_composite  # noqa: PLC0415
-
-    return await submit_ml_composite(payload, kind="search", owner=owner)
+    return await submit_ml_composite(payload, kind="search", owner=owner, session_id=session_id, run_id=run_id)
 
 
 def build_training_corpus(dataset_id: str, version: str, *,
