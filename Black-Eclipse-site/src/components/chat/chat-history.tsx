@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, SquarePen, MessageSquareText } from '@/lib/icons';
+import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, MessageSquareText } from '@/lib/icons';
 import { detectQuantResearchIntent } from '@/lib/chat/quant-intent';
 import { useNotebook } from './notebook-provider';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,7 @@ import { MemoryActionPanel } from './memory-action-panel';
 import { CanvasInlineNotice } from '@/components/screens/canvas/canvas-banner';
 import { AcquisitionPanel } from './acquisition-panel';
 import { InlineNotebook } from './inline-notebook';
+import { ComputedFigures } from './computed-figures';
 import { MessageRail } from './message-rail';
 import { MessageAttachments } from './message-attachments';
 import { TtsButton } from './tts-button';
@@ -44,7 +45,7 @@ import { BotAvatar } from '@/components/bots/bot-avatar';
 import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
 import { pixelSpecFromId } from '@/lib/bots/pixel';
-import type { ResponseMode, TurnError } from '@/lib/agent/response-model';
+import type { TurnError } from '@/lib/agent/response-model';
 
 /** The pane the user last interacted with owns the global Ctrl/Cmd+F bar. */
 let activeFindOwner: HTMLElement | null = null;
@@ -191,18 +192,6 @@ interface SelectionAction {
   fillers: Filler[];
 }
 
-/**
- * The presentation mode the Intelligent Response Orchestrator chose, as a short
- * human label. `text` is omitted — it is the default and not worth a chip.
- */
-const RESPONSE_MODE_LABELS: Partial<Record<ResponseMode, string>> = {
-  explanation: 'Explanation',
-  visualization: 'Visualization',
-  simulation: 'Simulation',
-  workflow: 'Workflow',
-  composite: 'Composite',
-};
-
 /** Compact, honest turn duration: "820ms", "2.3s", "1m 5s". */
 function formatTurnDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;
@@ -256,7 +245,7 @@ const AssistantContent = memo(function AssistantContent(props: AssistantContentP
   );
 });
 
-export function ChatHistory({ messages, compact = false, sourceThreadId, onEditMessage, onResendMessage, onRetryMessage, onOpenAttachment, onFeedback, onQuote, onFollowup, onOpenCanvas, canvasMessageId, scrollRef: externalScrollRef, bottomInset }: ChatHistoryProps) {
+export function ChatHistory({ messages, compact = false, sourceThreadId, onEditMessage, onResendMessage, onRetryMessage, onOpenAttachment, onFeedback, onQuote, onFollowup, canvasMessageId, scrollRef: externalScrollRef, bottomInset }: ChatHistoryProps) {
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const scrollRef = externalScrollRef ?? internalScrollRef;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -650,19 +639,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
     setFlashId(messageId);
     window.setTimeout(() => setFlashId((current) => (current === messageId ? null : current)), 1400);
   }, [scrollRef]);
-
-  const quoteMessage = (msg: Message) => {
-    if (!onQuote || !msg.content.trim()) return;
-    const bounded = boundQuote(msg.content);
-    if (!bounded.text) return;
-    onQuote({
-      text: bounded.text,
-      messageId: msg.id,
-      role: msg.role,
-      ...(msg.author?.name ? { author: msg.author.name } : {}),
-      ...(bounded.truncated ? { truncated: true } : {}),
-    });
-  };
 
   // Selected-text quoting. Only selections inside a `[data-quotable-content]`
   // block count, so quoting an activity row, toolbar or attachment chip cannot
@@ -1058,6 +1034,9 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                       </div>
                     );
                   })()}
+                  {msg.analysis ? (
+                    <ComputedFigures analysis={msg.analysis} runId={msg.runId} compact={compact} />
+                  ) : null}
                   {!working && msg.content && !msg.error && !restatesError(msg.content, msg.error) && (
                     <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground/60">
                       {AI_OUTPUT_FULL}
@@ -1097,17 +1076,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                   ) : null}
                   {!working && (msg.content || msg.model?.model || msg.durationMs != null) && (
                     <div className="hover-reveal mt-1 flex w-full flex-wrap items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                      {msg.responsePlan && RESPONSE_MODE_LABELS[msg.responsePlan.mode] && (
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded-full border border-border/50 bg-accent/40 px-2 py-0.5 font-medium text-muted-foreground',
-                            compact ? 'text-[10px]' : 'text-[11px]',
-                          )}
-                          title={`Presented as: ${RESPONSE_MODE_LABELS[msg.responsePlan.mode]} (chosen by the response orchestrator)`}
-                        >
-                          {RESPONSE_MODE_LABELS[msg.responsePlan.mode]}
-                        </span>
-                      )}
                       {msg.durationMs != null && (
                         <span
                           className={cn(
@@ -1132,44 +1100,11 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                             {copiedId === msg.id ? <Check size={11} /> : <Copy size={11} />}
                           </button>
                           <TtsButton content={msg.content} speakKey={msg.id} />
-                          {onQuote && (
-                            <button
-                              type="button"
-                              onClick={() => quoteMessage(msg)}
-                              className="flex items-center rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                              title="Quote this response"
-                              aria-label="Quote this response"
-                            >
-                              <MessageSquareText size={11} />
-                            </button>
-                          )}
-                          {onOpenCanvas && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenCanvas(msg)}
-                              className="flex items-center rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                              title="Open in Canvas (read at full width)"
-                              aria-label="Open in Canvas"
-                            >
-                              <SquarePen size={11} />
-                            </button>
-                          )}
                           <QuantNotebookCta
                             assistantContent={msg.content}
                             userPrompt={msgIndex > 0 && messages[msgIndex - 1]?.role === 'user' ? messages[msgIndex - 1].content : undefined}
                             toolNames={msg.activities?.map((a) => a.name)}
                           />
-                          {onRetryMessage && (
-                            <button
-                              type="button"
-                              onClick={() => onRetryMessage(msg.id)}
-                              className="flex items-center rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                              title="Regenerate response"
-                              aria-label="Regenerate response"
-                            >
-                              <RotateCcw size={11} />
-                            </button>
-                          )}
                           {onFeedback && (
                             <span className="ml-0.5 flex items-center gap-0.5 border-l border-border/40 pl-1.5">
                               <button
