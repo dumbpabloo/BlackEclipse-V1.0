@@ -149,7 +149,7 @@ export function ToolCards({ activities, compact = false }: { activities?: Activi
     .slice(0, 6);
   if (cards.length === 0) return null;
   return (
-    <div className={cn("mt-2 grid min-w-0 gap-2", compact ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2")}>
+    <div className={cn("mt-2 grid w-full min-w-0 gap-2", compact ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2")}>
       {cards.map((item) => (
         <ToolCardView key={item.id} card={item.card} compact={compact} />
       ))}
