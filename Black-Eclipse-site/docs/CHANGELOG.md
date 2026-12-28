@@ -6,6 +6,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-28
 
+- **fix(desktop): open the native window maximized at full work-area size.** Replaced emulated maximize (fill_work_area + delayed resize) with native win.maximize()/unmaximize(), opened the builder at the monitor work area immediately, and forced the saved maximized preference true at launch so a stale half-size state cannot reopen. Title-bar dragging and Windows Snap work normally again.
 - **fix(chat): stop auto-opening the Notebook workbench and make tool-result cards full width.** Removed the live-turn effect that opened the Notebook workbench as soon as a conversation started producing code; the Notebook now opens only when the user clicks the Notebook button or selects it from the Workbench launcher. Tool-result cards (e.g. Price history) now use the full transcript width instead of shrinking to the left.
 
 ## 2026-12-27
