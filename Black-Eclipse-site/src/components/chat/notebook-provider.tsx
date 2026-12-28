@@ -13,6 +13,8 @@ import { Code } from '@/lib/icons';
 import { useT } from '@/lib/i18n/use-t';
 import type { NotebookCell, NotebookCellType } from '@/lib/chat/notebook-types';
 import { useNotebookBridge } from '@/lib/chat/notebook-workbench-bridge';
+import { markNotebookEnabled, useNotebookForced } from '@/lib/chat/notebook-availability';
+import { PENDING_NOTEBOOK_EVENT, takePendingNotebookSeed } from '@/lib/chat/notebook-handoff';
 import { useWorkbenchStore } from '@/lib/workbench/store';
 import {
   readNotebook,
@@ -31,6 +33,8 @@ export interface ChartCellSeed {
 export interface NotebookContextValue {
   chatId: string | null;
   cells: NotebookCell[];
+  /** True only for code conversations (or explicit notebook opt-in). */
+  enabled: boolean;
   isOpen: boolean;
   busy: boolean;
   open: () => void;
@@ -93,7 +97,7 @@ function makeCell(chatId: string, source: string, extra: Partial<NotebookCell> =
 export function NotebookButton({ className }: { className?: string }) {
   const t = useT();
   const notebook = useNotebook();
-  if (!notebook || !notebook.chatId) return null;
+  if (!notebook || !notebook.chatId || !notebook.enabled) return null;
   return (
     <button
       type="button"
@@ -112,14 +116,19 @@ export function NotebookButton({ className }: { className?: string }) {
 
 export function NotebookProvider({
   chatId,
+  codeEnabled = false,
   onAskAgent,
   children,
 }: {
   chatId: string | null;
+  /** True when the conversation transcript shows real code activity. */
+  codeEnabled?: boolean;
   onAskAgent?: (prompt: string) => void;
   children: ReactNode;
 }) {
   const t = useT();
+  const forced = useNotebookForced(chatId);
+  const enabled = Boolean(chatId) && (codeEnabled || forced);
   const [cells, setCells] = useState<NotebookCell[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -128,16 +137,34 @@ export function NotebookProvider({
   cellsRef.current = cells;
   const execCounterRef = useRef(0);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadedChatRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    if (!chatId) {
+    if (loadedChatRef.current !== chatId) {
+      loadedChatRef.current = chatId;
+      cellsRef.current = [];
       setCells([]);
+    }
+    if (!chatId || !enabled) {
       return () => { cancelled = true; };
     }
     void readNotebook(chatId)
       .then((document) => {
-        if (!cancelled) setCells(document.cells);
+        if (cancelled) return;
+        // Keep any cell already authored live/user-side while the read was in
+        // flight; persisted cells fill the rest in their stored order.
+        const current = cellsRef.current;
+        if (current.length === 0) {
+          cellsRef.current = document.cells;
+          setCells(document.cells);
+          return;
+        }
+        const byId = new Map(document.cells.map((cell) => [cell.id, cell] as const));
+        for (const cell of current) byId.set(cell.id, cell);
+        const merged = [...byId.values()];
+        cellsRef.current = merged;
+        setCells(merged);
       })
       .catch(() => {
         if (!cancelled) setNotice(t('notebook.saveFailed'));
@@ -146,7 +173,7 @@ export function NotebookProvider({
       cancelled = true;
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [chatId, t]);
+  }, [chatId, enabled, t]);
 
   const persist = useCallback((next: NotebookCell[], immediate = true) => {
     if (!chatId) return;
@@ -165,7 +192,9 @@ export function NotebookProvider({
   }, [persist]);
 
   const open = useCallback(() => {
-    if (chatId && cellsRef.current.length === 0) {
+    if (!chatId) return;
+    markNotebookEnabled(chatId);
+    if (cellsRef.current.length === 0) {
       commit([makeCell(chatId, templateSource(), { cellType: 'code', author: 'user' })]);
     }
     setIsOpen(true);
@@ -231,6 +260,7 @@ export function NotebookProvider({
 
   const syncAgentCells = useCallback((incoming: NotebookCell[], groupId?: string) => {
     if (!chatId || incoming.length === 0) return;
+    markNotebookEnabled(chatId);
     let changed = false;
     const next = [...cellsRef.current];
     for (const raw of incoming) {
@@ -266,6 +296,7 @@ export function NotebookProvider({
 
   const openWithCode = useCallback((source: string) => {
     if (!chatId) return;
+    markNotebookEnabled(chatId);
     const trimmed = source.trim();
     if (!trimmed) {
       setIsOpen(true);
@@ -295,6 +326,7 @@ export function NotebookProvider({
 
   const createChartCell = useCallback((seed: ChartCellSeed) => {
     if (!chatId) return;
+    markNotebookEnabled(chatId);
     const cell = makeCell(chatId, seed.source, {
       chartBlockId: seed.chartBlockId,
       inputs: seed.inputs,
@@ -308,6 +340,31 @@ export function NotebookProvider({
         : t('notebook.startingScript'),
     );
   }, [chatId, commit, t]);
+
+  // Consume a chart seed handed off by a non-chat surface (PythonChart) once
+  // this provider is mounted, or immediately if the chat is already mounted.
+  useEffect(() => {
+    if (!chatId) return;
+    const consume = (detail?: unknown) => {
+      const seed =
+        detail && typeof detail === 'object' && 'source' in detail
+          ? (detail as { source: string; chartBlockId?: string; inputs?: Record<string, unknown>; unsupported?: string[] })
+          : takePendingNotebookSeed();
+      if (!seed || typeof seed.source !== 'string' || !seed.source.trim()) return;
+      createChartCell({
+        source: seed.source,
+        chartBlockId: seed.chartBlockId,
+        inputs: seed.inputs ?? {},
+        unsupported: seed.unsupported,
+      });
+    };
+    consume();
+    const onPending = (event: Event) => {
+      consume((event as CustomEvent).detail);
+    };
+    window.addEventListener(PENDING_NOTEBOOK_EVENT, onPending);
+    return () => window.removeEventListener(PENDING_NOTEBOOK_EVENT, onPending);
+  }, [chatId, createChartCell]);
 
   const updateSource = useCallback((id: string, source: string) => {
     const next = cellsRef.current.map((cell) =>
@@ -416,6 +473,8 @@ export function NotebookProvider({
       busy,
       notice,
       addCell,
+      createChartCell,
+      openWithCode,
       insertCellAfter,
       duplicateCell,
       updateSource,
@@ -436,6 +495,8 @@ export function NotebookProvider({
     busy,
     notice,
     addCell,
+    createChartCell,
+    openWithCode,
     insertCellAfter,
     duplicateCell,
     updateSource,
@@ -453,6 +514,7 @@ export function NotebookProvider({
       value={{
         chatId,
         cells,
+        enabled,
         isOpen,
         busy,
         open,

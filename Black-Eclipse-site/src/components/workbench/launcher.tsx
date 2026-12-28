@@ -18,11 +18,17 @@ export function WorkbenchLauncher({
   tasks,
   onOpenView,
   onOpenConversation,
+  notebookEnabled = true,
 }: {
   tasks: BackgroundTask[];
   onOpenView: (view: WorkbenchView) => void;
   onOpenConversation?: (id: string) => void;
+  /** Notebook is only offered for conversations that involve code. */
+  notebookEnabled?: boolean;
 }) {
+  const views = notebookEnabled
+    ? WORKBENCH_VIEWS
+    : WORKBENCH_VIEWS.filter((view) => view.id !== 'notebook');
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-3 pt-2">
@@ -42,7 +48,7 @@ export function WorkbenchLauncher({
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-2">
         <p className="px-2 pb-1 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/60">Tools</p>
         <ul className="space-y-0.5">
-          {WORKBENCH_VIEWS.map((view) => (
+          {views.map((view) => (
             <li key={view.id}>
               <button
                 type="button"

@@ -5,7 +5,7 @@
 // tab header, so it opens under the tabs instead of beside the whole window.
 // Closed-by-default; the title-bar button or Ctrl+Alt+B opens it.
 
-import { useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent } from 'react';
 import dynamic from '@/lib/compat/next-dynamic';
 import { ArrowLeft, FileJson, ListChecks, Plus, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -71,11 +71,14 @@ export function WorkbenchSidebar({
   conversations = [],
   onOpenConversation,
   hidden = false,
+  notebookEnabled = true,
 }: {
   conversations?: ReadonlyArray<ConversationTitle>;
   onOpenConversation?: (id: string) => void;
   /** Immersive surfaces hide the panel without losing its state. */
   hidden?: boolean;
+  /** Notebook tab/launcher entry is only offered in code conversations. */
+  notebookEnabled?: boolean;
 }) {
   useHydrateWorkbench();
   const open = useWorkbenchStore((s) => s.open);
@@ -105,6 +108,21 @@ export function WorkbenchSidebar({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [toggle]);
 
+  const visibleTabs = useMemo(
+    () => (notebookEnabled ? tabs : tabs.filter((tab) => !(tab.kind === 'view' && tab.view === 'notebook'))),
+    [notebookEnabled, tabs],
+  );
+
+  // Switching to a normal chat must not leave the notebook panel on screen.
+  // Keep the tab in the store (so returning to a code chat restores it) but
+  // fall back to another open tab, or the launcher, while it is ineligible.
+  useEffect(() => {
+    if (notebookEnabled || view !== 'notebook') return;
+    const fallback = [...visibleTabs].reverse().find((tab) => tab.id !== 'notebook');
+    if (fallback) activateTab(fallback.id);
+    else back();
+  }, [notebookEnabled, view, visibleTabs, activateTab, back]);
+
   const startResize = (event: ReactPointerEvent) => {
     resizeStart.current = { x: event.clientX, width };
     setResizing(true);
@@ -122,7 +140,7 @@ export function WorkbenchSidebar({
 
   if (hidden || !open) return null;
 
-  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const activeTab = visibleTabs.find((tab) => tab.id === activeTabId) ?? null;
   const activeReport = activeTab?.kind === 'report' ? activeTab : null;
   const showTitle = activeTab ? tabMeta(activeTab).label : 'Workbench';
 
@@ -179,13 +197,13 @@ export function WorkbenchSidebar({
         </button>
       </header>
 
-      {tabs.length > 0 && (
+      {visibleTabs.length > 0 && (
         <nav
           role="tablist"
           aria-label="Workbench tabs"
           className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border/10 bg-[#070809] px-2 py-1.5"
         >
-          {tabs.map((tab) => {
+          {visibleTabs.map((tab) => {
             const meta = tabMeta(tab);
             const Icon = meta.icon;
             const active = tab.id === activeTabId && view !== 'launcher';
@@ -237,11 +255,12 @@ export function WorkbenchSidebar({
       )}
 
       <div className="min-h-0 flex-1 bg-[#090A0A]">
-        {view === 'launcher' ? (
+        {view === 'launcher' || (view === 'notebook' && !notebookEnabled) ? (
           <WorkbenchLauncher
             tasks={tasks}
             onOpenView={openView}
             onOpenConversation={onOpenConversation}
+            notebookEnabled={notebookEnabled}
           />
         ) : view === 'report' ? (
           activeReport ? (

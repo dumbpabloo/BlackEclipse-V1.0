@@ -443,7 +443,7 @@ export function NotebookCellView({
         </div>
       )}
 
-      {plotlyFigures.length === 0 && images.length > 0 && (
+      {images.length > 0 && (
         <div className="mt-2.5 space-y-2">
           {images.map((artifact) => (
             <figure key={artifact.id ?? artifact.name} className="glass-card-subtle rounded-xl p-2">

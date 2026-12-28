@@ -23,7 +23,7 @@
 // above the Command Center fullscreen overlay (z-[80]) — so the shell's single
 // instance also covers fullscreen and no per-overlay copy is needed.
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUp, Bot, Maximize2, Minimize2, Minus, Pause, Plus, SquarePen, Trash2,
@@ -44,6 +44,8 @@ import { FileSourcePicker } from '@/components/workspace/file-source-picker';
 import type { PickedFile } from '@/lib/chat/file-sources';
 import { CHAT_FOCUS_EVENT } from '@/hooks/use-chat-focus-keybind';
 import { useAgentRun } from '@/lib/agent/use-agent-run';
+import { conversationHasCode } from '@/lib/chat/code-session';
+import { markNotebookEnabled } from '@/lib/chat/notebook-availability';
 import { takeNextFor } from '@/lib/chat/queue-store';
 import { runManager } from '@/lib/agent/run-manager';
 import { useChatModel } from '@/lib/agent/use-chat-model';
@@ -176,6 +178,7 @@ export function ChatDock({
 }: ChatDockProps) {
   const [mounted, setMounted] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const codeConversation = useMemo(() => conversationHasCode(messages), [messages]);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   // Prompts submitted while this dock's agent is replying. They run in order
@@ -240,6 +243,11 @@ export function ChatDock({
   }, [voiceActive]);
   const sessionIdRef = useRef<string>('dock-temp');
   const [dockSessionId, setDockSessionId] = useState<string>('dock-temp');
+  useEffect(() => {
+    if (codeConversation && dockSessionId && dockSessionId !== 'dock-temp') {
+      markNotebookEnabled(dockSessionId);
+    }
+  }, [codeConversation, dockSessionId]);
   const [pickerMode, setPickerMode] = useState<'all' | 'images' | null>(null);
   // A goal turn is a background task; mirror it so the send button is Pause.
   const goalRun = useGoalRunning(dockSessionId);
@@ -824,7 +832,7 @@ export function ChatDock({
       )}
       data-nodrag
     >
-      <NotebookProvider chatId={dockSessionId}>
+      <NotebookProvider chatId={dockSessionId} codeEnabled={codeConversation}>
       <div className="pointer-events-auto flex w-[min(480px,100%)] flex-col gap-2">
         {minimized ? (
           // Minimized: a compact pill. Click restores; drag repositions (the
