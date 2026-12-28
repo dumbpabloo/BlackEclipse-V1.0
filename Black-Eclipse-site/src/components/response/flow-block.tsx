@@ -73,7 +73,7 @@ function PathCard({ path, large }: { path: FlowPath; large?: boolean }) {
           <StatusGlyph status={path.status} />
         </p>
         {path.description && (
-          <p className={cn('mt-0.5 leading-snug text-muted-foreground/85', large ? 'text-[12px]' : 'text-[11px]')}>
+          <p className={cn('mt-0.5 break-words leading-snug text-muted-foreground/85', large ? 'text-[12px]' : 'text-[11px]')}>
             {path.description}
           </p>
         )}
@@ -87,11 +87,11 @@ function StepColumn({ step, large }: { step: FlowStep; large?: boolean }) {
     <li className={cn('w-full min-w-0 sm:w-auto', large ? 'sm:max-w-[20rem]' : 'sm:max-w-[16rem]')}>
       <div className={cn('glass-card-subtle flex w-full flex-col items-center rounded-xl text-center', large ? 'gap-3 px-7 py-6' : 'gap-2.5 px-5 py-4')}>
         <IconGlyph icon={step.icon} size={large ? 28 : 20} box={large ? 'h-14 w-14' : 'h-10 w-10'} />
-        <p className={cn('font-medium text-foreground', large ? 'text-[15px]' : 'text-[13px]')} title={step.label}>
+        <p className={cn('break-words font-medium text-foreground', large ? 'text-[15px]' : 'text-[13px]')} title={step.label}>
           {step.label}
         </p>
         {step.description && (
-          <p className={cn('leading-snug text-muted-foreground/85', large ? 'text-[13px]' : 'text-[11.5px]')}>
+          <p className={cn('break-words leading-snug text-muted-foreground/85', large ? 'text-[13px]' : 'text-[11.5px]')}>
             {step.description}
           </p>
         )}

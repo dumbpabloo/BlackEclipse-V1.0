@@ -1,93 +1,154 @@
 'use client';
 
-// ── DiagramBlock — dependency-free SVG renderer for layered diagrams ──────────
-// Renders the deterministic layout from `lib/response/diagram-layout`. Read-only
-// (no graph editing) — editing is not declared by the contract. Large diagrams
-// scroll inside a bounded viewport and expose a text alternative for a11y.
+// ── DiagramBlock — static node/edge diagram (ELK layout, wrapped labels) ─────
+// Layout is measured from wrapped text and verified for zero overlaps; long or
+// dense graphs fall back to a numbered edge-label legend under the SVG.
 
-import { useMemo } from 'react';
-import { layoutDiagram } from '@/lib/response/diagram-layout';
-import type { DiagramBlock as DiagramBlockType, DiagramNode } from '@/lib/response/contract';
+import { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Maximize2, Minimize2 } from '@/lib/icons';
+import type { DiagramBlock as DiagramBlockType } from '@/lib/response/contract';
 import { cn } from '@/lib/utils';
-
-const TONE_CLASS: Record<DiagramNode['tone'], { fill: string; stroke: string; text: string }> = {
-  neutral: { fill: 'rgba(148,163,184,0.10)', stroke: 'rgba(148,163,184,0.45)', text: 'currentColor' },
-  info: { fill: 'rgba(96,165,250,0.12)', stroke: 'rgba(96,165,250,0.55)', text: 'currentColor' },
-  success: { fill: 'rgba(34,197,94,0.12)', stroke: 'rgba(34,197,94,0.55)', text: 'currentColor' },
-  warning: { fill: 'rgba(251,191,36,0.12)', stroke: 'rgba(251,191,36,0.55)', text: 'currentColor' },
-  danger: { fill: 'rgba(244,63,94,0.12)', stroke: 'rgba(244,63,94,0.55)', text: 'currentColor' },
-};
+import { DiagramLabelNotes, DiagramLegend, DiagramSvg } from './diagram-svg';
+import { useDiagramLayout, useElementWidth } from './diagram-hooks';
 
 export interface DiagramBlockProps {
   block: DiagramBlockType;
   className?: string;
 }
 
+function ExpandableDiagram({
+  block,
+  layout,
+  markerId,
+  expanded,
+  onClose,
+}: {
+  block: DiagramBlockType;
+  layout: NonNullable<ReturnType<typeof useDiagramLayout>['layout']>;
+  markerId: string;
+  expanded: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <div className="glass-card-subtle overflow-auto rounded-xl p-3">
+        <div className="mx-auto w-max">
+          <DiagramSvg layout={layout} markerId={markerId} zoom={1} />
+        </div>
+      </div>
+      <DiagramLegend legend={layout.legend} />
+      <DiagramLabelNotes layout={layout} />
+
+      {expanded && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={block.title ? `${block.title} (expanded)` : 'Diagram (expanded)'}
+          className="fixed inset-0 z-[135] flex items-center justify-center bg-black/80 p-6 backdrop-blur-md"
+          onClick={onClose}
+        >
+          <div
+            className="glass-card flex max-h-[90vh] w-[min(94vw,1200px)] flex-col overflow-hidden rounded-2xl border border-white/10"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="flex items-center justify-between border-b border-white/10 px-4 py-2">
+              <span className="text-sm font-semibold text-foreground">{block.title || 'Diagram'}</span>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <Minimize2 size={12} />
+                <span>Close</span>
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-auto p-6">
+              <div className="mx-auto w-max">
+                <DiagramSvg layout={layout} markerId={`${markerId}-full`} zoom={1} />
+              </div>
+              <DiagramLegend legend={layout.legend} />
+              <DiagramLabelNotes layout={layout} />
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 export function DiagramBlock({ block, className }: DiagramBlockProps) {
-  const layout = useMemo(() => layoutDiagram(block), [block]);
-  const describedBy = `diagram-alt-${block.id ?? 'anon'}`;
+  const markerId = `diagram-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const describedBy = `diagram-alt-${block.id ?? markerId}`;
+  const [containerRef, containerWidth] = useElementWidth<HTMLDivElement>(720);
+  const { layout, error } = useDiagramLayout(block, containerWidth - 24);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [expanded]);
+
+  const visibleDiagnostics = (layout?.diagnostics ?? []).filter(
+    (line) => !line.startsWith('Layout switched') && !line.startsWith('Edge labels were moved'),
+  );
 
   return (
-    <figure className={cn('w-full', className)}>
-      {block.title && <figcaption className="mb-2 text-sm font-semibold text-foreground">{block.title}</figcaption>}
-      <div className="glass-card-subtle overflow-auto rounded-xl p-3">
-        <svg
-          role="img"
-          aria-describedby={describedBy}
-          viewBox={`0 0 ${layout.width} ${layout.height}`}
-          width={layout.width}
-          height={layout.height}
-          className="max-w-none"
+    <figure className={cn('w-full', className)} ref={containerRef}>
+      {(block.title || layout) && (
+        <figcaption className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
+          <span className="min-w-0 break-words">{block.title}</span>
+          {layout && (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              aria-label="Expand diagram"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground hover:bg-white/5 hover:text-foreground cursor-pointer"
+            >
+              <Maximize2 size={11} />
+              <span>Expand</span>
+            </button>
+          )}
+        </figcaption>
+      )}
+
+      {error ? (
+        <div className="glass-card-subtle rounded-xl p-3 text-[11px] text-muted-foreground">
+          <p>Diagram could not be laid out: {error}</p>
+          {block.description && <p className="mt-1">{block.description}</p>}
+        </div>
+      ) : !layout ? (
+        <div
+          className="glass-card-subtle flex min-h-[120px] items-center justify-center rounded-xl p-3 text-[11px] text-muted-foreground/70"
+          aria-busy="true"
         >
-          <defs>
-            <marker id="eclipse-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(148,163,184,0.7)" />
-            </marker>
-          </defs>
-          {layout.edges.map((edge, i) => (
-            <g key={i}>
-              <path
-                d={edge.path}
-                fill="none"
-                stroke="rgba(148,163,184,0.55)"
-                strokeWidth={1.5}
-                strokeDasharray={edge.dashed ? '5 4' : undefined}
-                markerEnd="url(#eclipse-arrow)"
-              />
-              {edge.label && (
-                <text x={edge.labelX} y={edge.labelY} fontSize={10} fill="#94a3b8" textAnchor="middle">
-                  {edge.label}
-                </text>
-              )}
-            </g>
-          ))}
-          {layout.nodes.map((node) => {
-            const tone = TONE_CLASS[node.tone];
-            return (
-              <g key={node.id}>
-                <rect
-                  x={node.x}
-                  y={node.y}
-                  width={node.width}
-                  height={node.height}
-                  rx={10}
-                  fill={tone.fill}
-                  stroke={tone.stroke}
-                  strokeWidth={1.25}
-                />
-                <text x={node.x + node.width / 2} y={node.y + node.height / 2} dominantBaseline="middle" textAnchor="middle" fontSize={12} fill={tone.text}>
-                  {node.label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+          Laying out diagram…
+        </div>
+      ) : (
+        <ExpandableDiagram
+          block={block}
+          layout={layout}
+          markerId={markerId}
+          expanded={expanded}
+          onClose={() => setExpanded(false)}
+        />
+      )}
+
       <figcaption id={describedBy} className="sr-only">
-        {block.description ?? `Diagram with ${layout.nodes.length} nodes and ${layout.edges.length} edges.`}
+        {block.description ?? `Diagram with ${block.nodes.length} nodes and ${block.edges.length} edges.`}
       </figcaption>
-      {layout.diagnostics.length > 0 && (
-        <p className="mt-1 text-[11px] text-amber-400/80">{layout.diagnostics.join(' ')}</p>
+      {visibleDiagnostics.length > 0 && (
+        <p className="mt-1 text-[11px] text-amber-400/80">{visibleDiagnostics.join(' ')}</p>
       )}
     </figure>
   );

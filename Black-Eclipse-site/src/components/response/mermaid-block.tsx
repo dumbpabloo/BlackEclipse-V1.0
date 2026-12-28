@@ -70,6 +70,12 @@ export function MermaidBlock({ diagram, title, description }: MermaidBlockProps)
         securityLevel: 'strict',
         theme: isDark ? 'dark' : 'default',
         fontFamily: 'var(--font-sans, sans-serif)',
+        // Long labels wrap inside nodes and diagrams scale to the chat width
+        // instead of overflowing or colliding.
+        flowchart: { useMaxWidth: true, htmlLabels: true, wrappingWidth: 220, padding: 12 },
+        sequence: { useMaxWidth: true, wrap: true },
+        class: { useMaxWidth: true },
+        state: { useMaxWidth: true },
       });
       return mermaid.render(`${baseId}-${retryCount}-svg`, source);
     })

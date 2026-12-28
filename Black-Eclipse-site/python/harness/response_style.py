@@ -167,7 +167,18 @@ _MODULES: tuple[DesignModule, ...] = (
             "by name; supply its required fields (for example `values` for "
             "box/violin/histogram, `matrix` for heatmap/candlestick/surface, "
             "`labels`+`values` for funnel/treemap/sunburst, `labels`+`sources`+"
-            "`targets`+`weights` for sankey)."
+            "`targets`+`weights` for sankey).\n"
+            "DRAW WITH THE RIGHT ENGINE. Interactive exploration, dashboards, 3D "
+            "surfaces and linked multi-panel zoom -> Plotly (`python_chart` or a "
+            "chart block). Statistical/econometric diagnostics (ACF/PACF, QQ, "
+            "residuals, pairplots, clustermaps, SHAP, Bayesian posteriors) -> "
+            "Seaborn/Matplotlib/Statsmodels/ArviZ in `analysis_run` or a notebook. "
+            "Publication-grade OHLCV candles + volume + indicator tearsheets -> "
+            "mplfinance/quantstats. A `computed_figure` block may carry either "
+            "interactive Plotly JSON (`plotly`) or a high-DPI Matplotlib/Seaborn/"
+            "SHAP/ArviZ `artifact` (artifactId/name) with optional `code`; the "
+            "chat also renders `analysis_run` figures automatically with a "
+            "focus view and Edit code. Never label a figure as evidence."
         ),
         examples=(
             (
@@ -271,9 +282,13 @@ _MODULES: tuple[DesignModule, ...] = (
             "flowchart in Mermaid. `node_graph` is the same layout but SELECTABLE, "
             "so a node can reveal `detail`; use it for architectures and "
             "dependencies. `flow` is responsive cards for an ordered process with "
-            "branching paths. `mermaid` is ONLY for sequence, ER, class and Gantt "
-            "diagrams. Keep node ids stable and edges pointing at real ids; a "
-            "label is not an id. Do not draw a chart with a diagram."
+            "branching paths; prefer `flow` for linear step-by-step processes. "
+            "`mermaid` is ONLY for sequence, ER, class and Gantt diagrams. Keep "
+            "node ids stable and edges pointing at real ids; a label is not an id. "
+            "Keep node labels to short noun phrases (about 2–5 words) and edge labels "
+            "to short verbs/prepositions (about 1–3 words); put explanations in "
+            "`description`, node `detail`, or the surrounding prose — never a long "
+            "sentence on an edge. Do not draw a chart with a diagram."
         ),
         examples=(
             (
