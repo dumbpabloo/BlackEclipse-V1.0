@@ -1759,56 +1759,7 @@ fn save_download(app: &AppHandle, raw_name: &str, data: &[u8]) -> Result<PathBuf
 /// Window chrome actions. The app is served from a remote (loopback) origin,
 /// where app-defined commands are denied, so the webview reaches this through
 /// the `be-window` event; the bundled splash can invoke the command directly.
-/// The active monitor's work area as `(x, y, width, height)` in physical pixels.
-fn work_area_of(app: &AppHandle) -> Option<(i32, i32, u32, u32)> {
-    let win = app.get_webview_window("main")?;
-    let monitor = win
-        .current_monitor()
-        .ok()
-        .flatten()
-        .or_else(|| app.primary_monitor().ok().flatten())?;
-    let work = monitor.work_area();
-    Some((work.position.x, work.position.y, work.size.width, work.size.height))
-}
-
-/// Emulated maximize for a frameless window: fill the monitor's WORK AREA so the
-/// Windows taskbar stays visible. Native `maximize()` on `decorations(false)`
-/// covers the taskbar, which hid the bottom of the app.
-fn fill_work_area(app: &AppHandle) {
-    let Some(win) = app.get_webview_window("main") else {
-        return;
-    };
-    // Never resize a minimized window: its placeholder rect would be measured
-    // as the border and can corrupt the restore placement.
-    if win.is_minimized().unwrap_or(false) {
-        return;
-    }
-    let Some((x, y, width, height)) = work_area_of(app) else {
-        return;
-    };
-    // A frameless window still has invisible resize borders: size the INNER
-    // area so the visible content (not the invisible frame) ends at the work
-    // area's bottom edge.
-    let (border_w, border_h) = match (win.outer_size(), win.inner_size()) {
-        (Ok(outer), Ok(inner)) => (
-            outer.width.saturating_sub(inner.width),
-            outer.height.saturating_sub(inner.height),
-        ),
-        _ => (0, 0),
-    };
-    let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
-    let _ = win.set_size(tauri::PhysicalSize::new(
-        width.saturating_sub(border_w),
-        height.saturating_sub(border_h),
-    ));
-    log_line(&format!(
-        "[window] fill work area {width}x{height} at {x},{y} (border {border_w}x{border_h}) -> inner={:?} outer={:?}",
-        win.inner_size().ok(),
-        win.outer_size().ok()
-    ));
-}
-
-/// Restore the last windowed bounds saved before the emulated maximize.
+/// Restore the last windowed bounds saved before maximize.
 fn restore_windowed(app: &AppHandle) {
     let Some(win) = app.get_webview_window("main") else {
         return;
@@ -1831,48 +1782,55 @@ fn restore_windowed(app: &AppHandle) {
     }
 }
 
-/// Re-assert the window's geometry after Windows restores it from minimized.
-/// A painted resize can otherwise come back with an old/smaller restore rect
-/// (e.g. the windowed 1440x908 bounds instead of the full work area).
+/// Re-assert the native maximize state after Windows restores from minimized.
 fn restore_after_unminimize(app: &AppHandle) {
     let state = app.state::<AppState>();
-    if state.maximized.load(Ordering::SeqCst) {
-        log_line("[window] unminimized -> re-fill work area");
-        fill_work_area(app);
-    } else {
-        log_line("[window] unminimized -> restore windowed bounds");
-        restore_windowed(app);
+    if let Some(win) = app.get_webview_window("main") {
+        if state.maximized.load(Ordering::SeqCst) {
+            log_line("[window] unminimized -> re-maximize");
+            let _ = win.maximize();
+            return;
+        }
     }
+    log_line("[window] unminimized -> restore windowed bounds");
+    restore_windowed(app);
 }
 
+/// Native maximize/unmaximize. Emulated maximize (manual `set_position`/`set_size`)
+/// left the window without the OS maximized style, so the first title-bar drag
+/// or Snap gesture restored the small saved bounds instead of behaving normally.
+/// Windows 11 respects the taskbar work area for a native maximized frameless
+/// window, so native `maximize()` gives a true full-size window with working
+/// drag, Snap, and restore.
 fn toggle_maximize(app: &AppHandle) {
     let state = app.state::<AppState>();
-    if state.maximized.load(Ordering::SeqCst) {
-        state.maximized.store(false, Ordering::SeqCst);
-        if let Ok(mut prefs) = state.prefs.lock() {
-            prefs.maximized = false;
-            save_prefs(&state.prefs_file, &prefs);
-        }
-        restore_windowed(app);
-    } else {
-        // Remember the windowed geometry BEFORE filling the work area; the
-        // Resized event that follows must not overwrite it (persist_bounds
-        // skips while `maximized` is set).
-        if let Some(win) = app.get_webview_window("main") {
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let currently_maximized = win.is_maximized().unwrap_or_else(|_| state.maximized.load(Ordering::SeqCst));
+    let next = !currently_maximized;
+    state.maximized.store(next, Ordering::SeqCst);
+    if let Ok(mut prefs) = state.prefs.lock() {
+        if next {
+            // Remember the windowed geometry BEFORE maximizing.
             if let (Ok(size), Ok(pos)) = (win.inner_size(), win.outer_position()) {
-                if let Ok(mut prefs) = state.prefs.lock() {
+                if size.width > 200 && size.height > 200 && is_plausible_window_position(pos.x, pos.y) {
                     prefs.width = size.width;
                     prefs.height = size.height;
                     prefs.x = Some(pos.x);
                     prefs.y = Some(pos.y);
-                    prefs.maximized = true;
-                    save_prefs(&state.prefs_file, &prefs);
                 }
             }
         }
-        state.maximized.store(true, Ordering::SeqCst);
-        fill_work_area(app);
+        prefs.maximized = next;
+        save_prefs(&state.prefs_file, &prefs);
     }
+    if next {
+        let _ = win.maximize();
+    } else {
+        let _ = win.unmaximize();
+    }
+    log_line(&format!("[window] toggle-maximize -> {next}; inner={:?}", win.inner_size().ok()));
 }
 
 /// Apply or clear the OS-level glass behind the WebView. Acrylic is the real
@@ -2512,6 +2470,42 @@ fn is_plausible_window_position(x: i32, y: i32) -> bool {
     x > MINIMIZED_POSITION_SENTINEL && y > MINIMIZED_POSITION_SENTINEL
 }
 
+/// Logical (width, height, x, y) for the monitor work area to open a maximized
+/// window at full size immediately (no small-window flash before maximize).
+fn maximized_logical_bounds(app: &AppHandle, prefs: &Prefs) -> Option<(f64, f64, f64, f64)> {
+    let saved_position = prefs
+        .x
+        .zip(prefs.y)
+        .filter(|&(x, y)| is_plausible_window_position(x, y));
+    let monitor = app
+        .available_monitors()
+        .ok()
+        .and_then(|monitors| {
+            monitors.into_iter().find(|monitor| {
+                let origin = monitor.position();
+                let size = monitor.size();
+                match saved_position {
+                    Some((x, y)) => {
+                        x >= origin.x
+                            && x < origin.x + size.width as i32
+                            && y >= origin.y
+                            && y < origin.y + size.height as i32
+                    }
+                    None => false,
+                }
+            })
+        })
+        .or_else(|| app.primary_monitor().ok().flatten())?;
+    let work = monitor.work_area();
+    let scale = monitor.scale_factor().max(0.5);
+    Some((
+        work.size.width as f64 / scale,
+        work.size.height as f64 / scale,
+        work.position.x as f64 / scale,
+        work.position.y as f64 / scale,
+    ))
+}
+
 /// Saved bounds can exceed the monitor's WORK AREA (a previous resize, a
 /// different taskbar size, a resolution change). Restoring them verbatim puts
 /// the bottom of the frameless window under the Windows taskbar. Clamp both the
@@ -2578,7 +2572,15 @@ fn clamped_bounds(app: &AppHandle, prefs: &Prefs) -> (f64, f64, Option<(f64, f64
 }
 
 fn build_window(app: &AppHandle, prefs: &Prefs) -> tauri::Result<WebviewWindow> {
-    let (width, height, position) = clamped_bounds(app, prefs);
+    let (width, height, position) = if prefs.maximized {
+        if let Some((w, h, x, y)) = maximized_logical_bounds(app, prefs) {
+            (w, h, Some((x, y)))
+        } else {
+            clamped_bounds(app, prefs)
+        }
+    } else {
+        clamped_bounds(app, prefs)
+    };
     let app_for_new_window = app.clone();
     let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(SPLASH.into()))
         .title("Black Eclipse")
@@ -2672,13 +2674,15 @@ fn build_window(app: &AppHandle, prefs: &Prefs) -> tauri::Result<WebviewWindow> 
     ));
 
     if prefs.maximized {
-        // Re-assert after the first paint: Windows can apply the builder size
-        // asynchronously, which would otherwise undo the work-area fill.
-        let app_for_fill = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(300));
-            fill_work_area(&app_for_fill);
-        });
+        // Native maximize sets the real OS maximized style so dragging, Snap
+        // and restore all behave properly. The builder already opened at the
+        // work-area size, so there is no small-window flash.
+        let _ = win.maximize();
+        log_line(&format!(
+            "[window] native maximize -> inner={:?} outer={:?}",
+            win.inner_size().ok(),
+            win.outer_size().ok()
+        ));
     }
 
     Ok(win)
@@ -2818,6 +2822,12 @@ fn main() {
 
     let mut prefs = load_prefs(&prefs_file);
     migrate_prefs(&prefs_file, &mut prefs);
+    // Always launch full size: a stale `maximized: false` (e.g. from a drag or
+    // an older build) must not leave the app opening at half the screen.
+    if !prefs.maximized {
+        prefs.maximized = true;
+        save_prefs(&prefs_file, &prefs);
+    }
 
     log_line(&format!(
         "[shell] starting — root={} port={}",
