@@ -41,10 +41,6 @@ deterministic math, backtesting, portfolio tracking and gated trading behind one
 AI agent. Everything runs on your machine with your own model — no account, no
 telemetry, no hosted server.
 
-The app opens onto a terminal-style workspace: Dashboard, Market Screener, Charts,
-Portfolio, Journal, Market News, Market Bubbles, Economics, Price Alerts and the
-Eclipse Agent chat. The agent reaches the same tools from a single conversation.
-
 Three ideas shape it:
 
 - **A figure is computed, never asserted.** Arithmetic runs in Python with the
