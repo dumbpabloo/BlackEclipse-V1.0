@@ -141,6 +141,7 @@ def inspect_bars(
             if delta > step * 1.5:
                 missing = max(0, int(round(delta / step)) - 1)
                 previous, current = timestamps[i - 1], timestamps[i]
+                is_holiday_closure = False
                 if interval in ("1d", "1w"):
                     # FX/metals daily bars often carry a UTC rollover offset (e.g.
                     # Friday's bar stamped Thu 22:00 UTC and Monday's Sun 23:00 UTC).
@@ -152,6 +153,19 @@ def inspect_bars(
                             and 2 <= (current - previous).days <= 3
                         )
                     )
+                    if not weekend and interval == "1d" and str(asset_class or "").lower() != "crypto":
+                        from ..market.calendar import is_trading_day  # noqa: PLC0415
+
+                        span_days = (current.date() - previous.date()).days
+                        if 2 <= span_days <= 5:
+                            check_day = previous.date() + timedelta(days=1)
+                            all_closed = True
+                            while check_day < current.date():
+                                if is_trading_day(check_day):
+                                    all_closed = False
+                                    break
+                                check_day += timedelta(days=1)
+                            is_holiday_closure = all_closed
                 else:
                     # Intraday FX/equity bars stop at the weekend. A gap that
                     # spans a Saturday/Sunday is a market closure, not missing
@@ -167,6 +181,8 @@ def inspect_bars(
                         weekend = True
                 if weekend:
                     classification = "weekend"
+                elif is_holiday_closure:
+                    classification = "market_holiday"
                 elif str(asset_class or "").lower() != "crypto" and _session_break(
                     timestamps[i - 1], timestamps[i], expected
                 ):
@@ -180,7 +196,7 @@ def inspect_bars(
                     "classification": classification,
                 })
 
-    real_gaps = [g for g in gaps if g["classification"] not in ("weekend", "session_break")]
+    real_gaps = [g for g in gaps if g["classification"] not in ("weekend", "session_break", "market_holiday")]
     expected_bars = len(timestamps) + sum(g["missingBars"] for g in real_gaps)
     gap_ratio = (sum(g["missingBars"] for g in real_gaps) / expected_bars
                  if expected_bars else 0.0)

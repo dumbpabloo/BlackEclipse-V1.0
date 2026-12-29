@@ -2888,136 +2888,103 @@ select:-webkit-autofill {
 .be-side-nav .bots-text-scope,
 .be-side-content > .bots-text-scope { padding-top: 2px; }
 
-/* ── Paused bots: cold storage (grey, black, wide) ─────────────────────────
-   A paused bot stays in recency order, then leaves the 8px list gutter to
-   span the full 264px rail. Surface goes pure black, type drops to grey and
-   the ghost is a static greyscale frame (BotAvatar paused). Hover/focus swaps
-   the mute pause glyph for Resume + the existing menu; coarse pointers see
-   the controls without hover. */
+/* ── Paused bots: normal surface, monochrome ghost, hover action ───────────
+   The row stays on the same sidebar surface and inside the 8px gutter as live
+   bots — only the ghost becomes a static black & white frame (BotAvatar
+   paused). Hover/focus reveals the compact Play/Pause button plus the existing
+   menu; coarse pointers see the controls without hover. */
+.be-bot-row { position: relative; }
 .be-paused-avatar {
-  filter: grayscale(1) brightness(0.62) contrast(1.06);
-  opacity: 0.95;
-  transition: filter 220ms ease-out, opacity 220ms ease-out;
+  filter: grayscale(1) contrast(1.15) brightness(0.92);
+  opacity: 0.94;
+  transition: filter 200ms ease-out, opacity 200ms ease-out;
 }
-.be-bot-row[data-bot-state="paused"] {
-  position: relative;
-  margin: 2px -8px;
-  padding: 0;
-  gap: 0;
-  border-radius: 0;
-  border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
-  background: var(--background);
-  color: color-mix(in srgb, var(--foreground) 64%, transparent);
-  transition: background-color 180ms ease-out, border-color 180ms ease-out;
+.be-bot-row:hover .be-paused-avatar,
+.be-bot-row:focus-within .be-paused-avatar {
+  filter: grayscale(1) contrast(1.22) brightness(1.04);
 }
-.be-bot-row[data-bot-state="paused"] + .be-bot-row[data-bot-state="paused"] { margin-top: -1px; }
-.be-bot-row[data-bot-state="paused"]:hover,
-.be-bot-row[data-bot-state="paused"]:focus-within,
-.be-bot-row[data-bot-state="paused"][data-active="true"] {
-  background: color-mix(in srgb, var(--foreground) 1.5%, var(--background));
-  border-color: color-mix(in srgb, var(--foreground) 15%, transparent);
-}
-.be-bot-row[data-bot-state="paused"]:hover,
-.be-bot-row[data-bot-state="paused"]:focus-within,
-.be-bot-row[data-bot-state="paused"][data-active="true"] {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--foreground) 38%, transparent);
-}
-.be-bot-row[data-bot-state="paused"]:hover .be-paused-avatar,
-.be-bot-row[data-bot-state="paused"]:focus-within .be-paused-avatar,
-.be-bot-row[data-bot-state="paused"][data-active="true"] .be-paused-avatar {
-  filter: grayscale(1) brightness(0.8) contrast(1.06);
-}
-.be-bot-row[data-bot-state="paused"] .be-bot-row-main {
-  min-height: 58px;
-  padding: 8px 38px 8px 15px;
-  gap: 10px;
-  border-radius: 0;
-  transition: min-height 180ms ease-out, padding 180ms ease-out;
-}
+.be-bot-row .be-bot-row-main { transition: padding-right 150ms ease-out; }
+.be-bot-row:hover .be-bot-row-main,
+.be-bot-row:focus-within .be-bot-row-main { padding-right: 58px; }
 .be-bot-row[data-bot-state="paused"] .be-bot-row-name {
-  color: color-mix(in srgb, var(--foreground) 64%, transparent);
+  color: color-mix(in srgb, var(--foreground) 76%, transparent);
   transition: color 180ms ease-out;
 }
 .be-bot-row[data-bot-state="paused"]:hover .be-bot-row-name,
 .be-bot-row[data-bot-state="paused"]:focus-within .be-bot-row-name,
 .be-bot-row[data-bot-state="paused"][data-active="true"] .be-bot-row-name {
-  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+  color: var(--foreground);
 }
 .be-bot-row[data-bot-state="paused"] .be-bot-row-sub {
-  margin-top: 2px;
+  margin-top: 1px;
   font-family: var(--font-mono);
   font-size: 8.5px;
   line-height: 1.2;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   opacity: 1;
-  color: color-mix(in srgb, var(--foreground) 40%, transparent);
+  color: color-mix(in srgb, var(--foreground) 42%, transparent);
 }
 .be-bot-row-rest {
   position: absolute;
-  right: 15px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: -2px;
+  bottom: -2px;
   display: grid;
   place-items: center;
-  color: color-mix(in srgb, var(--foreground) 28%, transparent);
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 14%, var(--background));
+  background: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  color: color-mix(in srgb, var(--foreground) 58%, transparent);
   pointer-events: none;
   transition: opacity 140ms ease-out;
-}
-.be-bot-row[data-bot-state="paused"] > .be-bot-row-actions {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  padding-left: 22px;
-  background: linear-gradient(
-    to right,
-    transparent,
-    color-mix(in srgb, var(--foreground) 1.5%, var(--background)) 34%
-  );
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms ease-out;
-}
-.be-bot-row[data-bot-state="paused"]:hover > .be-bot-row-actions,
-.be-bot-row[data-bot-state="paused"]:focus-within > .be-bot-row-actions {
-  opacity: 1;
-  pointer-events: auto;
 }
 .be-bot-row[data-bot-state="paused"]:hover .be-bot-row-rest,
 .be-bot-row[data-bot-state="paused"]:focus-within .be-bot-row-rest {
   opacity: 0;
 }
+.be-bot-row > .be-bot-row-actions {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease-out;
+}
+.be-bot-row:hover > .be-bot-row-actions,
+.be-bot-row:focus-within > .be-bot-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.be-bot-row-toggle {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--foreground) 82%, transparent);
+}
+.be-bot-row-toggle:hover {
+  background: transparent;
+  color: var(--foreground);
+}
 .be-bot-row[data-bot-state="paused"] .be-bot-row-menu {
   color: color-mix(in srgb, var(--foreground) 56%, transparent);
 }
-.be-bot-row-resume {
-  border: 1px solid color-mix(in srgb, var(--foreground) 17%, transparent);
-  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
-  color: color-mix(in srgb, var(--foreground) 78%, transparent);
-}
-.be-bot-row-resume:hover {
-  border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
-  background: color-mix(in srgb, var(--foreground) 10%, var(--background));
-  color: var(--foreground);
-}
 @media (hover: none) {
-  .be-bot-row[data-bot-state="paused"] > .be-bot-row-actions {
+  .be-bot-row > .be-bot-row-actions {
     opacity: 1;
     pointer-events: auto;
   }
-  .be-bot-row[data-bot-state="paused"] > .be-bot-row-rest { display: none; }
-  .be-bot-row[data-bot-state="paused"] .be-bot-row-main { padding-right: 102px; }
+  .be-bot-row .be-bot-row-main { padding-right: 58px; }
+  .be-bot-row[data-bot-state="paused"] .be-bot-row-rest { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .be-paused-avatar,
-  .be-bot-row[data-bot-state="paused"],
-  .be-bot-row[data-bot-state="paused"] .be-bot-row-main,
+  .be-bot-row .be-bot-row-main,
   .be-bot-row[data-bot-state="paused"] .be-bot-row-name,
-  .be-bot-row[data-bot-state="paused"] .be-bot-row-sub,
-  .be-bot-row[data-bot-state="paused"] .be-bot-row-rest,
-  .be-bot-row[data-bot-state="paused"] > .be-bot-row-actions {
+  .be-bot-row-rest,
+  .be-bot-row > .be-bot-row-actions {
     transition: none;
   }
 }

@@ -4,6 +4,8 @@ import {
   getResearchStatus,
   pauseResearch,
   resumeResearch,
+  listResearchGrants,
+  revokeResearchGrant,
   startResearch,
   stopResearch,
 } from './research-browser';
@@ -60,5 +62,22 @@ describe('research-browser client', () => {
       json: async () => ({ detail: { code: 'RESEARCH_ALREADY_ACTIVE', message: 'already running' } }),
     } as Response)));
     await expect(startResearch('chat_1', { goal: 'x' })).rejects.toThrow('already running');
+  });
+});
+
+describe('research grants permissions client', () => {
+  it('lists and revokes active research grants through /api/autonomy', async () => {
+    const calls = mockFetch({
+      grants: [{ id: 'resgrant_1', researchId: 'research_1', sessionId: 'chat_1', status: 'active', uses: 2, tools: ['experiment_run'], goal: 'lower loss' }],
+    });
+    const listed = await listResearchGrants();
+    expect(listed).toHaveLength(1);
+    expect(listed[0].goal).toBe('lower loss');
+    expect(calls[0].url).toBe('/api/autonomy/research/grants?limit=50');
+
+    await revokeResearchGrant('resgrant_1', 'permissions UI');
+    expect(calls[1].url).toBe('/api/autonomy/research/grants/resgrant_1/revoke');
+    expect(calls[1].init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual({ reason: 'permissions UI' });
   });
 });

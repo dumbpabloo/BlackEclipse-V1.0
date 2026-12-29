@@ -17,6 +17,8 @@ TURN_STATUSES = ("queued", "running", "completed", "failed", "cancelled", "skipp
 WORK = "work"
 REVIEW = "review"
 
+TREE_STRATEGIES = ("latest", "round_robin", "sota_weighted", "puct_mcts")
+
 BUDGET_DEFAULTS = {
     "maxWorkTurns": 12,
     "maxReviews": 24,
@@ -28,6 +30,11 @@ BUDGET_DEFAULTS = {
     "perTurnMaxSteps": 24,
     "reviewMaxSteps": 8,
     "autonomy": "edit_verify",
+    "maxInnerLoops": 4,
+    "maxParallelTraces": 1,
+    "treeStrategy": "latest",
+    "cPuct": 1.0,
+    "quantCoOpt": False,
 }
 
 _BUDGET_BOUNDS = {
@@ -40,6 +47,9 @@ _BUDGET_BOUNDS = {
     "maxExperimentRuns": (0, 1000),
     "perTurnMaxSteps": (1, 120),
     "reviewMaxSteps": (1, 30),
+    "maxInnerLoops": (1, 8),
+    "maxParallelTraces": (1, 4),
+    "cPuct": (0.1, 10.0),
 }
 
 _BUDGET_KEYS = frozenset(BUDGET_DEFAULTS)
@@ -51,6 +61,7 @@ REVIEW_ALLOWED_TOOLS: tuple[str, ...] = (
     "experiment_tree",
     "experiment_metrics",
     "experiment_view_get",
+    "experiment_memory_search",
     "run_inspect",
     "read_file",
     "list_directory",
@@ -92,13 +103,29 @@ def normalize_budget(raw: Any = None) -> dict[str, Any]:
                 )
             budget[key] = value
             continue
+        if key == "treeStrategy":
+            if value not in TREE_STRATEGIES:
+                raise ResearchError(
+                    "RESEARCH_BUDGET_TREE_STRATEGY_INVALID",
+                    f"treeStrategy must be one of {', '.join(TREE_STRATEGIES)}",
+                )
+            budget[key] = value
+            continue
+        if key == "quantCoOpt":
+            if not isinstance(value, bool):
+                raise ResearchError(
+                    "RESEARCH_BUDGET_INVALID",
+                    "budget 'quantCoOpt' must be a boolean",
+                )
+            budget[key] = value
+            continue
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ResearchError(
                 "RESEARCH_BUDGET_INVALID",
                 f"budget {key!r} must be a number",
             )
         low, high = _BUDGET_BOUNDS[key]
-        if key == "maxCostUsd":
+        if key in ("maxCostUsd", "cPuct"):
             number = float(value)
         else:
             if int(value) != value:

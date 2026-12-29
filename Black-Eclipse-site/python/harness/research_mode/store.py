@@ -428,6 +428,22 @@ class ResearchStore:
                 count += 1
         return count
 
+    def list_active_grants(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = self._db.execute(
+            "SELECT * FROM ResearchGrant WHERE status='active' ORDER BY createdAt DESC, rowid DESC LIMIT ?",
+            (max(1, min(int(limit), 200)),),
+        ).fetchall() or []
+        return [g for row in rows if (g := self._grant_row(row)) is not None]
+
+    def revoke_grant_by_id(self, grant_id: str, *, by: str = "operator", reason: str = "") -> int:
+        _ = reason
+        cursor = self._db.execute(
+            "UPDATE ResearchGrant SET status='revoked', revokedAt=?, revokedBy=? WHERE id=? AND status='active'",
+            (now_iso(), by, grant_id),
+        )
+        self._db.commit()
+        return int(cursor.rowcount or 0)
+
     def revoke_grants(self, research_id: str, *, by: str = "operator", reason: str = "") -> int:
         _ = reason
         cursor = self._db.execute(

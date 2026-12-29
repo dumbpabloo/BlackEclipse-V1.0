@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bots sidebar — paused row design concepts</title>
+<style>
+  :root {
+    --bg: #0a0b0c;
+    --rail: #121315;
+    --rail-hover: rgba(255,255,255,0.055);
+    --line: rgba(255,255,255,0.07);
+    --fg: #ededed;
+    --muted: #8d8f93;
+    --dim: #6b6d72;
+    --accent: #b7e36b;
+    --accent-soft: rgba(183,227,107,0.12);
+    --font: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 15% -10%, #191c1a 0%, var(--bg) 60%);
+    color: var(--fg);
+    font-family: var(--font);
+    padding: 36px 40px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { max-width: 1180px; margin: 0 auto 30px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 10px;
+  }
+  h1 { font-size: 24px; font-weight: 620; letter-spacing: -.02em; margin: 0 0 8px; }
+  .lead { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 760px; margin: 0; }
+  .lead strong { color: var(--fg); font-weight: 550; }
+  .rules { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .rule {
+    font-size: 11px; color: #b9bcbf; border: 1px solid var(--line);
+    background: rgba(255,255,255,.025); border-radius: 999px; padding: 5px 11px;
+  }
+  .rule b { color: var(--accent); font-weight: 600; }
+
+  .board { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .concept {
+    border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.018);
+    padding: 18px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .concept-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .concept-title { font-size: 14px; font-weight: 620; letter-spacing: -.01em; }
+  .concept-tag { font-family: var(--mono); font-size: 9px; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+  .concept-note { color: var(--muted); font-size: 11.5px; line-height: 1.5; margin: -6px 0 2px; min-height: 52px; }
+
+  /* A real 264px bots rail slice */
+  .rail {
+    width: 264px; max-width: 100%; margin: 0 auto; background: var(--rail);
+    border: 1px solid rgba(255,255,255,.06); border-radius: 12px; padding: 10px 8px;
+    box-shadow: 0 18px 40px -24px rgba(0,0,0,.9);
+  }
+  .rail-label {
+    font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--dim); padding: 2px 8px 8px; display: flex; justify-content: space-between;
+  }
+  .rail-label span:last-child { color: #5a5c60; }
+
+  .row {
+    position: relative; display: flex; align-items: center; gap: 2px;
+    border-radius: 11px; padding-right: 4px; min-height: 46px;
+    transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+  .row.active { background: rgba(255,255,255,.075); }
+  .row:not(.active):hover, .row:focus-within, .row.force-hover {
+    background: var(--rail-hover);
+  }
+  .main {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px;
+    padding: 6px 6px 6px 7px; border-radius: 10px; border: 0; background: transparent;
+    color: inherit; text-align: left; cursor: pointer; font: inherit;
+    outline: none; transition: padding-right 140ms ease;
+  }
+  .main:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+  .row:hover .main, .row:focus-within .main, .row.force-hover .main { padding-right: 78px; }
+  .c2 .row:hover .main, .c2 .row:focus-within .main, .c2 .row.force-hover .main { padding-right: 40px; }
+  .ghost-wrap { position: relative; width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; }
+  .ghost { width: 32px; height: 32px; display: block; transition: filter 200ms ease, transform 200ms ease; }
+  .row.paused .ghost {
+    filter: grayscale(1) contrast(1.15) brightness(.92);
+    opacity: .92;
+  }
+  .row.paused:hover .ghost, .row.paused.force-hover .ghost {
+    filter: grayscale(1) contrast(1.25) brightness(1.08);
+  }
+  .ghost-badge {
+    position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px;
+    border-radius: 50%; display: grid; place-items: center;
+    background: #26282b; border: 1px solid rgba(255,255,255,.14);
+    color: #a5a7ab; font-size: 7px; line-height: 1;
+    opacity: 0; transform: scale(.7); transition: opacity 150ms ease, transform 150ms ease;
+  }
+  .row.paused .ghost-badge { opacity: 1; transform: scale(1); }
+  .row.paused:hover .ghost-badge, .row.paused.force-hover .ghost-badge { opacity: 0; }
+  .text { min-width: 0; flex: 1; }
+  .name {
+    display: block; font-size: 12px; font-weight: 600; color: var(--fg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .row.paused .name { color: #a0a2a6; }
+  .row.paused:hover .name, .row.paused.force-hover .name { color: #d6d8da; }
+  .sub {
+    display: block; font-size: 9.5px; line-height: 1.35; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .row.paused .sub {
+    font-family: var(--mono); font-size: 8.5px; letter-spacing: .09em;
+    text-transform: uppercase; color: #6d7075;
+  }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: 0 0 6px; opacity: .9; }
+
+  .actions {
+    position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    display: flex; align-items: center; gap: 2px; flex: 0 0 auto;
+    opacity: 0; pointer-events: none; transition: opacity 150ms ease;
+  }
+  .row:hover .actions, .row:focus-within .actions, .row.force-hover .actions {
+    opacity: 1; pointer-events: auto;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    height: 24px; border-radius: 999px; cursor: pointer; font: inherit;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+    color: var(--fg); padding: 0 8px; font-size: 9.5px; font-weight: 600;
+    letter-spacing: .04em; text-transform: uppercase;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+  }
+  .btn:hover { background: rgba(183,227,107,.16); border-color: rgba(183,227,107,.45); color: #e6f8c8; }
+  .btn:active { transform: scale(.95); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn.icon { width: 24px; padding: 0; border-radius: 7px; }
+  .btn.pause { background: rgba(255,255,255,.05); color: #c9cbce; }
+  .btn.pause:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.24); color: #fff; }
+  .kebab { color: var(--dim); font-size: 13px; line-height: 1; padding: 0 4px; }
+
+  /* Concept-specific differences (background NEVER turns black) */
+  .c2 .row.paused { margin: 2px 0; }
+  .c2 .row.paused .main { padding-left: 7px; }
+  .c2 .row.paused .ghost-badge { background: #1e2023; }
+  .c2 .btn-resume { width: 24px; padding: 0; border: 0; background: transparent; color: #d2d4d7; }
+  .c2 .btn-resume:hover { background: transparent; border: 0; color: #ffffff; }
+  .c3 .row.paused {
+    background: rgba(255,255,255,.022);
+    border: 1px solid rgba(255,255,255,.055);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  .c3 .row.paused:hover, .c3 .row.paused.force-hover {
+    background: rgba(255,255,255,.055);
+    border-color: rgba(255,255,255,.11);
+  }
+  .c3 .row.paused:not(:hover):not(.force-hover) .btn-resume { display: none; }
+  .c3 .row.paused .sub { color: #7c7f84; }
+
+  .controls { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .toggle {
+    font: inherit; font-size: 11px; color: #b9bcbf; cursor: pointer;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; transition: background 140ms ease, color 140ms ease;
+  }
+  .toggle:hover { background: rgba(255,255,255,.09); color: #fff; }
+  .toggle[aria-pressed="true"] { border-color: rgba(183,227,107,.4); color: var(--accent); background: var(--accent-soft); }
+  .status { font-family: var(--mono); font-size: 9.5px; color: var(--dim); }
+
+  .footer { max-width: 1180px; margin: 26px auto 0; color: var(--dim); font-size: 11.5px; line-height: 1.6; }
+  .footer code { font-family: var(--mono); color: #a5a7ab; background: rgba(255,255,255,.05); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Design concepts · Bots sidebar paused state</div>
+  <h1>Only the ghost rests in black &amp; white</h1>
+  <p class="lead">Every concept keeps the row on the <strong>normal sidebar surface</strong> — no black slab, no full-rail bleed. Only the ghost avatar drops to grayscale monochrome. Hover reveals the action button, and both <strong>Pause</strong> and <strong>Resume</strong> actually work in this preview.</p>
+  <div class="rules">
+    <span class="rule"><b>1</b> Normal row background</span>
+    <span class="rule"><b>2</b> Ghost only → B&amp;W</span>
+    <span class="rule"><b>3</b> Hover reveals the button</span>
+    <span class="rule"><b>4</b> Pause / Resume works</span>
+  </div>
+</header>
+
+<div class="board" id="board"></div>
+
+<p class="footer">Try it: hover a row to reveal <code>PAUSE</code> (active) or <code>RESUME</code> (paused), then click — the row and its ghost swap state live. Use <code>Preview hover</code> to freeze the hover state for inspection. Tell me which concept to apply to <code>bots-sidebar-panel.tsx</code> + <code>globals.css</code>.</p>
+
+<script>
+const GHOST = `
+<svg class="ghost" viewBox="0 0 120 120" aria-hidden="true">
+  <defs>
+    <linearGradient id="ghostGrad" x1="0%" y1="0%" x2="20%" y2="100%">
+      <stop offset="0%" stop-color="#c9f28e"/>
+      <stop offset="52%" stop-color="#7bc7e8"/>
+      <stop offset="100%" stop-color="#8d7bf0"/>
+    </linearGradient>
+  </defs>
+  <path d="M 24 100 L 24 51 A 36 36 0 0 1 96 51 L 96 100 Q 84 110 72 100 Q 60 110 48 100 Q 36 110 24 100 Z" fill="url(#ghostGrad)"/>
+  <ellipse cx="36" cy="66" rx="7" ry="4" fill="#ff5599" opacity=".42"/>
+  <ellipse cx="84" cy="66" rx="7" ry="4" fill="#ff5599" opacity=".42"/>
+  <path d="M 38 56 Q 46 44 54 56" fill="none" stroke="#100e22" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 66 56 Q 74 44 82 56" fill="none" stroke="#100e22" stroke-width="5.5" stroke-linecap="round"/>
+</svg>`;
+
+const ICON_PAUSE = `<svg width="9" height="9" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>`;
+const ICON_PLAY = `<svg width="9" height="9" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5 L10.5 6 L2.5 10.5 Z"/></svg>`;
+
+const CONCEPTS = [
+  {
+    id: 'c1', tag: '01 · Quiet rest',
+    title: 'Quiet rest',
+    note: 'Standard row shape and padding, kept inside the normal 8px gutter. Ghost turns monochrome; a tiny pause dot sits on the avatar corner and swaps to a Resume pill on hover.',
+    keepBadge: false,
+  },
+  {
+    id: 'c2', tag: '02 · Compact control',
+    title: 'Compact control',
+    note: 'Same normal surface with a circular icon-only Play/Pause button on hover. Nothing else changes except the ghost and the "PAUSED" micro-label — the cleanest, least noisy option.',
+    keepBadge: true,
+  },
+  {
+    id: 'c3', tag: '03 · Soft card',
+    title: 'Soft frosted card',
+    note: 'A faint elevated card (glass-card-subtle) with hairline border instead of a black slab. Ghost is the only B&W element; hover raises the border and reveals Resume.',
+    keepBadge: false,
+  },
+];
+
+const BOTS = [
+  { name: 'Setup Scout', sub: 'active', paused: false },
+  { name: 'Research Analyst', sub: 'active', paused: false },
+  { name: 'Risk Manager', sub: 'paused', paused: true },
+  { name: 'Position Sizer', sub: 'paused', paused: true },
+];
+
+function renderRow(bot, concept) {
+  const row = document.createElement('div');
+  row.className = `row ${bot.paused ? 'paused' : 'active'} ${concept.id}`;
+  row.dataset.name = bot.name;
+  row.innerHTML = `
+    <button class="main" type="button" aria-label="${bot.name}">
+      <span class="ghost-wrap">${GHOST}<span class="ghost-badge">${ICON_PAUSE}</span></span>
+      <span class="text">
+        <span class="name">${bot.name}</span>
+        <span class="sub">${bot.paused ? 'PAUSED' : bot.sub}</span>
+      </span>
+      ${bot.paused ? '' : '<span class="live-dot" aria-hidden="true"></span>'}
+    </button>
+    <div class="actions">
+      <button class="btn btn-resume ${concept.id === 'c2' ? 'icon' : ''}" type="button" title="${bot.paused ? 'Resume' : 'Pause'}" aria-label="${bot.paused ? 'Resume' : 'Pause'} ${bot.name}">
+        ${bot.paused ? ICON_PLAY : ICON_PAUSE}${concept.id === 'c2' ? '' : `<span>${bot.paused ? 'Resume' : 'Pause'}</span>`}
+      </button>
+      <span class="kebab" aria-hidden="true">⋯</span>
+    </div>`;
+  row.querySelector('.btn-resume').addEventListener('click', (e) => {
+    e.stopPropagation();
+    bot.paused = !bot.paused;
+    const next = renderRow(bot, concept);
+    row.replaceWith(next);
+    updateStatus();
+  });
+  return row;
+}
+
+const board = document.getElementById('board');
+const statusEls = [];
+for (const concept of CONCEPTS) {
+  const card = document.createElement('section');
+  card.className = 'concept';
+  card.innerHTML = `
+    <div class="concept-head"><span class="concept-title">${concept.title}</span><span class="concept-tag">${concept.tag}</span></div>
+    <p class="concept-note">${concept.note}</p>
+    <div class="rail">
+      <div class="rail-label"><span>Trading Team</span><span>4 bots</span></div>
+      <div class="rows"></div>
+    </div>
+    <div class="controls">
+      <button class="toggle" type="button" aria-pressed="false">Preview hover</button>
+      <span class="status"></span>
+    </div>`;
+  const rowsEl = card.querySelector('.rows');
+  const localBots = BOTS.map((b) => ({ ...b }));
+  for (const bot of localBots) rowsEl.appendChild(renderRow(bot, concept));
+  const toggle = card.querySelector('.toggle');
+  toggle.addEventListener('click', () => {
+    const on = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', String(on));
+    rowsEl.querySelectorAll('.row').forEach((r) => r.classList.toggle('force-hover', on));
+  });
+  const status = card.querySelector('.status');
+  const updateStatus = () => {
+    status.textContent = `${localBots.filter((b) => b.paused).length} paused · ${localBots.filter((b) => !b.paused).length} active`;
+  };
+  updateStatus();
+  statusEls.push(updateStatus);
+  board.appendChild(card);
+}
+function updateStatus() { statusEls.forEach((fn) => fn()); }
+</script>
+</body>
+</html>

@@ -191,6 +191,16 @@ class ExperimentService:
                 raise ExperimentError(exc.code, exc.message) from exc
         now = now_iso()
         run_id = _id("exprun")
+        snapshot_dict = asdict(snapshot) if snapshot is not None else None
+        payload: dict[str, Any] = {
+            "runId": run_id, "experimentId": experiment_id, "backend": backend_name,
+            "command": argv, "cwd": str(root_dir or "."), "timeoutS": timeout_s,
+            "snapshot": snapshot_dict,
+        }
+        if isinstance(extra_metadata, dict):
+            for key in ("researchId", "researchTurnId", "sessionId"):
+                if extra_metadata.get(key):
+                    payload[key] = extra_metadata[key]
         cost = {
             "modelSpendUsd": None,
             "computeSpendUsd": 0.0 if quote.pricingSource == "local_free" else quote.estimatedUsd,
@@ -211,21 +221,12 @@ class ExperimentService:
             "metadata": {
                 **(extra_metadata if isinstance(extra_metadata, dict) else {}),
                 "quote": quote.to_dict(), "timeoutS": timeout_s,
+                **({"queued": True, "fabricPayload": payload} if queued else {}),
             },
             "createdAt": now, "updatedAt": now,
         }
         self.store.save_run(run)
         if queued:
-            snapshot_dict = asdict(snapshot) if snapshot is not None else None
-            payload: dict[str, Any] = {
-                "runId": run_id, "experimentId": experiment_id, "backend": backend_name,
-                "command": argv, "cwd": str(root_dir or "."), "timeoutS": timeout_s,
-                "snapshot": snapshot_dict,
-            }
-            if isinstance(extra_metadata, dict):
-                for key in ("researchId", "researchTurnId", "sessionId"):
-                    if extra_metadata.get(key):
-                        payload[key] = extra_metadata[key]
             try:
                 submitted = await fabric.submit(
                     "experiment", payload, mode="DURABLE",
@@ -367,6 +368,12 @@ class ExperimentService:
         finally:
             self._running.pop(run_id, None)
         return self._finish_run(run, exp, receipt)
+
+    async def reconcile_queued_runs(self, limit: int = 200) -> dict[str, int]:
+        """Startup reconciliation for queued Fabric experiment runs."""
+        from .recovery import reconcile_queued_runs  # noqa: PLC0415
+
+        return await reconcile_queued_runs(self, limit=limit)
 
     def _request_fabric_cancel(self, job_id: Optional[str]) -> None:
         if not job_id:

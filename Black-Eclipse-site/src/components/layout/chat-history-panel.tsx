@@ -18,7 +18,6 @@ import {
   PinOff,
   Plus,
   Search,
-  SquarePen,
   Trash2,
   X,
 } from '@/lib/icons';
@@ -37,6 +36,27 @@ import {
   type Conversation,
 } from '@/lib/chat/chat-organization';
 import { ChatHistoryMenu, type MenuAnchor } from '@/components/layout/chat-history-menu';
+
+/** Rounded square + pencil ("Compose") for New Chat — distinct from the bare
+ *  pencil used elsewhere for Rename. */
+function NewChatComposeIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+      <path d="M18.4 2.6a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z" />
+    </svg>
+  );
+}
 
 export interface ChatHistoryPanelProps {
   conversations: Conversation[];
@@ -532,7 +552,7 @@ export function ChatHistoryPanel({
             <>
               {groupBy === 'folders' && <IconBtn title={t('sidebar.newFolder')} onClick={() => onCreateFolder()}><FolderPlus size={12} /></IconBtn>}
               {visibleIds.length > 0 && (
-                <IconBtn title={t('sidebar.select')} onClick={() => setSelecting(true)}><ListChecks size={12} /></IconBtn>
+                <IconBtn title={t('sidebar.select')} onClick={() => setSelecting(true)}><Check size={15} /></IconBtn>
               )}
               <button
                 type="button"
@@ -541,7 +561,7 @@ export function ChatHistoryPanel({
                 data-tip={t('sidebar.newChat')}
                 className="be-side-newchat"
               >
-                <SquarePen size={14} />
+                <NewChatComposeIcon size={15} />
               </button>
             </>
           )}

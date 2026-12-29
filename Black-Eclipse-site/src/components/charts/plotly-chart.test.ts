@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutWithSceneOrbit, layoutWithTransparentModebar } from './plotly-chart';
+import { layoutWithSafeAxes, layoutWithSceneOrbit, layoutWithTransparentModebar } from './plotly-chart';
 
 describe('layoutWithSceneOrbit', () => {
   it('forces a 3-D scene to orbit even when the flat layout says pan', () => {
@@ -60,5 +60,38 @@ describe('layoutWithTransparentModebar', () => {
     expect(modebar.orientation).toBe('v');
     expect(modebar.color).toBe('#fff');
     expect(modebar.bgcolor).toBe('rgba(0,0,0,0)');
+  });
+});
+
+describe('layoutWithSafeAxes', () => {
+  it('caps tick density on axes that have no explicit tick settings', () => {
+    const layout = layoutWithSafeAxes({
+      xaxis: { title: 'x', showgrid: true },
+      yaxis: { title: 'y' },
+      yaxis2: { overlaying: 'y' },
+    });
+    expect((layout.xaxis as Record<string, unknown>).nticks).toBe(6);
+    expect((layout.yaxis as Record<string, unknown>).nticks).toBe(6);
+    expect((layout.yaxis2 as Record<string, unknown>).nticks).toBe(6);
+    expect((layout.xaxis as Record<string, unknown>).automargin).toBe(true);
+  });
+
+  it('preserves explicit tick settings', () => {
+    const layout = layoutWithSafeAxes({
+      xaxis: { nticks: 12 },
+      yaxis: { tickmode: 'array', tickvals: [1, 2] },
+      yaxis2: { dtick: 0.5 },
+    });
+    expect((layout.xaxis as Record<string, unknown>).nticks).toBe(12);
+    expect((layout.yaxis as Record<string, unknown>).nticks).toBeUndefined();
+    expect((layout.yaxis as Record<string, unknown>).tickmode).toBe('array');
+    expect((layout.yaxis2 as Record<string, unknown>).dtick).toBe(0.5);
+  });
+
+  it('leaves non-axis keys alone', () => {
+    const layout = { margin: { l: 10 }, legend: { x: 0 }, xaxis: {} };
+    const out = layoutWithSafeAxes(layout);
+    expect(out.margin).toBe(layout.margin);
+    expect(out.legend).toBe(layout.legend);
   });
 });

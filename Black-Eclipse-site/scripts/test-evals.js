@@ -136,6 +136,13 @@ const launcher = [
   "_rsl = run_offline_rsl_gate()",
   "print('  ' + format_rsl_gate_report(_rsl))",
   "failed += [] if _rsl['passed'] else ['rsl']",
+  // Native Autonomous Research Mode: deterministic offline end-to-end over a
+  // private temp DB (work -> fresh reviewer -> durable experiment wake ->
+  // grant/lease -> stop, plus UNAVAILABLE / fail-closed checks).
+  "from harness.research_mode.eval_fixture import run_offline_research_mode_gate, format_research_mode_gate_report",
+  "_rm = run_offline_research_mode_gate()",
+  "print('  ' + format_research_mode_gate_report(_rm))",
+  "failed += [] if _rm['passed'] else ['research_mode']",
   "print('eval gates:', 'ALL PASS' if not failed else 'FAILED: ' + ','.join(failed))",
   "sys.exit(0 if not failed else 1)",
 ].join("\n");

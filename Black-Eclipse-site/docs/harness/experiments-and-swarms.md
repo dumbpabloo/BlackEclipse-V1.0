@@ -107,6 +107,20 @@ database.
 - UI for this layer is not built yet; operators use the API/tools/Artifact
   Center.
 
+## R&D evaluation, outcome memory & tree scheduling
+
+- `quant/evolve_eval.py` — 4-stage fail-fast evaluator (`lint` via
+  `lookahead_lint.py` → `smoke` via `strict_bench.py` → `backtest` → `rigor`
+  via `robustness_gates.py` DSR & 7-gates), bounded by `recovery/progress.py`.
+- `experiments/outcome_memory.py` — derived read-only index over
+  `ExperimentStore` separating verified wins (`COMPLETED` + `OK` metric) from
+  refuted/failed attempts with exact failure signatures.
+- `experiments/tree_scheduler.py` — `select_next_parent` (`latest`,
+  `round_robin`, `sota_weighted`, `puct_mcts`), `build_diversity_context`
+  (including factor correlation warnings), and `should_trigger_merge`.
+- `quant/paper_extract.py` — citation-grounded extraction validator rejecting
+  `MISSING_CITATION` / `UNGROUNDED_CITATION`.
+
 ## Tests
 
 `python/tests/test_experiments_openresearch.py` covers tree/lineage, snapshot

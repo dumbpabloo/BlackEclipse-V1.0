@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
-import { Archive, CalendarDays, Check, Copy, Download, MoreHorizontal, Pause, Pencil, Pin, PinOff, Play, Plus, RefreshCw, Search, Settings, Trash2, Type, Upload, Users } from '@/lib/icons';
+import { Archive, CalendarDays, Check, Copy, Download, MoreHorizontal, Pause, Pencil, Pin, PinOff, Play, Plus, RefreshCw, Search, Settings, Trash2, Type, Upload, Users, X } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
 import { GroupAvatar } from '@/components/bots/group-avatar';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,24 @@ import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
 import { botMatchesSearch, executionLabel, isTerminalExecution } from '@/lib/bots/state';
 import { archiveAutomation, createAutomation, deleteAutomation, pauseAutomation, resumeAutomation, updateAutomation } from '@/lib/harness/clients/automation-browser';
 import type { AutomationStatusSummaryView, AutomationView } from '@/lib/harness/clients/automation-browser';
+
+/** Solid filled glyphs (no stroke at all) for the row's Pause / Resume action. */
+function FilledPause({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
+    </svg>
+  );
+}
+
+function FilledPlay({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M6 3.5 20 12 6 20.5Z" />
+    </svg>
+  );
+}
 
 /** Most-recent activity for a bot: its last chat message, else its last run,
  *  else its last edit. Used to sort the list newest-first. */
@@ -528,15 +546,32 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
         </p>
       )}
 
-      <div className="relative mx-1 mb-2">
-        <Search size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input
+      {/* Same flat (2D) glass search as the other sidebar menus. */}
+      <div className="be-side-chatsearch mx-1 mb-2 flex items-center gap-1.5 px-2.5">
+        <Search size={13} className="shrink-0 text-muted-foreground" />
+        <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query) {
+              e.stopPropagation();
+              setQuery('');
+            }
+          }}
           placeholder={t('common.search')}
           aria-label={t('common.search')}
-          className="h-7 pl-7 text-[11px] focus-visible:border-border/30 focus-visible:ring-0"
+          className="w-full min-w-0 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground/70 outline-none"
         />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Clear search"
+            className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+          >
+            <X size={12} />
+          </button>
+        )}
       </div>
 
       {loading && bots.length === 0 ? (
@@ -585,16 +620,23 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                   onPointerLeave={() => setHoveredBotId((prev) => (prev === bot.id ? null : prev))}
                   className="be-bot-row-main flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <BotAvatar
-                    botId={bot.id}
-                    spec={avatarFor(avatars, bot.id)}
-                    size={paused ? 34 : 30}
-                    title={bot.name}
-                    live={!paused}
-                    paused={paused}
-                    mood={paused ? 'idle' : sidebarMoodFor(statusById[bot.id])}
-                    hovered={!paused && hoveredBotId === bot.id}
-                  />
+                  <span className="relative shrink-0">
+                    <BotAvatar
+                      botId={bot.id}
+                      spec={avatarFor(avatars, bot.id)}
+                      size={30}
+                      title={bot.name}
+                      live={!paused}
+                      paused={paused}
+                      mood={paused ? 'idle' : sidebarMoodFor(statusById[bot.id])}
+                      hovered={!paused && hoveredBotId === bot.id}
+                    />
+                    {paused && (
+                      <span className="be-bot-row-rest" aria-hidden>
+                        <FilledPause size={8} />
+                      </span>
+                    )}
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1">
                       <span className={cn('be-bot-row-name truncate text-xs', unread ? 'font-semibold text-foreground' : 'font-semibold')}>{bot.name}</span>
@@ -604,24 +646,16 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                   </span>
                   {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />}
                 </button>
-                {paused && (
-                  <span className="be-bot-row-rest" aria-hidden>
-                    <Pause size={10} fill="currentColor" />
-                  </span>
-                )}
                 <div className="be-bot-row-actions flex shrink-0 items-center gap-0.5">
-                  {paused && (
-                    <button
-                      type="button"
-                      onClick={() => void setLifecycle(bot, 'resume')}
-                      className="be-bot-row-resume inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[9px] font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={`${t('bots.resume')} ${bot.name}`}
-                      title={t('bots.resume')}
-                    >
-                      <Play size={9} fill="currentColor" />
-                      {t('bots.resume')}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void setLifecycle(bot, paused ? 'resume' : 'pause')}
+                    className="be-bot-row-toggle inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`${paused ? t('bots.resume') : t('bots.pause')} ${bot.name}`}
+                    title={paused ? t('bots.resume') : t('bots.pause')}
+                  >
+                    {paused ? <FilledPlay size={12} /> : <FilledPause size={12} />}
+                  </button>
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={

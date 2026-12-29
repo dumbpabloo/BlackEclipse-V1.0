@@ -9,6 +9,7 @@ later without adding a second queue (Fabric jobs remain the queue).
 from __future__ import annotations
 
 import asyncio
+import gzip
 import hashlib
 import io
 import os
@@ -81,23 +82,26 @@ def stage_snapshot_files(
     if not rels:
         raise ComputeError("SNAPSHOT_EMPTY", "no files supplied for snapshot")
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz", format=tarfile.PAX_FORMAT) as tar:
-        for rel in rels:
-            path = (base / rel).resolve()
-            try:
-                path.relative_to(base)
-            except ValueError as exc:
-                raise ComputeError("SNAPSHOT_PATH_OUTSIDE_ROOT", f"{rel!r} is outside root") from exc
-            if not path.is_file():
-                raise ComputeError("SNAPSHOT_FILE_MISSING", f"{rel!r} does not exist")
-            data = path.read_bytes()
-            info = tarfile.TarInfo(name=rel)
-            info.size = len(data)
-            info.mode = 0o644
-            info.mtime = 0
-            info.uid = info.gid = 0
-            info.uname = info.gname = ""
-            tar.addfile(info, io.BytesIO(data))
+    # gzip embeds a wall-clock mtime in its header; fix it to 0 so identical
+    # file sets hash identically across calls and restarts.
+    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:
+      with tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:
+          for rel in rels:
+              path = (base / rel).resolve()
+              try:
+                  path.relative_to(base)
+              except ValueError as exc:
+                  raise ComputeError("SNAPSHOT_PATH_OUTSIDE_ROOT", f"{rel!r} is outside root") from exc
+              if not path.is_file():
+                  raise ComputeError("SNAPSHOT_FILE_MISSING", f"{rel!r} does not exist")
+              data = path.read_bytes()
+              info = tarfile.TarInfo(name=rel)
+              info.size = len(data)
+              info.mode = 0o644
+              info.mtime = 0
+              info.uid = info.gid = 0
+              info.uname = info.gname = ""
+              tar.addfile(info, io.BytesIO(data))
     raw = buf.getvalue()
     sha = hashlib.sha256(raw).hexdigest()
     snap_dir = Path(snapshot_dir or os.environ.get("HARNESS_EXPERIMENT_SNAPSHOT_DIR") or (base / ".black-eclipse" / "experiment-snapshots"))

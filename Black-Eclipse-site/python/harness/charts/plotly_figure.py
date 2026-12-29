@@ -163,6 +163,9 @@ def _axis_layout(title: Optional[str] = None, **over: Any) -> dict[str, Any]:
         "linecolor": GRID,
         "tickfont": {"color": MUTED, "size": 11},
         "title": {"font": {"color": MUTED, "size": 11}},
+        # Cap tick density so labels stay readable when charts are narrow or
+        # when several panels/axes share one figure (multiple charts in chat).
+        "nticks": 6,
         # A crosshair that follows the pointer across the plot: the reader can
         # line a value up with its date without moving the mouse between axes.
         "showspikes": True,
@@ -785,8 +788,10 @@ def _scene_layout(
 
         y_label = panel.y_label or (spec.y_label if not multi else None)
         x_label = panel.x_label or (spec.x_label if is_bottom else None)
+        # Dense multi-panel figures need fewer ticks so axis labels do not collide.
+        y_nticks = 4 if len(panels) > 3 else 6
 
-        layout[axis] = _axis_layout(y_label, domain=[y0, y1], anchor=f"x{suffix}")
+        layout[axis] = _axis_layout(y_label, domain=[y0, y1], anchor=f"x{suffix}", nticks=y_nticks)
         layout[xaxis] = _axis_layout(
             x_label,
             showgrid=False,

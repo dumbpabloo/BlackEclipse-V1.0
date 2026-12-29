@@ -125,12 +125,24 @@ def get_session(session_id: str) -> dict[str, Any]:
     }
 
 
+def _stop_research(session_id: str, reason: str, by: str) -> None:
+    """Stop any active/paused Research Mode session before delete/archive."""
+    try:
+        research = getattr(service, "research", None)
+        if research is not None and hasattr(research, "stop_for_session"):
+            research.stop_for_session(session_id, reason=reason, by=by)
+    except Exception:  # noqa: BLE001 - lifecycle cleanup must never block the route
+        pass
+
+
 @router.patch("/sessions/{session_id}")
 def update_session(session_id: str, payload: dict[str, Any], _: bool = Depends(require_operator)) -> dict[str, Any]:
     allowed = {k: payload[k] for k in ("title", "status", "summary", "archivedAt") if k in payload}
     session = service.store.update_chat_session(session_id, **allowed)
     if session is None:
         raise HTTPException(status_code=404, detail="session not found")
+    if str(session.get("status") or "") == "archived" or session.get("archivedAt"):
+        _stop_research(session_id, "session archived", "session-lifecycle")
     return {"success": True, "session": session}
 
 
@@ -155,6 +167,7 @@ def delete_session(session_id: str, hard: bool = False, _: bool = Depends(requir
             autonomy.loops.cancel_for_session(session_id)
     except Exception:  # noqa: BLE001 - a loop cleanup must not break deletion
         pass
+    _stop_research(session_id, "session deleted", "session-lifecycle")
     return {"success": True, **service.store.delete_chat_session(session_id, hard=hard)}
 
 

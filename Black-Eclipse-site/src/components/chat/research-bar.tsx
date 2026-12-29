@@ -12,6 +12,7 @@ import type { ResearchReview, ResearchTurn } from '@/lib/harness/clients/researc
 import { useResearchWatch } from '@/lib/harness/use-research-watch';
 import { openReportArtifact } from '@/lib/artifacts/report-open';
 import { cn } from '@/lib/utils';
+import { ResearchExperimentTree } from './research-experiment-tree';
 
 interface ResearchBarProps {
   sessionId?: string | null;
@@ -50,6 +51,9 @@ export function ResearchBar({ sessionId, className, defaultOpen = false }: Resea
   const [maxMinutes, setMaxMinutes] = useState('120');
   const [workspaceId, setWorkspaceId] = useState('');
   const [reviewerModel, setReviewerModel] = useState('');
+  const [treeStrategy, setTreeStrategy] = useState<'latest' | 'round_robin' | 'sota_weighted' | 'puct_mcts'>('latest');
+  const [maxParallelTraces, setMaxParallelTraces] = useState('1');
+  const [quantCoOpt, setQuantCoOpt] = useState(false);
   // A Research Mode report is generated when the session finishes: when its
   // reportArtifactId appears while this chat is open, open it in the right dock.
   // The first polled state is only a baseline (never reopens an old report).
@@ -116,6 +120,10 @@ export function ResearchBar({ sessionId, className, defaultOpen = false }: Resea
               if (Number.isFinite(turns) && turns >= 1) budget.maxWorkTurns = Math.min(100, Math.floor(turns));
               const minutes = Number(maxMinutes);
               if (Number.isFinite(minutes) && minutes >= 1) budget.maxWallMinutes = Math.min(10_080, Math.floor(minutes));
+              const traces = Number(maxParallelTraces);
+              if (Number.isFinite(traces) && traces >= 1) budget.maxParallelTraces = Math.min(4, Math.floor(traces));
+              if (treeStrategy !== 'latest') budget.treeStrategy = treeStrategy;
+              if (quantCoOpt) budget.quantCoOpt = true;
               void start({
                 goal: goal.trim(),
                 budget,
@@ -164,6 +172,38 @@ export function ResearchBar({ sessionId, className, defaultOpen = false }: Resea
               value={reviewerModel}
               onChange={(event) => setReviewerModel(event.target.value)}
             />
+            <select
+              aria-label="Tree strategy"
+              className="rounded border border-border/60 bg-background px-1.5 py-0.5 font-mono text-[10px] text-foreground"
+              value={treeStrategy}
+              onChange={(event) =>
+                setTreeStrategy(event.target.value as 'latest' | 'round_robin' | 'sota_weighted' | 'puct_mcts')
+              }
+            >
+              <option value="latest">latest</option>
+              <option value="round_robin">round_robin</option>
+              <option value="sota_weighted">sota_weighted</option>
+              <option value="puct_mcts">puct_mcts</option>
+            </select>
+            <input
+              aria-label="Parallel traces"
+              type="number"
+              min={1}
+              max={4}
+              title="Parallel traces (1-4)"
+              className="w-12 rounded border border-border/60 bg-transparent px-1.5 py-0.5 font-mono text-[10px] text-foreground"
+              value={maxParallelTraces}
+              onChange={(event) => setMaxParallelTraces(event.target.value)}
+            />
+            <label className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-muted-foreground">
+              <input
+                aria-label="Quant Co-Opt Bandit"
+                type="checkbox"
+                checked={quantCoOpt}
+                onChange={(event) => setQuantCoOpt(event.target.checked)}
+              />
+              <span>Co-Opt</span>
+            </label>
             <button
               type="submit"
               disabled={busy || !goal.trim()}
@@ -187,7 +227,9 @@ export function ResearchBar({ sessionId, className, defaultOpen = false }: Resea
   const latest = state?.latestReview ?? state?.reviews?.[state.reviews.length - 1] ?? null;
   const grant = state?.grant;
   const usage = session.usage ?? {};
-  const cost = typeof usage.costUsd === 'number' ? `$${usage.costUsd.toFixed(4)}` : 'UNAVAILABLE';
+  const cost = typeof usage.costUsd === 'number'
+    ? `$${usage.costUsd.toFixed(4)}${usage.costEstimated === true ? ' (est.)' : ''}`
+    : 'UNAVAILABLE';
   const work = fmtNumber(budget.workTurns, fmtNumber(session.workTurns, '0'));
   const reviews = fmtNumber(budget.reviewTurns, fmtNumber(session.reviewTurns, '0'));
   const turns = state?.turns ?? [];
@@ -265,6 +307,16 @@ export function ResearchBar({ sessionId, className, defaultOpen = false }: Resea
       <div className="mt-0.5 text-[10px] text-muted-foreground/80">
         Billed per model token while active. Stop revokes the session grant and cancels queued turns.
       </div>
+      <ResearchExperimentTree
+        refreshKey={turns.length}
+        treeStrategy={typeof session.budget?.treeStrategy === 'string' ? session.budget.treeStrategy : undefined}
+        quantCoOpt={session.budget?.quantCoOpt === true}
+        banditDecision={
+          usage.lastBanditDecision && typeof usage.lastBanditDecision === 'object'
+            ? (usage.lastBanditDecision as { arm?: string; pulls?: Record<string, number>; eligibleArms?: string[] })
+            : null
+        }
+      />
       {latest ? (
         <div className="mt-1 text-[10px] text-muted-foreground" title={latest.summary}>
           Reviewer: <span className="font-medium text-foreground">{latest.verdict}</span> / {latest.recommendedMove}

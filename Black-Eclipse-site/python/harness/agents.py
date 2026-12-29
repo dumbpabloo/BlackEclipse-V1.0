@@ -327,8 +327,8 @@ WEB_RESEARCH_TOOLS = [
 
 # OpenResearch-derived experiment/swarm surface (additive over A2A/Fabric/artifacts).
 EXPERIMENT_TOOLS = [
-    "experiment_create", "experiment_get", "experiment_tree", "experiment_run",
-    "experiment_run_cancel", "experiment_metric_record", "experiment_metrics",
+    "experiment_create", "experiment_get", "experiment_tree", "experiment_run", "hypothesis_spec_validate", "quant_evolve_eval",
+    "experiment_run_cancel", "experiment_metric_record", "experiment_metrics", "experiment_memory_search", "experiment_tree_decide",
     "experiment_view_set", "experiment_view_get", "experiment_report",
     "swarm_create", "swarm_approve", "swarm_start", "swarm_dispatch",
     "swarm_complete", "swarm_director", "swarm_claim", "swarm_review",

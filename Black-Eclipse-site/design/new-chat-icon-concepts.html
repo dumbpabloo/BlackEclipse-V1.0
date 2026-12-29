@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>New Chat icon — concepts</title>
+<style>
+  :root {
+    --bg: #0a0b0c; --rail: #121315; --hover: rgba(255,255,255,.07);
+    --line: rgba(255,255,255,.07); --fg: #ededed; --muted: #8d8f93;
+    --accent: #b4ff42; --font: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(900px 500px at 12% -10%, #171b16, var(--bg) 60%);
+    color: var(--fg); font-family: var(--font); padding: 34px 40px 60px; -webkit-font-smoothing: antialiased; }
+  header { max-width: 1220px; margin: 0 auto 26px; }
+  .eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  h1 { font-size: 23px; font-weight: 620; letter-spacing: -.02em; margin: 0 0 8px; }
+  .lead { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 780px; margin: 0; }
+  .lead strong { color: var(--fg); }
+  .rec { margin-top: 16px; max-width: 820px; border: 1px solid rgba(180,255,66,.28); background: rgba(180,255,66,.06);
+    border-radius: 12px; padding: 12px 15px; font-size: 12px; line-height: 1.6; color: #d7e6c5; }
+  .rec b { color: var(--accent); }
+
+  .board { max-width: 1220px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .card { border: 1px solid var(--line); border-radius: 15px; background: rgba(255,255,255,.018); padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+  .card.pick { border-color: rgba(180,255,66,.35); box-shadow: 0 0 0 1px rgba(180,255,66,.08) inset; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .name { font-size: 13.5px; font-weight: 620; }
+  .tag { font-family: var(--mono); font-size: 9px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .pick .tag { color: var(--accent); }
+  .note { color: var(--muted); font-size: 11px; line-height: 1.5; margin: -4px 0 0; min-height: 66px; }
+
+  /* A real slice of the sidebar header, including the 32px icon button */
+  .rail { background: var(--rail); border: 1px solid rgba(255,255,255,.06); border-radius: 11px; padding: 8px; }
+  .chead { display: flex; align-items: center; gap: 6px; padding: 4px 3px 8px; }
+  .chead-title { font-size: 11px; font-weight: 600; color: #a8aaae; }
+  .chead-count { font-family: var(--mono); font-size: 10px; color: #6d7075; }
+  .spacer { flex: 1; }
+  .mini-icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: #7d8085; }
+  .newbtn {
+    width: 30px; height: 28px; display: grid; place-items: center; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: #b9bcbf; cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+  .newbtn:hover, .card.hover .newbtn { background: var(--hover); color: #fff; border-color: rgba(255,255,255,.08); }
+  .newbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tip {
+    position: relative; margin: 2px 3px 0; height: 26px; border: 1px solid var(--line);
+    border-radius: 8px; display: flex; align-items: center; gap: 7px; padding: 0 9px;
+    color: #6e7176; font-size: 11px;
+  }
+  .tip::after {
+    content: attr(data-tip); position: absolute; right: 0; top: -6px; transform: translateY(-100%);
+    background: #26282b; color: #e9ebed; border: 1px solid rgba(255,255,255,.12);
+    border-radius: 6px; padding: 3px 7px; font-size: 9.5px; white-space: nowrap;
+    opacity: 0; transition: opacity 130ms ease; pointer-events: none;
+  }
+  .card.hover .tip::after, .rail:hover .tip::after { opacity: 1; }
+  .row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-top: 5px; border-radius: 8px; background: rgba(255,255,255,.04); font-size: 10.5px; color: #a8aaae; }
+  .row i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex: 0 0 5px; }
+
+  .controls { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
+  .toggle { font: inherit; font-size: 10.5px; color: #b9bcbf; background: rgba(255,255,255,.04);
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; cursor: pointer; }
+  .toggle:hover { background: rgba(255,255,255,.09); color: #fff; }
+  .toggle[aria-pressed="true"] { border-color: rgba(180,255,66,.4); color: var(--accent); background: rgba(180,255,66,.08); }
+  .verdict { font-family: var(--mono); font-size: 9px; color: #6d7075; text-transform: uppercase; letter-spacing: .07em; }
+  svg { display: block; }
+  .footer { max-width: 1220px; margin: 22px auto 0; color: var(--dim, #6d7075); font-size: 11.5px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Design concepts · New Chat icon</div>
+  <h1>Which icon actually reads as “New Chat”?</h1>
+  <p class="lead">The current button uses <strong>PencilSimple</strong> (bare pencil) — the same visual language used for <em>Rename</em> elsewhere in the app. Compare it with the square-with-pencil you sent, a plain <strong>+</strong>, and an explicit <strong>chat + plus</strong>.</p>
+  <div class="rec"><b>Recommendation:</b> Use <b>Concept B — Square + pencil (Compose)</b>. It matches the icon you pasted, keeps the existing 30×28 button and tooltip, and is the familiar “start a new message / new chat” affordance (ChatGPT, Claude, Gmail Compose) without colliding with the Rename pencil. <b>Concept C (+)</b> is the most literal “create” and matches the Bots tab header, but at 14px a bare plus in a 533-chat sidebar can read as “add folder/filter” unless the tooltip is seen. Avoid A (ambiguous with Rename) and D (too busy at 14px).</div>
+</header>
+<div class="board" id="board"></div>
+<p class="footer">Hover the button (or press <code>Preview hover</code>) to see the hover surface + tooltip. Clicking the button in a concept shows the toast so you can judge placement. Tell me which one to apply to <code>chat-history-panel.tsx</code>.</p>
+<script>
+const ICONS = {
+  // A — current: bare pencil (Phosphor PencilSimple)
+  pencil: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  // B — requested: rounded square + pencil (compose)
+  squarePen: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>`,
+  // C — plain plus
+  plus: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  // D — chat bubble + plus
+  chatPlus: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 20l1.2-4.6A8.4 8.4 0 0 1 3.6 11a8.4 8.4 0 0 1 8.4-8.4h.5a8.4 8.4 0 0 1 8.5 8.4Z"/><path d="M12 8v6M9 11h6"/></svg>`,
+};
+const CONCEPTS = [
+  { id:'a', name:'Current · Pencil', tag:'01 · Keep?', note:'Bare pencil (Phosphor PencilSimple). Reads as “edit / rename” because the same pencil is used for Rename in bot chats and bubbles. Weakest signal for starting a new conversation.', icon:ICONS.pencil, verdict:'Ambiguous' },
+  { id:'b', name:'Square + pencil', tag:'02 · Your reference', note:'Rounded square with a writing pencil — the Compose icon you sent. Clearly means “start a fresh message” and is distinct from Rename. Best balance of clarity and visual weight.', icon:ICONS.squarePen, verdict:'Recommended', pick:true },
+  { id:'c', name:'Plain +', tag:'03 · Consistent', note:'Universal “create new” and matches the + in the Bots tab header. Very clear with a tooltip, but at 14px beside filter/new-folder buttons it is slightly more generic.', icon:ICONS.plus, verdict:'Clear · generic' },
+  { id:'d', name:'Chat + plus', tag:'04 · Explicit', note:'Speech bubble with a plus. Unmistakably “new chat”, but the extra bubble detail gets muddy at 14–15px in a compact sidebar header.', icon:ICONS.chatPlus, verdict:'Too busy' },
+];
+const board = document.getElementById('board');
+for (const c of CONCEPTS) {
+  const card = document.createElement('section');
+  card.className = 'card' + (c.pick ? ' pick' : '');
+  card.innerHTML = `
+    <div class="head"><span class="name">${c.name}</span><span class="tag">${c.tag}</span></div>
+    <p class="note">${c.note}</p>
+    <div class="rail">
+      <div class="chead">
+        <span class="chead-title">Recent chats</span><span class="chead-count">533</span>
+        <span class="spacer"></span>
+        <span class="mini-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+        <button class="newbtn" type="button" aria-label="New Chat">${c.icon}</button>
+      </div>
+      <div class="tip" data-tip="New Chat">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Search chats
+      </div>
+      <div class="row"><i></i>STRATEGY PROMPT TESTS</div>
+      <div class="row" style="background:transparent"><i></i>Analyze XAUUSD and tell...</div>
+    </div>
+    <div class="controls">
+      <button class="toggle" type="button" aria-pressed="false">Preview hover</button>
+      <span class="verdict">${c.verdict}</span>
+    </div>`;
+  const toggle = card.querySelector('.toggle');
+  toggle.addEventListener('click', () => {
+    const on = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', String(on));
+    card.classList.toggle('hover', on);
+  });
+  board.appendChild(card);
+}
+</script>
+</body>
+</html>

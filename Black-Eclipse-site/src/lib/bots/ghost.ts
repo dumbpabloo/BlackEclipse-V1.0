@@ -135,6 +135,18 @@ export const GHOST_PALETTE: ReadonlyArray<{ body: string; accent: string; mid?: 
   { body: '#4f46e5', mid: '#8b5cf6', accent: '#22d3ee' }, // indigo / violet / neon cyan
   { body: '#be185d', mid: '#9333ea', accent: '#38bdf8' }, // berry / purple / ice
   { body: '#10b981', mid: '#22c55e', accent: '#eab308' }, // jade / mint / lime gold
+  { body: '#0f172a', mid: '#334155', accent: '#94a3b8' }, // graphite / slate / silver
+  { body: '#f8fafc', mid: '#cbd5e1', accent: '#38bdf8' }, // frost / ice / sky
+  { body: '#65a30d', mid: '#a3e635', accent: '#22d3ee' }, // lime / neon / cyan
+  { body: '#0e7490', mid: '#06b6d4', accent: '#67e8f9' }, // deep ocean / teal / aqua
+  { body: '#c2410c', mid: '#ea580c', accent: '#fb7185' }, // copper / ember / rose
+  { body: '#a16207', mid: '#eab308', accent: '#fef08a' }, // bronze / gold / light gold
+  { body: '#4338ca', mid: '#7c3aed', accent: '#c084fc' }, // royal / violet / lavender
+  { body: '#9d174d', mid: '#db2777', accent: '#f9a8d4' }, // wine / pink / blush
+  { body: '#166534', mid: '#16a34a', accent: '#86efac' }, // forest / green / mint
+  { body: '#1e3a8a', mid: '#2563eb', accent: '#93c5fd' }, // navy / blue / ice blue
+  { body: '#b91c1c', mid: '#ef4444', accent: '#fca5a5' }, // ruby / red / soft red
+  { body: '#0f766e', mid: '#2dd4bf', accent: '#a7f3d0' }, // sea / aqua / seafoam
 ];
 
 /** A stable default face used before a bot has been customized. */

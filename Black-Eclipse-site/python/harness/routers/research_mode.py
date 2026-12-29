@@ -107,6 +107,26 @@ def research_stop(session_id: str, body: Optional[ReasonBody] = None, _: bool = 
     return {"success": True, **result}
 
 
+@router.get("/autonomy/research/grants")
+def research_grants(limit: int = 50, _: bool = Depends(require_operator)) -> dict[str, Any]:
+    return {"success": True, **_research().grants_view(limit=limit)}
+
+
+@router.post("/autonomy/research/grants/{grant_id}/revoke")
+def research_grant_revoke(
+    grant_id: str, body: Optional[ReasonBody] = None, _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    try:
+        result = _research().revoke_grant(
+            grant_id,
+            by="operator",
+            reason=(body.reason if body else "") or "operator revoked grant from permissions UI",
+        )
+    except ResearchError as exc:
+        raise _fail(exc) from exc
+    return {"success": True, **result}
+
+
 @router.get("/autonomy/research/sessions/{session_id}/turns")
 def research_turns(session_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     data = _research().status(session_id)

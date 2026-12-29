@@ -482,6 +482,24 @@ def resolve_surface_detail(
         policy_removed = set(policy_removed) | removed_by_overlay
         disabled = set(disabled) | denied | (removed_by_overlay if keep else set())
 
+    # Native Research Mode is opt-in per process flag. When it is off its agent
+    # tools must not be advertised (start refuses anyway, but advertising a dead
+    # tool invites a failed model turn). In shadow mode only status stays visible;
+    # a shadow run never launches or changes session state.
+    from .agents import RESEARCH_MODE_TOOLS  # noqa: PLC0415
+    from .research_mode.policy import research_mode as research_loop_mode  # noqa: PLC0415
+
+    loop_mode = research_loop_mode()
+    if loop_mode == "off":
+        gated_research_tools = set(RESEARCH_MODE_TOOLS)
+    elif loop_mode == "shadow":
+        gated_research_tools = {"research_start", "research_stop"}
+    else:
+        gated_research_tools = set()
+    if gated_research_tools:
+        allowed = set(registry.names()) - gated_research_tools if allowed is None else set(allowed) - gated_research_tools
+        disabled = set(disabled) | gated_research_tools
+
     registered = set(registry.names())
     bound = registered & allowed if allowed is not None else registered
     added_chars = _schema_chars(registry, set(added) & registered) if added else 0

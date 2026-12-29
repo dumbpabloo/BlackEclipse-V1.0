@@ -376,6 +376,15 @@ async def _boot() -> None:
     install_fabric_layer(service)
     await start_fabric(service)
     _mark("fabric")
+    # Reconcile queued Fabric experiment runs that a previous process left
+    # interrupted: replay never-started payloads, or fail honestly when the
+    # Fabric job is dead-lettered/missing. Best-effort, never blocks boot.
+    try:
+        exp_svc = getattr(service, "experiments", None)
+        if exp_svc is not None and hasattr(exp_svc, "reconcile_queued_runs"):
+            await exp_svc.reconcile_queued_runs()
+    except Exception:  # noqa: BLE001 - recovery diagnostics must not stop boot
+        log.warning("experiment run recovery skipped", exc_info=True)
     # Search warm-up is scheduled by `_deferred_warmers` after boot settles.
     # Observability platform: report readiness once every subsystem is live.
     try:

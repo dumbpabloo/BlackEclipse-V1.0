@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from .rd_tools import register_rd_tools
 from .service import ExperimentService
 from .swarm import SwarmService
 from .tools import register_experiment_tools
@@ -17,6 +18,7 @@ def install_experiments_layer(host: Any) -> Optional[ExperimentService]:
         host.experiments = service
         host.swarms = swarm
         register_experiment_tools(host.registry)
+        register_rd_tools(host.registry, host)
         return service
     except Exception:  # noqa: BLE001 - additive layer must never block boot
         host.experiments = None

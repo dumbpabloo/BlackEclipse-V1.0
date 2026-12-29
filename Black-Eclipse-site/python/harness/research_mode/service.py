@@ -16,7 +16,8 @@ from typing import Any, Optional
 from ..config import flags
 from ..goals.cooldown import cooldown_wait_seconds, is_transient_cooldown
 from ..persistence import now_iso
-from . import policy, reviewer
+from . import grants, policy, rd_context, reviewer, shadow
+from .lease import ResearchLeaseMixin
 from .model import (
     REVIEW,
     REVIEW_ALLOWED_TOOLS,
@@ -30,10 +31,7 @@ from .store import ResearchStore
 
 log = logging.getLogger("harness.research_mode")
 
-GRANT_TOOLS: tuple[str, ...] = (
-    "experiment_create", "experiment_run", "experiment_run_cancel",
-    "experiment_metric_record", "experiment_view_set", "experiment_report",
-)
+GRANT_TOOLS: tuple[str, ...] = grants.GRANT_TOOLS
 
 TERMINAL_TASK_EVENTS = {
     "task.completed": "completed",
@@ -49,13 +47,14 @@ def _id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:16]}"
 
 
-class ResearchService:
+class ResearchService(ResearchLeaseMixin):
     def __init__(
         self, host: Any, *, store: Optional[ResearchStore] = None,
         clock: Optional[Any] = None, mode: Optional[str] = None,
     ) -> None:
         self.host = host
         self.store = store or ResearchStore(getattr(host, "store", host))
+        self.init_research_lease()
         self._clock = clock or now_iso
         self._mode_override = mode
         self._unsubscribe: Optional[Any] = None
@@ -254,49 +253,6 @@ class ResearchService:
                 return f"experiment run budget reached ({used} / {max_runs})"
         return None
 
-    def _grant_payload(
-        self, research: dict[str, Any], *, now: str, prior: Optional[dict[str, Any]] = None,
-    ) -> dict[str, Any]:
-        budget = research.get("budget") if isinstance(research.get("budget"), dict) else {}
-        if prior is not None:
-            tools = list(prior.get("tools") or GRANT_TOOLS)
-            limits = dict(prior.get("limits") or {})
-            expires = prior.get("expiresAt") or policy.add_seconds(
-                str(research.get("startedAt") or now),
-                float(budget.get("maxWallMinutes") or 120) * 60,
-            )
-            approval = prior.get("approvalId") or research.get("approvalId")
-        else:
-            tools = list(GRANT_TOOLS)
-            limits = {k: budget.get(k) for k in (
-                "maxWorkTurns", "maxReviews", "maxWallMinutes", "maxQuietWakes",
-                "maxExperimentRuns", "maxTokens", "maxCostUsd",
-            )}
-            expires = policy.add_seconds(
-                now, float(budget.get("maxWallMinutes") or 120) * 60,
-            )
-            approval = research.get("approvalId")
-        return {
-            "id": _id("resgrant"), "researchId": research["id"],
-            "sessionId": research["sessionId"], "workspaceId": research.get("workspaceId"),
-            "tools": tools, "limits": limits, "status": "active",
-            "approvalId": approval, "createdAt": now, "expiresAt": expires,
-        }
-
-    def _ensure_grant(self, research: dict[str, Any], *, now: str) -> Optional[dict[str, Any]]:
-        if not self._grants_for(research["id"]) or any(
-            g.get("status") == "active" for g in self._grants_for(research["id"])
-        ):
-            return next((g for g in self._grants_for(research["id"]) if g.get("status") == "active"), None)
-        prior = self._grants_for(research["id"])[-1] if self._grants_for(research["id"]) else None
-        grant = self.store.save_grant(self._grant_payload(research, now=now, prior=prior))
-        self._publish("research.grant.issued", {
-            "researchId": research["id"], "sessionId": research["sessionId"],
-            "grantId": grant["id"], "tools": grant["tools"],
-            "expiresAt": grant["expiresAt"],
-        })
-        return grant
-
     # -- public API ---------------------------------------------------------
     def start(
         self,
@@ -371,22 +327,21 @@ class ResearchService:
             "experimentRunBaseline": int(self._experiment_counts().get("runs") or 0),
             "createdAt": now, "updatedAt": now, "startedAt": now,
         })
-        grant = self.store.save_grant(self._grant_payload(research, now=now))
+        grant_payload = grants.grant_payload(research, now=now)
+        if self._mode() == "shadow":
+            grant_payload.update({
+                "status": "revoked", "revokedAt": now, "revokedBy": "shadow",
+                "revokedReason": "shadow mode never grants experiment mutations",
+            })
+        grant = self.store.save_grant(grant_payload)
         self._publish("research.started", {
             "researchId": research_id, "sessionId": session_id, "goal": goal_text,
             "grantId": grant["id"], "startedBy": started_by, "budget": normalized,
         })
+        if not self._hold_lease(research_id):
+            raise ResearchError("RESEARCH_LEASE_HELD", "session is driven by another runtime")
         research = self._schedule_turn(research, WORK, trigger="start")
         return self.view(research["id"]) or {"session": research}
-
-    def _require_active(self, session_id: str) -> dict[str, Any]:
-        research = self.store.active_session_for_chat(session_id)
-        if research is None:
-            latest = self.store.latest_session_for_chat(session_id)
-            if latest is not None:
-                return latest
-            raise ResearchError("RESEARCH_NOT_FOUND", f"no research session for chat {session_id!r}")
-        return research
 
     def pause(self, session_id: str, *, reason: str = "operator paused") -> dict[str, Any]:
         research = self.store.active_session_for_chat(session_id)
@@ -419,7 +374,7 @@ class ResearchService:
         research["nextWakeAt"] = None
         research["quietWakes"] = 0
         research["updatedAt"] = now
-        self._ensure_grant(research, now=now)
+        grants.ensure_grant(self.store, self._publish, research, now=now, grants=self._grants_for(research["id"]))
         saved = self.store.save_session(research)
         self._publish("research.resumed", {"researchId": saved["id"], "sessionId": session_id})
         if self.store.active_turn(saved["id"]) is None:
@@ -441,6 +396,30 @@ class ResearchService:
             raise ResearchError("RESEARCH_NOT_FOUND", f"no research session for chat {session_id!r}")
         text = " ".join(str(reason or "").split())[:400] or "operator stopped"
         return self._finish(research, "stopped", text, by=by)
+
+    def stop_for_session(
+        self, session_id: str, *, reason: str = "session deleted or archived",
+        by: str = "session-lifecycle",
+    ) -> bool:
+        """Stop any active/paused research for a deleted or archived chat."""
+        research = self.store.active_session_for_chat(session_id)
+        if research is None:
+            return False
+        self._finish(research, "stopped", reason, by=by)
+        return True
+
+    def grants_view(self, limit: int = 50) -> dict[str, Any]:
+        from .grants import grants_view  # noqa: PLC0415
+
+        return grants_view(self.store, limit=limit)
+
+    def revoke_grant(
+        self, grant_id: str, *, by: str = "operator",
+        reason: str = "operator revoked grant from permissions UI",
+    ) -> dict[str, Any]:
+        from .grants import revoke_grant  # noqa: PLC0415
+
+        return revoke_grant(self.store, self._publish, self._finish, grant_id, by=by, reason=reason)
 
     def get_session(self, research_id: str) -> Optional[dict[str, Any]]:
         return self.store.get_session(research_id)
@@ -482,10 +461,8 @@ class ResearchService:
     def status(self, session_id: str) -> dict[str, Any]:
         research = self.store.active_session_for_chat(session_id) or self.store.latest_session_for_chat(session_id)
         if research is None:
-            return {
-                "active": False, "mode": self._mode(), "session": None,
-                "turns": [], "reviews": [], "budgetView": {},
-            }
+            return {"active": False, "mode": self._mode(), "session": None,
+                    "turns": [], "reviews": [], "budgetView": {}}
         view = self.view(research["id"]) or {"session": research}
         view["active"] = research.get("status") in ("active", "paused")
         view["mode"] = self._mode()
@@ -508,6 +485,8 @@ class ResearchService:
             return research
         mode = self._mode()
         now = self._now()
+        if not self._hold_lease(research["id"], now=now):
+            return research
         if mode == "off":
             return self._finish(research, "blocked", "Research Mode is disabled", report=False)["session"]
         if self.store.active_turn(research["id"]) is not None:
@@ -516,7 +495,13 @@ class ResearchService:
         if cap:
             return self._finish(research, "blocked", cap)["session"]
         if mode == "shadow":
-            return self._record_shadow(research, kind, trigger=trigger, now=now)
+            counts = self._experiment_counts()
+            return shadow.record_shadow_turn(
+                self.store, self._publish, research, kind=kind, trigger=trigger, now=now,
+                counts=counts, progressed=True, quiet=int(research.get("quietWakes") or 0),
+                phase="waiting", next_wake_at=policy.add_seconds(now, policy.IDLE_WAIT_S),
+                increment=kind == WORK,
+            )
         active_user = self._active_user_run(str(research["sessionId"]))
         if active_user is not None:
             research["phase"] = "waiting"
@@ -553,16 +538,22 @@ class ResearchService:
         now = self._now()
         usage = dict(research.get("usage") or {})
         baseline = research.get("experimentBaseline") if isinstance(research.get("experimentBaseline"), dict) else {}
-        pending_user = str(usage.pop("pendingUserMessage", "") or "")
+        pending_user = str(usage.get("pendingUserMessage", "") or "")
+        pending_digest = usage.get("pendingResultDigest") if isinstance(usage.get("pendingResultDigest"), dict) else None
         if kind == WORK:
+            usage.pop("pendingUserMessage", None)
+            usage.pop("pendingResultDigest", None)
             baseline = self._experiment_counts()
             research["workTurns"] = int(research.get("workTurns") or 0) + 1
             brief = reviewer.work_brief(
                 research, turn=ordinal, review=review, user_message=pending_user or None,
                 progress={"experimentCounts": baseline, "lastWork": research.get("lastWorkRunId")},
+                result_digest=pending_digest,
             )
             if extra_brief:
                 brief = f"{brief}\n\n{extra_brief}"[:16_000]
+            if rd_ctx := rd_context.build_rd_work_context(self.host, research):
+                brief = f"{brief}\n\n{rd_ctx}"[:16_000]
             research["phase"] = "work"
             research["experimentBaseline"] = baseline
             autonomy = str((research.get("budget") or {}).get("autonomy") or "edit_verify")
@@ -664,13 +655,15 @@ class ResearchService:
             "experiment.run.finished", "experiment.run.failed", "experiment.run.cancelled",
         ):
             try:
-                self._wake_waiting()
+                self._wake_waiting(event)
             except Exception:  # noqa: BLE001
                 pass
 
     def handle_task_event(self, task_id: str, *, event_type: str = "") -> None:
         turn = self.store.find_turn_by_task(task_id)
         if turn is None or turn.get("status") in ("completed", "failed", "cancelled", "skipped"):
+            return
+        if not self._hold_lease(turn["researchId"]):
             return
         task = self._task_for(task_id)
         expected = TERMINAL_TASK_EVENTS.get(event_type)
@@ -772,10 +765,22 @@ class ResearchService:
         if isinstance(tokens, (int, float)) and not isinstance(tokens, bool) and tokens >= 0:
             prev = usage.get("tokens")
             usage["tokens"] = int(tokens) + (int(prev) if isinstance(prev, (int, float)) else 0)
-        cost = run.get("totalCost")
+        # Real spend lives in `ModelRequest`; unpriced stays UNAVAILABLE, never 0.
+        from ..run_cost import estimate_run_cost_from_attempts  # noqa: PLC0415
+
+        run_id = str(run.get("id") or "")
+        accounting = estimate_run_cost_from_attempts(getattr(self.host, "store", None), run_id) if run_id else None
+        cost = accounting.get("costUsd") if accounting is not None else None
+        if cost is None:
+            cost = run.get("totalCost")
         if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0:
             prev_cost = usage.get("costUsd")
             usage["costUsd"] = round(float(cost) + (float(prev_cost) if isinstance(prev_cost, (int, float)) else 0.0), 6)
+        if accounting is not None:
+            usage["costSource"] = "model_attempts"
+            usage["costPriced"] = bool(accounting.get("priced"))
+            usage["costEstimated"] = bool(accounting.get("estimated"))
+            usage["costAttempts"] = int(accounting.get("attempts") or 0)
         research["usage"] = usage
         return research
 
@@ -922,6 +927,7 @@ class ResearchService:
             except Exception:  # noqa: BLE001 - report registration never blocks stop
                 log.warning("research report artifact failed", exc_info=True)
         saved = self.store.save_session(research)
+        self._release_lease(saved["id"])
         revoked = self.store.revoke_grants(saved["id"], by=by, reason=reason)
         if revoked:
             self._publish("research.grant.revoked", {
@@ -1058,13 +1064,23 @@ class ResearchService:
                 and self._mode() == "on"):
             self._schedule_turn(saved, WORK, trigger="user_message")
 
-    def _wake_waiting(self) -> None:
+    def _wake_waiting(self, event: Optional[dict[str, Any]] = None) -> None:
+        data = event.get("data") if isinstance(event, dict) and isinstance(event.get("data"), dict) else {}
+        run_id = str(data.get("runId") or "")
+        from .digest import result_digest  # noqa: PLC0415
+
+        digest = result_digest(self._experiment_store(), run_id, data) if run_id else None
+        owner = str((digest or {}).get("researchId") or "")
         for research in self.store.list_drivable_sessions():
             if research.get("status") != "active" or research.get("phase") != "waiting":
+                continue
+            if owner and owner != research["id"]:
                 continue
             if self.store.active_turn(research["id"]) is not None:
                 continue
             usage = dict(research.get("usage") or {})
+            if digest is not None:
+                usage["pendingResultDigest"] = digest
             usage["progressWake"] = True
             research["usage"] = usage
             research["quietWakes"] = 0
@@ -1073,35 +1089,33 @@ class ResearchService:
             if self._mode() == "on":
                 self._schedule_turn(research, WORK, trigger="run_result")
 
-    def _record_shadow(
-        self, research: dict[str, Any], kind: str, *, trigger: str, now: str,
-    ) -> dict[str, Any]:
-        """Shadow rollout: record the would-be turn without launching anything."""
-        ordinal = self.store.next_turn_ordinal(research["id"])
-        turn_id = _id("resturn")
-        if kind == WORK:
-            research["workTurns"] = int(research.get("workTurns") or 0) + 1
-            research["experimentBaseline"] = self._experiment_counts()
-            research["phase"] = "waiting"
-        else:
-            research["reviewTurns"] = int(research.get("reviewTurns") or 0) + 1
-            research["phase"] = "waiting"
-        research["nextWakeAt"] = policy.add_seconds(now, policy.IDLE_WAIT_S)
-        research["updatedAt"] = now
-        turn = self.store.save_turn({
-            "id": turn_id, "researchId": research["id"], "sessionId": research["sessionId"],
-            "ordinal": ordinal, "kind": kind, "trigger": trigger,
-            "taskId": None, "status": "skipped",
-            "summary": {"shadow": True, "wouldSchedule": kind, "notLaunched": True},
-            "createdAt": now, "finishedAt": now,
-        })
-        saved = self.store.save_session(research)
-        self._publish("research.turn.shadow", {
-            "researchId": saved["id"], "sessionId": saved["sessionId"],
-            "turnId": turn["id"], "ordinal": ordinal, "kind": kind,
-            "trigger": trigger, "wakeAt": saved["nextWakeAt"], "launched": False,
-        })
-        return saved
+    def _shadow_step(self, research: dict[str, Any], now: str, report: dict[str, int]) -> None:
+        """One would-be work/review/wake/cost step; never creates a task."""
+        if research.get("status") != "active":
+            return
+        if not self._hold_lease(research["id"], now=now):
+            return
+        counts = self._experiment_counts()
+        budget = research.get("budget") if isinstance(research.get("budget"), dict) else {}
+        plan = shadow.plan_shadow(
+            research, counts, now=now, cap=self._cap_reason(research, now, counts=counts),
+            max_quiet=int(budget.get("maxQuietWakes") or 3),
+        )
+        usage = plan["usage"]
+        usage["shadowLaunchSpendUsd"] = 0.0
+        usage["shadowLaunchTokens"] = 0
+        research["usage"] = usage
+        report["shadow"] += 1
+        if plan["stop"]:
+            self._finish(research, "stopped", plan["stop"], by="shadow")
+            report["stopped"] += 1
+            return
+        shadow.record_shadow_turn(
+            self.store, self._publish, research, kind=plan["kind"], trigger=plan["trigger"],
+            now=now, counts=counts, progressed=plan["progressed"], quiet=plan["quiet"],
+            phase=plan["phase"], next_wake_at=plan["nextWakeAt"],
+            reviewer=plan.get("reviewer"), wait=plan["wait"], increment=not plan["wait"],
+        )
 
     # -- tick (existing automation clock) ----------------------------------
     async def tick(self, now: Any = None) -> dict[str, int]:
@@ -1110,7 +1124,7 @@ class ResearchService:
         return self._tick()
 
     def _tick(self) -> dict[str, int]:
-        report = {"checked": 0, "scheduled": 0, "stopped": 0, "waiting": 0}
+        report = {"checked": 0, "scheduled": 0, "stopped": 0, "waiting": 0, "shadow": 0}
         mode = self._mode()
         now = self._now()
         sessions = self.store.list_drivable_sessions()
@@ -1118,11 +1132,19 @@ class ResearchService:
             paused = self.store.list_sessions(status="paused", limit=500)
             seen: set[str] = set()
             for research in [*sessions, *paused]:
-                if research["id"] in seen:
+                if research["id"] in seen or not self._hold_lease(research["id"], now=now):
                     continue
                 seen.add(research["id"])
                 self._finish(research, "stopped", "Research Mode disabled", by="feature-flag")
                 report["stopped"] += 1
+            return report
+        if mode == "shadow":
+            for research in sessions:
+                next_wake = research.get("nextWakeAt")
+                if next_wake and str(now) < str(next_wake):
+                    report["waiting"] += 1
+                    continue
+                self._shadow_step(research, now, report)
             return report
         if mode != "on":
             return report
@@ -1132,6 +1154,7 @@ class ResearchService:
                 continue
             active_turn = self.store.active_turn(research["id"])
             if active_turn is not None:
+                self._hold_lease(research["id"], now=now)
                 task = self._task_for(str(active_turn.get("taskId") or ""))
                 if task is not None:
                     status = str(getattr(getattr(task, "status", None), "value", getattr(task, "status", "")))

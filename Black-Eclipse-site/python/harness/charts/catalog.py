@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any, get_args
 
+from .policy import CHARTING_POLICY_PROMPT
 from .scene import MARK_TYPES
 from .spec import ChartKind
 
@@ -173,16 +174,11 @@ def chart_guide_text() -> str:
         "- 135 ready-made Plotly chart recipes (bar, pareto, treemap, volcano-plot, yield-curve, "
         "ternary-plot, sankey, network-graph, …) are accepted as `kind: \"preset\"` + "
         "`preset: \"<id>\"`; `GET /charts/kinds` returns the full recipe list.\n"
-        "- CHOOSE THE LIBRARY BY TASK: interactive exploration, dashboards, 3D volatility "
-        "surfaces and multi-panel linked zoom -> Plotly (`python_chart` or Plotly in "
-        "`analysis_run`/notebook, `fig.show()`); statistical/econometric diagnostics "
-        "(ACF/PACF, QQ, residual panels, pairplots, clustermaps, SHAP, Bayesian posteriors) -> "
-        "Seaborn/Matplotlib/Statsmodels/ArviZ in `analysis_run` or a notebook; publication-grade "
-        "OHLCV candles, volume, indicator panels and tearsheets -> mplfinance/quantstats. "
-        "Sandboxed Matplotlib/Seaborn figures are auto-captured as computed PNG artifacts and "
-        "shown inline (use `eclipse_chart_theme(\"eclipse-light\")` for light-mode plots); "
-        "returned/`.show()` Plotly figures are captured as interactive computed charts. Never "
-        "invent points; label simulated data as simulated."
+        "- Sandboxed Matplotlib/Seaborn/mplfinance/quantstats figures are auto-captured as "
+        "computed PNG artifacts and shown inline (use `eclipse_chart_theme(\"eclipse-light\")` "
+        "for light-mode plots); returned/`.show()` Plotly figures are captured as interactive "
+        "computed charts. Never invent points; label simulated data as simulated.\n\n"
+        f"{CHARTING_POLICY_PROMPT}"
     )
 
 

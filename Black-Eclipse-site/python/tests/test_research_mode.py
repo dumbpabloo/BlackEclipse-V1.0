@@ -619,3 +619,264 @@ def test_reviewer_schema_rejects_unknown_fields_and_accepts_plan_aliases():
         "verdict": "continue", "recommendedMove": "wait", "summary": "waiting on run",
     }))
     assert waiting["verdict"] == "wait"
+
+
+def test_research_tools_are_not_advertised_when_flag_is_off(monkeypatch):
+    from harness.agents import ECLIPSE_AGENT, RESEARCH_MODE_TOOLS
+    from harness.research_mode.tools import register_research_tools
+    from harness.surface import resolve_surface_detail
+
+    monkeypatch.delenv("HARNESS_AUTONOMY", raising=False)
+    registry = ToolRegistry()
+    assert register_research_tools(registry) == list(RESEARCH_MODE_TOOLS)
+
+    monkeypatch.setenv("HARNESS_RESEARCH_LOOP", "off")
+    off = resolve_surface_detail(ECLIPSE_AGENT, registry, {}, "edit_verify")
+    assert not (set(RESEARCH_MODE_TOOLS) & (off.allowed or set()))
+    assert set(RESEARCH_MODE_TOOLS) <= set(off.disabled)
+    assert off.removed == ()
+
+    monkeypatch.setenv("HARNESS_RESEARCH_LOOP", "shadow")
+    shadow = resolve_surface_detail(ECLIPSE_AGENT, registry, {}, "edit_verify")
+    assert "research_start" not in (shadow.allowed or set())
+    assert "research_stop" not in (shadow.allowed or set())
+    assert "research_status" in (shadow.allowed or set())
+    assert shadow.removed == ()
+
+    monkeypatch.setenv("HARNESS_RESEARCH_LOOP", "on")
+    on = resolve_surface_detail(ECLIPSE_AGENT, registry, {}, "edit_verify")
+    assert set(RESEARCH_MODE_TOOLS) <= (on.allowed or set())
+
+
+def test_terminal_experiment_event_puts_bounded_result_digest_in_next_work_brief(tmp_path):
+    host, svc, _ = make_service(tmp_path)
+    result = svc.start("chat_1", "improve loss")
+    research_id = result["session"]["id"]
+    work = active_turn(svc, "chat_1")
+    complete_turn(host, svc, work, "waiting for run")
+    review = active_turn(svc, "chat_1")
+    exp = host.experiments.create_experiment(name="Baseline", metadata={"root": str(tmp_path)})
+    complete_turn(host, svc, review, review_json("wait", "wait", [exp["id"]], "wait for run"))
+    assert svc.get_session(research_id)["phase"] == "waiting"
+
+    log = tmp_path / "run.log"
+    log.write_text("loss=0.5\n", encoding="utf-8")
+    store = host.experiments.store
+    run = store.save_run({
+        "id": "exprun_digest_1", "experimentId": exp["id"], "rootId": exp["rootId"],
+        "status": "SUCCEEDED", "exitCode": 0, "logPath": str(log),
+        "createdAt": now_iso(), "updatedAt": now_iso(),
+        "metadata": {"researchId": research_id},
+    })
+    host.experiments.record_metric(
+        experiment_id=exp["id"], run_id=run["id"], name="loss", value=0.5,
+        locator={"path": str(log), "line": 1}, root=str(tmp_path), direction="lower",
+    )
+    host.bus.publish({
+        "type": "experiment.run.finished",
+        "data": {"runId": run["id"], "experimentId": exp["id"], "status": "SUCCEEDED", "exitCode": 0},
+    })
+    next_work = active_turn(svc, "chat_1")
+    assert next_work["kind"] == "work" and next_work["trigger"] == "run_result"
+    brief = host.tasks.get_task(next_work["taskId"]).objective
+    assert "Terminal experiment result digest" in brief
+    assert run["id"] in brief and '"status": "SUCCEEDED"' in brief
+    assert '"name": "loss"' in brief and '"line": 1' in brief
+    session = svc.get_session(research_id)
+    assert "pendingResultDigest" not in (session["usage"] or {})
+    # The woken work turn consumed a real result, so it does not count as quiet
+    # even if it created no new experiment of its own.
+    complete_turn(host, svc, next_work, "read the digest")
+    assert svc.get_session(research_id)["quietWakes"] == 0
+
+
+def test_session_deletion_and_archive_stop_research_and_revoke_grant(tmp_path):
+    host, svc, _ = make_service(tmp_path)
+    result = svc.start("chat_1", "improve loss", workspace_id="ws1")
+    research_id = result["session"]["id"]
+    assert svc.view(research_id)["grant"]["status"] == "active"
+    assert svc.stop_for_session("chat_1", reason="session deleted", by="session-lifecycle") is True
+    session = svc.get_session(research_id)
+    assert session["status"] == "stopped" and "deleted" in session["stopReason"]
+    assert svc.view(research_id)["grant"]["status"] == "revoked"
+    assert svc.store.active_turn(research_id) is None
+    assert svc.stop_for_session("chat_1") is False
+
+    # Route-level delete/archive also stops Research Mode on the shared service.
+    from harness.routers import sessions as routes
+
+    monkeypatch_set = None
+    old_service = routes.service
+    try:
+        host.store.create_chat_session("chat_2")
+        routes.service = host
+        app = FastAPI()
+        app.include_router(routes.router)
+        client = TestClient(app)
+        r2 = svc.start("chat_2", "improve again")
+        assert client.patch("/sessions/chat_2", json={"status": "archived"}).status_code == 200
+        assert svc.get_session(r2["session"]["id"])["status"] == "stopped"
+        assert svc.view(r2["session"]["id"])["grant"]["status"] == "revoked"
+        host.store.create_chat_session("chat_3")
+        r3 = svc.start("chat_3", "improve third")
+        assert client.delete("/sessions/chat_3").status_code == 200
+        assert svc.get_session(r3["session"]["id"])["status"] == "stopped"
+        assert svc.view(r3["session"]["id"])["grant"]["status"] == "revoked"
+    finally:
+        routes.service = old_service
+
+
+def test_shadow_mode_simulates_would_be_review_wake_cost_and_quiet_stop(tmp_path):
+    host, svc, now = make_service(tmp_path, mode="shadow")
+    result = svc.start("chat_shadow", "improve loss", budget={"maxQuietWakes": 3})
+    research_id = result["session"]["id"]
+    assert result["grant"]["status"] == "revoked"
+    assert host.tasks.list_tasks() == []
+    events: list[dict] = []
+    host.bus.subscribe(lambda e: events.append(e) if e.get("type") == "research.turn.shadow" else None)
+    # Not due yet.
+    assert svc._tick()["waiting"] == 1
+    assert len(events) == 0
+
+    # Due wake with no new recorded evidence: a quiet would-be wait, no task.
+    now[0] = add_seconds(FIXED, 121)
+    report = svc._tick()
+    assert report["shadow"] == 1 and report["stopped"] == 0
+    assert host.tasks.list_tasks() == []
+    assert len(events) == 1
+    assert events[-1]["data"]["launchSpendUsd"] == 0.0
+    assert events[-1]["data"]["launchTokens"] == 0
+    assert events[-1]["data"]["observedCostUsd"] is None
+    assert svc.get_session(research_id)["quietWakes"] == 1
+
+    # Real external progress resets quiet and produces would-be work, then a
+    # would-be reviewer whose verdict is explicitly UNAVAILABLE (never faked).
+    exp = host.experiments.create_experiment(name="External baseline")
+    now[0] = add_seconds(FIXED, 250)
+    assert svc._tick()["shadow"] == 1
+    assert svc.get_session(research_id)["quietWakes"] == 0
+    work_turns = svc.get_session(research_id)["workTurns"]
+    now[0] = add_seconds(FIXED, 400)
+    assert svc._tick()["shadow"] == 1
+    session = svc.get_session(research_id)
+    assert session["reviewTurns"] == 1 and session["phase"] == "reviewing"
+    assert session["workTurns"] == work_turns
+    review_event = events[-1]["data"]
+    assert review_event["kind"] == "review" and review_event["reviewer"]["verdict"] == "UNAVAILABLE"
+    assert review_event["reviewer"]["launched"] is False
+    assert host.tasks.list_tasks() == []
+    assert review_event["experimentCounts"]["experiments"] == 1 and exp["name"] == "External baseline"
+
+    # Continued quiet cycles stop with a visible shadow reason, no launches.
+    for offset in (550, 800, 1100):
+        now[0] = add_seconds(FIXED, offset)
+        svc._tick()
+    final = svc.get_session(research_id)
+    assert final["status"] == "stopped" and "shadow" in final["stopReason"]
+    assert host.tasks.list_tasks() == []
+
+
+def test_permissions_ui_lists_and_revokes_research_grant(tmp_path, monkeypatch):
+    host, svc, _ = make_service(tmp_path)
+    result = svc.start("chat_1", "improve loss", workspace_id="ws1")
+    grant_id = result["grant"]["id"]
+    listed = svc.grants_view()
+    assert len(listed["grants"]) == 1
+    assert listed["grants"][0]["id"] == grant_id
+    assert listed["grants"][0]["goal"] == "improve loss"
+    assert "experiment_run" in listed["grants"][0]["tools"]
+
+    revoked = svc.revoke_grant(grant_id, reason="revoked in permissions UI")
+    assert revoked["revoked"] == 1 and revoked["grant"]["status"] == "revoked"
+    assert revoked["session"]["status"] == "stopped"
+    assert "permissions UI" in revoked["session"]["stopReason"]
+    assert svc.grants_view()["grants"] == []
+    assert svc.stop_for_session("chat_1") is False
+    assert svc.revoke_grant(grant_id)["revoked"] == 0
+
+    # Operator routes front the same revoke path for the permissions UI.
+    from harness.routers import research_mode as routes
+
+    old_service = routes.service
+    try:
+        routes.service = host
+        app = FastAPI()
+        app.include_router(routes.router)
+        client = TestClient(app)
+        r2 = svc.start("chat_route", "improve again")
+        gid2 = r2["grant"]["id"]
+        get = client.get("/autonomy/research/grants")
+        assert get.status_code == 200 and get.json()["grants"][0]["id"] == gid2
+        post = client.post(f"/autonomy/research/grants/{gid2}/revoke", json={"reason": "operator revoke"})
+        assert post.status_code == 200, post.text
+        assert post.json()["revoked"] == 1
+        assert svc.get_session(r2["session"]["id"])["status"] == "stopped"
+    finally:
+        routes.service = old_service
+
+
+def test_research_usage_reads_persisted_model_request_cost_and_enforces_cap(tmp_path):
+    from harness.model_runtime.store import ModelRuntimeStore
+    from harness.research_mode.policy import cap_reached
+
+    host, svc, _ = make_service(tmp_path)
+    mstore = ModelRuntimeStore(host.store)
+    research = svc.store.save_session({
+        "id": "research_cost", "sessionId": "chat_cost", "goal": "improve loss",
+        "status": "active", "phase": "work", "budget": {"maxCostUsd": 0.004},
+        "createdAt": now_iso(), "updatedAt": now_iso(), "startedAt": now_iso(),
+    })
+    mstore.record_model_request({
+        "requestId": "mreq_1", "runId": "run_priced", "provider": "openai",
+        "model": "gpt-4o-mini", "inputTokens": 80, "outputTokens": 20,
+        "totalTokens": 100, "success": True,
+        "cost": {"totalCost": 0.0042, "currency": "USD", "kind": "catalog", "estimated": True},
+    })
+    updated = svc._record_usage(research, {"id": "run_priced", "totalTokens": 100})
+    assert updated["usage"]["costUsd"] == 0.0042
+    assert updated["usage"]["costSource"] == "model_attempts"
+    assert updated["usage"]["costEstimated"] is True and updated["usage"]["costPriced"] is True
+    assert "cost budget" in (cap_reached(updated, now_iso()) or "")
+
+    # An unpriced attempt leaves cost UNAVAILABLE (None), never fabricated zero.
+    mstore.record_model_request({
+        "requestId": "mreq_2", "runId": "run_unpriced", "provider": "custom",
+        "model": "unknown", "totalTokens": 50, "success": True, "cost": None,
+    })
+    fresh = svc.store.save_session({
+        "id": "research_unpriced", "sessionId": "chat_unpriced", "goal": "improve loss",
+        "status": "active", "phase": "work", "createdAt": now_iso(),
+        "updatedAt": now_iso(), "startedAt": now_iso(),
+    })
+    unpriced = svc._record_usage(fresh, {"id": "run_unpriced", "totalTokens": 50})
+    assert unpriced["usage"].get("costUsd") is None and unpriced["usage"]["costPriced"] is False
+
+
+def test_single_writer_lease_blocks_second_runtime_and_takeover_on_expiry(tmp_path):
+    from harness.research_mode.model import WORK
+
+    host, svc1, _ = make_service(tmp_path)
+    result = svc1.start("chat_lease", "improve loss")
+    research_id = result["session"]["id"]
+    lease = svc1.lease_store.get(research_id)
+    assert lease is not None and lease["owner"] == svc1._lease_owner
+
+    now2 = [FIXED]
+    svc2 = ResearchService(host, mode="on", clock=lambda: now2[0])
+    before = len(svc1.list_turns(research_id))
+    svc2._tick()
+    svc2._schedule_turn(svc1.get_session(research_id), WORK, trigger="tick")
+    assert len(svc1.list_turns(research_id)) == before
+    assert svc2._hold_lease(research_id, now=FIXED) is False
+
+    # After TTL, the second runtime takes over and the first is blocked.
+    now2[0] = add_seconds(FIXED, 121)
+    svc2._tick()
+    assert svc2.lease_store.get(research_id)["owner"] == svc2._lease_owner
+    assert svc1._hold_lease(research_id, now=add_seconds(FIXED, 122)) is False
+
+    svc2.stop("chat_lease", reason="lease takeover stop")
+    assert svc2.lease_store.get(research_id) is None
+    assert svc1._hold_lease(research_id, now=FIXED) is True
+    svc1._release_all_leases()
+    assert svc1.lease_store.get(research_id) is None

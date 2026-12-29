@@ -125,6 +125,27 @@ export function layoutWithTransparentModebar(
   };
 }
 
+/**
+ * Prevent axis tick labels from colliding when charts are narrow or when
+ * multiple charts/panels share limited space. Only fills defaults; explicit
+ * author settings (nticks/tickmode/dtick) are preserved.
+ */
+export function layoutWithSafeAxes(
+  layout: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...layout };
+  for (const [key, value] of Object.entries(layout)) {
+    if (!/^[xy]axis\d*$/.test(key) || !value || typeof value !== 'object') continue;
+    const axis = value as Record<string, unknown>;
+    if (axis.nticks == null && axis.tickmode == null && axis.dtick == null) {
+      out[key] = { ...axis, nticks: 6, automargin: axis.automargin ?? true };
+    } else if (axis.automargin == null) {
+      out[key] = { ...axis, automargin: true };
+    }
+  }
+  return out;
+}
+
 const PLOTLY_CONFIG = {
   // Native Plotly interactive modebar (Box Zoom, Pan, Zoom In/Out, Autoscale,
   // Reset Axes, Download PNG) — always visible at the top-right of every chart.
@@ -268,12 +289,15 @@ export function PlotlyChart({
           // `responsive: true` own the width so the chart never locks or clips.
           const { width: _ignoredWidth, ...restLayout } = baseLayout;
           const layout = layoutWithSceneOrbit(
-            layoutWithTransparentModebar({
-              ...restLayout,
-              autosize: true,
-              height,
-              dragmode: restLayout.dragmode ?? 'zoom',
-            }, darkScheme),
+            layoutWithTransparentModebar(
+              layoutWithSafeAxes({
+                ...restLayout,
+                autosize: true,
+                height,
+                dragmode: restLayout.dragmode ?? 'zoom',
+              }),
+              darkScheme,
+            ),
             styled.data,
           );
           try {

@@ -189,7 +189,11 @@ _GUIDE_QUERY_HINTS: dict[str, tuple[str, ...]] = {
     "ui": ("dashboard", "widget", "page", "layout", "sidebar", "screen", "ui"),
     "computer": ("desktop", "screen", "window", "click", "app"),
     "browser": ("browser", "website", "webpage", "login", "url", "scrape"),
-    "chart": ("chart", "plot", "graph", "candlestick", "drawdown", "equity curve"),
+    "chart": (
+        "chart", "plot", "graph", "candlestick", "drawdown", "equity curve",
+        "backtest", "sharpe", "experiment", "factor", "momentum", "distribution",
+        "residuals", "qq", "acf", "tearsheet", "comparison", "visual",
+    ),
     "chart_tools": ("indicator", "overlay", "pane", "chart tool", "drawing"),
     "ml": ("ml", "machine learning", "train", "model", "predict", "drift", "experiment"),
     "quant": ("paper", "literature", "reproduce", "quant", "alpha", "factor", "backtest"),

@@ -60,6 +60,17 @@ export interface ResearchGrantView {
 
 export type ResearchModeValue = 'off' | 'shadow' | 'on';
 
+export interface ResearchGrantRow extends ResearchGrantView {
+  researchId: string;
+  sessionId: string;
+  goal?: string | null;
+  workspaceId?: string | null;
+  limits?: Record<string, unknown>;
+  revokedAt?: string | null;
+  revokedBy?: string | null;
+  sessionStatus?: ResearchStatusValue | null;
+}
+
 export interface ResearchStatusView {
   active: boolean;
   mode?: ResearchModeValue;
@@ -132,6 +143,23 @@ export async function resumeResearch(sessionId: string): Promise<ResearchStatusV
 export async function stopResearch(sessionId: string, reason = 'operator stopped'): Promise<ResearchStatusView> {
   return request<ResearchStatusView>(
     `/api/autonomy/research/sessions/${encodeURIComponent(sessionId)}/stop`,
+    { method: 'POST', body: JSON.stringify({ reason }) },
+  );
+}
+
+export async function listResearchGrants(limit = 50): Promise<ResearchGrantRow[]> {
+  const body = await request<{ grants?: ResearchGrantRow[] }>(
+    `/api/autonomy/research/grants?limit=${Math.max(1, Math.min(200, limit))}`,
+    { method: 'GET' },
+  );
+  return body.grants ?? [];
+}
+
+export async function revokeResearchGrant(
+  grantId: string, reason = 'operator revoked grant from permissions UI',
+): Promise<{ success: boolean; revoked: number; grant: ResearchGrantRow | null }> {
+  return request(
+    `/api/autonomy/research/grants/${encodeURIComponent(grantId)}/revoke`,
     { method: 'POST', body: JSON.stringify({ reason }) },
   );
 }

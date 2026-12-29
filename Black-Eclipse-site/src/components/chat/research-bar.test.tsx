@@ -48,6 +48,26 @@ describe('ResearchBar', () => {
     expect(html).toContain('Research Mode');
     expect(html).toContain('Billed per model token');
     expect(html).toContain('aria-label="Research goal"');
+    expect(html).toContain('aria-label="Tree strategy"');
+    expect(html).toContain('aria-label="Parallel traces"');
+    expect(html).toContain('aria-label="Quant Co-Opt Bandit"');
+  });
+
+  it('shows Experiment Tree summary with strategy and Bandit Co-Opt badge when enabled', () => {
+    const html = render({
+      active: true,
+      mode: 'on',
+      session: {
+        ...session,
+        budget: { treeStrategy: 'puct_mcts', quantCoOpt: true, maxParallelTraces: 3 },
+      },
+      budgetView: { workTurns: 1, maxWorkTurns: 12 },
+      turns: [],
+      reviews: [],
+    });
+    expect(html).toContain('Experiment Tree');
+    expect(html).toContain('puct_mcts');
+    expect(html).toContain('Bandit Co-Opt');
   });
 
   it('shows active caps, grant scope, UNAVAILABLE cost and reviewer activity', () => {
