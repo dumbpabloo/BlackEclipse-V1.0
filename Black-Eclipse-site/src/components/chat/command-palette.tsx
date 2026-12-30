@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Command, Star } from '@/lib/icons';
+import { Star, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import {
@@ -26,25 +26,52 @@ export interface CommandPaletteAnchor {
   bottom: number;
 }
 
-/** The active-command chip above the composer (summary + availability). */
-export function ActiveCommandBadge({ spec }: { spec: CommandSpec }) {
+/** The active-command bar above the composer (summary + availability). */
+export function ActiveCommandBadge({
+  spec,
+  onDismiss,
+}: {
+  spec: CommandSpec;
+  onDismiss?: () => void;
+}) {
   const t = useT();
   const available = isCommandAvailable(spec);
   const summary = spec.summaryKey ? t(spec.summaryKey) : spec.summary;
   return (
-    <div className="mb-2 flex items-center gap-1.5">
+    <div className="animate-fade-in-up mb-2 flex min-w-0">
       <span
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+          'inline-flex min-w-0 max-w-full items-center gap-3 rounded-2xl border px-4 py-2 text-xs leading-5',
           available
-            ? 'border-primary/30 bg-primary/10 text-primary'
-            : 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+            ? 'border-white/10 bg-white/[0.04] text-muted-foreground'
+            : 'border-amber-400/25 bg-amber-400/[0.06] text-amber-300/90',
         )}
       >
-        <Command size={11} className="shrink-0" />
-        {summary}
+        <span
+          className={cn(
+            'shrink-0 whitespace-nowrap font-mono text-[13px] font-medium',
+            available ? 'text-primary' : 'text-amber-300',
+          )}
+        >
+          /{spec.name}
+        </span>
         {!available && (
-          <span className="ml-1 text-[10px] tracking-wide opacity-80">not available</span>
+          <span className="shrink-0 text-[11px] text-amber-300/80">not available</span>
+        )}
+        <span className="h-4 w-px shrink-0 bg-white/10" aria-hidden="true" />
+        <span className="min-w-0 truncate" title={summary}>
+          {summary}
+        </span>
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Remove command"
+            title="Remove command"
+            className="-mr-1.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground/70 transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            <X size={14} />
+          </button>
         )}
       </span>
     </div>
@@ -138,47 +165,48 @@ function CommandRow({
         onSelect(spec);
       }}
       className={cn(
-        'group flex w-full cursor-default items-start gap-2 px-3 py-2 text-left text-sm transition-colors',
+        'group flex w-full cursor-default items-start gap-2 rounded-lg px-4 py-2 text-left text-sm transition-colors',
         active
-          ? 'bg-white/[0.08] ring-1 ring-inset ring-white/10'
+          ? 'bg-white/[0.07] ring-1 ring-inset ring-white/[0.06]'
           : 'hover:bg-white/[0.04]',
         !available && 'opacity-60',
       )}
     >
-      {/* Everything that can be long wraps onto the next line instead of
-          forcing the row (and the whole popover) into horizontal scroll. The
-          command name stays inline; the argument hint and summary are
-          `min-w-0` + `break-words` inside a wrapping flex row. */}
-      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className={cn('shrink-0 font-mono text-xs', available ? 'text-primary' : 'text-amber-400/70')}>
-          /{spec.name}
-        </span>
-        {hint && (
-          <span className="hidden min-w-0 break-words font-mono text-[10px] text-muted-foreground/50 sm:inline">
-            {hint}
+      {/* Two-line hierarchy: command name + arg hint (+ category) on the first
+          line; the summary sits alone on the second line and clips instead of
+          wrapping into a paragraph blob. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className={cn('shrink-0 font-mono text-xs font-medium', available ? 'text-primary' : 'text-amber-300/80')}>
+            /{spec.name}
           </span>
-        )}
-        <span className="min-w-0 break-words text-[11px] text-muted-foreground">
+          {hint && (
+            <span className="hidden min-w-0 truncate font-mono text-[11px] text-muted-foreground/60 sm:inline">
+              {hint}
+            </span>
+          )}
+          {showCategory && (
+            <span className="ml-auto hidden shrink-0 font-mono text-[11px] text-muted-foreground/60 sm:inline">
+              {spec.category}
+            </span>
+          )}
+        </div>
+        <span className="min-w-0 truncate text-xs leading-snug text-muted-foreground">
           {summary}
         </span>
       </div>
-      {showCategory && (
-        <span className="hidden shrink-0 rounded-full bg-accent/30 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/60 sm:inline">
-          {spec.category}
-        </span>
-      )}
       {spec.source === 'project' && (
-        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] tracking-wide text-primary/80">
+        <span className="shrink-0 rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[11px] text-muted-foreground">
           project
         </span>
       )}
       {gates && (
-        <span className="shrink-0 rounded-full bg-rose-400/10 px-1.5 py-0.5 text-[10px] tracking-wide text-rose-300/80">
+        <span className="shrink-0 rounded-md border border-rose-400/20 bg-rose-400/[0.06] px-1.5 py-0.5 text-[11px] text-rose-300/90">
           {gates}
         </span>
       )}
       {!available && (
-        <span className="shrink-0 text-[10px] tracking-wide text-amber-400/70">soon</span>
+        <span className="shrink-0 text-[11px] text-amber-300/80">soon</span>
       )}
       <button
         type="button"
@@ -191,13 +219,13 @@ function CommandRow({
           toggleCommandFavorite(spec.name);
         }}
         className={cn(
-          'shrink-0 rounded-full p-1 transition-colors',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
           favorite
             ? 'text-amber-300'
-            : 'text-muted-foreground/30 opacity-0 hover:text-muted-foreground/70 group-hover:opacity-100',
+            : 'text-muted-foreground/60 opacity-0 hover:bg-white/[0.04] hover:text-muted-foreground group-hover:opacity-100 focus-visible:opacity-100',
         )}
       >
-        <Star size={12} className={favorite ? 'fill-current' : undefined} />
+        <Star size={14} className="fill-current" />
       </button>
     </div>
   );
@@ -231,6 +259,19 @@ export function CommandPaletteBody({
   const active = flat[Math.min(Math.max(highlight, 0), Math.max(0, flat.length - 1))];
   const isDialog = layout === 'dialog';
   const favoriteSet = new Set(favorites);
+  const [listScrolling, setListScrolling] = useState(false);
+  const listScrollTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (listScrollTimer.current !== null) window.clearTimeout(listScrollTimer.current);
+    },
+    [],
+  );
+  const onListScroll = () => {
+    setListScrolling(true);
+    if (listScrollTimer.current !== null) window.clearTimeout(listScrollTimer.current);
+    listScrollTimer.current = window.setTimeout(() => setListScrolling(false), 800);
+  };
 
   if (!flat.length) {
     return (
@@ -240,21 +281,26 @@ export function CommandPaletteBody({
     );
   }
 
+  const visibleSections = sections.filter((section) => section.commands.length > 0);
   const list = (
     <div
       ref={listRef}
       role="listbox"
       aria-label={t('code.command.paletteLabel')}
       aria-activedescendant={active ? `cmd-option-${Math.min(highlight, flat.length - 1)}` : undefined}
-      className={cn('overflow-x-hidden overflow-y-auto overscroll-contain', isDialog ? 'max-h-none' : 'max-h-[45vh]')}
+      onScroll={onListScroll}
+      className={cn(
+        'command-palette-scroll overflow-x-hidden overflow-y-auto overscroll-contain p-2',
+        listScrolling && 'is-scrolling',
+        isDialog ? 'max-h-none' : 'max-h-[45vh]',
+      )}
     >
-      {sections.map((section) => {
-        if (!section.commands.length) return null;
+      {visibleSections.map((section, si) => {
         const firstIndex = flat.indexOf(section.commands[0]);
         return (
-          <div key={section.key}>
+          <div key={section.key} className={cn('pb-2', si > 0 && 'mt-1 border-t border-white/[0.06] pt-2')}>
             {section.title && (
-              <div className="sticky top-0 z-[1] bg-background/95 px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/70">
+              <div className="px-4 pb-1 pt-1 text-xs font-medium text-muted-foreground/70">
                 {section.titleKey ? t(section.titleKey) : section.title}
               </div>
             )}
@@ -284,16 +330,16 @@ export function CommandPaletteBody({
       <>
         {list}
         {active && (
-          <div className="border-t border-white/10 px-3 py-2">
-            <div className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+          <div className="border-t border-white/[0.06] px-4 py-3">
+            <div className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
               {active.description}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-muted-foreground/60">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-muted-foreground/70">
               <span>
                 /{active.name} {commandArgHint(active)}
               </span>
               {active.aliases.length > 0 && (
-                <span className="text-muted-foreground/40">
+                <span>
                   {active.aliases.map((alias) => `/${alias}`).join(' · ')}
                 </span>
               )}
@@ -311,28 +357,28 @@ export function CommandPaletteBody({
         {active ? (
           <>
             <div>
-              <div className="font-mono text-sm text-foreground">/{active.name}</div>
-              <div className="mt-1 text-[10px] tracking-wide text-muted-foreground/50">
+              <div className="font-mono text-sm font-medium text-foreground">/{active.name}</div>
+              <div className="mt-1 text-[11px] text-muted-foreground/70">
                 {active.category} · {active.risk} risk · {active.permissions.approval ?? 'none'}
               </div>
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">{active.description}</p>
-            <div className="rounded-lg bg-accent/20 p-2 font-mono text-[10px] text-muted-foreground">
+            <p className="text-[13px] leading-relaxed text-muted-foreground">{active.description}</p>
+            <div className="rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] text-muted-foreground">
               /{active.name}
               {commandArgHint(active) ? ` ${commandArgHint(active)}` : ''}
             </div>
             {active.aliases.length > 0 && (
-              <div className="text-[11px] text-muted-foreground/70">
-                <span className="text-muted-foreground/50">{t('code.command.aliases')}: </span>
+              <div className="text-xs text-muted-foreground">
+                <span className="text-muted-foreground/70">{t('code.command.aliases')}: </span>
                 {active.aliases.map((alias) => `/${alias}`).join(', ')}
               </div>
             )}
             {active.examples.length > 0 && (
-              <div className="text-[11px] text-muted-foreground/70">
-                <div className="mb-1 text-muted-foreground/50">{t('code.command.examples')}</div>
+              <div className="text-xs text-muted-foreground">
+                <div className="mb-1 text-muted-foreground/70">{t('code.command.examples')}</div>
                 <ul className="space-y-1">
                   {active.examples.slice(0, 3).map((example) => (
-                    <li key={example} className="truncate font-mono text-[10px] text-muted-foreground/80">
+                    <li key={example} className="truncate font-mono text-[11px] text-muted-foreground">
                       {example}
                     </li>
                   ))}
@@ -376,7 +422,7 @@ export function CommandPalette({
   return createPortal(
     <div
       style={{ position: 'fixed', left: anchor.left, width: anchor.width, bottom: anchor.bottom }}
-      className="z-[120] overflow-hidden rounded-2xl glass-command-popover shadow-lg"
+      className="animate-fade-in-up z-[120] overflow-hidden rounded-2xl glass-command-popover shadow-lg"
     >
       <CommandPaletteBody
         sections={sections}

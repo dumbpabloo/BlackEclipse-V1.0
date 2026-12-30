@@ -18,7 +18,6 @@ import { boundQuote } from '@/lib/chat/quote';
 import { fetchVisualSidecarText, findInThread } from '@/lib/chat/thread-find';
 import { ThreadFindBar } from './thread-find-bar';
 import { shellOutput } from '@/lib/chat/shell';
-import { selectionGapFillers, type Filler } from '@/lib/chat/selection-band';
 import { QuoteCard } from './quote-card';
 import { ShellRunCard } from './shell-run-card';
 import { FeedbackReasonChips } from './feedback-reason-chips';
@@ -205,13 +204,6 @@ interface SelectionAction {
   messageId: string;
   role: 'user' | 'assistant';
   author?: string;
-  /**
-   * Empty bands between the selected lines, positioned relative to the
-   * quote-content wrapper (rendered BEHIND the prose, never over it). The
-   * native highlight only paints glyph boxes, so the transcript's line-height
-   * and block rhythm leave stripes that make a selection look broken.
-   */
-  fillers: Filler[];
 }
 
 /** Compact, honest turn duration: "820ms", "2.3s", "1m 5s". */
@@ -271,7 +263,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const scrollRef = externalScrollRef ?? internalScrollRef;
   const rootRef = useRef<HTMLDivElement>(null);
-  // Wrapper around all messages; carries selection gap fillers behind the text.
+  // Wrapper around all messages; observed for transcript height changes.
   const quoteContentRef = useRef<HTMLDivElement>(null);
   const avatars = useBotAvatarStore((s) => s.avatars);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -712,19 +704,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
       const below = above - CHIP_H < EDGE;
       const top = below ? rect.bottom + 10 : above;
 
-      // Fillers live in the content wrapper's coordinate space so they scroll
-      // with the transcript and paint behind the prose (negative z-index).
-      const host = quoteContentRef.current;
-      const hostRect = host?.getBoundingClientRect();
-      const fillers = hostRect
-        ? selectionGapFillers(Array.from(range.getClientRects())).map((filler) => ({
-            left: filler.left - hostRect.left,
-            top: filler.top - hostRect.top,
-            width: filler.width,
-            height: filler.height,
-          }))
-        : [];
-
       return {
         x,
         top,
@@ -733,7 +712,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
         messageId,
         role: message.role,
         ...(message.author?.name ? { author: message.author.name } : {}),
-        fillers,
       };
     };
 
@@ -855,7 +833,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
         onScroll={onScroll}
         style={bottomInset ? { paddingBottom: bottomInset } : undefined}
         className={cn(
-          'h-full w-full overflow-y-auto min-h-0 scrollbar-hide selection:bg-primary/30',
+          'h-full w-full overflow-y-auto min-h-0 scrollbar-hide',
           // Browser scroll anchoring relocates the viewport when content above it
           // resizes (streaming cards, lazily loaded media). Auto-follow already
           // owns the scroll position, so anchoring only fights it and shows up as
@@ -866,21 +844,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
           compact ? 'p-3 pr-1.5' : 'pb-6',
         )}
       >
-      <div ref={quoteContentRef} className="relative isolate">
-        {selectionAction?.fillers.length ? (
-          // Behind the prose: `-z-10` inside the isolated wrapper paints above
-          // the page surface but under every glyph, so the bands fill the
-          // rhythm without tinting or overlapping selected text.
-          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-            {selectionAction.fillers.map((filler, i) => (
-              <span
-                key={i}
-                className="absolute rounded-[2px] bg-primary/30"
-                style={{ left: filler.left, top: filler.top, width: filler.width, height: filler.height }}
-              />
-            ))}
-          </div>
-        ) : null}
+      <div ref={quoteContentRef} className="relative">
         {/* One transcript column that fills the pane. A width cap here (or on
             the prose inside it) stranded the whole answer in a narrow strip. */}
         <div

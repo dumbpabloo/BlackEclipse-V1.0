@@ -818,7 +818,12 @@ export function ChatInput({
           })}
         </div>
       )}
-      {activeCommand && <ActiveCommandBadge spec={activeCommand} />}
+      {activeCommand && (
+        <ActiveCommandBadge
+          spec={activeCommand}
+          onDismiss={() => setQuery(query.replace(/^\s*\/[A-Za-z][A-Za-z0-9_-]*\s+/, ''))}
+        />
+      )}
       {modeNotice && (
         <div
           role="status"

@@ -147,7 +147,7 @@ export function WorkbenchSidebar({
   return (
     <aside
       aria-label="Workbench"
-      className="relative hidden h-full shrink-0 flex-col overflow-hidden bg-[#090A0A] md:flex"
+      className="relative hidden h-full shrink-0 flex-col overflow-hidden bg-[#0A0B0B] md:flex"
       style={{ width }}
     >
       {/* Hairline separator instead of a full border + panel background: a short
@@ -171,7 +171,7 @@ export function WorkbenchSidebar({
         )}
       />
 
-      <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border/10 bg-[#090A0A] px-2">
+      <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border/10 bg-[#0A0B0B] px-2">
         {view !== 'launcher' ? (
           <button
             type="button"
@@ -201,7 +201,7 @@ export function WorkbenchSidebar({
         <nav
           role="tablist"
           aria-label="Workbench tabs"
-          className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border/10 bg-[#070809] px-2 py-1.5"
+          className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border/10 bg-[#0A0B0B] px-2 py-1.5"
         >
           {visibleTabs.map((tab) => {
             const meta = tabMeta(tab);
@@ -254,7 +254,7 @@ export function WorkbenchSidebar({
         </nav>
       )}
 
-      <div className="min-h-0 flex-1 bg-[#090A0A]">
+      <div className="min-h-0 flex-1 bg-[#0A0B0B]">
         {view === 'launcher' || (view === 'notebook' && !notebookEnabled) ? (
           <WorkbenchLauncher
             tasks={tasks}

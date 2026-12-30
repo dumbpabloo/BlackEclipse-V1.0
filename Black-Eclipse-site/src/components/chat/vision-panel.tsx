@@ -35,7 +35,7 @@ export function VisionPanel({ vision, compact = false }: { vision: unknown; comp
     : `${failureCount} vision request${failureCount === 1 ? '' : 's'} unavailable`;
 
   return (
-    <div className={cn('mt-3 w-full rounded-xl border border-border/20 glass-card-subtle', compact ? 'p-2' : 'p-2.5')}>
+    <div className={cn('mt-3 w-full rounded-xl border border-border/20', compact ? 'p-2' : 'p-2.5')}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
