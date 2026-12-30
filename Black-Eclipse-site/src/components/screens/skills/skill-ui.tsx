@@ -7,7 +7,6 @@
 
 import { AlertCircle, Loader2 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
-import { IconBadge } from "@/components/layout/page-header";
 import type { EvaluationStatus, SkillRisk, SkillStatus } from "@/lib/harness/skills-types";
 
 const STATUS_STYLES: Record<SkillStatus, string> = {
@@ -150,16 +149,17 @@ export function PanelHeader({
   description?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
+  const Icon = icon;
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <IconBadge icon={icon} size="sm" />
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
-          {description && (
-            <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted-foreground">{description}</p>
-          )}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
+          <h2 className="text-lg font-medium tracking-tight text-foreground">{title}</h2>
         </div>
+        {description && (
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">{description}</p>
+        )}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>

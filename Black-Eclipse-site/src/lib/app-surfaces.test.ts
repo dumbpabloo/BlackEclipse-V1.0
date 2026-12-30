@@ -63,10 +63,10 @@ describe('appSurfaces', () => {
     });
   });
 
-  it('groups every visible Skills tab under one of five primary destinations', () => {
+  it('groups every visible Skills tab under one of three primary destinations', () => {
     const visible = SKILLS_TABS.filter((t) => !t.hidden).map((t) => t.id);
     const grouped = SKILLS_GROUPS.flatMap((g) => g.tabs).filter((id) => visible.includes(id));
-    expect(SKILLS_GROUPS).toHaveLength(5);
+    expect(SKILLS_GROUPS.map((g) => g.label)).toEqual(['Skill Graph', 'Manage Skills', 'Advanced']);
     expect(new Set(grouped)).toEqual(new Set(visible));
   });
 

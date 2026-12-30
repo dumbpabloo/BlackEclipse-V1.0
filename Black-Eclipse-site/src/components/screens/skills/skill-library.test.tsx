@@ -27,20 +27,42 @@ function render(overrides: Partial<Parameters<typeof SkillLibrary>[0]> = {}) {
       loadErrors={[]}
       duplicates={[]}
       onOpen={() => {}}
-      onRefresh={() => {}}
-      onAdd={() => {}}
       {...overrides}
     />,
   );
 }
 
 describe("SkillLibrary accessibility", () => {
-  it("exposes filter and sort state with aria-pressed", () => {
+  it("exposes search, filter and sort controls with labels", () => {
     const html = render();
-    // Category "All" and sort "Name" are the defaults, so both are pressed.
-    expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('aria-label="Search skills"');
+    expect(html).toContain('aria-label="Category"');
+    expect(html).toContain('aria-label="Status"');
+    expect(html).toContain('aria-label="Risk"');
+    expect(html).toContain('aria-label="Sort"');
     expect(html).toContain('aria-label="Select Market data"');
+  });
+
+  it("renders origin pills and the grid/table view toggle", () => {
+    const html = render({ skills: [SKILL, { ...SKILL, id: "learned.x", name: "Learned X", origin: "learning", provenance: "generated" }] });
+    expect(html).toContain("Learned by Eclipse");
+    expect(html).toContain("Yours");
+    expect(html).toContain("Built-in");
+    expect(html).toContain("Project");
+    expect(html).toContain('aria-label="Grid view"');
+    expect(html).toContain('aria-label="Table view"');
+  });
+
+  it("exposes inline quick actions when handlers are provided", () => {
+    const html = render({
+      isOperator: true,
+      onLifecycle: () => {},
+      onEdit: () => {},
+      onViewInGraph: () => {},
+    });
+    expect(html).toContain('aria-label="Disable Market data"');
+    expect(html).toContain('aria-label="Edit Market data"');
+    expect(html).toContain('aria-label="View Market data in graph"');
   });
 
   it("hides the bulk toolbar until something is selected", () => {

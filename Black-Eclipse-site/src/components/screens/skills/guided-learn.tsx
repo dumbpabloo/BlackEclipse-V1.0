@@ -35,9 +35,12 @@ const LINT_LABEL: Record<string, string> = {
 export function GuidedLearn({
   isOperator,
   onOpenDraft,
+  embedded = false,
 }: {
   isOperator: boolean;
   onOpenDraft: (skillId: string) => void;
+  /** Rendered inside the unified Create Skill drawer (no page header). */
+  embedded?: boolean;
 }) {
   const [sourceKind, setSourceKind] = useState<typeof SOURCE_KINDS[number]["id"]>("run");
   const [title, setTitle] = useState("");
@@ -67,12 +70,20 @@ export function GuidedLearn({
   };
 
   return (
-    <div className="animate-fade-in-up">
-      <PanelHeader
-        icon={GraduationCap}
-        title="Learn a skill"
-        description="Turn something you already know into a reusable skill. The result is an inert draft: it must pass evaluation and operator promotion before it can run. Secrets, raw transcripts and issue numbers are stripped automatically."
-      />
+    <div className={embedded ? "" : "animate-fade-in-up"}>
+      {embedded ? (
+        <p className="mb-4 text-[11px] leading-relaxed text-muted-foreground">
+          Turn a run, document, repository, repeated workflow or correction into an inert draft. Secrets,
+          raw transcripts and issue numbers are stripped automatically; the draft still needs evaluation
+          and operator promotion before it can run.
+        </p>
+      ) : (
+        <PanelHeader
+          icon={GraduationCap}
+          title="Learn a skill"
+          description="Turn something you already know into a reusable skill. The result is an inert draft: it must pass evaluation and operator promotion before it can run. Secrets, raw transcripts and issue numbers are stripped automatically."
+        />
+      )}
 
       <div className="mb-4 flex flex-wrap gap-1.5">
         {SOURCE_KINDS.map((kind) => (
@@ -136,7 +147,7 @@ export function GuidedLearn({
 
           <div className="mt-3 flex gap-2">
             <Button size="sm" variant="outline" className="rounded-xl cursor-pointer" onClick={() => onOpenDraft(result.draft!.id)}>
-              Review draft in library
+              {embedded ? "Review draft" : "Review draft in library"}
             </Button>
           </div>
           <p className="mt-2 text-[10px] text-muted-foreground">

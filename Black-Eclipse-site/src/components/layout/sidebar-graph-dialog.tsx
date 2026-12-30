@@ -10,7 +10,7 @@
 // A second copy in the sidebar added no capability and risked the two views
 // drifting apart.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -22,7 +22,11 @@ import { Network, Loader2 } from '@/lib/icons';
 import { useT } from '@/lib/i18n';
 import { learningJourney } from '@/lib/harness/clients/skills-browser';
 import type { LearningJourney } from '@/lib/harness/skills-types';
-import { LearningGraphChart, KIND_COLOR } from '@/components/screens/skills/learning-graph';
+import { LearningGraphChart } from '@/components/screens/skills/learning-graph';
+import {
+  LearningGraphFilters,
+  useLearningGraphFilters,
+} from '@/components/screens/skills/learning-graph-filters';
 
 export function SidebarGraphDialog({
   open,
@@ -73,10 +77,7 @@ function SkillsGraph({ open }: { open: boolean }) {
     return () => { alive = false; };
   }, [open, t]);
 
-  const legend = useMemo(() => {
-    if (!graph) return [];
-    return Object.entries(graph.stats.byKind).sort((a, b) => b[1] - a[1]);
-  }, [graph]);
+  const { filter, setFilter, filteredGraph, kindCounts } = useLearningGraphFilters(graph);
 
   if (loading) {
     return (
@@ -92,27 +93,26 @@ function SkillsGraph({ open }: { open: boolean }) {
     return <div className="flex h-full items-center justify-center text-xs text-muted-foreground/70">{t('sidebar.graphEmpty')}</div>;
   }
 
+  const visibleGraph = filteredGraph ?? graph;
+
   return (
-    <div className="flex h-full flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="font-mono text-[10px] text-muted-foreground/70">
-          {graph.stats.nodeCount} {t('sidebar.graphNodes')} · {graph.stats.edgeCount} {t('sidebar.graphEdges')}
-        </span>
-        {legend.map(([kind, count]) => (
-          <span
-            key={kind}
-            className="glass-card-subtle rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground"
-          >
-            <span
-              className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle"
-              style={{ backgroundColor: KIND_COLOR[kind] ?? '#94a3b8' }}
-            />
-            {kind} · {count}
-          </span>
-        ))}
-      </div>
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <LearningGraphFilters
+        graph={graph}
+        filter={filter}
+        onChange={setFilter}
+        filteredGraph={visibleGraph}
+        kindCounts={kindCounts}
+      />
       <div className="min-h-0 flex-1">
-        <LearningGraphChart graph={graph} className="h-full w-full" />
+        {visibleGraph.nodes.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">No nodes match these filters</span>
+            <span>Try a wider date range or clear a kind.</span>
+          </div>
+        ) : (
+          <LearningGraphChart graph={visibleGraph} className="h-full w-full" />
+        )}
       </div>
     </div>
   );

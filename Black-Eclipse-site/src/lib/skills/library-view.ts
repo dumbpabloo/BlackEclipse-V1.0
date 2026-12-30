@@ -16,12 +16,20 @@ import { destinationToQuery } from "@/lib/search/deep-link";
 export const LIBRARY_SORTS = ["name", "status", "risk", "updated"] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
+export const LIBRARY_ORIGINS = ["all", "learned", "yours", "builtin", "project"] as const;
+export type LibraryOrigin = (typeof LIBRARY_ORIGINS)[number];
+
+export const LIBRARY_VIEW_MODES = ["grid", "table"] as const;
+export type LibraryViewMode = (typeof LIBRARY_VIEW_MODES)[number];
+
 export interface LibraryViewState {
   query: string;
   category: string;
   status: string;
   risk: string;
+  origin: LibraryOrigin;
   sort: LibrarySort;
+  view: LibraryViewMode;
 }
 
 export const DEFAULT_LIBRARY_VIEW: LibraryViewState = {
@@ -29,11 +37,34 @@ export const DEFAULT_LIBRARY_VIEW: LibraryViewState = {
   category: "all",
   status: "all",
   risk: "all",
+  origin: "all",
   sort: "name",
+  view: "grid",
 };
 
 function isSort(value: string | null): value is LibrarySort {
   return value !== null && (LIBRARY_SORTS as readonly string[]).includes(value);
+}
+
+function isOrigin(value: string | null): value is LibraryOrigin {
+  return value !== null && (LIBRARY_ORIGINS as readonly string[]).includes(value);
+}
+
+function isViewMode(value: string | null): value is LibraryViewMode {
+  return value !== null && (LIBRARY_VIEW_MODES as readonly string[]).includes(value);
+}
+
+export type SkillOriginBucket = Exclude<LibraryOrigin, "all">;
+
+/** Bucket a skill into the same origin groups the Library pills filter by. */
+export function skillOriginBucket(skill: {
+  origin?: string;
+  provenance?: string;
+}): SkillOriginBucket {
+  if (skill.provenance === "project") return "project";
+  if (skill.provenance === "generated" || skill.origin === "learning") return "learned";
+  if (skill.provenance === "profile" || skill.origin === "author") return "yours";
+  return "builtin";
 }
 
 /** Read the Library view state out of a URL search string. */
@@ -46,12 +77,16 @@ export function parseLibraryView(search: string): LibraryViewState {
     return { ...DEFAULT_LIBRARY_VIEW };
   }
   const sort = sp.get("sort");
+  const origin = sp.get("origin");
+  const view = sp.get("view");
   return {
     query: sp.get("q") ?? "",
     category: sp.get("cat") ?? "all",
     status: sp.get("status") ?? "all",
     risk: sp.get("risk") ?? "all",
+    origin: isOrigin(origin) ? origin : "all",
     sort: isSort(sort) ? sort : "name",
+    view: isViewMode(view) ? view : "grid",
   };
 }
 
@@ -65,7 +100,9 @@ export function libraryViewQuery(
   if (view.category !== "all") params.cat = view.category;
   if (view.status !== "all") params.status = view.status;
   if (view.risk !== "all") params.risk = view.risk;
+  if (view.origin !== "all") params.origin = view.origin;
   if (view.sort !== "name") params.sort = view.sort;
+  if (view.view !== "grid") params.view = view.view;
   if (opts.focus) params.focus = opts.focus;
 
   return destinationToQuery({

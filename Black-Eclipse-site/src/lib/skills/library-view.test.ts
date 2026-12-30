@@ -5,6 +5,7 @@ import {
   libraryHref,
   libraryViewQuery,
   parseLibraryView,
+  skillOriginBucket,
 } from "./library-view";
 
 describe("skills library view state", () => {
@@ -13,15 +14,30 @@ describe("skills library view state", () => {
     expect(parseLibraryView("?")).toEqual(DEFAULT_LIBRARY_VIEW);
   });
 
-  it("round-trips filters and sort", () => {
+  it("round-trips filters, sort, origin and view", () => {
     const view = {
       query: "earnings call",
       category: "finance",
       status: "enabled",
       risk: "high",
+      origin: "learned" as const,
       sort: "risk" as const,
+      view: "table" as const,
     };
     expect(parseLibraryView(`?${libraryViewQuery(view)}`)).toEqual(view);
+  });
+
+  it("ignores unknown origin and view values", () => {
+    const parsed = parseLibraryView("?origin=aliens&view=kanban");
+    expect(parsed.origin).toBe("all");
+    expect(parsed.view).toBe("grid");
+  });
+
+  it("buckets skills into the origin pills", () => {
+    expect(skillOriginBucket({ origin: "learning", provenance: "generated" })).toBe("learned");
+    expect(skillOriginBucket({ origin: "author", provenance: "profile" })).toBe("yours");
+    expect(skillOriginBucket({ provenance: "project" })).toBe("project");
+    expect(skillOriginBucket({ origin: "builtin", provenance: "bundled" })).toBe("builtin");
   });
 
   it("omits default values from the URL", () => {

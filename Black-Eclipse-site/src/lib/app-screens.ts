@@ -74,7 +74,9 @@ export const SKILLS_TABS: ScreenTabDef<SkillsTabId>[] = [
   // Kept reachable (`/?tab=skills&sub=skills.start`) but no longer a tab: its
   // content is the Library's first-run state.
   { id: 'start', label: 'Start Here', hidden: true },
-  { id: 'learn', label: 'Learn a Skill' },
+  // Guided "Learn from Source" now lives inside the unified Create Skill
+  // drawer; the slug stays deep-linkable (`sub=skills.learn` opens the drawer).
+  { id: 'learn', label: 'Learn a Skill', hidden: true },
   { id: 'learning', label: 'Learning Queue' },
   { id: 'journey', label: 'Learning Journey' },
   { id: 'project', label: 'Project Skills' },
@@ -85,16 +87,18 @@ export const SKILLS_TABS: ScreenTabDef<SkillsTabId>[] = [
   { id: 'experiments', label: 'Experiments' },
 ];
 
-/** Skills — the five primary destinations. */
+/**
+ * Skills — three primary destinations: the learning graph (default), the
+ * skill manager, and an `Advanced` overflow for operator tooling. Every
+ * hidden/deep-link-only slug still resolves through SKILLS_TABS.
+ */
 export const SKILLS_GROUPS: ScreenTabGroup<SkillsTabId>[] = [
-  { id: 'library', label: 'Library', tabs: ['library', 'start'] },
-  { id: 'learning', label: 'Learning', tabs: ['learn', 'learning'] },
-  { id: 'journey', label: 'Journey', tabs: ['journey'] },
-  { id: 'collections', label: 'Collections', tabs: ['project', 'bundles'] },
+  { id: 'journey', label: 'Skill Graph', tabs: ['journey'] },
+  { id: 'library', label: 'Manage Skills', tabs: ['library', 'start'] },
   {
     id: 'operations',
-    label: 'Operations',
-    tabs: ['evaluation', 'activity', 'maintenance', 'experiments'],
+    label: 'Advanced',
+    tabs: ['learn', 'learning', 'project', 'bundles', 'evaluation', 'activity', 'maintenance', 'experiments'],
   },
 ];
 
