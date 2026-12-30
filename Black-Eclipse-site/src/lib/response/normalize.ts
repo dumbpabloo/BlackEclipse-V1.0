@@ -403,6 +403,29 @@ function normalizeLabeledItems(value: unknown): unknown {
   });
 }
 
+/**
+ * A figure card explicitly marked `unavailable: true` carries no value by
+ * definition. The schema requires a `value`, so fill the honest placeholder
+ * instead of rejecting the whole block and dumping its JSON as fallback.
+ */
+function normalizeUnavailableFigures(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((item) => {
+    if (!isRecord(item)) return item;
+    let next = item;
+    if (next.hint === undefined && next.note !== undefined) next = { ...next, hint: next.note };
+    if (typeof next.provenance === 'string') {
+      const source = next.provenance.trim().slice(0, 500);
+      const { provenance: _drop, ...rest } = next;
+      next = source ? { ...rest, provenance: { source } } : rest;
+    }
+    if (next.unavailable === true && (next.value === undefined || next.value === null)) {
+      next = { ...next, value: 'UNAVAILABLE' };
+    }
+    return next;
+  });
+}
+
 // Array fields whose items carry the optional semantic `icon` key, per block
 // type (see `icons.ts`). One place to extend when a new icon-bearing block lands.
 const ICON_ITEM_FIELDS: Record<string, string> = {
@@ -725,10 +748,7 @@ function normalizeBlockFields(raw: Record<string, unknown>): Record<string, unkn
   }
 
   if (type === 'metric_grid' && Array.isArray(out.metrics)) {
-    out.metrics = out.metrics.map((m) => {
-      if (isRecord(m) && m.hint === undefined && m.note !== undefined) return { ...m, hint: m.note };
-      return m;
-    });
+    out.metrics = normalizeUnavailableFigures(out.metrics);
   }
 
   if (type === 'gallery' && Array.isArray(out.images)) {
@@ -748,7 +768,7 @@ function normalizeBlockFields(raw: Record<string, unknown>): Record<string, unkn
       const alt = out.metrics ?? out.items ?? out.stats;
       if (alt !== undefined) out.stats = alt;
     }
-    out.stats = normalizeLabeledItems(out.stats);
+    out.stats = normalizeUnavailableFigures(normalizeLabeledItems(out.stats));
   }
 
   if (type === 'gauge') {

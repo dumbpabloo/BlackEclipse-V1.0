@@ -74,6 +74,59 @@ function boundedCode(source: string): string {
  * code fence so no data is lost. It never fabricates and never renders an error
  * affordance — a wrong block costs its visual, never the answer.
  */
+function cellText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return '';
+}
+
+/**
+ * A readable list/table for structured blocks that failed validation but still
+ * carry their real rows. Preferring this over a JSON dump keeps a schema drift
+ * from turning a KPI grid or data table into raw JSON in the transcript.
+ */
+function structuredMarkdown(obj: Record<string, unknown>): string | undefined {
+  const title = firstString(obj, TITLE_KEYS);
+  const header = title ? `**${title}**\n\n` : '';
+  if (obj.type === 'metric_grid' && Array.isArray(obj.metrics)) {
+    const lines = obj.metrics
+      .map((entry) => asRecord(entry))
+      .filter((entry): entry is Record<string, unknown> => entry !== null)
+      .map((entry) => {
+        const label = cellText(entry.label) || cellText(entry.key) || 'Metric';
+        const unavailable = entry.unavailable === true || entry.value === undefined || entry.value === null;
+        const value = unavailable
+          ? 'UNAVAILABLE'
+          : `${cellText(entry.prefix)}${cellText(entry.value)}${cellText(entry.unit)}`;
+        const hint = cellText(entry.hint);
+        return `- **${label}**: ${value}${hint ? ` — ${hint}` : ''}`;
+      });
+    if (lines.length > 0) return `${header}${lines.join('\n')}`;
+  }
+  if (obj.type === 'data_table' && Array.isArray(obj.columns) && Array.isArray(obj.rows)) {
+    const columns = obj.columns
+      .map((entry) => asRecord(entry))
+      .filter((entry): entry is Record<string, unknown> => entry !== null);
+    if (columns.length > 0) {
+      const headers = columns.map((column) => cellText(column.label) || cellText(column.key) || 'Column');
+      const rows = obj.rows
+        .map((row) => asRecord(row))
+        .filter((row): row is Record<string, unknown> => row !== null)
+        .map((row) => columns.map((column) => {
+          const key = cellText(column.key) || cellText(column.label);
+          return cellText(row[key]).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
+        }));
+      const lines = [
+        `| ${headers.map((label) => label.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')).join(' | ')} |`,
+        `| ${headers.map(() => '---').join(' | ')} |`,
+        ...rows.map((cells) => `| ${cells.join(' | ')} |`),
+      ];
+      return `${header}${lines.join('\n')}`;
+    }
+  }
+  return undefined;
+}
+
 export function degradeUnknownBlock(raw: unknown): Extract<ValidatedBlock, { type: 'markdown' }> {
   const obj = asRecord(raw);
   if (!obj) {
@@ -85,6 +138,8 @@ export function degradeUnknownBlock(raw: unknown): Extract<ValidatedBlock, { typ
   if (body) {
     return { type: 'markdown', markdown: title && title !== body ? `**${title}**\n\n${body}` : body };
   }
+  const readable = structuredMarkdown(obj);
+  if (readable) return { type: 'markdown', markdown: readable };
   let json: string;
   try {
     json = JSON.stringify(obj, null, 2) ?? String(raw);

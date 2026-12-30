@@ -59,6 +59,66 @@ describe('response contract', () => {
     }
   });
 
+  it('accepts unavailable metric cards that omit value and fills the honest placeholder', () => {
+    const parsed = parseResponsePayload({
+      blocks: [
+        {
+          type: 'metric_grid',
+          metrics: [
+            { label: 'Sharpe of 3.5', unavailable: true, hint: 'No experiment records it' },
+            { label: 'Live deployment', unavailable: true },
+          ],
+        },
+      ],
+    });
+    expect(parsed.diagnostics).toHaveLength(0);
+    const block = parsed.blocks[0];
+    expect(block.type).toBe('metric_grid');
+    if (block.type === 'metric_grid') {
+      expect(block.metrics[0]).toMatchObject({ label: 'Sharpe of 3.5', value: 'UNAVAILABLE', unavailable: true });
+      expect(block.metrics[1]).toMatchObject({ label: 'Live deployment', value: 'UNAVAILABLE', unavailable: true });
+    }
+  });
+
+  it('normalizes a string provenance on metric cards into the object form', () => {
+    const parsed = parseResponsePayload({
+      blocks: [
+        {
+          type: 'metric_grid',
+          metrics: [
+            { label: 'Return', value: 12.4, provenance: 'Worked out by Eclipse' },
+            { label: 'Empty source', value: 1, provenance: '   ' },
+          ],
+        },
+      ],
+    });
+    expect(parsed.diagnostics).toHaveLength(0);
+    const block = parsed.blocks[0];
+    if (block.type === 'metric_grid') {
+      expect(block.metrics[0].provenance).toEqual({ source: 'Worked out by Eclipse' });
+      expect(block.metrics[1].provenance).toBeUndefined();
+    }
+  });
+
+  it('accepts unavailable stat_hero stats with no value', () => {
+    const parsed = parseResponsePayload({
+      blocks: [
+        {
+          type: 'stat_hero',
+          stats: [
+            { label: 'AUM', value: 4200000 },
+            { label: 'Drawdown', unavailable: true, hint: 'not retrieved' },
+          ],
+        },
+      ],
+    });
+    expect(parsed.diagnostics).toHaveLength(0);
+    const block = parsed.blocks[0];
+    if (block.type === 'stat_hero') {
+      expect(block.stats[1]).toMatchObject({ label: 'Drawdown', value: 'UNAVAILABLE', unavailable: true });
+    }
+  });
+
   it('recursively validates nested tab blocks', () => {
     const parsed = parseResponsePayload({
       blocks: [

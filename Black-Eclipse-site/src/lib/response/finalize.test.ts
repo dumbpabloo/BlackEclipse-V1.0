@@ -183,6 +183,39 @@ describe('degradeUnknownBlock', () => {
       expect(degradeUnknownBlock(raw).type).toBe('markdown');
     }
   });
+
+  it('renders a malformed metric grid as readable bullets, not raw JSON', () => {
+    const block = degradeUnknownBlock({
+      type: 'metric_grid',
+      title: 'Verified record',
+      metrics: [
+        { label: 'Sharpe of 3.5', unavailable: true, hint: 'No experiment records it' },
+        { label: 'Best Sharpe', value: 1.15, hint: 'paper run' },
+      ],
+    });
+    expect(block.type).toBe('markdown');
+    if (block.type === 'markdown') {
+      expect(block.markdown).toContain('Verified record');
+      expect(block.markdown).toContain('Sharpe of 3.5');
+      expect(block.markdown).toContain('UNAVAILABLE');
+      expect(block.markdown).toContain('Best Sharpe');
+      expect(block.markdown).not.toContain('```json');
+    }
+  });
+
+  it('renders a malformed data table as a markdown table, not raw JSON', () => {
+    const block = degradeUnknownBlock({
+      type: 'data_table',
+      title: 'Test history',
+      columns: [{ key: 'kind', label: 'Test' }, { key: 'sharpe', label: 'Sharpe' }],
+      rows: [{ kind: 'paper', sharpe: '1.15' }],
+    });
+    if (block.type === 'markdown') {
+      expect(block.markdown).toContain('| Test | Sharpe |');
+      expect(block.markdown).toContain('| paper | 1.15 |');
+      expect(block.markdown).not.toContain('```json');
+    }
+  });
 });
 
 describe('the chokepoint invariant holds over an adversarial corpus', () => {
