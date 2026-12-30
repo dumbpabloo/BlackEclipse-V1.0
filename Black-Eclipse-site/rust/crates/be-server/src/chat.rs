@@ -1490,7 +1490,9 @@ fn operator_token() -> Option<String> {
     None
 }
 
-async fn python_workspace_roots(base: &str) -> Result<(Vec<Value>, Option<String>), reqwest::StatusCode> {
+async fn python_workspace_roots(
+    base: &str,
+) -> Result<(Vec<Value>, Option<String>, Option<String>, Option<String>), reqwest::StatusCode> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .build()
@@ -1509,11 +1511,15 @@ async fn python_workspace_roots(base: &str) -> Result<(Vec<Value>, Option<String
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let default_root = body
-        .get("defaultRoot")
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    Ok((roots, default_root))
+    let text_field = |key: &str| {
+        body.get(key)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
+    let default_root = text_field("defaultRoot");
+    let fallback_root = text_field("fallbackRoot");
+    let selected_root_id = text_field("selectedRootId");
+    Ok((roots, default_root, fallback_root, selected_root_id))
 }
 
 async fn select_trusted_root(base: &str, root_id: &str) {
@@ -1541,16 +1547,21 @@ async fn get_session_project(
         return error_json(StatusCode::BAD_REQUEST, "a valid chatId is required");
     }
     let project = read_session_project(&chat_id).await;
-    let (roots, default_root, runtime) = match python_workspace_roots(&state.python_base).await {
-        Ok((roots, default_root)) => (roots, default_root, "ready"),
-        Err(_) => (Vec::new(), None, "unavailable"),
-    };
+    let (roots, default_root, fallback_root, selected_root_id, runtime) =
+        match python_workspace_roots(&state.python_base).await {
+            Ok((roots, default_root, fallback_root, selected_root_id)) => {
+                (roots, default_root, fallback_root, selected_root_id, "ready")
+            }
+            Err(_) => (Vec::new(), None, None, None, "unavailable"),
+        };
     Json(json!({
         "success": true,
         "project": project,
         "roots": roots,
         "runtime": runtime,
         "defaultRoot": default_root,
+        "fallbackRoot": fallback_root,
+        "selectedRootId": selected_root_id,
     }))
     .into_response()
 }
@@ -1578,7 +1589,7 @@ async fn save_session_project(State(state): State<ChatState>, body: Bytes) -> Re
         };
     };
     let roots = match python_workspace_roots(&state.python_base).await {
-        Ok((roots, _)) => roots,
+        Ok((roots, _, _, _)) => roots,
         Err(status) => {
             if status == reqwest::StatusCode::SERVICE_UNAVAILABLE {
                 return error_json(
@@ -1955,12 +1966,22 @@ async fn read_transcript(chat_id: &str) -> Option<Value> {
     validate_chat_id(chat_id).ok()?;
     let path = transcript_path(chat_id).ok()?;
     let raw = tokio::fs::read_to_string(path).await.ok()?;
-    let parsed = serde_json::from_str::<Value>(&raw).ok()?;
-    let obj = parsed.as_object()?;
+    let mut parsed = serde_json::from_str::<Value>(&raw).ok()?;
+    let obj = parsed.as_object_mut()?;
     if !obj.get("id").map(Value::is_string).unwrap_or(false)
         || !obj.get("messages").map(Value::is_array).unwrap_or(false)
     {
         return None;
+    }
+    // Attach the sibling project.json binding (if any) so the boot summary list
+    // can group sessions by project without per-chat N+1 fetches.
+    if let Some(proj) = read_session_project(chat_id).await {
+        if let Some(root_id) = proj.get("workspaceRootId").cloned() {
+            obj.insert("workspaceRootId".into(), root_id);
+        }
+        if let Some(root_path) = proj.get("workspacePath").cloned() {
+            obj.insert("workspacePath".into(), root_path);
+        }
     }
     Some(parsed)
 }
@@ -2062,8 +2083,12 @@ async fn write_transcript(chat_id: &str, data: &Map<String, Value>) -> Result<Va
         .or_else(|| fallback("color").filter(|v| !v.is_null()))
         .unwrap_or(Value::Null);
     stored.insert("color".into(), color);
-    let pinned = data.get("pinned").and_then(Value::as_bool) == Some(true)
-        || fallback("pinned").and_then(|v| v.as_bool()) == Some(true);
+    // An explicit boolean in the incoming transcript wins so unpinning persists;
+    // only an omitted field falls back to the stored value.
+    let pinned = match data.get("pinned").and_then(Value::as_bool) {
+        Some(value) => value,
+        None => fallback("pinned").and_then(|v| v.as_bool()).unwrap_or(false),
+    };
     stored.insert("pinned".into(), json!(pinned));
     let tags = match data.get("tags").and_then(Value::as_array) {
         Some(items) if !items.is_empty() => Value::Array(items.clone()),

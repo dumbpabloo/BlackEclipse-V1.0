@@ -55,6 +55,15 @@ describe('project switcher list', () => {
     expect(list.defaultId).toBe(DEFAULT_PROJECT_ID);
   });
 
+  it('keeps the synthetic root while a nested sub-project is selected', () => {
+    const sub = root('root_sub', { selected: true });
+    const list = buildProjectList([sub], 'C:\\repo', 'root_sub');
+    expect(list.projects.map((r) => r.id)).toEqual([DEFAULT_PROJECT_ID, 'root_sub']);
+    expect(list.defaultId).toBe(DEFAULT_PROJECT_ID);
+    expect(list.activeId).toBe('root_sub');
+    expect(list.syntheticDefault).toBe(true);
+  });
+
   it('splits after the primary count and keeps the rest under others', () => {
     const roots = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => root(id));
     const list = buildProjectList(roots, null, 'e', 4);

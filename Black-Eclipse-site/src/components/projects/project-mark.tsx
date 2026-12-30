@@ -44,22 +44,37 @@ export function ProjectFavicon({
   );
 }
 
-/** Neutral initial tile used in the switcher (never tinted by project). */
+const HUE_CLASSES = {
+  amber: 'bg-amber-500/20 text-amber-300 border-amber-400/25',
+  sky: 'bg-sky-500/20 text-sky-300 border-sky-400/25',
+  violet: 'bg-violet-500/20 text-violet-300 border-violet-400/25',
+  rose: 'bg-rose-500/20 text-rose-300 border-rose-400/25',
+  teal: 'bg-teal-500/20 text-teal-300 border-teal-400/25',
+  orange: 'bg-orange-500/20 text-orange-300 border-orange-400/25',
+  indigo: 'bg-indigo-500/25 text-indigo-300 border-indigo-400/30',
+} as const;
+
+/** Project initial tile. Neutral by default; pass `tinted` for distinct sidebar project badges. */
 export function ProjectAvatar({
   project,
   size = 'sm',
+  tinted = false,
   className,
 }: {
   project: ProjectMarkInput;
   size?: keyof typeof SIZES;
+  tinted?: boolean;
   className?: string;
 }) {
-  const { initial } = projectAvatar(project);
+  const { initial, hue } = projectAvatar(project);
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'inline-grid shrink-0 place-items-center overflow-hidden border border-border/60 bg-accent/30 font-semibold leading-none text-muted-foreground',
+        'inline-grid shrink-0 place-items-center overflow-hidden border font-semibold leading-none',
+        tinted
+          ? HUE_CLASSES[hue]
+          : 'border-border/60 bg-accent/30 text-muted-foreground',
         SIZES[size],
         className,
       )}

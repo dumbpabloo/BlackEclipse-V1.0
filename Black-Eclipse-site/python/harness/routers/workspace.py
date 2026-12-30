@@ -127,14 +127,19 @@ def list_roots(_: bool = Depends(require_operator)) -> dict[str, Any]:
     project chip: it lets the UI show where work will happen before any folder is
     bound. It is not an approval — binding still requires an approved root id.
     """
-    from ..code.workspace import default_root  # noqa: PLC0415
+    from ..code.workspace import default_root, fallback_root  # noqa: PLC0415
 
     store = service.trusted_root_store()
+    records = store.list()
     resolved = default_root()
+    fallback = fallback_root()
+    selected_id = next((r.id for r in records if r.selected), None)
     return {
         "success": True,
-        "roots": [r.to_dict() for r in store.list()],
+        "roots": [r.to_dict() for r in records],
         "defaultRoot": str(resolved) if resolved else None,
+        "fallbackRoot": str(fallback) if fallback else None,
+        "selectedRootId": selected_id,
     }
 
 

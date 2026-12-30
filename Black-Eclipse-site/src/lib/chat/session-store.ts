@@ -549,7 +549,9 @@ export async function writeTranscript(
     forkedFrom: data.forkedFrom ?? existing?.forkedFrom,
     folderId: data.folderId ?? existing?.folderId ?? null,
     color: data.color ?? existing?.color ?? null,
-    pinned: data.pinned === true || existing?.pinned === true,
+    // An explicit boolean in the incoming transcript wins so unpinning persists;
+    // only an omitted field falls back to the stored value.
+    pinned: typeof data.pinned === "boolean" ? data.pinned : existing?.pinned === true,
     tags: Array.isArray(data.tags) && data.tags.length > 0 ? data.tags : existing?.tags ?? [],
     archivedAt: data.archivedAt ?? existing?.archivedAt ?? null,
     deletedAt: data.deletedAt ?? existing?.deletedAt ?? null,

@@ -1,4 +1,5 @@
 import type { Message } from '@/types/chat';
+import { sameProjectPath } from '@/lib/projects/switcher';
 
 /**
  * Chat-history organization — the "pro" data layer.
@@ -54,6 +55,10 @@ export interface Conversation {
    * `messages` array means the body still has to be fetched on open.
    */
   messageCount?: number;
+  /** Approved workspace root id bound to this conversation (`project.json`). */
+  workspaceRootId?: string | null;
+  /** Filesystem path of the bound workspace root (fallback when id changes). */
+  workspacePath?: string | null;
 }
 
 /** A user-created chat folder (nestable, orderable). */
@@ -69,12 +74,26 @@ export interface ChatFolder {
 }
 
 export type ChatSortMode = 'recent' | 'created' | 'alpha';
-/** How the active history list is grouped: by folder tree, or by recency. */
-export type ChatGroupMode = 'folders' | 'date';
+/** How the active history list is grouped: by workspace project, folder tree, or recency. */
+export type ChatGroupMode = 'projects' | 'folders' | 'date';
 /** Recency buckets used by date grouping (labels are owned by the i18n layer). */
 export type ChatDateBucket = 'today' | 'yesterday' | 'week' | 'month' | 'older';
 /** Which slice of history a view shows. */
 export type ChatScope = 'active' | 'archived' | 'trash';
+
+/** Minimal project descriptor needed to group conversations into a project tree. */
+export interface ChatProjectGroupInfo {
+  id: string;
+  path: string;
+  label?: string | null;
+  faviconUrl?: string | null;
+  createdAt?: string;
+  lastUsedAt?: string | null;
+  /** Parent project id for sub-projects, or null/absent at the root. */
+  parentId?: string | null;
+  /** True for the implicit default repo / unassigned fallback bucket. */
+  isDefault?: boolean;
+}
 
 /** One rendered group of the history list. `folder: null` is the "Unfiled" bucket. */
 export interface ChatHistoryGroup {
@@ -84,6 +103,10 @@ export interface ChatHistoryGroup {
   conversations: Conversation[];
   /** Set only by date grouping, where `folder` is null and the header is a bucket. */
   bucket?: ChatDateBucket;
+  /** Set only by project grouping, where `folder` is null and the header is a project. */
+  project?: ChatProjectGroupInfo;
+  /** Nested sub-project groups (used by project grouping). */
+  children?: ChatHistoryGroup[];
 }
 
 export interface ChatHistoryView {
@@ -218,6 +241,12 @@ export function normalizeConversation(raw: unknown): Conversation | null {
   const timestamp = finiteOrNull(raw.timestamp) ?? Date.now();
   const messageCount = finiteOrNull(raw.messageCount);
   const forkedFrom = normalizeFork(raw.forkedFrom);
+  const workspaceRootId = typeof raw.workspaceRootId === 'string' && raw.workspaceRootId.trim()
+    ? raw.workspaceRootId.trim()
+    : null;
+  const workspacePath = typeof raw.workspacePath === 'string' && raw.workspacePath.trim()
+    ? raw.workspacePath.trim()
+    : null;
   return {
     id: raw.id,
     title: typeof raw.title === 'string' ? raw.title : '',
@@ -232,6 +261,8 @@ export function normalizeConversation(raw: unknown): Conversation | null {
     archivedAt: finiteOrNull(raw.archivedAt),
     deletedAt: finiteOrNull(raw.deletedAt),
     ...(messageCount !== null ? { messageCount } : {}),
+    ...(workspaceRootId ? { workspaceRootId } : {}),
+    ...(workspacePath ? { workspacePath } : {}),
   };
 }
 
@@ -719,14 +750,182 @@ export function groupConversationsByDate(convs: Conversation[], now: number = Da
   }));
 }
 
+// ── Project grouping ──────────────────────────────────────────────────────────
+
+export const UNASSIGNED_PROJECT_ID = '__unassigned__';
+
+/** True when nesting project `id` under `parentId` would create a cycle. */
+export function wouldProjectCycle(
+  projects: readonly ChatProjectGroupInfo[],
+  id: string,
+  parentId: string | null,
+): boolean {
+  if (!parentId) return false;
+  if (parentId === id) return true;
+  const byId = new Map(projects.map((p) => [p.id, p] as const));
+  let cur: string | null = parentId;
+  const seen = new Set<string>();
+  while (cur) {
+    if (cur === id || seen.has(cur)) return true;
+    seen.add(cur);
+    cur = byId.get(cur)?.parentId ?? null;
+  }
+  return false;
+}
+
+/** Every project id in `id`'s subtree (including itself). */
+export function projectSubtreeIds(
+  projects: readonly ChatProjectGroupInfo[],
+  id: string,
+): string[] {
+  const out = [id];
+  const stack = [id];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    for (const p of projects) {
+      if ((p.parentId ?? null) === cur) {
+        out.push(p.id);
+        stack.push(p.id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Bucket conversations by workspace project (`TrustedRoot`), preserving
+ * parent → sub-project hierarchy (cycle-safe).
+ *
+ * Matching order:
+ *  1. Exact `workspaceRootId === project.id`
+ *  2. Normalized path match `sameProjectPath(conv.workspacePath, project.path)`
+ *  3. Fallback to `defaultProjectId` (if present in `projects`) or a trailing
+ *     unassigned bucket so legacy/unbound sessions are never hidden.
+ *
+ * Siblings at each level are ordered by their latest conversation timestamp
+ * across themselves and their sub-projects (desc), then by project recency.
+ */
+export function groupConversationsByProject(
+  convs: Conversation[],
+  projects: readonly ChatProjectGroupInfo[],
+  opts: { defaultProjectId?: string | null; includeEmptyProjects?: boolean } = {},
+): ChatHistoryGroup[] {
+  const { defaultProjectId = null, includeEmptyProjects = true } = opts;
+  const byId = new Map(projects.map((p) => [p.id, p] as const));
+  const buckets = new Map<string, Conversation[]>();
+  for (const p of projects) buckets.set(p.id, []);
+  const unassigned: Conversation[] = [];
+
+  for (const c of convs) {
+    let matchedId: string | null = null;
+    if (c.workspaceRootId && byId.has(c.workspaceRootId)) {
+      matchedId = c.workspaceRootId;
+    } else if (c.workspacePath) {
+      const hit = projects.find((p) => sameProjectPath(p.path, c.workspacePath));
+      if (hit) matchedId = hit.id;
+    }
+    if (!matchedId && defaultProjectId && byId.has(defaultProjectId)) {
+      matchedId = defaultProjectId;
+    }
+    if (matchedId) {
+      buckets.get(matchedId)!.push(c);
+    } else {
+      unassigned.push(c);
+    }
+  }
+
+  // Build cycle-safe parent → children adjacency lists.
+  const childMap = new Map<string, ChatProjectGroupInfo[]>();
+  const roots: ChatProjectGroupInfo[] = [];
+  for (const p of projects) {
+    const pid = p.parentId ?? null;
+    if (pid && pid !== p.id && byId.has(pid) && !wouldProjectCycle(projects, p.id, pid)) {
+      const list = childMap.get(pid) ?? [];
+      list.push(p);
+      childMap.set(pid, list);
+    } else {
+      roots.push(p);
+    }
+  }
+
+  const latestInGroup = (group: ChatHistoryGroup): number => {
+    let best = group.conversations[0]?.timestamp ?? 0;
+    for (const child of group.children ?? []) {
+      const childLatest = latestInGroup(child);
+      if (childLatest > best) best = childLatest;
+    }
+    return best;
+  };
+
+  const sortGroups = (list: ChatHistoryGroup[]) => {
+    list.sort((a, b) => {
+      const aLatest = latestInGroup(a);
+      const bLatest = latestInGroup(b);
+      if (aLatest !== bLatest) return bLatest - aLatest;
+      const aUsed = a.project?.lastUsedAt || a.project?.createdAt || '';
+      const bUsed = b.project?.lastUsedAt || b.project?.createdAt || '';
+      if (aUsed !== bUsed) return bUsed.localeCompare(aUsed);
+      return (a.project?.label || a.project?.path || '').localeCompare(
+        b.project?.label || b.project?.path || '',
+      );
+    });
+  };
+
+  const buildNode = (p: ChatProjectGroupInfo, depth: number): ChatHistoryGroup | null => {
+    const kids = (childMap.get(p.id) ?? [])
+      .map((child) => buildNode(child, depth + 1))
+      .filter((n): n is ChatHistoryGroup => n !== null);
+    sortGroups(kids);
+    const direct = buckets.get(p.id) ?? [];
+    if (!includeEmptyProjects && direct.length === 0 && kids.length === 0) return null;
+    return {
+      folder: null,
+      depth,
+      conversations: direct,
+      project: p,
+      ...(kids.length > 0 ? { children: kids } : {}),
+    };
+  };
+
+  const groups = roots
+    .map((r) => buildNode(r, 0))
+    .filter((n): n is ChatHistoryGroup => n !== null);
+  sortGroups(groups);
+
+  if (unassigned.length > 0) {
+    groups.push({
+      folder: null,
+      depth: 0,
+      conversations: unassigned,
+      project: {
+        id: UNASSIGNED_PROJECT_ID,
+        path: '',
+        label: 'General',
+        isDefault: true,
+      },
+    });
+  }
+
+  return groups;
+}
+
 /**
  * The full rendered view: scope + tag pre-filter, then either a flat ranked
- * search result, a flat archive/trash list, or the pinned + folder-tree layout.
+ * search result, a flat archive/trash list, or the pinned + project/folder/date layout.
  */
 export function buildChatHistoryView(
   convs: Conversation[],
   folders: ChatFolder[],
-  opts: { query?: string; sort?: ChatSortMode; scope?: ChatScope; tag?: string | null; groupBy?: ChatGroupMode } = {},
+  opts: {
+    query?: string;
+    sort?: ChatSortMode;
+    scope?: ChatScope;
+    tag?: string | null;
+    groupBy?: ChatGroupMode;
+    projects?: readonly ChatProjectGroupInfo[];
+    defaultProjectId?: string | null;
+    includeEmptyProjects?: boolean;
+  } = {},
 ): ChatHistoryView {
   const scope = opts.scope ?? 'active';
   const tag = opts.tag ?? null;
@@ -750,7 +949,19 @@ export function buildChatHistoryView(
 
   const pinned = sorted.filter((c) => c.pinned);
   const rest = sorted.filter((c) => !c.pinned);
-  if ((opts.groupBy ?? 'folders') === 'date') {
+  const mode = opts.groupBy ?? 'folders';
+  if (mode === 'projects') {
+    return {
+      pinned,
+      groups: groupConversationsByProject(rest, opts.projects ?? [], {
+        defaultProjectId: opts.defaultProjectId ?? null,
+        includeEmptyProjects: opts.includeEmptyProjects ?? true,
+      }),
+      total: convs.length,
+      matches: sorted.length,
+    };
+  }
+  if (mode === 'date') {
     return { pinned, groups: groupConversationsByDate(rest), total: convs.length, matches: sorted.length };
   }
   return { pinned, groups: groupConversations(rest, folders), total: convs.length, matches: sorted.length };

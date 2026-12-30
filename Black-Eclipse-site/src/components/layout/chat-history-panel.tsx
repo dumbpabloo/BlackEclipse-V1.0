@@ -6,10 +6,8 @@ import { isRowDragMove, rowDragOutcome } from '@/lib/ui/row-drag';
 import {
   Check,
   ChevronDown,
-  Clock,
   Folder,
   FolderOpen,
-  FolderPlus,
   GitBranch,
   ListChecks,
   Loader2,
@@ -23,40 +21,27 @@ import {
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   buildChatHistoryView,
   collectTags,
+  groupConversationsByDate,
   scoreConversation,
+  UNASSIGNED_PROJECT_ID,
   type ChatDateBucket,
   type ChatFolder,
   type ChatGroupMode,
+  type ChatHistoryGroup,
   type ChatOrganizationApi,
+  type ChatProjectGroupInfo,
   type ChatSortMode,
   type Conversation,
 } from '@/lib/chat/chat-organization';
 import { ChatHistoryMenu, type MenuAnchor } from '@/components/layout/chat-history-menu';
-
-/** Rounded square + pencil ("Compose") for New Chat — distinct from the bare
- *  pencil used elsewhere for Rename. */
-function NewChatComposeIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-      <path d="M18.4 2.6a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z" />
-    </svg>
-  );
-}
+import { ProjectDisplayButton, ProjectGroupHeader } from '@/components/layout/project-tree-section';
+import { FolderPicker } from '@/components/workspace/folder-picker';
+import { useWorkspaceProjectsStore } from '@/lib/projects/store';
+import { buildProjectList, DEFAULT_PROJECT_ID, type SwitcherRoot } from '@/lib/projects/switcher';
+import { projectDisplayName } from '@/lib/projects/display';
 
 export interface ChatHistoryPanelProps {
   conversations: Conversation[];
@@ -64,6 +49,10 @@ export interface ChatHistoryPanelProps {
   activeConversationId: string | null;
   onSelectConversation: (id: string) => void;
   onNewChat: () => void;
+  /** Start a new session pre-bound to a specific workspace project (null = Default Project). */
+  onNewChatInProject?: (rootId: string | null) => void;
+  /** Re-bind an existing conversation to a workspace project (null = Default Project). */
+  onAssignConversationProject?: (chatId: string, rootId: string | null) => void;
   /** Copy a chat into a new conversation (its own transcript + session). */
   onForkConversation: (id: string) => void;
   /** Legacy permanent delete (also fixes the active selection in the shell). */
@@ -72,16 +61,19 @@ export interface ChatHistoryPanelProps {
   runningConversationIds?: string[];
   /** Waiting prompt count per conversation. */
   queuedCounts?: Record<string, number>;
+  /** Controlled inline search bar visibility (toggled from the top "Search sessions" action). */
+  searchOpen?: boolean;
+  onSearchOpenChange?: (open: boolean) => void;
 }
 
 type RenameTarget = { kind: 'chat' | 'folder'; id: string } | null;
 
-/** Persisted grouping preference (Date vs Folders). */
-const GROUP_MODE_STORAGE_KEY = 'chat_group_by_v1';
-/** Sentinel value for the tag filter's "All" option (base-ui dislikes ""). */
-const ALL_TAGS = '__all__';
+/** Persisted grouping preference (Projects / Date / Folders). */
+const GROUP_MODE_STORAGE_KEY = 'chat_group_by_v2';
+/** Persisted preference for showing projects with zero sessions. */
+const SHOW_EMPTY_PROJECTS_KEY = 'chat_show_empty_projects_v1';
 /** Long history sections collapse to this many rows until expanded. */
-const GROUP_PAGE_SIZE = 12;
+const GROUP_PAGE_SIZE = 8;
 
 function formatRowTime(ts: number): string {
   const d = new Date(ts);
@@ -95,10 +87,14 @@ export function ChatHistoryPanel({
   activeConversationId,
   onSelectConversation,
   onNewChat,
+  onNewChatInProject,
+  onAssignConversationProject,
   onForkConversation,
   onDeleteConversation,
   runningConversationIds = [],
   queuedCounts = {},
+  searchOpen = false,
+  onSearchOpenChange,
 }: ChatHistoryPanelProps) {
   const t = useT();
   const {
@@ -108,11 +104,30 @@ export function ChatHistoryPanel({
     renameConversation: onRenameConversation, addTag: onAddTag, removeTag: onRemoveTag, bulkPin,
   } = organization;
 
+  const projectRoots = useWorkspaceProjectsStore((s) => s.roots);
+  const defaultRoot = useWorkspaceProjectsStore((s) => s.defaultRoot);
+  const fallbackRoot = useWorkspaceProjectsStore((s) => s.fallbackRoot);
+  const selectedRootId = useWorkspaceProjectsStore((s) => s.selectedRootId);
+  const selectProject = useWorkspaceProjectsStore((s) => s.selectGlobalProject);
+  const projectsLoaded = useWorkspaceProjectsStore((s) => s.loaded);
+  const collapsedProjectIds = useWorkspaceProjectsStore((s) => s.collapsedIds);
+  const projectParentById = useWorkspaceProjectsStore((s) => s.parentById);
+  const toggleProjectCollapsed = useWorkspaceProjectsStore((s) => s.toggleCollapsed);
+  const setProjectCollapsed = useWorkspaceProjectsStore((s) => s.setCollapsed);
+  const setProjectParent = useWorkspaceProjectsStore((s) => s.setProjectParent);
+  const refreshProjects = useWorkspaceProjectsStore((s) => s.refresh);
+  const hydrateCollapsedProjects = useWorkspaceProjectsStore((s) => s.hydrateCollapsed);
+  const renameProject = useWorkspaceProjectsStore((s) => s.renameProject);
+  const removeProject = useWorkspaceProjectsStore((s) => s.removeProject);
+
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ChatSortMode>('recent');
-  const [groupBy, setGroupBy] = useState<ChatGroupMode>('date');
+  const [groupBy, setGroupBy] = useState<ChatGroupMode>('projects');
+  const [showEmptyProjects, setShowEmptyProjects] = useState(true);
   const [tagFilter, setTagFilter] = useState<string>('');
   const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [pickingProject, setPickingProject] = useState(false);
+  const [pickingParentId, setPickingParentId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const [renaming, setRenaming] = useState<RenameTarget>(null);
@@ -122,29 +137,84 @@ export function ChatHistoryPanel({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [anchorId, setAnchorId] = useState<string | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number; label: string } | null>(null);
-  const dragRef = useRef<{ id: string; kind: 'chat' | 'folder'; startX: number; startY: number; active: boolean; label: string } | null>(null);
+  const dragRef = useRef<{ id: string; kind: 'chat' | 'folder' | 'project'; startX: number; startY: number; active: boolean; label: string } | null>(null);
   const didDragRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Restore the persisted grouping preference once mounted (SSR-safe), then save.
+  // Hydrate workspace projects & collapsed states once mounted.
+  useEffect(() => {
+    hydrateCollapsedProjects();
+    if (!projectsLoaded) void refreshProjects();
+  }, [hydrateCollapsedProjects, projectsLoaded, refreshProjects]);
+
+  useEffect(() => {
+    if (searchOpen) {
+      setTimeout(() => searchInputRef.current?.focus(), 0);
+    }
+  }, [searchOpen]);
+
+  // Restore persisted grouping preferences once mounted (SSR-safe).
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(GROUP_MODE_STORAGE_KEY);
-      if (stored === 'date' || stored === 'folders') setGroupBy(stored);
+      if (stored === 'projects' || stored === 'date' || stored === 'folders') setGroupBy(stored);
+      const emptyPref = window.localStorage.getItem(SHOW_EMPTY_PROJECTS_KEY);
+      if (emptyPref === '0') setShowEmptyProjects(false);
     } catch {
       /* private mode: keep the default */
     }
   }, []);
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(GROUP_MODE_STORAGE_KEY, groupBy);
-    } catch {
-      /* private mode: preference is best-effort */
-    }
-  }, [groupBy]);
+
+  const changeGroupBy = useCallback((next: ChatGroupMode) => {
+    setGroupBy(next);
+    try { window.localStorage.setItem(GROUP_MODE_STORAGE_KEY, next); } catch { /* ignore */ }
+  }, []);
+
+  const toggleShowEmptyProjects = useCallback(() => {
+    setShowEmptyProjects((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem(SHOW_EMPTY_PROJECTS_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
+
+  const projectList = useMemo(
+    () =>
+      buildProjectList(
+        projectRoots as SwitcherRoot[],
+        fallbackRoot ?? defaultRoot,
+        selectedRootId,
+      ),
+    [projectRoots, fallbackRoot, defaultRoot, selectedRootId],
+  );
+  const projectGroupInfos = useMemo<ChatProjectGroupInfo[]>(
+    () =>
+      projectList.projects.map((p) => ({
+        id: p.id,
+        path: p.path,
+        label: p.id === DEFAULT_PROJECT_ID ? 'Default Project' : p.label,
+        faviconUrl: p.faviconUrl ?? null,
+        createdAt: p.createdAt,
+        lastUsedAt: p.lastUsedAt,
+        parentId: p.id === DEFAULT_PROJECT_ID ? null : (projectParentById[p.id] ?? null),
+        isDefault: p.id === DEFAULT_PROJECT_ID,
+      })),
+    [projectList.projects, projectParentById],
+  );
 
   const view = useMemo(
-    () => buildChatHistoryView(conversations, folders, { query, sort, scope: 'active', tag: tagFilter || null, groupBy }),
-    [conversations, folders, query, sort, tagFilter, groupBy],
+    () =>
+      buildChatHistoryView(conversations, folders, {
+        query,
+        sort,
+        scope: 'active',
+        tag: tagFilter || null,
+        groupBy,
+        projects: projectGroupInfos,
+        defaultProjectId: projectList.defaultId,
+        includeEmptyProjects: showEmptyProjects,
+      }),
+    [conversations, folders, query, sort, tagFilter, groupBy, projectGroupInfos, projectList.defaultId, showEmptyProjects],
   );
   const bucketLabel = useMemo(
     (): Record<ChatDateBucket, string> => ({
@@ -156,22 +226,7 @@ export function ChatHistoryPanel({
     }),
     [t],
   );
-  const sortOptions = useMemo(
-    (): { value: ChatSortMode; label: string }[] => [
-      { value: 'recent', label: t('sidebar.sortRecent') },
-      { value: 'created', label: t('sidebar.sortCreated') },
-      { value: 'alpha', label: t('sidebar.sortAlpha') },
-    ],
-    [t],
-  );
   const tags = useMemo(() => collectTags(conversations), [conversations]);
-  const tagOptions = useMemo(
-    (): { value: string; label: string }[] => [
-      { value: ALL_TAGS, label: t('sidebar.allTags') },
-      ...tags.map((tag) => ({ value: tag, label: tag })),
-    ],
-    [tags, t],
-  );
   const snippets = useMemo(() => {
     if (!query.trim()) return null;
     const map = new Map<string, string | null>();
@@ -180,10 +235,17 @@ export function ChatHistoryPanel({
   }, [conversations, query]);
 
   // Every row currently on screen, in render order — the selection surface.
-  const visibleIds = useMemo(
-    () => [...view.pinned, ...view.groups.flatMap((g) => g.conversations)].map((c) => c.id),
-    [view],
-  );
+  const visibleIds = useMemo(() => {
+    const collect = (groups: ChatHistoryGroup[]): string[] => {
+      const out: string[] = [];
+      for (const g of groups) {
+        if (g.children?.length) out.push(...collect(g.children));
+        for (const c of g.conversations) out.push(c.id);
+      }
+      return out;
+    };
+    return [...view.pinned.map((c) => c.id), ...collect(view.groups)];
+  }, [view]);
 
   const exitSelection = useCallback(() => {
     setSelecting(false);
@@ -266,11 +328,36 @@ export function ChatHistoryPanel({
   };
 
   // ── Drag & drop (pointer-based, so it works with mouse and touch) ───────────
-  const performDrop = (kind: 'chat' | 'folder', id: string, key: string) => {
+  const performDrop = (kind: 'chat' | 'folder' | 'project', id: string, key: string) => {
+    if (kind === 'project') {
+      if (key === 'project-root') {
+        setProjectParent(id, null);
+        return;
+      }
+      if (key.startsWith('project:')) {
+        const targetId = key.slice(8);
+        if (targetId === UNASSIGNED_PROJECT_ID || targetId === id) return;
+        setProjectParent(id, targetId);
+        // Expand the new parent chain so the moved folder stays visible.
+        let parent: string | null = targetId;
+        const seen = new Set<string>();
+        while (parent && parent !== DEFAULT_PROJECT_ID && !seen.has(parent)) {
+          seen.add(parent);
+          setProjectCollapsed(parent, false);
+          parent = projectParentById[parent] ?? null;
+        }
+      }
+      return;
+    }
     if (kind === 'chat') {
       if (key === 'pinned') bulkPin([id], true);
       else if (key === 'unfiled') onMoveConversation(id, null);
       else if (key.startsWith('folder:')) onMoveConversation(id, key.slice(7));
+      else if (key.startsWith('project:') && onAssignConversationProject) {
+        const pid = key.slice(8);
+        const target = pid === DEFAULT_PROJECT_ID || pid === UNASSIGNED_PROJECT_ID ? null : pid;
+        onAssignConversationProject(id, target);
+      }
     } else {
       if (key === 'root') onMoveFolder(id, null, null);
       else if (key.startsWith('folder:')) onMoveFolder(id, key.slice(7), null);
@@ -286,7 +373,7 @@ export function ChatHistoryPanel({
     });
   };
 
-  const beginDrag = (e: React.PointerEvent, id: string, kind: 'chat' | 'folder', label: string) => {
+  const beginDrag = (e: React.PointerEvent, id: string, kind: 'chat' | 'folder' | 'project', label: string) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if ((e.target as HTMLElement).closest('[data-no-drag]')) return;
     dragRef.current = { id, kind, startX: e.clientX, startY: e.clientY, active: false, label };
@@ -501,34 +588,202 @@ export function ChatHistoryPanel({
     </div>
   );
 
-  const renderGroupRows = (groupKey: string, conversations: Conversation[], depth = 0) => {
+  const renderGroupRows = (groupKey: string, conversations: Conversation[], depth = 0, treeMode = false) => {
     const overLimit = conversations.length > GROUP_PAGE_SIZE;
     const forceAll = query.trim().length > 0;
     const expanded = !overLimit || expandedGroups.has(groupKey) || forceAll;
     const shown = expanded ? conversations : conversations.slice(0, GROUP_PAGE_SIZE);
     const hiddenCount = conversations.length - shown.length;
+    const useBuckets = treeMode && sort !== 'alpha';
+    const buckets = useBuckets ? groupConversationsByDate(shown) : null;
+    const wrapRow = (c: Conversation) =>
+      treeMode ? (
+        <div key={c.id} className="be-side-tree-item">
+          {renderRow(c, 0)}
+        </div>
+      ) : (
+        renderRow(c, depth)
+      );
     return (
       <>
-        {shown.map((c) => renderRow(c, depth))}
+        {buckets
+          ? buckets.map((b) => (
+              <React.Fragment key={`${groupKey}:${b.bucket}`}>
+                {b.bucket && (
+                  <div className="be-side-tree-date">
+                    {bucketLabel[b.bucket]}
+                  </div>
+                )}
+                {b.conversations.map((c) => wrapRow(c))}
+              </React.Fragment>
+            ))
+          : shown.map((c) => wrapRow(c))}
         {overLimit && !expanded && (
-          <button
-            type="button"
-            onClick={() => toggleGroupExpanded(groupKey)}
-            className="mx-1 mt-0.5 rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-white/[0.04] hover:text-foreground transition-colors cursor-pointer"
-          >
-            {t('sidebar.showMore', { count: hiddenCount })}
-          </button>
+          <div className={treeMode ? 'be-side-tree-item' : undefined}>
+            <button
+              type="button"
+              onClick={() => toggleGroupExpanded(groupKey)}
+              className="mx-1 mt-0.5 rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-white/[0.04] hover:text-foreground transition-colors cursor-pointer"
+            >
+              {t('sidebar.showMore', { count: hiddenCount })}
+            </button>
+          </div>
         )}
         {overLimit && expanded && !forceAll && (
-          <button
-            type="button"
-            onClick={() => toggleGroupExpanded(groupKey)}
-            className="mx-1 mt-0.5 rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-white/[0.04] hover:text-foreground transition-colors cursor-pointer"
-          >
-            {t('sidebar.showLess')}
-          </button>
+          <div className={treeMode ? 'be-side-tree-item' : undefined}>
+            <button
+              type="button"
+              onClick={() => toggleGroupExpanded(groupKey)}
+              className="mx-1 mt-0.5 rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-white/[0.04] hover:text-foreground transition-colors cursor-pointer"
+            >
+              {t('sidebar.showLess')}
+            </button>
+          </div>
         )}
       </>
+    );
+  };
+
+  const countGroupConversations = (group: ChatHistoryGroup): number =>
+    group.conversations.length +
+    (group.children?.reduce((sum, child) => sum + countGroupConversations(child), 0) ?? 0);
+
+  const renderProjectGroup = (g: ChatHistoryGroup): React.ReactNode => {
+    const proj = g.project;
+    if (!proj) return null;
+    const key = `project:${proj.id}`;
+    const isCollapsed = collapsedProjectIds.includes(proj.id);
+    const isSynthetic =
+      proj.id === DEFAULT_PROJECT_ID ||
+      proj.id === UNASSIGNED_PROJECT_ID ||
+      proj.isDefault === true;
+    const isSelected =
+      proj.id === UNASSIGNED_PROJECT_ID
+        ? false
+        : proj.id === DEFAULT_PROJECT_ID
+          ? selectedRootId === null
+          : selectedRootId === proj.id;
+    const isDraggingThis =
+      dragRef.current?.kind === 'project' &&
+      dragRef.current.id === proj.id &&
+      dragRef.current.active;
+    const isDropTarget =
+      !(dragRef.current?.kind === 'project' && dragRef.current.id === proj.id) &&
+      dropKey === key &&
+      dragging;
+    const targetRootId = isSynthetic ? null : proj.id;
+    const childGroups = g.children ?? [];
+    const hasBranchContent = childGroups.length > 0 || g.conversations.length > 0;
+    const selectThisProject = () => {
+      if (proj.id === UNASSIGNED_PROJECT_ID) return;
+      void selectProject(proj.id === DEFAULT_PROJECT_ID ? null : proj.id);
+      // Keep the active node visible: expand every collapsed ancestor.
+      let parent = projectParentById[proj.id] ?? null;
+      const seen = new Set<string>();
+      while (parent && !seen.has(parent)) {
+        seen.add(parent);
+        setProjectCollapsed(parent, false);
+        parent = projectParentById[parent] ?? null;
+      }
+    };
+    return (
+      <div
+        key={key}
+        data-droppable
+        data-drop-key={key}
+        className={cn(
+          'be-side-proj-group',
+          isDropTarget && 'bg-primary/10 ring-1 ring-primary/40',
+        )}
+      >
+        <ProjectGroupHeader
+          project={proj}
+          allProjects={projectGroupInfos}
+          count={countGroupConversations(g)}
+          collapsed={isCollapsed}
+          hasChildren={hasBranchContent}
+          selected={isSelected}
+          onSelect={() => {
+            if (didDragRef.current) return;
+            selectThisProject();
+          }}
+          onDragStart={
+            isSynthetic
+              ? undefined
+              : (e) =>
+                  beginDrag(
+                    e,
+                    proj.id,
+                    'project',
+                    projectDisplayName(
+                      { label: proj.label ?? null, path: proj.path || null },
+                      'Project',
+                    ),
+                  )
+          }
+          dragging={isDraggingThis}
+          onToggleCollapse={() => {
+            if (didDragRef.current) return;
+            toggleProjectCollapsed(proj.id);
+          }}
+          onNewSessionInProject={() => {
+            if (onNewChatInProject) onNewChatInProject(targetRootId);
+            else onNewChat();
+          }}
+          onAddSubProject={
+            proj.id === UNASSIGNED_PROJECT_ID
+              ? undefined
+              : () => {
+                  setPickingParentId(proj.id);
+                  setPickingProject(true);
+                }
+          }
+          onMoveProjectToParent={
+            isSynthetic
+              ? undefined
+              : (parentId) => {
+                  setProjectParent(proj.id, parentId);
+                  if (parentId) setProjectCollapsed(parentId, false);
+                }
+          }
+          onRenameProject={
+            isSynthetic
+              ? undefined
+              : (nextLabel) => { void renameProject(proj.id, nextLabel); }
+          }
+          onRemoveProject={
+            isSynthetic
+              ? undefined
+              : async () => {
+                  const ok = await confirmDialog({
+                    title: `Remove "${proj.label || proj.path}" from projects?`,
+                    tone: 'danger',
+                  });
+                  if (ok) void removeProject(proj.id);
+                }
+          }
+        />
+        {!isCollapsed && hasBranchContent && (
+          <div className="be-side-tree">
+            {childGroups.map((child) => {
+              const childHasContent =
+                (child.children?.length ?? 0) > 0 || child.conversations.length > 0;
+              return (
+                <div
+                  key={`sub:${child.project?.id}`}
+                  className={cn(
+                    'be-side-tree-item be-side-tree-branch',
+                    childHasContent && 'be-side-tree-branch--folder',
+                  )}
+                >
+                  {renderProjectGroup(child)}
+                </div>
+              );
+            })}
+            {g.conversations.length > 0 && renderGroupRows(key, g.conversations, 0, true)}
+          </div>
+        )}
+      </div>
     );
   };
 
@@ -537,32 +792,115 @@ export function ChatHistoryPanel({
   const allSelectedPinned = selectedIds.size > 0
     && [...selectedIds].every((id) => conversations.find((c) => c.id === id)?.pinned);
 
+  const sectionTitle = selecting
+    ? t('sidebar.selectedCount', { count: selectedIds.size })
+    : groupBy === 'projects'
+      ? 'Projects'
+      : groupBy === 'folders'
+        ? t('sidebar.groupFolders')
+        : t('sidebar.recentChats');
+
+  const showSearchInput = searchOpen || query.length > 0;
+
   return (
     <div className="be-side-chats flex flex-col gap-2">
-      {/* Header + global actions — same "Recent chats" group language as the page groups. */}
-      <div className="be-side-chead">
-        <span className="be-side-chead-title">
-          {selecting ? t('sidebar.selectedCount', { count: selectedIds.size }) : t('sidebar.recentChats')}
-        </span>
-        {!selecting && <span className="be-side-gcount">{conversations.length}</span>}
+      {/* Inline search — revealed when triggered from "Search sessions" or while filtering. */}
+      {showSearchInput && (
+        <div className="be-side-chatsearch mx-1 flex items-center gap-1.5 px-2.5">
+          <Search size={13} className="shrink-0 text-muted-foreground" />
+          <input
+            ref={searchInputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                if (query) setQuery('');
+                else onSearchOpenChange?.(false);
+              }
+            }}
+            placeholder={t('sidebar.searchChats')}
+            className="w-full min-w-0 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground/70 outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              onSearchOpenChange?.(false);
+            }}
+            aria-label="Close search"
+            className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+
+      {/* Pinned sessions sit cleanly above Projects (matching the reference's top-level session row). */}
+      {view.pinned.length > 0 && (
+        <div
+          data-droppable
+          data-drop-key="pinned"
+          className={`flex flex-col gap-0.5 rounded-lg ${dropKey === 'pinned' && dragging ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}
+        >
+          {view.pinned.map((c) => renderRow(c))}
+        </div>
+      )}
+
+      {/* Section header: "Projects" on the left, add-project (+) + sliders display popover on the right.
+          Also a drop target for projects dragged out to top level. */}
+      <div
+        className={cn(
+          'be-side-chead rounded-md transition-colors',
+          dropKey === 'project-root' &&
+            dragging &&
+            dragRef.current?.kind === 'project' &&
+            'bg-primary/10 ring-1 ring-primary/40',
+        )}
+        data-droppable
+        data-drop-key="project-root"
+      >
+        <span className="be-side-chead-title">{sectionTitle}</span>
         <div className="ml-auto flex items-center gap-0.5">
           {selecting ? (
             <IconBtn title={t('sidebar.done')} onClick={exitSelection}><X size={12} /></IconBtn>
           ) : (
             <>
-              {groupBy === 'folders' && <IconBtn title={t('sidebar.newFolder')} onClick={() => onCreateFolder()}><FolderPlus size={12} /></IconBtn>}
-              {visibleIds.length > 0 && (
-                <IconBtn title={t('sidebar.select')} onClick={() => setSelecting(true)}><Check size={15} /></IconBtn>
+              {groupBy === 'projects' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickingParentId(null);
+                    setPickingProject(true);
+                  }}
+                  title="New project"
+                  aria-label="New project"
+                  className="be-side-project-action"
+                >
+                  <Plus size={14} />
+                </button>
               )}
-              <button
-                type="button"
-                onClick={onNewChat}
-                aria-label={t('sidebar.newChat')}
-                data-tip={t('sidebar.newChat')}
-                className="be-side-newchat"
-              >
-                <NewChatComposeIcon size={15} />
-              </button>
+              <ProjectDisplayButton
+                groupBy={groupBy}
+                onChangeGroupBy={changeGroupBy}
+                sort={sort}
+                onChangeSort={setSort}
+                pinnedOnly={pinnedOnly}
+                onTogglePinnedOnly={() => setPinnedOnly((p) => !p)}
+                showEmptyProjects={showEmptyProjects}
+                onToggleShowEmptyProjects={toggleShowEmptyProjects}
+                tags={tags}
+                tagFilter={tagFilter}
+                onChangeTagFilter={setTagFilter}
+                canSelect={visibleIds.length > 0}
+                onStartSelect={() => setSelecting(true)}
+                onOpenSearch={() => onSearchOpenChange?.(true)}
+                onAddProject={() => {
+                  setPickingParentId(null);
+                  setPickingProject(true);
+                }}
+                onCreateFolder={() => onCreateFolder()}
+              />
             </>
           )}
         </div>
@@ -611,85 +949,13 @@ export function ChatHistoryPanel({
         </div>
       )}
 
-      {/* Search — flat (2D) glass: frost without the raised bevel/drop shadow. */}
-      <div className="be-side-chatsearch mx-1 flex items-center gap-1.5 px-2.5">
-        <Search size={13} className="shrink-0 text-muted-foreground" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && query) {
-              e.stopPropagation();
-              setQuery('');
-            }
-          }}
-          placeholder={t('sidebar.searchChats')}
-          className="w-full min-w-0 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground/70 outline-none"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery('')}
-            aria-label="Clear search"
-            className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <X size={12} />
-          </button>
-        )}
-      </div>
-
-      {/* Controls: group-by (icon toggle) + pinned filter + optional tag filter + sort.
-          Both controls are background-free so the row reads flat/2D. */}
-      <div className="flex items-center gap-1 px-1">
-        <div className="flex items-center gap-0.5" role="group" aria-label={t('sidebar.groupBy')}>
-          <SegmentBtn active={groupBy === 'date'} title={t('sidebar.groupDate')} onClick={() => setGroupBy('date')}>
-            <Clock size={12} />
-          </SegmentBtn>
-          <SegmentBtn active={groupBy === 'folders'} title={t('sidebar.groupFolders')} onClick={() => setGroupBy('folders')}>
-            <Folder size={12} />
-          </SegmentBtn>
-          <SegmentBtn
-            active={pinnedOnly}
-            title={t('sidebar.pinned')}
-            onClick={() => setPinnedOnly((p) => !p)}
-          >
-            <Pin size={12} />
-          </SegmentBtn>
-        </div>
-        <div className="ml-auto flex items-center gap-1">
-          {tags.length > 0 && (
-            <HistorySelect
-              value={tagFilter || ALL_TAGS}
-              options={tagOptions}
-              onChange={(v) => setTagFilter(v === ALL_TAGS ? '' : v)}
-              title={t('sidebar.filterTag')}
-              className="max-w-[96px]"
-            />
-          )}
-          <HistorySelect
-            value={sort}
-            options={sortOptions}
-            onChange={setSort}
-            title={t('sidebar.sortBy')}
-          />
-        </div>
-      </div>
-
       {/* List — shares the sidebar's single scroll column (no nested scroll box);
-          long sections still collapse to GROUP_PAGE_SIZE rows and expand in place. */}
+          long sections collapse to GROUP_PAGE_SIZE rows and expand in place. */}
       <div className={cn('be-side-chatlist', dragging && 'cursor-grabbing')}>
-        {view.pinned.length > 0 && (
-          <div data-droppable data-drop-key="pinned" className={`flex flex-col gap-0.5 rounded-lg ${dropKey === 'pinned' && dragging ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}>
-            <div className="flex items-center gap-1.5 px-1.5 pb-1">
-              <Pin size={11} className="text-amber-400" weight="fill" />
-              <span className="text-[11px] font-medium tracking-normal text-muted-foreground">{t('sidebar.pinned')}</span>
-              <span className="be-side-gcount">{view.pinned.length}</span>
-            </div>
-            {view.pinned.map((c) => renderRow(c))}
-          </div>
-        )}
-
         {!pinnedOnly && view.groups.map((g) => {
+          if (g.project) {
+            return renderProjectGroup(g);
+          }
           if (g.bucket) {
             const key = `bucket:${g.bucket}`;
             return (
@@ -758,6 +1024,8 @@ export function ChatHistoryPanel({
           conversation={menu.kind === 'chat' ? conversations.find((c) => c.id === menu.id) : undefined}
           folder={menu.kind === 'folder' ? folders.find((f) => f.id === menu.id) : undefined}
           folders={folders}
+          projects={projectGroupInfos}
+          onAssignProject={onAssignConversationProject}
           onClose={() => setMenu(null)}
           onRename={(kind, id) => setRenaming({ kind, id })}
           onSetConversationColor={onSetConversationColor}
@@ -770,6 +1038,46 @@ export function ChatHistoryPanel({
           onMoveFolder={onMoveFolder}
           onAddTag={onAddTag}
           onRemoveTag={onRemoveTag}
+        />
+      )}
+
+      {/* Add project / sub-project folder picker */}
+      {pickingProject && (
+        <FolderPicker
+          variant="project"
+          initialMode="create"
+          initialPath={
+            (pickingParentId
+              ? projectGroupInfos.find((p) => p.id === pickingParentId)?.path
+              : null) ??
+            fallbackRoot ??
+            defaultRoot
+          }
+          onClose={() => {
+            setPickingProject(false);
+            setPickingParentId(null);
+          }}
+          onApproved={(root) => {
+            const parentId = pickingParentId;
+            setPickingProject(false);
+            setPickingParentId(null);
+            if (parentId && parentId !== root.id) {
+              setProjectParent(root.id, parentId);
+              setProjectCollapsed(parentId, false);
+            } else if (!parentId) {
+              // Folders created inside the Default Project workspace are nested
+              // under it automatically instead of floating as top-level roots.
+              const base = (fallbackRoot ?? defaultRoot ?? '').replace(/[\\/]+$/, '').toLowerCase();
+              const child = root.path.replace(/[\\/]+$/, '').toLowerCase();
+              if (base && (child.startsWith(`${base}\\`) || child.startsWith(`${base}/`))) {
+                setProjectParent(root.id, DEFAULT_PROJECT_ID);
+                setProjectCollapsed(DEFAULT_PROJECT_ID, false);
+              }
+            }
+            void refreshProjects();
+            if (onNewChatInProject) onNewChatInProject(root.id);
+          }}
+          approveLabel={pickingParentId ? 'Add sub-project' : 'Add project'}
         />
       )}
     </div>
@@ -787,66 +1095,5 @@ function IconBtn({ children, title, onClick, active }: { children: React.ReactNo
     >
       {children}
     </button>
-  );
-}
-
-/** One option of the icon-only segment toggle (group by date / folders). */
-function SegmentBtn({ active, title, onClick, children }: { active: boolean; title: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      className={cn(
-        'flex h-6 w-6 items-center justify-center rounded-md cursor-pointer transition-colors',
-        active ? 'text-foreground' : 'text-muted-foreground/60 hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** A compact themed select built on the shared frosted `Select` — a native
- *  <select> popup is OS-rendered and cannot adopt the glass design language. */
-function HistorySelect<T extends string>({
-  value,
-  options,
-  onChange,
-  title,
-  className,
-  align = 'end',
-}: {
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-  title: string;
-  className?: string;
-  align?: 'start' | 'center' | 'end';
-}) {
-  return (
-    <Select value={value} onValueChange={(v) => v != null && onChange(v as T)}>
-      <SelectTrigger
-        size="sm"
-        title={title}
-        className={cn(
-          'history-select border-border/20 bg-transparent text-[11px] text-muted-foreground hover:bg-transparent hover:text-foreground dark:bg-transparent dark:hover:bg-transparent outline-none focus-visible:border-border/40 focus-visible:ring-0',
-          className,
-        )}
-      >
-        <SelectValue>
-          {(current) => options.find((option) => option.value === current)?.label ?? ''}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent align={align} side="bottom" alignItemWithTrigger={false} className="w-44 min-w-[176px]">
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value} className="text-[12px]">
-            {o.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }

@@ -25,6 +25,7 @@ import { useNotebookAvailability } from '@/lib/chat/notebook-availability';
 import { useNotebookBridge } from '@/lib/chat/notebook-workbench-bridge';
 import { useChatConversationActions } from '@/lib/chat/use-chat-conversation-actions';
 import { mostRecentConversation, saveConversationsCache } from '@/lib/chat/chat-organization';
+import { useChatProjectActions } from '@/lib/projects/use-chat-project-actions';
 import { useChatOrganization } from '@/lib/chat/use-chat-organization';
 import { setWorkspaceFocus } from '@/lib/ui-engineering/ui-focus';
 import { useConversationPersistence } from '@/lib/chat/use-conversation-persistence';
@@ -659,6 +660,16 @@ function StockChatContent() {
     if (previous) messageQueue.clear(previous);
   };
 
+  const {
+    handleNewChatInProject,
+    handleAssignConversationProject,
+    applyPendingProjectToNewChat,
+  } = useChatProjectActions({
+    conversationsRef,
+    saveConversations,
+    onNewChat: handleNewChat,
+  });
+
   const handleDeleteConversation = (id: string) => {
     // A live run or queued prompt would recreate a deleted conversation.
     runManager.reset(id);
@@ -710,7 +721,8 @@ function StockChatContent() {
         title,
         messages: [userMsg],
         timestamp: Date.now(),
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        ...applyPendingProjectToNewChat(currentId),
       };
       updatedConvs = [newChat, ...updatedConvs];
       becameActive = true;
@@ -740,7 +752,8 @@ function StockChatContent() {
           title: userMsg.content.slice(0, 24),
           messages: [userMsg],
           timestamp: Date.now(),
-          createdAt: Date.now()
+          createdAt: Date.now(),
+          ...applyPendingProjectToNewChat(currentId),
         };
         updatedConvs = [newChat, ...updatedConvs];
         becameActive = wasActive;
@@ -1285,6 +1298,8 @@ function StockChatContent() {
           activeConversationId={activeConversationId}
           onSelectConversation={handleSelectConversation}
           onNewChat={handleNewChat}
+          onNewChatInProject={handleNewChatInProject}
+          onAssignConversationProject={handleAssignConversationProject}
           onForkConversation={handleForkConversation}
           onDeleteConversation={handleDeleteConversation}
           onOpenSettings={() => setSettingsOpen(true)}

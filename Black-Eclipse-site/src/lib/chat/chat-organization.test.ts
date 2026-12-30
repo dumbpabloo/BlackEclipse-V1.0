@@ -9,6 +9,7 @@ import {
   folderSubtreeIds,
   groupConversations,
   groupConversationsByDate,
+  groupConversationsByProject,
   inScope,
   loadFolders,
   matchesQuery,
@@ -17,12 +18,14 @@ import {
   normalizeConversation,
   normalizeConversations,
   normalizeFolders,
+  projectSubtreeIds,
   saveConversationsCache,
   saveFolders,
   scoreConversation,
   searchConversations,
   sortConversations,
   wouldCycle,
+  wouldProjectCycle,
   type ChatFolder,
   type Conversation,
 } from './chat-organization';
@@ -467,5 +470,77 @@ describe('cross-tab conversation merge', () => {
     const summary = conv({ id: 'chat', messages: [], timestamp: 20, messageCount: 7 });
     const merged = mergeConversations([local], [summary]);
     expect(merged[0].messageCount).toBe(7);
+  });
+});
+
+describe('project grouping', () => {
+  const projects = [
+    { id: 'r1', path: '/work/arena', label: 'arena', lastUsedAt: '2026-12-20T00:00:00Z' },
+    { id: 'r2', path: '/work/talex', label: 'talex', lastUsedAt: '2026-12-22T00:00:00Z' },
+    { id: '__default__', path: '/work/default', label: 'Default Project', isDefault: true },
+  ];
+
+  it('preserves workspaceRootId and workspacePath in normalizeConversation', () => {
+    const c = normalizeConversation({
+      id: 'c1',
+      title: 'T',
+      messages: [],
+      timestamp: 100,
+      workspaceRootId: 'r1',
+      workspacePath: '/work/arena',
+    });
+    expect(c?.workspaceRootId).toBe('r1');
+    expect(c?.workspacePath).toBe('/work/arena');
+  });
+
+  it('groups by workspaceRootId, falls back to normalized path, and routes unbound chats to default project', () => {
+    const convs = [
+      conv({ id: 'a', timestamp: 300, workspaceRootId: 'r1' }),
+      conv({ id: 'b', timestamp: 200, workspacePath: '\\WORK\\TALEX\\' }),
+      conv({ id: 'c', timestamp: 100 }),
+    ];
+    const groups = groupConversationsByProject(convs, projects, { defaultProjectId: '__default__' });
+    expect(groups.map((g) => g.project?.id)).toEqual(['r1', 'r2', '__default__']);
+    expect(groups[0].conversations.map((c) => c.id)).toEqual(['a']);
+    expect(groups[1].conversations.map((c) => c.id)).toEqual(['b']);
+    expect(groups[2].conversations.map((c) => c.id)).toEqual(['c']);
+  });
+
+  it('supports buildChatHistoryView with groupBy: projects while keeping pinned chats separate', () => {
+    const convs = [
+      conv({ id: 'p', timestamp: 500, pinned: true, workspaceRootId: 'r1' }),
+      conv({ id: 'u', timestamp: 400, workspaceRootId: 'r2' }),
+    ];
+    const view = buildChatHistoryView(convs, [], {
+      groupBy: 'projects',
+      projects,
+      defaultProjectId: '__default__',
+      includeEmptyProjects: false,
+    });
+    expect(view.pinned.map((c) => c.id)).toEqual(['p']);
+    expect(view.groups).toHaveLength(1);
+    expect(view.groups[0].project?.id).toBe('r2');
+  });
+
+  it('nests sub-projects under their parent, prevents cycles, and keeps parents with active children visible', () => {
+    const nested = [
+      { id: 'p1', path: '/work/parent', label: 'parent' },
+      { id: 'p2', path: '/work/child', label: 'child', parentId: 'p1' },
+      { id: 'p3', path: '/work/grand', label: 'grand', parentId: 'p2' },
+    ];
+    expect(wouldProjectCycle(nested, 'p1', 'p3')).toBe(true);
+    expect(wouldProjectCycle(nested, 'p3', 'p1')).toBe(false);
+    expect(projectSubtreeIds(nested, 'p1').sort()).toEqual(['p1', 'p2', 'p3']);
+
+    const groups = groupConversationsByProject(
+      [conv({ id: 'c1', timestamp: 100, workspaceRootId: 'p3' })],
+      nested,
+      { includeEmptyProjects: false },
+    );
+    expect(groups).toHaveLength(1);
+    expect(groups[0].project?.id).toBe('p1');
+    expect(groups[0].children?.[0].project?.id).toBe('p2');
+    expect(groups[0].children?.[0].children?.[0].project?.id).toBe('p3');
+    expect(groups[0].children?.[0].children?.[0].conversations.map((c) => c.id)).toEqual(['c1']);
   });
 });

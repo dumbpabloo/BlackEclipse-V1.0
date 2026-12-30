@@ -211,6 +211,24 @@ describe('transcript durability across concurrent writers', () => {
     expect(stored?.messages[1].status).toBe('completed');
   });
 
+  it('persists an explicit unpin and keeps pinned when the field is omitted', async () => {
+    const base = {
+      id: 'chat_pin',
+      title: 'Pinned chat',
+      timestamp: 100,
+      createdAt: 100,
+      messages: [{ id: 'u1', role: 'user' as const, content: 'first' }],
+    };
+    const pinned = await writeTranscript('chat_pin', { ...base, pinned: true });
+    expect(pinned.pinned).toBe(true);
+    // A metadata-only mirror that omits `pinned` must not drop the pin.
+    const renamed = await writeTranscript('chat_pin', { ...base, title: 'Renamed', pinned: undefined });
+    expect(renamed.pinned).toBe(true);
+    // An explicit false is an unpin and must persist.
+    const unpinned = await writeTranscript('chat_pin', { ...base, pinned: false });
+    expect(unpinned.pinned).toBe(false);
+  });
+
   it('summarizes a transcript without its message bodies', async () => {
     const stored = await writeTranscript('chat_summary', {
       id: 'chat_summary',

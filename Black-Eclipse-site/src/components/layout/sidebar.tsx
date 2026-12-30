@@ -6,6 +6,7 @@ import {
   X,
   ChevronDown,
   Settings,
+  SquarePen,
   ChartCandlestick,
   BrainCircuit,
   Ghost,
@@ -93,6 +94,8 @@ interface SidebarProps {
   activeConversationId: string | null;
   onSelectConversation: (id: string) => void;
   onNewChat: () => void;
+  onNewChatInProject?: (rootId: string | null) => void;
+  onAssignConversationProject?: (chatId: string, rootId: string | null) => void;
   onForkConversation: (id: string) => void;
   onDeleteConversation: (id: string) => void;
   onOpenSettings?: () => void;
@@ -117,6 +120,8 @@ export function Sidebar({
   activeConversationId,
   onSelectConversation,
   onNewChat,
+  onNewChatInProject,
+  onAssignConversationProject,
   onForkConversation,
   onDeleteConversation,
   onOpenSettings,
@@ -130,10 +135,12 @@ export function Sidebar({
   // Quick launchers in the footer: analytics usage sheet and graph browser.
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
-  // Collapsed nav groups, keyed by `${mode}:${groupId}`. Session-scoped: the
-  // component stays mounted while the sidebar is hidden, so the state survives
-  // a hide/reveal cycle without adding another persisted preference.
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+  // Inline session search toggle driven by the "Search sessions" top action.
+  const [sessionSearchOpen, setSessionSearchOpen] = useState(false);
+  // Collapsed nav groups, keyed by `${mode}:${groupId}`. In Agentic mode, the
+  // secondary Workspace links (Skills / Memory / Artifacts) start collapsed so
+  // the Projects tree sits immediately below the top action rows.
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set(['agentic:workspace']));
   // The collapse/expand affordance is a DESKTOP preference: the mobile drawer is
   // always full-width (expanded) and is dismissed with its own close (X) button,
   // so it never shows the collapse chevron alongside the cross.
@@ -354,7 +361,29 @@ export function Sidebar({
             />
           ) : (
             <nav aria-label={t('a11y.mainNavigation')} className="be-side-nav">
+              {navMode === 'agentic' && (
+                <div className="be-side-quick-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNewChat();
+                      onChangeTab('chat');
+                      onCloseMobile?.();
+                    }}
+                    className="be-side-row"
+                  >
+                    <span className="be-side-row-icon"><SquarePen size={16} className="shrink-0" /></span>
+                    <span className="be-side-row-label">New session</span>
+                  </button>
+                </div>
+              )}
+
               {navGroups.map((group) => {
+                // In Agentic mode, Eclipse Agent is already surfaced as "New session" above.
+                const items = navMode === 'agentic'
+                  ? group.items.filter((item) => item.id !== 'chat')
+                  : group.items;
+                if (items.length === 0) return null;
                 const groupKey = `${navMode}:${group.id}`;
                 const isGroupCollapsed = collapsedGroups.has(groupKey);
                 return (
@@ -367,10 +396,10 @@ export function Sidebar({
                     >
                       <ChevronDown size={14} className="shrink-0" />
                       <span>{t(group.labelKey)}</span>
-                      <span className="be-side-gcount">{group.items.length}</span>
+                      <span className="be-side-gcount">{items.length}</span>
                     </button>
                     <div className="be-side-rows" hidden={isGroupCollapsed}>
-                      {group.items.map((tab) => {
+                      {items.map((tab) => {
                         const isSelected = activeTab === tab.id;
                         const Icon = tab.icon;
                         const unreadCount = unreadByTab[tab.id] ?? 0;
@@ -428,10 +457,19 @@ export function Sidebar({
               activeConversationId={activeConversationId}
               onSelectConversation={handleSelectChat}
               onNewChat={onNewChat}
+              onNewChatInProject={(rootId) => {
+                if (onNewChatInProject) onNewChatInProject(rootId);
+                else onNewChat();
+                onChangeTab('chat');
+                onCloseMobile?.();
+              }}
+              onAssignConversationProject={onAssignConversationProject}
               onForkConversation={onForkConversation}
               onDeleteConversation={onDeleteConversation}
               runningConversationIds={runningConversationIds}
               queuedCounts={queuedCounts}
+              searchOpen={sessionSearchOpen}
+              onSearchOpenChange={setSessionSearchOpen}
             />
           )}
         </div>

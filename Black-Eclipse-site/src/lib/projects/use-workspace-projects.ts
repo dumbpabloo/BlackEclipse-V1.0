@@ -12,6 +12,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TrustedRoot } from '@/lib/harness/clients/code-client';
+import {
+  CHAT_PROJECT_CHANGED_EVENT,
+  emitChatProjectChanged,
+  readPendingProject,
+  useWorkspaceProjectsStore,
+  type ChatProjectChangedDetail,
+} from './store';
 
 export type ProjectRuntime = 'ready' | 'unavailable' | 'error';
 export type ProjectMode = 'chat' | 'global';
@@ -30,32 +37,13 @@ interface SessionProject {
 interface RootsResponse {
   roots?: TrustedRoot[];
   defaultRoot?: string | null;
+  fallbackRoot?: string | null;
+  selectedRootId?: string | null;
   runtime?: ProjectRuntime;
   project?: SessionProject | null;
 }
 
-const PENDING_KEY = 'eclipse.pendingProjectRoot';
-
-function readPending(): PendingProject | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(PENDING_KEY) || 'null') as Partial<PendingProject> | null;
-    if (!parsed || typeof parsed.rootId !== 'string' || typeof parsed.path !== 'string') return null;
-    return { rootId: parsed.rootId, path: parsed.path };
-  } catch {
-    return null;
-  }
-}
-
-function writePending(value: PendingProject | null): void {
-  if (typeof window === 'undefined') return;
-  try {
-    if (value) window.localStorage.setItem(PENDING_KEY, JSON.stringify(value));
-    else window.localStorage.removeItem(PENDING_KEY);
-  } catch {
-    /* storage unavailable — the choice simply stays in memory */
-  }
-}
+const readPending = readPendingProject;
 
 async function callJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -90,11 +78,15 @@ export function useWorkspaceProjects(options: {
   mode?: ProjectMode;
 }): WorkspaceProjects {
   const { chatId = null, mode = 'chat' } = options;
-  const [roots, setRoots] = useState<TrustedRoot[]>([]);
-  const [defaultRoot, setDefaultRoot] = useState<string | null>(null);
+  const roots = useWorkspaceProjectsStore((s) => s.roots);
+  const defaultRoot = useWorkspaceProjectsStore((s) => s.defaultRoot);
+  const pending = useWorkspaceProjectsStore((s) => s.pending);
+  const storeRuntime = useWorkspaceProjectsStore((s) => s.runtime);
+  const setRootsSnapshot = useWorkspaceProjectsStore((s) => s.setRootsSnapshot);
+  const setPending = useWorkspaceProjectsStore((s) => s.setPending);
+  const hydratePending = useWorkspaceProjectsStore((s) => s.hydratePending);
   const [project, setProject] = useState<SessionProject | null>(null);
-  const [pending, setPending] = useState<PendingProject | null>(null);
-  const [runtime, setRuntime] = useState<ProjectRuntime>('ready');
+  const [runtime, setRuntime] = useState<ProjectRuntime>(storeRuntime);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,15 +99,21 @@ export function useWorkspaceProjects(options: {
         const data = await callJson<RootsResponse>(
           `/api/chat/session/project?chatId=${encodeURIComponent(chatId)}`,
         );
+        const nextRoots = Array.isArray(data.roots) ? data.roots : [];
+        const nextDefault = typeof data.defaultRoot === 'string' ? data.defaultRoot : null;
+        const nextFallback = typeof data.fallbackRoot === 'string' ? data.fallbackRoot : undefined;
+        const nextSelected = typeof data.selectedRootId === 'string' ? data.selectedRootId : undefined;
+        const nextRuntime = data.runtime ?? 'ready';
         setProject(data.project ?? null);
-        setRoots(Array.isArray(data.roots) ? data.roots : []);
-        setDefaultRoot(typeof data.defaultRoot === 'string' ? data.defaultRoot : null);
-        setRuntime(data.runtime ?? 'ready');
+        setRootsSnapshot(nextRoots, nextDefault, nextRuntime, nextFallback, nextSelected);
+        setRuntime(nextRuntime);
       } else {
         const data = await callJson<RootsResponse>('/api/workspace/roots');
         const nextRoots = Array.isArray(data.roots) ? data.roots : [];
-        setRoots(nextRoots);
-        setDefaultRoot(typeof data.defaultRoot === 'string' ? data.defaultRoot : null);
+        const nextDefault = typeof data.defaultRoot === 'string' ? data.defaultRoot : null;
+        const nextFallback = typeof data.fallbackRoot === 'string' ? data.fallbackRoot : undefined;
+        const nextSelected = typeof data.selectedRootId === 'string' ? data.selectedRootId : undefined;
+        setRootsSnapshot(nextRoots, nextDefault, 'ready', nextFallback, nextSelected);
         setRuntime('ready');
         if (mode === 'global') {
           const selected = nextRoots.find((root) => root.selected) ?? null;
@@ -125,7 +123,7 @@ export function useWorkspaceProjects(options: {
               : null,
           );
         } else {
-          setPending(readPending());
+          hydratePending();
         }
       }
       setError(null);
@@ -135,12 +133,28 @@ export function useWorkspaceProjects(options: {
     } finally {
       setLoading(false);
     }
-  }, [chatId, mode]);
+  }, [chatId, hydratePending, mode, setRootsSnapshot]);
 
   useEffect(() => {
     pendingApplied.current = false;
     void load();
   }, [load]);
+
+  // Stay in sync when the sidebar (or another surface) binds this chat's project.
+  useEffect(() => {
+    if (mode !== 'chat' || !chatId || typeof window === 'undefined') return;
+    const onProjectChanged = (e: Event) => {
+      const detail = (e as CustomEvent<ChatProjectChangedDetail>).detail;
+      if (!detail || detail.chatId !== chatId) return;
+      setProject({
+        chatId,
+        workspaceRootId: detail.workspaceRootId,
+        workspacePath: detail.workspacePath,
+      });
+    };
+    window.addEventListener(CHAT_PROJECT_CHANGED_EVENT, onProjectChanged);
+    return () => window.removeEventListener(CHAT_PROJECT_CHANGED_EVENT, onProjectChanged);
+  }, [chatId, mode]);
 
   const bind = useCallback(async (rootId: string | null) => {
     if (mode === 'global') {
@@ -151,12 +165,18 @@ export function useWorkspaceProjects(options: {
       return;
     }
     if (!chatId) return;
-    await callJson('/api/chat/session/project', {
+    const res = await callJson<{ project?: SessionProject | null }>('/api/chat/session/project', {
       method: 'POST',
       body: JSON.stringify({ chatId, rootId }),
     });
-    writePending(null);
     setPending(null);
+    emitChatProjectChanged({
+      chatId,
+      workspaceRootId: res.project?.workspaceRootId ?? rootId ?? null,
+      workspacePath:
+        res.project?.workspacePath ??
+        (rootId ? useWorkspaceProjectsStore.getState().roots.find((r) => r.id === rootId)?.path ?? null : null),
+    });
   }, [chatId, mode]);
 
   const select = useCallback(async (rootId: string | null) => {
@@ -167,7 +187,6 @@ export function useWorkspaceProjects(options: {
         if (rootId) {
           const root = roots.find((item) => item.id === rootId);
           const value = { rootId, path: root?.path ?? '' };
-          writePending(value);
           setPending(value);
           // Sticky default before the chat exists: the first message will bind
           // the pending root, and new chats / Builds should already start there.
@@ -177,7 +196,6 @@ export function useWorkspaceProjects(options: {
           });
           await load();
         } else {
-          writePending(null);
           setPending(null);
         }
         return;
@@ -197,11 +215,7 @@ export function useWorkspaceProjects(options: {
     setBusy(true);
     setError(null);
     try {
-      const body = await callJson<{ root: TrustedRoot }>(
-        `/api/workspace/roots/${encodeURIComponent(rootId)}`,
-        { method: 'PATCH', body: JSON.stringify({ label: next }) },
-      );
-      setRoots((prev) => prev.map((root) => (root.id === rootId ? body.root : root)));
+      await useWorkspaceProjectsStore.getState().renameProject(rootId, next);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That project could not be renamed.');
     } finally {
@@ -213,10 +227,8 @@ export function useWorkspaceProjects(options: {
     setBusy(true);
     setError(null);
     try {
-      await callJson(`/api/workspace/roots/${encodeURIComponent(rootId)}`, { method: 'DELETE' });
-      setRoots((prev) => prev.filter((root) => root.id !== rootId));
+      await useWorkspaceProjectsStore.getState().removeProject(rootId);
       if (pending?.rootId === rootId) {
-        writePending(null);
         setPending(null);
       }
       if ((project?.workspaceRootId ?? null) === rootId) {
@@ -238,7 +250,6 @@ export function useWorkspaceProjects(options: {
     if (!queued) return;
     pendingApplied.current = true;
     if (project?.workspaceRootId) {
-      writePending(null);
       setPending(null);
       return;
     }

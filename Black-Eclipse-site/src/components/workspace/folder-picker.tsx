@@ -24,11 +24,11 @@ import {
   browseFolders,
   createBrowsedFolder,
   listTrustedRoots,
-  pickFolderNative,
   selectTrustedRoot,
   type BrowseEntry,
   type TrustedRoot,
 } from '@/lib/harness/clients/code-browser';
+import { useWorkspaceProjectsStore } from '@/lib/projects/store';
 
 const RECENT_KEY = 'eclipse.folderPicker.recent';
 const MAX_RECENT = 6;
@@ -90,6 +90,10 @@ export interface FolderPickerProps {
    * Create a folder segmented control, with create-and-approve in one step.
    */
   variant?: 'folder' | 'project';
+  /** Initial tab for the project variant (defaults to browsing existing folders). */
+  initialMode?: 'existing' | 'create';
+  /** Seed folder shown when the picker opens (e.g. the parent project or workspace root). */
+  initialPath?: string | null;
 }
 
 /** Join a parent folder and a new child name with the platform's separator. */
@@ -116,11 +120,18 @@ export function FolderPicker({
   selectGlobally = false,
   approveLabel,
   variant = 'folder',
+  initialMode = 'existing',
+  initialPath = null,
 }: FolderPickerProps) {
   const t = useT();
   const isProject = variant === 'project';
+  const storeFallbackRoot = useWorkspaceProjectsStore((s) => s.fallbackRoot);
+  const storeDefaultRoot = useWorkspaceProjectsStore((s) => s.defaultRoot);
+  const eclipseRoot = storeFallbackRoot ?? storeDefaultRoot;
   const [mounted, setMounted] = useState(false);
-  const [mode, setMode] = useState<'existing' | 'create'>('existing');
+  const [mode, setMode] = useState<'existing' | 'create'>(
+    isProject && initialMode === 'create' ? 'create' : 'existing',
+  );
   const [createName, setCreateName] = useState('');
   const [path, setPath] = useState<string | null>(null);
   const [pathInput, setPathInput] = useState('');
@@ -133,11 +144,8 @@ export function FolderPicker({
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
-  const [nativeBusy, setNativeBusy] = useState(false);
-  const [nativeNote, setNativeNote] = useState<string | null>(null);
   const firstLoad = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const isWindows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
   const [roots, setRoots] = useState<TrustedRoot[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [projectName, setProjectName] = useState('');
@@ -180,8 +188,23 @@ export function FolderPicker({
     // concurrent listings cannot contend for the same short-lived connection.
     if (firstLoad.current) return;
     firstLoad.current = true;
-    void load(undefined);
-  }, [load]);
+    const resolveStart = async (): Promise<string | undefined> => {
+      if (initialPath) return initialPath;
+      const state = useWorkspaceProjectsStore.getState();
+      let target = state.fallbackRoot ?? state.defaultRoot;
+      if (!target) {
+        try {
+          const res = await fetch('/api/workspace/roots', { cache: 'no-store' });
+          const body = (await res.json()) as { fallbackRoot?: string | null; defaultRoot?: string | null };
+          target = body.fallbackRoot ?? body.defaultRoot ?? null;
+        } catch {
+          /* fall back to filesystem roots below */
+        }
+      }
+      return target ?? undefined;
+    };
+    void resolveStart().then((target) => load(target)).catch(() => load(undefined));
+  }, [initialPath, load]);
 
   // Focus + Escape + a Tab trap, then restore focus to the opener on close.
   // `onClose` may be a new function each render; keep the latest in a ref so the
@@ -286,23 +309,6 @@ export function FolderPicker({
     }
   }, [createName, creating, path, selectGlobally, onApproved]);
 
-  const openWindows = useCallback(async () => {
-    if (nativeBusy) return;
-    setNativeBusy(true);
-    setNativeNote('Waiting for the Windows folder window…');
-    setCreateError(null);
-    try {
-      const chosen = await pickFolderNative();
-      if (chosen) await load(chosen);
-      setNativeNote(null);
-    } catch (err) {
-      setNativeNote(null);
-      setCreateError(err instanceof Error ? err.message : 'The Windows folder window could not open.');
-    } finally {
-      setNativeBusy(false);
-    }
-  }, [nativeBusy, load]);
-
   const folders = entries.filter((entry) => entry.isDir);
 
   const dialog = (
@@ -389,6 +395,18 @@ export function FolderPicker({
           >
             ↑ <span className="hidden sm:inline">{t('editor.up')}</span>
           </button>
+          {eclipseRoot && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void load(eclipseRoot)}
+              title={eclipseRoot}
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-30"
+            >
+              <FolderOpen size={13} />
+              Eclipse
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -418,18 +436,6 @@ export function FolderPicker({
               Go
             </button>
           </div>
-          {isWindows && (
-            <button
-              type="button"
-              disabled={nativeBusy || busy}
-              onClick={() => void openWindows()}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/40 px-2.5 text-[11.5px] text-foreground transition-colors hover:bg-accent disabled:opacity-40"
-              title="Open the Windows Select Folder window"
-            >
-              {nativeBusy ? <Loader2 size={13} className="animate-spin" /> : <FolderOpen size={13} />}
-              Windows…
-            </button>
-          )}
         </div>
 
         {/* Where am I: approved roots, a clickable absolute breadcrumb, recents. */}
@@ -487,9 +493,9 @@ export function FolderPicker({
           )}
         </div>
 
-        {isProject && mode === 'existing' && (nativeNote || createError) ? (
+        {isProject && mode === 'existing' && createError ? (
           <p className="border-b border-border/30 px-4 py-1.5 text-[10.5px] text-amber-300/90" role="alert">
-            {createError ?? nativeNote}
+            {createError}
           </p>
         ) : null}
 
@@ -577,7 +583,6 @@ export function FolderPicker({
               >
                 <Plus size={13} /> New folder
               </button>
-              {nativeNote && <span className="text-[10.5px] text-muted-foreground/80">{nativeNote}</span>}
               {created && !createError && (
                 <span className="inline-flex items-center gap-1 text-[10.5px] text-primary/90"><Check size={11} /> {created}</span>
               )}

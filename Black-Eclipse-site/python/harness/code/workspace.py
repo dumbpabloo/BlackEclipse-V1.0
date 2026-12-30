@@ -148,6 +148,23 @@ def trusted_root_selected() -> bool:
         return False
 
 
+def fallback_root() -> Optional[Path]:
+    """The built-in root, ignoring any user-selected trusted root.
+
+    Resolution order: `BLACK_ECLIPSE_CODE_ROOT` (explicit operator/test
+    override), then the repo containing the harness. This is the stable root
+    the project tree anchors on even while another approved folder is selected.
+    """
+    override = os.environ.get("BLACK_ECLIPSE_CODE_ROOT")
+    if override:
+        candidate = Path(override)
+        if candidate.is_dir():
+            return Path(os.path.realpath(candidate))
+        return None
+    found = _repo_root()
+    return Path(os.path.realpath(found)) if found else None
+
+
 def default_root() -> Optional[Path]:
     """The server-resolved root.
 
@@ -161,10 +178,7 @@ def default_root() -> Optional[Path]:
     """
     override = os.environ.get("BLACK_ECLIPSE_CODE_ROOT")
     if override:
-        candidate = Path(override)
-        if candidate.is_dir():
-            return Path(os.path.realpath(candidate))
-        return None
+        return fallback_root()
     if _TRUSTED_ROOT_PROVIDER is not None:
         try:
             selected = _TRUSTED_ROOT_PROVIDER()
@@ -176,8 +190,7 @@ def default_root() -> Optional[Path]:
                 return Path(os.path.realpath(candidate))
             # A selected root that has vanished falls through to the repo root
             # rather than failing every run; the picker shows it as missing.
-    found = _repo_root()
-    return Path(os.path.realpath(found)) if found else None
+    return fallback_root()
 
 
 def _stable_id(root: Path) -> str:
@@ -497,6 +510,7 @@ __all__ = [
     "resolve_scratch_workspace",
     "confine",
     "default_root",
+    "fallback_root",
     "git_probe",
     "git_probe_kind",
     "is_binary",

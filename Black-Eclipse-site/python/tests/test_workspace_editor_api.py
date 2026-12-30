@@ -75,6 +75,25 @@ def test_roots_expose_the_default_folder(editor_app):
     assert body["roots"][0]["id"] == "root_test"
     # The chip shows where an unbound run would work; it is read-only context.
     assert body["defaultRoot"] == os.path.realpath(str(root))
+    assert body["fallbackRoot"] == os.path.realpath(str(root))
+    assert body["selectedRootId"] == "root_test"
+
+
+def test_roots_keep_fallback_and_selection_separate(editor_app, tmp_path, monkeypatch):
+    """Selecting an approved folder must not move the built-in handoff root."""
+    client, root = editor_app
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.delenv("BLACK_ECLIPSE_CODE_ROOT", raising=False)
+    monkeypatch.setattr("harness.code.workspace._repo_root", lambda: str(repo))
+    monkeypatch.setattr("harness.code.workspace._TRUSTED_ROOT_PROVIDER", lambda: str(root))
+
+    body = client.get("/workspace/roots").json()
+    # defaultRoot follows the active selection (used to run work)...
+    assert body["defaultRoot"] == os.path.realpath(str(root))
+    # ...while fallbackRoot + selectedRootId keep the tree root stable.
+    assert body["fallbackRoot"] == os.path.realpath(str(repo))
+    assert body["selectedRootId"] == "root_test"
 
 
 def test_list_and_read_and_write(editor_app):

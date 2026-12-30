@@ -9,8 +9,11 @@ import {
   CHAT_COLORS,
   folderSubtreeIds,
   type ChatFolder,
+  type ChatProjectGroupInfo,
   type Conversation,
 } from '@/lib/chat/chat-organization';
+import { projectDisplayName } from '@/lib/projects/display';
+import { DEFAULT_PROJECT_ID } from '@/lib/projects/switcher';
 
 /** The target and viewport anchor of an open options menu. */
 export interface MenuAnchor {
@@ -26,6 +29,8 @@ export interface ChatHistoryMenuProps {
   conversation?: Conversation;
   folder?: ChatFolder;
   folders: ChatFolder[];
+  projects?: ChatProjectGroupInfo[];
+  onAssignProject?: (chatId: string, rootId: string | null) => void;
   onClose: () => void;
   onRename: (kind: 'chat' | 'folder', id: string) => void;
   onSetConversationColor: (id: string, color: string | null) => void;
@@ -113,7 +118,7 @@ function TagEditor({ conv, onAdd, onRemove, onClose }: {
 /** The portal-rendered options menu for a chat or folder. */
 export function ChatHistoryMenu(props: ChatHistoryMenuProps) {
   const {
-    anchor, conversation: chat, folder, folders, onClose,
+    anchor, conversation: chat, folder, folders, projects = [], onAssignProject, onClose,
     onRename, onSetConversationColor, onSetFolderColor, onMoveConversation, onTogglePin,
     onForkConversation, onPurge, onDeleteFolder, onMoveFolder, onAddTag, onRemoveTag,
   } = props;
@@ -128,18 +133,41 @@ export function ChatHistoryMenu(props: ChatHistoryMenuProps) {
     <div className="flex max-h-[70vh] flex-col gap-2 overflow-y-auto p-2">
       <ColorSwatches value={chat.color ?? null} onPick={(color) => { onSetConversationColor(chat.id, color); }} />
       <TagEditor conv={chat} onAdd={onAddTag} onRemove={onRemoveTag} onClose={onClose} />
-      <div className="flex flex-col gap-1">
-        <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{t('sidebar.moveTo')}</span>
-        <div className="flex flex-wrap gap-1">
-          <button onClick={() => { onMoveConversation(chat.id, null); onClose(); }} className={chip}>{t('sidebar.unfiled')}</button>
-          {folders.map((f) => (
-            <button key={f.id} onClick={() => { onMoveConversation(chat.id, f.id); onClose(); }} className={`flex items-center gap-1 ${chip}`}>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: f.color }} />
-              <span className="max-w-[90px] truncate">{f.name}</span>
-            </button>
-          ))}
+      {onAssignProject && projects.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Move to project</span>
+          <div className="flex flex-wrap gap-1">
+            {projects.map((p) => {
+              const targetId = p.id === DEFAULT_PROJECT_ID || p.isDefault ? null : p.id;
+              const isCurrent = (chat.workspaceRootId ?? null) === targetId;
+              const label = projectDisplayName({ label: p.label ?? null, path: p.path || null }, 'Default Project');
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => { onAssignProject(chat.id, targetId); onClose(); }}
+                  className={`flex items-center gap-1 ${chip} ${isCurrent ? 'ring-1 ring-primary/50 text-foreground' : ''}`}
+                >
+                  <span className="max-w-[100px] truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
+      {folders.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{t('sidebar.moveTo')}</span>
+          <div className="flex flex-wrap gap-1">
+            <button onClick={() => { onMoveConversation(chat.id, null); onClose(); }} className={chip}>{t('sidebar.unfiled')}</button>
+            {folders.map((f) => (
+              <button key={f.id} onClick={() => { onMoveConversation(chat.id, f.id); onClose(); }} className={`flex items-center gap-1 ${chip}`}>
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: f.color }} />
+                <span className="max-w-[90px] truncate">{f.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-0.5 border-t border-border/20 pt-1.5">
         <button onClick={() => { onRename('chat', chat.id); onClose(); }} className={`${action} hover:bg-accent/40`}><Pencil size={12} /> {t('sidebar.rename')}</button>
         <button onClick={() => { onTogglePin(chat.id); onClose(); }} className={`${action} hover:bg-accent/40`}>
