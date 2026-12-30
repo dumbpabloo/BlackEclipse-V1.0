@@ -2,7 +2,14 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, MessageSquareText } from '@/lib/icons';
+import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, MessageSquareText, MoreHorizontal } from '@/lib/icons';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { detectQuantResearchIntent } from '@/lib/chat/quant-intent';
 import { useNotebook } from './notebook-provider';
 import { cn } from '@/lib/utils';
@@ -133,10 +140,12 @@ const QuantNotebookCta = memo(function QuantNotebookCta({
   assistantContent,
   userPrompt,
   toolNames,
+  variant = 'pill',
 }: {
   assistantContent: string;
   userPrompt?: string;
   toolNames?: string[];
+  variant?: 'pill' | 'menu';
 }) {
   const notebook = useNotebook();
   const toolKey = toolNames?.join('\0') ?? '';
@@ -155,6 +164,19 @@ const QuantNotebookCta = memo(function QuantNotebookCta({
       notebook.open();
     }
   };
+
+  if (variant === 'menu') {
+    return (
+      <DropdownMenuItem
+        onClick={handleOpen}
+        className="cursor-pointer text-[12px] text-primary"
+        title="Continue this quantitative research in the executable Jupyter-style Notebook"
+      >
+        <Code size={12} />
+        <span>Open in Notebook</span>
+      </DropdownMenuItem>
+    );
+  }
 
   return (
     <button
@@ -1090,54 +1112,64 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                       )}
                       {msg.content && (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => void copyMessage(msg)}
-                            className="flex items-center rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                            title={copiedId === msg.id ? 'Copied' : 'Copy response'}
-                            aria-label="Copy response"
-                          >
-                            {copiedId === msg.id ? <Check size={11} /> : <Copy size={11} />}
-                          </button>
-                          <TtsButton content={msg.content} speakKey={msg.id} />
-                          <QuantNotebookCta
-                            assistantContent={msg.content}
-                            userPrompt={msgIndex > 0 && messages[msgIndex - 1]?.role === 'user' ? messages[msgIndex - 1].content : undefined}
-                            toolNames={msg.activities?.map((a) => a.name)}
-                          />
-                          {onFeedback && (
-                            <span className="ml-0.5 flex items-center gap-0.5 border-l border-border/40 pl-1.5">
-                              <button
-                                type="button"
-                                onClick={() => onFeedback(msg.id, 'up')}
-                                aria-pressed={msg.feedback === 'up'}
-                                className={cn(
-                                  'rounded-full p-1.5 transition-colors cursor-pointer hover:bg-accent',
-                                  msg.feedback === 'up' ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-                                )}
-                                title="Good response"
-                                aria-label="Good response"
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              className="flex items-center rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                              title="Message actions"
+                              aria-label="Message actions"
+                            >
+                              <MoreHorizontal size={13} />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" side="top" className="w-44">
+                              <DropdownMenuItem
+                                onClick={() => void copyMessage(msg)}
+                                className="cursor-pointer text-[12px]"
                               >
-                                <ThumbsUp size={11} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onFeedback(msg.id, 'down');
-                                  setFeedbackOpenId((current) => (current === msg.id ? null : msg.id));
-                                }}
-                                aria-pressed={msg.feedback === 'down'}
-                                className={cn(
-                                  'rounded-full p-1.5 transition-colors cursor-pointer hover:bg-accent',
-                                  msg.feedback === 'down' ? 'text-rose-400' : 'text-muted-foreground hover:text-foreground',
-                                )}
-                                title="Bad response"
-                                aria-label="Bad response"
-                              >
-                                <ThumbsDown size={11} />
-                              </button>
-                            </span>
-                          )}
+                                {copiedId === msg.id ? <Check size={12} /> : <Copy size={12} />}
+                                <span>{copiedId === msg.id ? 'Copied' : 'Copy response'}</span>
+                              </DropdownMenuItem>
+                              <TtsButton content={msg.content} speakKey={msg.id} variant="menu" />
+                              <QuantNotebookCta
+                                assistantContent={msg.content}
+                                userPrompt={msgIndex > 0 && messages[msgIndex - 1]?.role === 'user' ? messages[msgIndex - 1].content : undefined}
+                                toolNames={msg.activities?.map((a) => a.name)}
+                                variant="menu"
+                              />
+                              {onFeedback && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      onFeedback(msg.id, 'up');
+                                      setFeedbackOpenId(null);
+                                    }}
+                                    aria-pressed={msg.feedback === 'up'}
+                                    className={cn(
+                                      'cursor-pointer text-[12px]',
+                                      msg.feedback === 'up' && 'text-primary',
+                                    )}
+                                  >
+                                    <ThumbsUp size={12} />
+                                    <span>Good response</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      onFeedback(msg.id, 'down');
+                                      setFeedbackOpenId((current) => (current === msg.id ? null : msg.id));
+                                    }}
+                                    aria-pressed={msg.feedback === 'down'}
+                                    className={cn(
+                                      'cursor-pointer text-[12px]',
+                                      msg.feedback === 'down' && 'text-rose-400',
+                                    )}
+                                  >
+                                    <ThumbsDown size={12} />
+                                    <span>Bad response</span>
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                           {onFeedback && feedbackOpenId === msg.id && msg.feedback === 'down' && (
                             <FeedbackReasonChips
                               onPick={(reason) => {

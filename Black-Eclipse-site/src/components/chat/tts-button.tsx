@@ -10,13 +10,14 @@ import { Square, Volume2 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { toSpeakableText, useTts } from '@/lib/tts';
 import { hasResponseFence } from '@/lib/response/fence-check';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 export interface TtsButtonProps {
   /** Raw reply content (Markdown, possibly an `eclipse-response` fence). */
   content: string;
   /** Stable id for the Stop state; defaults to this instance's React id. */
   speakKey?: string;
-  variant?: 'icon' | 'pill';
+  variant?: 'icon' | 'pill' | 'menu';
   className?: string;
   label?: string;
   stopLabel?: string;
@@ -51,6 +52,20 @@ export function TtsButton({
   };
 
   const title = speaking ? stopLabel : label;
+
+  if (variant === 'menu') {
+    return (
+      <DropdownMenuItem
+        onClick={onClick}
+        aria-pressed={speaking}
+        title={title}
+        className={cn('cursor-pointer text-[12px]', speaking && 'text-primary')}
+      >
+        {speaking ? <Square size={12} /> : <Volume2 size={12} />}
+        <span>{speaking ? stopLabel : label}</span>
+      </DropdownMenuItem>
+    );
+  }
 
   if (variant === 'pill') {
     return (
