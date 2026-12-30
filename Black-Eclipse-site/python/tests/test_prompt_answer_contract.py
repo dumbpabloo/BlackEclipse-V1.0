@@ -25,8 +25,10 @@ def test_prompt_stays_an_answer_brief():
     # attachment/trading guidance already in the prompt.
     # 2026-12-26: raised to 23.7k for the analytical-framing/retrieval-escalation
     # guidance (renamed Fiduciary block + multi-route public-source escalation).
-    assert len(PROMPT) <= 23_700, f"base prompt grew to {len(PROMPT)} chars"
-    assert len(PROMPT.split()) <= 3_700, "base prompt grew past its word budget"
+    # 2026-12-30: raised to 25k / 3,900 words for the honest-pushback guidance
+    # (disagree & deliver, verified-evidence pushback, override/risk-blind cases).
+    assert len(PROMPT) <= 25_000, f"base prompt grew to {len(PROMPT)} chars"
+    assert len(PROMPT.split()) <= 3_900, "base prompt grew past its word budget"
 
 
 def test_prompt_opens_with_triage_answer_first_and_shapes():
