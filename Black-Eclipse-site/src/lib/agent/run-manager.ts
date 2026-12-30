@@ -371,6 +371,12 @@ class RunManager {
       case 'activity_start': {
         startActivity(run.activityState, event.item);
         t.activities = [...run.activityState.activities];
+        // A wait/retry notice describes the PREVIOUS model call; once a tool
+        // starts running (or an informational activity arrives) it is stale.
+        t.statusNote = undefined;
+        if (event.item.status === 'running' && t.status !== 'awaiting_approval') {
+          t.status = 'tool_running';
+        }
         if (t.text.trim()) run.stepBreak = true;
         if (event.item.name === 'delegate') {
           t.delegations = startProvisionalDelegation(t.delegations ?? [], event.item.id);

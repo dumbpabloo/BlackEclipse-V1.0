@@ -35,26 +35,38 @@ export function useChatQueueDrain(options: ChatQueueDrainOptions) {
   optionsRef.current = options;
   const drainingRef = useRef(false);
   const drainRef = useRef<() => void>(() => undefined);
+  // Conversations whose queued prompt has been taken and is being prepared /
+  // dispatched. Keyed by conversation so DIFFERENT conversations can drain
+  // independently while the same one is never double-started.
+  const startingChatsRef = useRef<Set<string>>(new Set());
 
   const runDrain = async (): Promise<void> => {
     const o = optionsRef.current;
     if (drainingRef.current || o.blocked()) return;
     const next = o.messageQueue.items.find(
-      (item) =>
-        !runManager.isBusy(item.chatId ?? null) &&
-        !o.messageQueue.paused(item.chatId) &&
-        // A persisted prompt for a chat whose transcript has not hydrated yet
-        // must wait; otherwise boot resume would create a duplicate chat.
-        (!item.chatId || !o.conversationExists || o.conversationExists(item.chatId)),
+      (item) => {
+        const key = item.chatId ?? '__default__';
+        return (
+          !startingChatsRef.current.has(key) &&
+          !runManager.isBusy(item.chatId ?? null) &&
+          !o.messageQueue.paused(item.chatId) &&
+          // A persisted prompt for a chat whose transcript has not hydrated yet
+          // must wait; otherwise boot resume would create a duplicate chat.
+          (!item.chatId || !o.conversationExists || o.conversationExists(item.chatId))
+        );
+      },
     );
     if (!next) return;
     drainingRef.current = true;
     // Atomic across tabs: exactly one tab takes this prompt.
-    const taken = await takeNextFor(next.chatId ?? '__default__');
+    const queueKey = next.chatId ?? '__default__';
+    const taken = await takeNextFor(queueKey);
     if (!taken) {
       drainingRef.current = false;
       return; // another tab took it; the store subscription re-runs us
     }
+    startingChatsRef.current.add(queueKey);
+    drainingRef.current = false;
     const userMsg: Message = {
       id: Date.now().toString(),
       role: 'user',
@@ -72,9 +84,12 @@ export function useChatQueueDrain(options: ChatQueueDrainOptions) {
       await o.dispatchTurn(chatId, turnTextForHarness(userMsg), userMsg);
     };
     void run().finally(() => {
-      drainingRef.current = false;
+      startingChatsRef.current.delete(queueKey);
       drainRef.current();
     });
+    // Another idle conversation's queued prompt may start in parallel; one
+    // slow chat must not block every other conversation's queue.
+    drainRef.current();
   };
 
   drainRef.current = () => {

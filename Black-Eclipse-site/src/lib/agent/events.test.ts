@@ -889,4 +889,21 @@ describe('worker notices (waiting / reconnecting)', () => {
     });
     expect(stalled?.kind).toBe('notice');
   });
+
+  it('explains provider timeouts and fallbacks instead of a bare spinner', () => {
+    const timeout = normalizeHarnessEvent('model.attempt.failed', {
+      type: 'model.attempt.failed',
+      data: { errorClass: 'timeout', willRetry: true, willFallback: true },
+    });
+    expect(timeout).toEqual({ kind: 'notice', text: 'Model request timed out — retrying…' });
+
+    const networkFallback = normalizeHarnessEvent('model.attempt.failed', {
+      type: 'model.attempt.failed',
+      data: { errorClass: 'network_error', willRetry: false, willFallback: true },
+    });
+    expect(networkFallback).toEqual({
+      kind: 'notice',
+      text: 'Model request hit a network error — trying a fallback model…',
+    });
+  });
 });

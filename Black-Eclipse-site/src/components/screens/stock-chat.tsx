@@ -30,6 +30,7 @@ import { useChatOrganization } from '@/lib/chat/use-chat-organization';
 import { setWorkspaceFocus } from '@/lib/ui-engineering/ui-focus';
 import { useConversationPersistence } from '@/lib/chat/use-conversation-persistence';
 import { useMessageQueue } from '@/lib/chat/use-message-queue';
+import { useChatQueueDrain } from '@/lib/chat/use-chat-queue-drain';
 import { useHydrateBackground } from '@/lib/backgrounds';
 import { useHydrateChatAppearance } from '@/lib/chat/appearance';
 import { Message } from '@/types/chat';
@@ -1216,6 +1217,44 @@ function StockChatContent() {
         .filter((tab): tab is DesktopTab => Boolean(tab && tab.page === 'chat'))
     : [];
   const showSplit = !isMobile && split.kind !== 'single' && splitPanes.length >= 2;
+  // Conversations whose ChatPane is mounted right now. The pane's own drain
+  // handles those (it flushes session attachments before dispatch); every
+  // OTHER conversation's queue must still drain when its background run ends,
+  // even while its desktop tab is unmounted — otherwise switching tabs strands
+  // queued prompts until the user comes back.
+  const mountedConversationIds = new Set<string>();
+  if (visited.has('chat')) {
+    if (showSplit) {
+      for (const tab of splitPanes) {
+        if (tab.conversationId) mountedConversationIds.add(tab.conversationId);
+      }
+    } else {
+      const activeTabEntry = desktopTabList.find((tab) => tab.id === desktopActiveTabId);
+      const mountedId = activeTabEntry ? activeTabEntry.conversationId : activeConversationId;
+      if (mountedId) mountedConversationIds.add(mountedId);
+    }
+  }
+  const mountedQueueKey = [...mountedConversationIds].sort().join('|');
+  const backgroundQueue = useMemo(
+    () => ({
+      ...messageQueue,
+      items: messageQueue.items.filter(
+        (item) => Boolean(item.chatId) && !mountedConversationIds.has(item.chatId as string),
+      ),
+    }),
+    // messageQueue.items and the mounted key are the real inputs; the store
+    // methods themselves are stable closures over localStorage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [messageQueue.items, mountedQueueKey],
+  );
+  useChatQueueDrain({
+    messageQueue: backgroundQueue,
+    addMessageToChat: (targetId, message) => addMessageToChat(targetId, message, false),
+    dispatchTurn,
+    blocked: () => delegationBusy,
+    conversationExists: (id) => conversationsRef.current.some((conversation) => conversation.id === id),
+    revision: `${messageQueue.items.length}:${mountedQueueKey}:${conversations.length}:${delegationBusy}`,
+  });
   const browserTab = desktopTabList.find((tab) => tab.id === desktopActiveTabId);
   const handleBrowserMeta = useCallback(
     (tabId: string, patch: { url?: string; title?: string }) => desktopTabs.setBrowserMeta(tabId, patch),

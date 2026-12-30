@@ -412,6 +412,25 @@ export function normalizeHarnessEvent(
   if (event === 'model.stalled') {
     return { kind: 'notice', text: 'The provider stopped streaming — recovering…' };
   }
+  if (event === 'model.attempt.failed') {
+    // Provider timeouts / network failures used to leave the UI on the bare
+    // "Preparing analysis" spinner with no explanation for up to a minute.
+    const errorClass = str(payload.errorClass) ?? '';
+    const why = errorClass === 'timeout'
+      ? 'timed out'
+      : errorClass === 'network_error'
+        ? 'hit a network error'
+        : errorClass
+          ? `failed (${errorClass.replace(/_/g, ' ')})`
+          : 'failed';
+    const willRetry = payload.willRetry === true;
+    const willFallback = payload.willFallback === true;
+    if (!willRetry && !willFallback) return { kind: 'notice', text: `Model request ${why}.` };
+    if (!willRetry && willFallback) {
+      return { kind: 'notice', text: `Model request ${why} — trying a fallback model…` };
+    }
+    return { kind: 'notice', text: `Model request ${why} — retrying…` };
+  }
 
   if (event === 'model.delta') {
     const text = str(payload.text) ?? '';

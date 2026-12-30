@@ -27,6 +27,9 @@ let channel: BroadcastChannel | null = null;
 let bound = false;
 // Private mode / blocked storage still gets a working queue for this session.
 let memoryBook: QueueBook = { version: 1, queues: {} };
+// Set once a localStorage read/write fails, so the in-memory copy stays the
+// source of truth instead of reads silently reverting to the stale/empty store.
+let useMemoryFallback = false;
 
 function storage(): Storage | null {
   try {
@@ -41,6 +44,7 @@ function emptyBook(): QueueBook {
 }
 
 function readBook(): QueueBook {
+  if (useMemoryFallback) return memoryBook;
   try {
     const store = storage();
     if (!store) return memoryBook;
@@ -52,7 +56,8 @@ function readBook(): QueueBook {
     }
     return parsed;
   } catch {
-    return emptyBook();
+    useMemoryFallback = true;
+    return memoryBook;
   }
 }
 
@@ -70,13 +75,16 @@ function writeBook(book: QueueBook): void {
   try {
     const store = storage();
     if (!store) {
+      useMemoryFallback = true;
       memoryBook = book;
       notifyLocal();
       return;
     }
     if (Object.keys(book.queues).length === 0) store.removeItem(STORAGE_KEY);
     else store.setItem(STORAGE_KEY, JSON.stringify(book));
+    useMemoryFallback = false;
   } catch {
+    useMemoryFallback = true;
     memoryBook = book;
   }
   notifyLocal();

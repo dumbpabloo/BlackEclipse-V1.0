@@ -169,6 +169,29 @@ describe('conversation-scoped run manager', () => {
     expect(runManager.get('chat_notice').turn.status).toBe('completed');
   });
 
+  it('clears a stale wait notice when a tool starts and marks the turn tool_running', async () => {
+    let finish: (() => void) | undefined;
+    chatMock.mockImplementation(async (_messages, _tools, options: {
+      onEvent?: (event: { kind: string; text?: string; status?: string; item?: Record<string, unknown> }) => void;
+    }) => {
+      options.onEvent?.({ kind: 'status', status: 'planning' });
+      options.onEvent?.({ kind: 'notice', text: 'Model request timed out — retrying…' });
+      await new Promise<void>((resolve) => { finish = resolve; });
+      options.onEvent?.({
+        kind: 'activity_start',
+        item: { id: 'call_1', kind: 'tool', name: 'finance_calc', label: 'Calculating', status: 'running' },
+      });
+      return 'done';
+    });
+    const pending = runManager.start(args('chat_notice_tool'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(runManager.get('chat_notice_tool').turn.statusNote).toContain('timed out');
+    finish?.();
+    const turn = await pending;
+    expect(turn.status).toBe('completed');
+    expect(turn.statusNote).toBeUndefined();
+  });
+
   it('streams out-of-band Intelligent UI tool calls and activities onto the turn', async () => {
     chatMock.mockImplementation(async (
       _messages: unknown,
