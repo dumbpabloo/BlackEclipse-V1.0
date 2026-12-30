@@ -14,6 +14,14 @@ import { DISPLAY_CURRENCIES, getDisplayCurrency, setDisplayCurrency } from "@/li
 import { DISPLAY_TIMEZONES, browserTimeZone, getDisplayTimeZone, isValidTimeZone, setDisplayTimeZone } from "@/lib/timezone";
 import { HEATMAP_MARKETS } from "@/lib/heatmap";
 import {
+  CHALLENGE_STANCES,
+  challengeStanceLabel,
+  getChallengeStance,
+  setChallengeStance,
+  subscribeChallengeStance,
+  type ChallengeStance,
+} from "@/lib/agent/challenge-stance";
+import {
   DEFAULT_GENERAL_PREFS, loadGeneralPrefs, saveGeneralPrefs, type GeneralPrefs,
 } from "@/lib/general-prefs";
 import { useWindowGlass } from "@/lib/desktop/window-glass";
@@ -66,6 +74,12 @@ export function GeneralSettingsPanel({
     setCurrency(code);
     setDisplayCurrency(code);
   };
+
+  const [challengeStance, setChallengeStanceState] = useState<ChallengeStance>("balanced");
+  useEffect(() => {
+    setChallengeStanceState(getChallengeStance());
+    return subscribeChallengeStance(setChallengeStanceState);
+  }, []);
 
   const [timeZone, setTimeZone] = useState<string>("UTC");
   useEffect(() => { setTimeZone(getDisplayTimeZone()); }, []);
@@ -169,6 +183,34 @@ export function GeneralSettingsPanel({
               <SelectItem value={browserTimeZone()}>Device timezone — {browserTimeZone()}</SelectItem>
               {DISPLAY_TIMEZONES.filter((t) => t.id !== browserTimeZone()).map((t) => (
                 <SelectItem key={t.id} value={t.id}>{t.label} — {t.id}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+
+        <SettingsRow
+          id="general.challenge-stance"
+          highlighted={hl("general.challenge-stance")}
+          title="Challenge stance"
+          description="How hard Eclipse pushes back when a premise, method or thesis is wrong. Balanced corrects wrong facts and flags major risks; Red team verifies and argues the strongest counter-case first; Direct skips pleasantries and leads with the correction."
+          scope="device"
+          stackOnMobile
+        >
+          <Select
+            value={challengeStance}
+            onValueChange={(v) => {
+              if (!v) return;
+              const next = v as ChallengeStance;
+              setChallengeStance(next);
+              setChallengeStanceState(next);
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CHALLENGE_STANCES.map((stance) => (
+                <SelectItem key={stance} value={stance}>{challengeStanceLabel(stance)}</SelectItem>
               ))}
             </SelectContent>
           </Select>

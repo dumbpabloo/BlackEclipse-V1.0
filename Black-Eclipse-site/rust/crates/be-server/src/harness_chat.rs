@@ -288,6 +288,20 @@ fn mode_flag(raw: Option<&Value>) -> Option<&'static str> {
     }
 }
 
+fn challenge_stance(raw: Option<&Value>) -> Option<&'static str> {
+    let norm = raw
+        .and_then(Value::as_str)?
+        .trim()
+        .to_ascii_lowercase()
+        .replace(' ', "_");
+    match norm.as_str() {
+        "balanced" => Some("balanced"),
+        "red_team" | "red-team" | "redteam" => Some("red_team"),
+        "direct" => Some("direct"),
+        _ => None,
+    }
+}
+
 fn new_run_id() -> String {
     let suffix: String = new_id("r").chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     format!("run_{suffix}").chars().take(68).collect()
@@ -379,6 +393,9 @@ async fn build_run_payload(
     }
     if let Some(v) = mode_flag(body.get("planMode")) {
         context.insert("planMode".into(), json!(v));
+    }
+    if let Some(v) = challenge_stance(body.get("challengeStance")) {
+        context.insert("challengeStance".into(), json!(v));
     }
     if let Some(v) = reasoning_level(body.get("reasoningEffort")) {
         context.insert("reasoning".into(), json!(v));
@@ -1075,5 +1092,16 @@ id: 4\nevent: stream.end\ndata: {}\n\n";
 
         db.pool().close().await;
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn challenge_stance_normalizes_variants() {
+        assert_eq!(challenge_stance(Some(&json!("balanced"))), Some("balanced"));
+        assert_eq!(challenge_stance(Some(&json!("RED_TEAM"))), Some("red_team"));
+        assert_eq!(challenge_stance(Some(&json!(" red team "))), Some("red_team"));
+        assert_eq!(challenge_stance(Some(&json!("red-team"))), Some("red_team"));
+        assert_eq!(challenge_stance(Some(&json!("direct"))), Some("direct"));
+        assert_eq!(challenge_stance(Some(&json!("unknown"))), None);
+        assert_eq!(challenge_stance(None), None);
     }
 }

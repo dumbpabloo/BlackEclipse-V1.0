@@ -2089,6 +2089,10 @@ async def execute_run(
     from .plan_mode import apply_plan_context  # noqa: PLC0415 - plan mode
     from .turn_state import plan_mode_enabled  # noqa: PLC0415 - state block
     runtime_context = apply_plan_context(request, allowed, runtime_context)
+    # Challenge stance (balanced / red_team / direct): a per-turn presentation
+    # preference; red_team/direct append a compact stress-test directive in L4.
+    from .challenge_stance import apply_challenge_context  # noqa: PLC0415
+    runtime_context = apply_challenge_context(request, runtime_context)
     if plan_runtime is not None:
         plan_block = plan_runtime.prompt_block()
         if plan_block:
@@ -2137,6 +2141,29 @@ async def execute_run(
     )
     if project_state_block:
         runtime_context = f"{runtime_context}\n\n{project_state_block}"
+
+    # Honest pushback ("Disagree & Deliver"): a pure, deterministic pre-turn
+    # detector. It only injects a compact directive on turns with elevated
+    # sycophancy risk (loaded premise, pushback on a verified answer, override
+    # request, risk-blind conviction). It lives in the per-turn runtime context
+    # (L4), never the byte-stable system prompt, so prefix caching is untouched.
+    try:
+        from .epistemic_challenge import plan_epistemic_challenge  # noqa: PLC0415
+
+        _epistemic_plan = plan_epistemic_challenge(
+            request.input.query,
+            getattr(request.input, "history", None),
+            has_attachments=bool(
+                getattr(request.input, "documents", None)
+                or getattr(request.input, "images", None)
+                or getattr(request.input, "attachments", None)
+            ),
+        )
+        if _epistemic_plan.active and _epistemic_plan.directive:
+            runtime_context = f"{runtime_context}\n\n{_epistemic_plan.directive}"
+            await emitter.emit("epistemic.challenge", _epistemic_plan.to_dict())
+    except Exception as _exc:  # noqa: BLE001 - additive, never fatal
+        log.debug("epistemic challenge planner failed: %s", _exc)
 
     prompt_plan = build_prompt_plan(
         system_prompt=system_prompt,
@@ -2538,6 +2565,30 @@ async def execute_run(
         output, store, request.runId, emitter=emitter,
         checks=checks_from_ledger(code_ledger),
     )
+    # Anti-sycophancy gate at the answer seam: if the user stated a figure for
+    # a metric this run verified and the answer echoed/capitulated to the wrong
+    # figure, prepend a deterministic correction (never fabricate a number) and
+    # attach the verdict to the run blob. Additive and never fatal.
+    epistemic_verdict = None
+    try:
+        from .epistemic_gate import evaluate_epistemic_gate  # noqa: PLC0415
+        from .analysis_tools import load_run_analyses  # noqa: PLC0415
+
+        _ep_analysis = source_collector.finance_analysis()
+        try:
+            _ep_analyses = load_run_analyses(store, request.runId)
+        except Exception:  # noqa: BLE001 - analyses are additive
+            _ep_analyses = None
+        epistemic_verdict = evaluate_epistemic_gate(
+            request.input.query, output,
+            analysis=_ep_analysis, analyses_blob=_ep_analyses,
+            computed_outputs=computed_outputs,
+        )
+        if epistemic_verdict.violated and epistemic_verdict.note:
+            output = f"{epistemic_verdict.note}\n\n{output}"
+            await emitter.emit("epistemic.gate", epistemic_verdict.to_dict())
+    except Exception as exc:  # noqa: BLE001 - additive, never fatal
+        log.debug("epistemic gate failed: %s", exc)
     # Persist each verdict as a durable decision in the Advisory Ledger (the
     # "what did I recommend, on what basis" record). Best-effort and idempotent.
     if advisory is not None and advisory_verdict and advisory_verdict.get("claims"):
@@ -2570,6 +2621,27 @@ async def execute_run(
     from .finance_facts.enforce import attach_value_mismatches  # noqa: PLC0415
 
     research_blob = attach_value_mismatches(research_blob, finance_value_mismatches)
+    # Attach the answer-seam epistemic verdict (when a check ran) so task
+    # verification and the panel can see a premise was contradicted/corrected.
+    if epistemic_verdict is not None:
+        if research_blob is not None:
+            research_blob = dict(research_blob)
+            research_blob["epistemicCheck"] = epistemic_verdict.to_dict()
+        elif epistemic_verdict.violated:
+            # A violation with no retrieved sources still records the check on a
+            # valid minimal research blob (same shape as source_collector).
+            research_blob = {
+                "status": "collected",
+                "metadata": {
+                    "taskType": "ordinary_run",
+                    "status": "collected",
+                    "citations": [],
+                    "conflicts": [],
+                },
+                "collectedSources": [],
+                "collected": True,
+                "epistemicCheck": epistemic_verdict.to_dict(),
+            }
     # Vision results collected from this run's `vision_*` tool calls (None when no
     # vision tool ran), shaped for the right sidebar.
     vision_blob = vision_collector.to_blob()

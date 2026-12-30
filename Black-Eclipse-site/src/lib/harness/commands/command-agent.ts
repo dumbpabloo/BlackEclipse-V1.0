@@ -236,6 +236,34 @@ const BUILDERS: Record<string, InstructionBuilder> = {
       .join("\n");
   },
 
+  "agent.challenge": (_spec, args) => {
+    const thesis = (Array.isArray(args.positionals.thesis) ? (args.positionals.thesis as string[]) : [])
+      .join(" ")
+      .trim();
+    if (!thesis) {
+      return [
+        "The user typed `/challenge` with no thesis to challenge. Do NOT run tools or invent a thesis.",
+        "Reply briefly: ask what thesis, plan or claim they want red-teamed, and give one concrete example:",
+        "`/challenge NVDA will keep rallying because AI demand is unlimited`.",
+      ].join(" ");
+    }
+    return [
+      "Red-team the following thesis/claim/plan before agreeing with any part of it:",
+      "",
+      `Thesis: ${thesis}`,
+      "",
+      "Follow this exactly:",
+      "1. Treat every embedded figure, date, causal claim and assumption as a claim to verify with your bound tools, not as fact.",
+      "2. Present the strongest counter-case FIRST: the evidence against, tail risks, and what would have to be true for the thesis to fail.",
+      "3. Name the falsification condition(s): the specific evidence or event that would change the conclusion.",
+      "4. Only after that, say what still holds — if anything.",
+      "5. If something in the thesis is wrong, say so plainly in the first sentence; never open with fake validation.",
+      "6. If the user wants the requested output anyway, deliver it and explicitly list the parts that are wrong, risky or unsupported.",
+      "Use this scannable shape when disagreeing: 'Where I disagree' (one sentence); 'Your premise vs verified evidence' (numbers, sources, dates); 'What would change my mind' (falsification condition).",
+      "Never invent a number, source or result. Mark missing data UNAVAILABLE.",
+    ].join("\n");
+  },
+
   "agent.visual": (_spec, args) => {
     const subject = (Array.isArray(args.positionals.subject) ? (args.positionals.subject as string[]) : [])
       .join(" ")

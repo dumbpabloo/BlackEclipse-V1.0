@@ -51,6 +51,7 @@ import { runManager } from '@/lib/agent/run-manager';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
 import { getPlanMode } from '@/lib/agent/plan-mode';
+import { getChallengeStance } from '@/lib/agent/challenge-stance';
 import { getQuantMode } from '@/lib/agent/quant-mode';
 import { getChoicesMode } from '@/lib/agent/choices-mode';
 import { getYoloMode } from '@/lib/agent/yolo-mode';
@@ -654,6 +655,7 @@ export function ChatDock({
         planMode: getPlanMode(sessionIdRef.current),
         quantMode: getQuantMode(sessionIdRef.current),
         choicesMode: getChoicesMode(sessionIdRef.current),
+        challengeStance: getChallengeStance(sessionIdRef.current),
         yoloMode: getYoloMode(sessionIdRef.current),
         resumeRunId: opts?.resumeRunId,
         onTurn,

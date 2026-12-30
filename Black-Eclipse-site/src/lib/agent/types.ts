@@ -114,6 +114,13 @@ export interface ChatOptions {
    */
   planMode?: import('./plan-mode').PlanMode;
   /**
+   * How hard Eclipse pushes back: "balanced" (default), "red_team" (verify and
+   * stress-test every claim, strongest counter-case first) or "direct" (blunt
+   * correction + evidence). Presentation guidance only; never a factual or
+   * safety override.
+   */
+  challengeStance?: import('./challenge-stance').ChallengeStance;
+  /**
    * The composer's YOLO-mode preference for THIS turn. "on" tells the runtime to
    * auto-approve routine single-use approval requests instead of pausing for the
    * operator. Hard denials, the security floor, deny-class commands and money

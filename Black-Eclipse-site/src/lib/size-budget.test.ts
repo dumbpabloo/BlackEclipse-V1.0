@@ -112,7 +112,7 @@ const RATCHET: Record<string, number> = {
   // the typed-UI `/canvas` and `/open` specs. Re-pinned 1499->1517
   // (2026-12-22) for the existing `/research` spec's Research Mode control
   // flags/examples (no duplicate command). May only shrink.
-  "src/lib/harness/commands/command-registry.ts": 1517,
+  "src/lib/harness/commands/command-registry.ts": 1519,
   // Grew with the education/video capability dispatch (youtube/course/github
   // connectors) landing alongside the internet-image-search capability. The
   // image-search dispatch was extracted to `data-bridge-images.ts` so this file

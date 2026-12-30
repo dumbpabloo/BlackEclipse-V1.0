@@ -17,6 +17,26 @@ const projectBrief: CommandSpec = {
   flags: [{ name: "short", description: "Short", type: "boolean" }],
 };
 
+describe("buildAgentInstruction /challenge", () => {
+  it("rewrites /challenge and /redteam into a red-team directive", () => {
+    const cmd = buildAgentInstruction("/challenge NVDA will keep rallying");
+    expect(cmd?.command).toBe("challenge");
+    expect(cmd?.instruction).toContain("NVDA will keep rallying");
+    expect(cmd?.instruction.toLowerCase()).toContain("counter-case");
+    expect(cmd?.instruction.toLowerCase()).toContain("falsification");
+
+    const alias = buildAgentInstruction("/redteam my strategy has a 3.5 Sharpe");
+    expect(alias?.command).toBe("challenge");
+    expect(alias?.instruction).toContain("my strategy has a 3.5 Sharpe");
+  });
+
+  it("asks for a thesis when /challenge has no argument", () => {
+    const cmd = buildAgentInstruction("/challenge");
+    expect(cmd?.command).toBe("challenge");
+    expect(cmd?.instruction.toLowerCase()).toContain("ask");
+  });
+});
+
 describe("buildAgentInstruction", () => {
   it("rewrites /skill into a skill-authoring directive", () => {
     const cmd = buildAgentInstruction("/skill crypto-onchain-research Research tokenomics for a token")!;

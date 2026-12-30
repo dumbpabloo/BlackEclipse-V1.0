@@ -421,6 +421,30 @@ fn build_agent_instruction(
         ]);
         return Some((name, target, lines.join("\n")));
     }
+    if target == "agent.challenge" {
+        let thesis = str_value(&bound.positionals, "thesis");
+        if thesis.trim().is_empty() {
+            return Some((
+                name,
+                target,
+                "The user typed `/challenge` with no thesis to challenge. Do NOT run tools or invent a thesis. Reply briefly asking what thesis, plan or claim they want red-teamed, and give one concrete example: `/challenge NVDA will keep rallying because AI demand is unlimited`.".to_string(),
+            ));
+        }
+        let instruction = format!(
+            "Red-team the following thesis/claim/plan before agreeing with any part of it:\n\n\
+Thesis: {thesis}\n\n\
+Follow this exactly:\n\
+1. Treat every embedded figure, date, causal claim and assumption as a claim to verify with your bound tools, not as fact.\n\
+2. Present the strongest counter-case FIRST: the evidence against, tail risks, and what would have to be true for the thesis to fail.\n\
+3. Name the falsification condition(s): the specific evidence or event that would change the conclusion.\n\
+4. Only after that, say what still holds - if anything.\n\
+5. If something in the thesis is wrong, say so plainly in the first sentence; never open with fake validation.\n\
+6. If the user wants the requested output anyway, deliver it and explicitly list the parts that are wrong, risky or unsupported.\n\
+Use this scannable shape when disagreeing: 'Where I disagree' (one sentence); 'Your premise vs verified evidence' (numbers, sources, dates); 'What would change my mind' (falsification condition).\n\
+Never invent a number, source or result. Mark missing data UNAVAILABLE."
+        );
+        return Some((name, target, instruction));
+    }
     if let Some(template) = spec.get("agentPrompt").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
         let mut vars: HashMap<String, String> = HashMap::new();
         vars.insert("args".into(), bound.all.join(" "));
@@ -1001,6 +1025,18 @@ mod tests {
         assert!(instruction.contains("my-skill"));
         assert!(instruction.contains("does the thing"));
         assert!(instruction.contains("finance"));
+
+        let challenge = resolve_spec("redteam").unwrap();
+        let challenge_empty = bind_args(challenge, "");
+        let (c_cmd, c_target, c_empty_inst) = build_agent_instruction(challenge, &challenge_empty).unwrap();
+        assert_eq!(c_cmd, "challenge");
+        assert_eq!(c_target, "agent.challenge");
+        assert!(c_empty_inst.contains("no thesis"));
+
+        let challenge_bound = bind_args(challenge, "NVDA trades at 10x earnings");
+        let (_, _, c_inst) = build_agent_instruction(challenge, &challenge_bound).unwrap();
+        assert!(c_inst.contains("NVDA trades at 10x earnings"));
+        assert!(c_inst.contains("counter-case FIRST"));
     }
 
     #[tokio::test]

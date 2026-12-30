@@ -8,6 +8,7 @@ import {
   Activity,
   BarChart3,
   Bell,
+  Bot,
   Cpu,
   Database,
   Eye as EyeIcon,
@@ -19,7 +20,6 @@ import {
   Plug,
   ShieldCheck,
   SlidersHorizontal,
-  UsersThree,
   Volume2,
 } from "@/lib/icons";
 import type { SettingsScope } from "@/lib/settings/types";
@@ -126,12 +126,12 @@ export const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
   },
   {
     id: "persona",
-    label: "Persona & Agents",
-    description: "Assistant tone and style overlays, plus custom agent presets for Graph Studio.",
+    label: "Agent Presets",
+    description: "Custom agent presets for Graph Studio prompts and tool allowlists.",
     group: "Intelligence",
-    icon: UsersThree,
+    icon: Bot,
     scope: "workspace",
-    defaultTab: "persona",
+    defaultTab: "agents",
   },
   {
     id: "mcp",
@@ -244,7 +244,7 @@ export const SECTION_ROUTE_MAP: Record<string, ResolvedSettingsRoute> = {
   audio: { section: "audio", tab: "sound" },
   sidebar: { section: "sidebar" },
   ai: { section: "ai" },
-  persona: { section: "persona", tab: "persona" },
+  persona: { section: "persona", tab: "agents" },
   agents: { section: "persona", tab: "agents" },
   mcp: { section: "mcp", tab: "mcp" },
   connections: { section: "mcp", tab: "connections" },

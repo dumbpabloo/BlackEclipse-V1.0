@@ -4,6 +4,8 @@ import { normalizeHarnessEvent, unwrapEventPayload } from './events';
 import { getQuantMode } from './quant-mode';
 import { getChoicesMode } from './choices-mode';
 import { getPlanMode } from './plan-mode';
+import { getChallengeStance } from './challenge-stance';
+import { buildAgentInstruction } from '@/lib/harness/commands/command-agent';
 import { getYoloMode } from './yolo-mode';
 import { useThemeStore } from '@/lib/theme';
 import { getChartPalette } from '@/lib/chart-palette-store';
@@ -306,7 +308,14 @@ export function statusFromEvent(type: string, data: Record<string, unknown> | un
 
 function buildPayload(messages: ChatMessage[], options?: ChatOptions) {
   const last = [...messages].reverse().find((m) => m.role === 'user');
-  const query = last?.content ?? '';
+  const rawQuery = last?.content ?? '';
+  // An agent-turn slash command (`/challenge`, `/deck`, `/anatomy`, ...) must
+  // reach the runtime as its rewritten directive on the streaming path too —
+  // the same rewrite `run-service` applies to the non-streaming path.
+  const agentCommand = rawQuery.trimStart().startsWith('/')
+    ? buildAgentInstruction(rawQuery)
+    : null;
+  const query = agentCommand ? agentCommand.instruction : rawQuery;
   // Skip empty turns: a cancelled/failed assistant reply is persisted with
   // `content: ""`, and sending it would make the front door reject the whole
   // run (400 INVALID_INPUT) — bricking the conversation after one failure.
@@ -346,6 +355,12 @@ function buildPayload(messages: ChatMessage[], options?: ChatOptions) {
     quantMode: options?.quantMode ?? getQuantMode(),
     choicesMode: options?.choicesMode ?? getChoicesMode(),
     planMode: options?.planMode ?? getPlanMode(),
+    ...(() => {
+      const stance = options?.challengeStance ?? getChallengeStance(options?.chatId);
+      return options?.challengeStance || stance !== 'balanced'
+        ? { challengeStance: stance }
+        : {};
+    })(),
     yoloMode: options?.yoloMode ?? getYoloMode(),
     uiContext: options?.uiContext,
     chartTheme,

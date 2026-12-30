@@ -166,6 +166,7 @@ import { runManager } from '@/lib/agent/run-manager';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
 import { adoptPlanMode, getPlanMode } from '@/lib/agent/plan-mode';
+import { adoptChallengeStance, getChallengeStance } from '@/lib/agent/challenge-stance';
 import { adoptQuantMode, getQuantMode } from '@/lib/agent/quant-mode';
 import { adoptChoicesMode, getChoicesMode } from '@/lib/agent/choices-mode';
 import { adoptYoloMode, getYoloMode } from '@/lib/agent/yolo-mode';
@@ -714,6 +715,7 @@ function StockChatContent() {
       adoptPlanMode(currentId);
       adoptQuantMode(currentId);
       adoptChoicesMode(currentId);
+      adoptChallengeStance(currentId);
       adoptYoloMode(currentId);
       const firstLine = userMsg.content;
       const title = firstLine.slice(0, 24) + (firstLine.length > 24 ? '...' : '');
@@ -949,6 +951,7 @@ function StockChatContent() {
         planMode: getPlanMode(chatId),
         quantMode: getQuantMode(chatId),
         choicesMode: getChoicesMode(chatId),
+        challengeStance: getChallengeStance(chatId),
         yoloMode: getYoloMode(chatId),
         resumeRunId: opts?.resumeRunId,
         onTurn,

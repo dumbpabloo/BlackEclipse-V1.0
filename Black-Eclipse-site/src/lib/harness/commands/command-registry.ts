@@ -14,6 +14,7 @@ import { autonomyCommandSpecs } from "./command-specs-autonomy";
 import { devCommandSpecs } from "./command-specs-dev";
 import { CREATE_COMMAND } from "./creator-command";
 import { modeCommandSpecs } from "./command-specs-modes";
+import { challengeCommandSpecs } from "./command-specs-challenge";
 
 export type CommandCategory =
   | "runtime"
@@ -1310,6 +1311,7 @@ export const COMMAND_REGISTRY: readonly CommandSpec[] = [
   STATUS,
   COMPACT,
   ...modeCommandSpecs(V),
+  ...challengeCommandSpecs(V),
   ...autonomyCommandSpecs(V),
   SKILLS,
   SKILL,

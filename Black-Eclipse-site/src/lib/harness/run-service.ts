@@ -94,6 +94,7 @@ export async function chatWithAgent(
   modelProvider?: string,
   images?: import("./types").RunImageInput[],
   yoloMode?: "on" | "off",
+  challengeStance?: "balanced" | "red_team" | "direct",
 ): Promise<{
   output: string;
   runId: string;
@@ -147,6 +148,8 @@ export async function chatWithAgent(
     // The composer's Auto/Plan/Off preference. "on" asks the model to lay out a
     // plan and wait for approval before starting the work; guidance only.
     ...(planMode ? { planMode } : {}),
+    // Challenge stance: balanced / red_team / direct. Guidance only.
+    ...(challengeStance ? { challengeStance } : {}),
   };
   // A bot chat passes its own brain; ordinary chat keeps the default. Resolving
   // here (before startRun) keeps the front door as the validator: an unknown or
@@ -332,6 +335,7 @@ export async function startChatRun(
   resume = false,
   images?: import("./types").RunImageInput[],
   yoloMode?: "on" | "off",
+  challengeStance?: "balanced" | "red_team" | "direct",
 ): Promise<string> {
   // A leading `/command` (e.g. `/eclipsesdk`) is a DETERMINISTIC profile switch:
   // parse it, strip it, and force the command's profile — do NOT ask the
@@ -360,6 +364,8 @@ export async function startChatRun(
     // The composer's Auto/Plan/Off preference for this turn. "on" asks the model
     // to plan first and wait for approval. Guidance only.
     ...(planMode ? { planMode } : {}),
+    // Challenge stance: balanced / red_team / direct. Guidance only.
+    ...(challengeStance ? { challengeStance } : {}),
   };
   const input = assertRunInput({
     query: effectiveQuery,

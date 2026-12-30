@@ -50,8 +50,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { id: "ai.privacy", title: "Local-only privacy mode", description: "Block cloud models and keep inference local", section: "ai", scope: "workspace", keywords: ["privacy", "local", "offline", "cloud", "blocked", "private"] },
   { id: "ai.advanced", title: "Sampling & context window", description: "Temperature, max tokens, reasoning effort, coding model", section: "ai", scope: "workspace", keywords: ["temperature", "tokens", "context window", "reasoning", "effort", "coding model", "responses api"] },
 
-  // Persona & Agents
-  { id: "persona.editor", title: "Persona instructions", description: "Tone, formatting, and style overlays", section: "persona", tab: "persona", scope: "workspace", keywords: ["persona", "tone", "style", "system prompt", "instructions", "personality"] },
+  // Agent Presets
   { id: "persona.agents", title: "Agent presets", description: "Custom Graph Studio agent prompts and tool allowlists", section: "persona", tab: "agents", scope: "workspace", keywords: ["agent", "agents", "preset", "workflow", "graph", "tools"] },
 
   // MCP & Connections

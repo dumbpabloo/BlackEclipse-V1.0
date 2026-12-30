@@ -37,7 +37,7 @@ const TAB_LABELS: Record<string, string> = {
   access: "Language & Access",
   sound: "UI Sounds",
   voice: "Voice & Dictation",
-  persona: "Persona",
+  persona: "Agent Presets",
   agents: "Agent Presets",
   mcp: "MCP Servers",
   connections: "Remote Channels",

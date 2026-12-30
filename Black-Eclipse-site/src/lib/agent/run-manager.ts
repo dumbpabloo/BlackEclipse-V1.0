@@ -79,6 +79,8 @@ export interface StartRunArgs {
   planMode?: import('./plan-mode').PlanMode;
   quantMode?: import('./quant-mode').QuantMode;
   choicesMode?: import('./choices-mode').ChoicesMode;
+  /** This turn's challenge stance: balanced / red_team / direct. */
+  challengeStance?: import('./challenge-stance').ChallengeStance;
   /** This turn's YOLO-mode preference: auto-approve routine single-use approvals. */
   yoloMode?: import('./yolo-mode').YoloMode;
   /**
@@ -665,6 +667,7 @@ class RunManager {
         planMode: args.planMode,
         quantMode: args.quantMode,
         choicesMode: args.choicesMode,
+        challengeStance: args.challengeStance,
         yoloMode: args.yoloMode,
         resumeRunId: args.resumeRunId,
         uiContext: getUiFocus(),

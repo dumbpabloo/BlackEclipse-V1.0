@@ -21,7 +21,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
-  UsersThree,
   Volume2,
   Wallet,
 } from "@/lib/icons";
@@ -34,7 +33,6 @@ const fallback = () => <SettingsSkeleton rows={4} />;
 
 const SoundSettingsPanel = dynamic(() => import("@/components/screens/sound-settings").then((m) => m.SoundSettingsPanel), { ssr: false, loading: fallback });
 const VoiceSettingsPanel = dynamic(() => import("@/components/screens/voice-settings").then((m) => m.VoiceSettingsPanel), { ssr: false, loading: fallback });
-const PersonaSettingsPanel = dynamic(() => import("@/components/settings/personas-settings").then((m) => m.PersonaSettingsPanel), { ssr: false, loading: fallback });
 const AgentsSettingsPanel = dynamic(() => import("@/components/settings/agents-settings").then((m) => m.AgentsSettingsPanel), { ssr: false, loading: fallback });
 const MCPSettingsPanel = dynamic(() => import("@/components/screens/mcp-settings").then((m) => m.MCPSettingsPanel), { ssr: false, loading: fallback });
 const ConnectionsSettingsPanel = dynamic(() => import("@/components/screens/connections-settings").then((m) => m.ConnectionsSettingsPanel), { ssr: false, loading: fallback });
@@ -71,29 +69,10 @@ export function AudioVoiceHub({ initialTab = "sound" }: { initialTab?: string })
   );
 }
 
-export function PersonaAgentsHub({ initialTab = "persona" }: { initialTab?: string }) {
-  const ctx = useOptionalSettingsContext();
-  const [tab, setTab] = useState(initialTab === "agents" ? "agents" : "persona");
-  useEffect(() => {
-    if (initialTab === "persona" || initialTab === "agents") setTab(initialTab);
-  }, [initialTab, ctx?.navNonce]);
-
-  return (
-    <div className="space-y-5">
-      <TabBar
-        items={[
-          { id: "persona", label: "Persona", icon: UsersThree },
-          { id: "agents", label: "Agent Presets", icon: Bot },
-        ]}
-        activeId={tab}
-        onChange={setTab}
-        variant="subtle"
-        className="mb-0"
-      />
-      {tab === "persona" && <PersonaSettingsPanel />}
-      {tab === "agents" && <AgentsSettingsPanel />}
-    </div>
-  );
+export function PersonaAgentsHub({ initialTab }: { initialTab?: string }) {
+  // Persona settings were removed; this section hosts Agent Presets only.
+  void initialTab;
+  return <AgentsSettingsPanel />;
 }
 
 export function McpConnectionsHub({ initialTab = "mcp" }: { initialTab?: string }) {
