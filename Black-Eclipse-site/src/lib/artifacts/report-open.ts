@@ -55,6 +55,13 @@ export function openReportArtifact(artifactId: string, title?: string): void {
   useWorkbenchStore.getState().openReport(id, title);
 }
 
+/** Open one report artifact on an explicit user click (always reopens after close). */
+export function viewReportArtifact(artifactId: string, title?: string): void {
+  const id = (artifactId ?? '').trim();
+  if (!id) return;
+  useWorkbenchStore.getState().openReport(id, title);
+}
+
 /** Look up report artifacts created by one run and open the newest unseen one. */
 export async function openReportsForRun(runId: string | null | undefined): Promise<void> {
   const id = (runId ?? '').trim();

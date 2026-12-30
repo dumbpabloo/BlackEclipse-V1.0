@@ -14,6 +14,7 @@ import {
   openReportsForRun,
   reportArtifactsFor,
   resetReportAutoOpenForTests,
+  viewReportArtifact,
 } from './report-open';
 
 function artifact(overrides: Partial<Artifact> = {}): Artifact {
@@ -154,5 +155,21 @@ describe('report artifact auto-open', () => {
     state = useWorkbenchStore.getState();
     expect(state.tabs).toEqual([]);
     expect(state.view).toBe('launcher');
+  });
+
+  it('reopens a report on an explicit user click even after closing it', () => {
+    viewReportArtifact('art_click', 'Clicked report.pdf');
+    expect(useWorkbenchStore.getState().activeTabId).toBe('report:art_click');
+    expect(useWorkbenchStore.getState().view).toBe('report');
+    expect(useWorkbenchStore.getState().open).toBe(true);
+
+    useWorkbenchStore.getState().closeTab('report:art_click');
+    expect(useWorkbenchStore.getState().tabs).toEqual([]);
+
+    viewReportArtifact('art_click', 'Clicked report.pdf');
+    expect(useWorkbenchStore.getState().activeTabId).toBe('report:art_click');
+    expect(useWorkbenchStore.getState().tabs).toEqual([
+      { id: 'report:art_click', kind: 'report', artifactId: 'art_click', title: 'Clicked report.pdf' },
+    ]);
   });
 });

@@ -231,6 +231,8 @@ describe('block rendering', () => {
     );
     expect(out).toContain('report.pdf');
     expect(out).toContain('/api/artifacts/abc/download');
+    // Clicking the card opens the artifact in the in-app Workbench viewer.
+    expect(out).toContain('aria-label="Open report.pdf"');
   });
 
   it('plays a produced video inline through the shared player', () => {

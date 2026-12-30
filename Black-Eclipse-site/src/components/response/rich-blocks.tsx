@@ -24,6 +24,7 @@ import { Markdown } from '@/components/chat/markdown';
 import { resolveResponseIcon } from '@/lib/response/icons';
 import { downloadUrl, inlineUrl, thumbnailUrl } from '@/lib/harness/clients/artifacts-browser';
 import { downloadFromUrlInShell } from '@/lib/desktop/download';
+import { viewReportArtifact } from '@/lib/artifacts/report-open';
 import { VideoPlayer } from '@/components/media/video-player';
 import type {
   ActionGroupBlock as ActionGroupBlockType,
@@ -452,33 +453,74 @@ function formatBytes(bytes: number): string {
 export function ArtifactBlock({ block }: { block: ArtifactBlockType }) {
   return (
     <div className="w-full">
-      {block.title && <h4 className="mb-1.5 text-sm font-semibold text-foreground">{block.title}</h4>}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {block.title && <h4 className="mb-2 text-sm font-medium text-foreground">{block.title}</h4>}
+      <div className="grid grid-cols-1 gap-3">
         {block.artifacts.map((artifact, i) => {
           const href = artifact.artifactId
             ? downloadUrl(artifact.artifactId, artifact.version)
             : artifact.url;
+          const artifactId = artifact.artifactId;
+          const isVideo = Boolean(artifact.mimeType?.toLowerCase().startsWith('video/'));
+          const openable = Boolean(artifactId) && !isVideo;
+          const meta = [
+            artifact.category,
+            artifact.sizeBytes != null ? formatBytes(artifact.sizeBytes) : undefined,
+            artifact.mimeType,
+          ].filter((value): value is string => Boolean(value));
+          const actionClass =
+            'pointer-events-auto relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
           return (
-            <div key={i} className="glass-card-subtle flex items-start gap-2.5 rounded-xl px-3 py-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/40 text-muted-foreground">
-                <FileText size={15} />
+            <div
+              key={i}
+              className={cn(
+                'glass-card-subtle relative flex items-start gap-3 rounded-xl border border-white/[0.06] p-4',
+                openable && 'transition-colors hover:border-white/[0.14] focus-within:ring-1 focus-within:ring-primary/40',
+              )}
+            >
+              {openable && artifactId && (
+                <button
+                  type="button"
+                  onClick={() => viewReportArtifact(artifactId, artifact.name)}
+                  aria-label={`Open ${artifact.name}`}
+                  title={`Open ${artifact.name}`}
+                  className="absolute inset-0 z-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                />
+              )}
+              <span
+                className="pointer-events-none flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.03] text-muted-foreground"
+                aria-hidden="true"
+              >
+                <FileText size={16} />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12.5px] font-medium text-foreground" title={artifact.name}>
-                  {artifact.name}
-                </p>
-                <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-muted-foreground/60">
-                  {artifact.category && <span>{artifact.category}</span>}
-                  {artifact.version != null && <span>v{artifact.version}</span>}
-                  {artifact.sizeBytes != null && <span>{formatBytes(artifact.sizeBytes)}</span>}
-                  {artifact.mimeType && <span>{artifact.mimeType}</span>}
+              <div className="pointer-events-none min-w-0 flex-1">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <p className="min-w-0 truncate text-[13px] font-medium leading-5 text-foreground" title={artifact.name}>
+                    {artifact.name}
+                  </p>
+                  {artifact.version != null && (
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">v{artifact.version}</span>
+                  )}
                 </div>
-                {artifact.description && <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground/80">{artifact.description}</p>}
-                {artifact.artifactId && artifact.mimeType?.toLowerCase().startsWith('video/') ? (
-                  <div className="mt-1.5">
+                {artifact.description && (
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                    {artifact.description}
+                  </p>
+                )}
+                {meta.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    {meta.map((item, index) => (
+                      <span key={item} className="inline-flex items-center gap-2">
+                        {index > 0 && <span aria-hidden="true" className="text-muted-foreground/50">·</span>}
+                        <span>{item}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {artifactId && isVideo ? (
+                  <div className="pointer-events-auto relative z-10 mt-3">
                     <VideoPlayer
-                      src={inlineUrl(artifact.artifactId, artifact.version)}
-                      poster={thumbnailUrl(artifact.artifactId)}
+                      src={inlineUrl(artifactId, artifact.version)}
+                      poster={thumbnailUrl(artifactId)}
                       downloadHref={href ?? undefined}
                       fileName={artifact.name}
                       onDownload={(event) => downloadFromUrlInShell(event, href!, artifact.name)}
@@ -487,22 +529,37 @@ export function ArtifactBlock({ block }: { block: ArtifactBlockType }) {
                     />
                   </div>
                 ) : null}
-                {href && (
+                {href && isVideo && (
                   <a
                     href={href}
-                    {...(artifact.artifactId ? { download: true } : { target: '_blank', rel: 'noopener noreferrer' })}
+                    download={Boolean(artifactId)}
                     onClick={
-                      artifact.artifactId
+                      artifactId
                         ? (event) => downloadFromUrlInShell(event, href, artifact.name)
                         : undefined
                     }
-                    className="mt-1 inline-flex items-center gap-1 text-[11px] text-primary underline underline-offset-2 hover:opacity-80"
+                    className={cn(actionClass, 'mt-3')}
                   >
-                    {artifact.artifactId ? <Download size={11} /> : <ExternalLink size={11} />}
-                    {artifact.artifactId ? 'Download' : 'Open'}
+                    {artifactId ? <Download size={14} /> : <ExternalLink size={14} />}
+                    {artifactId ? 'Download' : 'Open'}
                   </a>
                 )}
               </div>
+              {href && !isVideo && (
+                <a
+                  href={href}
+                  {...(artifactId ? { download: true } : { target: '_blank', rel: 'noopener noreferrer' })}
+                  onClick={
+                    artifactId
+                      ? (event) => downloadFromUrlInShell(event, href, artifact.name)
+                      : undefined
+                  }
+                  className={cn(actionClass, 'self-center')}
+                >
+                  {artifactId ? <Download size={14} /> : <ExternalLink size={14} />}
+                  {artifactId ? 'Download' : 'Open'}
+                </a>
+              )}
             </div>
           );
         })}
