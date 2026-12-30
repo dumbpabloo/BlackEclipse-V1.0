@@ -67,10 +67,11 @@ export function detectQuantResearchIntent(
   const combined = `${userPrompt ?? ''}\n${assistantContent ?? ''}`;
   const reasons: string[] = [];
   let score = 0;
+  let hasQuantTool = false;
 
   // 1. Check tool calls made during the turn (strongest signal if quant/analysis tools ran)
   if (toolNames && toolNames.length > 0) {
-    const hasQuantTool = toolNames.some((name) =>
+    hasQuantTool = toolNames.some((name) =>
       /^(?:quant_|backtest_|analysis_run|factor_|portfolio_opt|ml_|stats_)/i.test(name),
     );
     if (hasQuantTool) {
@@ -100,6 +101,15 @@ export function detectQuantResearchIntent(
       score += 1;
       if (!reasons.includes(reason)) reasons.push(reason);
     }
+  }
+
+  // Keywords alone are not actionable in the Notebook: a turn only qualifies
+  // when there is executable evidence (ran quant/analysis tools) or Python code
+  // in the response. Otherwise the CTA would appear on ordinary answers that
+  // merely mention a quant term.
+  const hasExecutableEvidence = hasQuantTool || pythonBlocks.length > 0;
+  if (!hasExecutableEvidence) {
+    return { isQuantResearch: false, confidence: 'none', reasons: [], pythonBlocks };
   }
 
   if (score >= 4) {

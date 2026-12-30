@@ -21,11 +21,20 @@ describe('detectQuantResearchIntent', () => {
     const result = detectQuantResearchIntent(
       'Here is a mean-reversion backtest with Sharpe ratio 1.42 and max drawdown -8.3%.',
       'Build and backtest a mean reversion trading strategy on SPY',
+      ['quant_backtest_run'],
     );
     expect(result.isQuantResearch).toBe(true);
     expect(result.confidence).toBe('high');
     expect(result.reasons).toContain('backtest');
     expect(result.reasons).toContain('strategy');
+  });
+
+  it('does not show the notebook CTA for keyword-only answers without executable evidence', () => {
+    const result = detectQuantResearchIntent(
+      'A mean-reversion backtest with a Sharpe ratio is one approach; portfolio optimization can help too.',
+      'Tell me about backtesting and portfolio optimization',
+    );
+    expect(result.isQuantResearch).toBe(false);
   });
 
   it('detects quant tool execution even with concise text', () => {
