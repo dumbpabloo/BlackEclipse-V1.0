@@ -4,6 +4,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-30
+
+- **fix(sidebar): refine project-tree rail hierarchy and fix branch blending.** The shared sidebar rail stroke is now `1px` instead of `2px`; sub-folder branch elbows paint only the curved horizontal foot so they no longer overlap the translucent vertical rail and double-blend; nested tree rails and deeper branch elbows fade with depth (`100%` root → `58%` sub-tree rail → `45%` sub-branch elbows) so the main folder spine reads as the primary line. Verified via `npm run desktop:refresh` and in the running desktop window.
+
 ## 2026-12-29
 
 - **fix(sidebar): keep the project tree stable on selection and unify the rail stroke.** `GET /workspace/roots` and the chat session-project response now expose `fallbackRoot` (the built-in repo/override root, unchanged by selection) and `selectedRootId` alongside `defaultRoot`; the workspace store/hook keep them separate, and `ChatHistoryPanel` builds the tree from `fallbackRoot` so selecting a sub-project never removes **Default Project** or re-parents its chats. Project header clicks now select/highlight the project (auto-expanding collapsed ancestors); the collapse chevron moved to the right edge, nested rows are compact (avatar close to the branch), and the continuous rail + sub-folder elbows share one border-based `--be-side-rail-width`/`--be-side-rail-color` stroke that meets the child avatar with no gap. Projects can now be dragged and dropped onto another project to nest, onto **Default Project** to nest under it, or onto the **Projects** header to move back to top level (cycle-safe). Tests: `switcher.test.ts`, `store.test.ts`, `test_workspace_editor_api.py`; `npx tsc --noEmit`, targeted vitest, cargo check.

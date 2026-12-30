@@ -3049,10 +3049,10 @@ html:not(.dark) .be-side-chatsearch { background: color-mix(in srgb, var(--foreg
   flex-direction: column;
   gap: 10px;
   padding-right: 2px;
-  /* One shared rail stroke for every level (root + nested): identical width,
-   * color and opacity everywhere so child rails are literally the same line. */
+  /* One rail stroke token for every level; nested rails fade with depth so the
+   * main folder spine stays the strongest line in the hierarchy. */
   --be-side-rail-color: var(--be-side-muted);
-  --be-side-rail-width: 2px;
+  --be-side-rail-width: 1px;
 }
 .be-side-chatrow {
   position: relative;
@@ -3217,9 +3217,17 @@ html:not(.dark) .be-side-chatsearch { background: color-mix(in srgb, var(--foreg
   flex-direction: column;
   gap: 2px;
 }
-/* Nested trees align under the child's compact header (pad 2 + half badge). */
+/* Nested trees align under the child's compact header (pad 2 + half badge).
+ * Sub-level rails sit back in opacity so the main folder rail stays the
+ * primary spine of the hierarchy. */
 .be-side-tree .be-side-tree {
   margin-left: 11px;
+}
+.be-side-tree .be-side-tree::before {
+  opacity: 0.58;
+}
+.be-side-tree .be-side-tree .be-side-tree::before {
+  opacity: 0.4;
 }
 .be-side-tree::before {
   content: "";
@@ -3234,8 +3242,9 @@ html:not(.dark) .be-side-chatsearch { background: color-mix(in srgb, var(--foreg
 .be-side-tree-item {
   position: relative;
 }
-/* Soft curved elbow — sub-folders only. Same border stroke as the rail and it
- * reaches the child avatar (rail → content pad 8 → header pad 2 = avatar edge). */
+/* Soft curved elbow — sub-folders only. The tree rail already draws the
+ * vertical stroke; the elbow paints only the curved horizontal foot so its
+ * translucent stroke never overlaps the rail and double-blends. */
 .be-side-tree-branch::before {
   content: "";
   position: absolute;
@@ -3243,10 +3252,15 @@ html:not(.dark) .be-side-chatsearch { background: color-mix(in srgb, var(--foreg
   top: -2px;
   width: 10px;
   height: 17px;
-  border-left: var(--be-side-rail-width) solid var(--be-side-rail-color);
   border-bottom: var(--be-side-rail-width) solid var(--be-side-rail-color);
   border-bottom-left-radius: 6px;
+  opacity: 0.62;
   pointer-events: none;
+}
+/* Branches hanging off a nested tree are one level deeper — keep them lighter
+ * than their parent rail so each nesting depth reads distinctly. */
+.be-side-tree .be-side-tree .be-side-tree-branch::before {
+  opacity: 0.45;
 }
 /* Date sub-headings (Today / Yesterday / etc.) sit cleanly alongside the continuing rail */
 .be-side-tree-date {
