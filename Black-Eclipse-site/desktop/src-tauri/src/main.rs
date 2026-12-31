@@ -18,7 +18,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -588,6 +588,13 @@ struct AppState {
     /// reports that it is back. Restoring re-applies the intended geometry so
     /// Windows can never leave a maximized window at a smaller restore rect.
     was_minimized: AtomicBool,
+    /// Generation counter for the unfocused low-memory debounce timer.
+    /// Incremented on every focus/blur/restore so stale wakeups never lower
+    /// memory early, and paired with `unfocus_timer_active` + `unfocus_deadline`
+    /// so at most one sleeper thread exists regardless of Alt-Tab frequency.
+    unfocus_gen: AtomicU64,
+    unfocus_timer_active: AtomicBool,
+    unfocus_deadline: Mutex<Option<Instant>>,
 }
 
 static SHELL_START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
@@ -2356,6 +2363,9 @@ enum WebviewMemoryMode {
     /// `--background` startup: lower the target, but do not suspend until the
     /// first navigation and app hydration have had time to finish.
     Boot,
+    /// Window visible but unfocused for a while: lower the memory target while
+    /// keeping paint/streaming alive (no `TrySuspend`).
+    Unfocused,
 }
 
 /// Ask WebView2 to lower its memory target while the window is minimized or
@@ -2417,8 +2427,12 @@ fn apply_webview_memory(
                 .store(false, Ordering::SeqCst);
             let _ = unsafe { webview3.Resume() };
         }
-        WebviewMemoryMode::Boot => {
-            // Low target only; the deferred background task suspends later.
+        WebviewMemoryMode::Boot | WebviewMemoryMode::Unfocused => {
+            // Low target only; keep the renderer live so streaming/timers work.
+            let state = app.state::<AppState>();
+            if state.webview_suspended.swap(false, Ordering::SeqCst) {
+                let _ = unsafe { webview3.Resume() };
+            }
         }
         WebviewMemoryMode::Idle => {
             let state = app.state::<AppState>();
@@ -2770,11 +2784,25 @@ fn main() {
         let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
         let mut merged = existing.trim().to_string();
         // Voice input consent UI stays suppressed for our own loopback origin.
-        let flags: [(&str, &str); 2] = [
+        // Memory flags: cap the V8 old-space and prefer size over speed, keep a
+        // single renderer process for the one webview, disable background
+        // prerender/bfcache-style features, and cap the HTTP disk cache. Users
+        // who already passed their own `--js-flags` keep their setting.
+        let flags: [(&str, &str); 6] = [
             ("--use-fake-ui-for-media-stream", "--use-fake-ui-for-media-stream"),
             (
                 "--js-flags",
-                "--js-flags=--max-old-space-size=512",
+                "--js-flags=\"--max-old-space-size=256 --optimize-for-size\"",
+            ),
+            ("--renderer-process-limit", "--renderer-process-limit=1"),
+            (
+                "--disable-features",
+                "--disable-features=BackForwardCache,Translate,MediaRouter,OptimizationHints,Spellcheck",
+            ),
+            ("--disk-cache-size", "--disk-cache-size=33554432"),
+            (
+                "--disable-background-networking",
+                "--disable-background-networking",
             ),
         ];
         for (needle, flag) in flags {
@@ -2896,6 +2924,9 @@ fn main() {
             webview_suspended: AtomicBool::new(false),
             suspend_in_flight: AtomicBool::new(false),
             was_minimized: AtomicBool::new(false),
+            unfocus_gen: AtomicU64::new(0),
+            unfocus_timer_active: AtomicBool::new(false),
+            unfocus_deadline: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
             desktop_notify,
@@ -3011,6 +3042,10 @@ fn main() {
                         || (size.width < 320 && size.height < 120);
                     if minimized {
                         state.was_minimized.store(true, Ordering::SeqCst);
+                        // Minimizing via the title-bar button also emits Resized
+                        // (not just keep-warm CloseRequested): lower the target
+                        // and suspend the hidden renderer here too.
+                        set_webview_memory(&app_for_events, WebviewMemoryMode::Idle);
                         return;
                     }
                     // A real size after minimize is the restore. Re-apply the
@@ -3026,6 +3061,10 @@ fn main() {
                 }
                 WindowEvent::Focused(true) => {
                     let state = app_for_events.state::<AppState>();
+                    state.unfocus_gen.fetch_add(1, Ordering::SeqCst);
+                    if let Ok(mut deadline) = state.unfocus_deadline.lock() {
+                        *deadline = None;
+                    }
                     if !win_for_events.is_minimized().unwrap_or(false)
                         && state.was_minimized.swap(false, Ordering::SeqCst)
                     {
@@ -3033,6 +3072,70 @@ fn main() {
                     }
                     set_webview_memory(&app_for_events, WebviewMemoryMode::Active);
                     on_window_focused(&app_for_events);
+                }
+                WindowEvent::Focused(false) => {
+                    // Visible but unfocused for 60 s: lower WebView2's memory
+                    // target without suspending, so background streaming and
+                    // timers keep working while Chromium releases caches.
+                    // Coalesce into at most one timer thread so rapid Alt-Tab
+                    // never spawns a storm of sleeping OS threads or fires early.
+                    let state = app_for_events.state::<AppState>();
+                    state.unfocus_gen.fetch_add(1, Ordering::SeqCst);
+                    if let Ok(mut deadline) = state.unfocus_deadline.lock() {
+                        *deadline = Some(Instant::now() + Duration::from_secs(60));
+                    }
+                    if !state.unfocus_timer_active.swap(true, Ordering::SeqCst) {
+                        let focus_app = app_for_events.clone();
+                        std::thread::spawn(move || {
+                            loop {
+                                let state = focus_app.state::<AppState>();
+                                let (gen, target) = {
+                                    let deadline = state
+                                        .unfocus_deadline
+                                        .lock()
+                                        .ok()
+                                        .and_then(|d| *d);
+                                    (state.unfocus_gen.load(Ordering::SeqCst), deadline)
+                                };
+                                let Some(target) = target else {
+                                    state.unfocus_timer_active.store(false, Ordering::SeqCst);
+                                    // Re-check once in case a blur arrived just before clearing.
+                                    let pending = state
+                                        .unfocus_deadline
+                                        .lock()
+                                        .ok()
+                                        .and_then(|d| *d)
+                                        .is_some();
+                                    if pending && !state.unfocus_timer_active.swap(true, Ordering::SeqCst) {
+                                        continue;
+                                    }
+                                    return;
+                                };
+                                let now = Instant::now();
+                                if now < target {
+                                    std::thread::sleep(target - now);
+                                    continue;
+                                }
+                                if state.quitting.load(Ordering::SeqCst) {
+                                    state.unfocus_timer_active.store(false, Ordering::SeqCst);
+                                    return;
+                                }
+                                if state.unfocus_gen.load(Ordering::SeqCst) != gen {
+                                    continue;
+                                }
+                                if let Ok(mut deadline) = state.unfocus_deadline.lock() {
+                                    *deadline = None;
+                                }
+                                if let Some(win) = focus_app.get_webview_window("main") {
+                                    if !win.is_focused().unwrap_or(false)
+                                        && !win.is_minimized().unwrap_or(false)
+                                    {
+                                        set_webview_memory(&focus_app, WebviewMemoryMode::Unfocused);
+                                    }
+                                }
+                            }
+                        });
+                    }
                 }
                 _ => {}
             });

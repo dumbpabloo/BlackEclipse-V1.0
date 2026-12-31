@@ -187,6 +187,7 @@ import { canHandleKeyboardEvent } from '@/lib/keyboard';
 import { hasDesktopShell } from '@/lib/desktop/window-glass';
 import { desktopTabs, useDesktopTabs } from '@/lib/desktop/tab-store';
 import { resizeSplit } from '@/lib/desktop/split-layout';
+import { useKeepAliveTabs } from '@/lib/desktop/use-keep-alive-tabs';
 import type { DesktopTab } from '@/lib/desktop/tabs';
 import { isNewChatShortcut, isSettingsShortcut, isThemeShortcut } from '@/lib/shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -339,22 +340,7 @@ function StockChatContent() {
   // Boot mounts ONLY the initial tab; revisits are instant while resident, and
   // older non-chat tabs unmount to release DOM, charts, subscriptions and
   // timers. Chat is always kept so an in-flight run never loses its pane.
-  const KEEP_ALIVE_MAX = 4;
-  const [visited, setVisited] = useState<Set<AppTab>>(() => new Set([activeTab]));
-  const visitOrderRef = useRef<AppTab[]>([activeTab]);
-  useEffect(() => {
-    const order = visitOrderRef.current;
-    if (order[order.length - 1] === activeTab) return;
-    const next = [...order.filter((tab) => tab !== activeTab), activeTab];
-    const others = next.filter((tab) => tab !== 'chat');
-    while (others.length > Math.max(1, KEEP_ALIVE_MAX - 1)) others.shift();
-    const kept = new Set<AppTab>(others);
-    if (next.includes('chat')) kept.add('chat');
-    kept.add(activeTab);
-    const bounded = next.filter((tab) => kept.has(tab));
-    visitOrderRef.current = bounded;
-    setVisited(new Set(bounded));
-  }, [activeTab]);
+  const visited = useKeepAliveTabs(activeTab);
 
   // Publish the current workspace view for the agent's per-run context: the
   // tab the user is on and, when the chart tab is focused, its symbol. The

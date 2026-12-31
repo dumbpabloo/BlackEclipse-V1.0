@@ -48,6 +48,23 @@ export function AuroraGlow({ className }: { className?: string }) {
   const shape = useAuroraPaletteStore((s) => s.shape);
   const style = useAuroraPaletteStore((s) => s.style);
   const { score, dim, active } = useAuroraSentiment();
+  // Release the WebGL context + rAF loop while the window is hidden/minimized;
+  // remount on return. Keep it mounted while visible on screen (even if another
+  // window or child browser view has focus) so the ambient glow does not blink
+  // out on multi-monitor or side-by-side setups.
+  const [awake, setAwake] = React.useState(true);
+  React.useEffect(() => {
+    const sync = () => {
+      const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+      setAwake(visible);
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+  if (!awake) return null;
   return (
     <div
       data-aurora-glow
