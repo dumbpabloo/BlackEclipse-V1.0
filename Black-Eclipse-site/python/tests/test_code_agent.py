@@ -111,6 +111,8 @@ def test_code_agent_has_no_finance_tool():
         "list_directory", "read_file", "search_text", "search_files",
         # Read-only run introspection shares no finance permission.
         "run_inspect",
+        # Read-only self-repair diagnostics (no write widening).
+        "harness_diagnose_fault", "harness_rsl_status", "system_health_check",
         "spawn", "board_write", "board_read", "board_search",
         "capability_request", "capability_build", "capability_status",
         "capability_external", "capability_adapter",

@@ -882,7 +882,7 @@ def get_project(
 # the user has no way to approve it.
 _REVIEWABLE_APPROVAL_KINDS = (
     "code_action", "terminal_command", "shell_command", "code_promote", "scraper_domain",
-    "trade_order",
+    "trade_order", "evolution_asset_apply", "evolution_asset_rollback", "system_repair",
 )
 
 

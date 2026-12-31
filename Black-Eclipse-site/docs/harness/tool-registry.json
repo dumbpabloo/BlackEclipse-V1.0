@@ -1,7 +1,7 @@
 {
-  "digest": "6ba3dc8ce11ca755",
+  "digest": "de221625753389d8",
   "manifestVersion": "1",
-  "toolCount": 1257,
+  "toolCount": 1269,
   "tools": [
     {
       "deprecated": false,
@@ -13680,6 +13680,37 @@
     },
     {
       "deprecated": false,
+      "description": "Search unified experiment memory across both Experiment (verified_locator) and QuantExperiment (quant_run_record), returning wins, refuted failures, and ready-to-plot chartData.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "arm": {
+            "type": "string"
+          },
+          "includeQuantExperiments": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          },
+          "topFailures": {
+            "type": "integer"
+          },
+          "topWins": {
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "experiment_memory_search",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Record a metric ONLY when the cited log line contains the value; compare against the parent experiment metric and flag regressions. Missing/mismatched proof is refused.",
       "effect": "write",
       "inputSchema": {
@@ -13878,6 +13909,37 @@
         "type": "object"
       },
       "name": "experiment_tree",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run PUCT/MCTS/SOTA tree parent selection, diversity guidance, late-budget merge check, and contextual bandit arm preview over the current Experiment tree.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "cPuct": {
+            "type": "number"
+          },
+          "elapsedRatio": {
+            "type": "number"
+          },
+          "maxParallelTraces": {
+            "type": "integer"
+          },
+          "primaryMetric": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "experiment_tree_decide",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -18668,6 +18730,25 @@
     },
     {
       "deprecated": false,
+      "description": "Diagnose a harness fault by inspecting live kernel status, active services, evolution status, pending journal intents, and recent asset candidates. Read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "symptom": {
+            "description": "Optional fault symptom description",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "harness_diagnose_fault",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Read the live harness composition: kernel status, services, agent catalog, tool/prompt scopes, skills and plugin-provided services. Read-only; never invokes a method or returns a secret.",
       "effect": null,
       "inputSchema": {
@@ -18680,6 +18761,134 @@
         "type": "object"
       },
       "name": "harness_inspect",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Validate a code task's worktree changes against self-host safety gates (plan_landing, Python syntax check, shadow boot import). For protected authority files, refuses live apply and exports an offline maintenance bundle.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "export_maintenance": {
+            "description": "When true and authority files are touched, export the offline maintenance preview JSON.",
+            "type": "boolean"
+          },
+          "task_id": {
+            "description": "Code task id with worktree edits",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "type": "object"
+      },
+      "name": "harness_prepare_code_fix",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Propose and admit a declarative harness asset mutation (prompt_section, skill, tool_policy, hook, agent_preset, composition_row, plugin_bundle, memory_policy, model_route). Validates the schema without applying it live.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "evidence_refs": {
+            "description": "Supporting run/span/error ids",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "Asset kind (e.g. prompt_section, skill, agent_preset, model_route)",
+            "type": "string"
+          },
+          "mutations": {
+            "description": "List of mutation objects ({op, content, rationale?})",
+            "type": "array"
+          },
+          "rationale": {
+            "description": "Why this mutation fixes the diagnosed fault",
+            "type": "string"
+          },
+          "target": {
+            "description": "Target asset id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "mutations",
+          "rationale"
+        ],
+        "type": "object"
+      },
+      "name": "harness_propose_asset_fix",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Create a single-use, digest-bound operator approval card to apply an admitted declarative harness asset candidate. Never applies without operator approval.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "candidate_id": {
+            "description": "Admitted or measured_ok candidate id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id"
+        ],
+        "type": "object"
+      },
+      "name": "harness_request_asset_apply",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Create a single-use, digest-bound operator approval card to roll back an applied declarative harness asset candidate. Never rolls back without operator approval.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "candidate_id": {
+            "description": "Applied candidate id to roll back",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id"
+        ],
+        "type": "object"
+      },
+      "name": "harness_rollback_asset",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read the live Recursive Self-Improvement Loop (RSL) mode, kill-switch state, and declarative asset evolution inbox counts. Read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "harness_rsl_status",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -18925,6 +19134,27 @@
         "type": "object"
       },
       "name": "hybrid_search",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Validate a structured falsifiable HypothesisSpec JSON (scenarioAnalysis, falsification, codingSketch) before running compute.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "spec": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "spec"
+        ],
+        "type": "object"
+      },
+      "name": "hypothesis_spec_validate",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -26231,10 +26461,14 @@
     },
     {
       "deprecated": false,
-      "description": "Move a position's stop loss and/or take profit (risk-reducing; no approval, mandate or live arm). Pass `ticket` and `stopLoss`/`takeProfit`; 0 removes a level. Works on a demo or a live connection; the account mode must match. The result is verified against the broker's stored bracket. A wider stop increases risk — say so when you do it.",
+      "description": "Move a position's stop loss and/or take profit. Tightening a stop, adding a stop to an unprotected position, or changing only take profit needs no approval, mandate or live arm. Widening or removing (<= 0) an existing stop loss is blocked until an operator approves the pending approvalId. The result is verified against the broker's stored bracket.",
       "effect": "trading",
       "inputSchema": {
         "properties": {
+          "approvalId": {
+            "description": "Single-use operator approval id required to widen or remove an existing stop loss.",
+            "type": "string"
+          },
           "connectionId": {
             "description": "Saved connection id (optional when there is exactly one).",
             "type": "string"
@@ -29068,6 +29302,36 @@
         "type": "object"
       },
       "name": "quant_capabilities",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run the 4-stage fail-fast quant evaluator (Stage 1 look-ahead AST lint -> Stage 2 smoke -> Stage 3 backtest metrics -> Stage 4 DSR/PBO rigor gates). Catches shift(-1)/bfill/center=True instantly.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "backtestMetrics": {
+            "type": "object"
+          },
+          "falsification": {
+            "type": "object"
+          },
+          "parentPrimaryValue": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "quant_evolve_eval",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -38904,6 +39168,20 @@
     },
     {
       "deprecated": false,
+      "description": "Check Eclipse's install shape (source_checkout vs packaged), Python runtime version, kernel/RSL mode, and supported self-repair tiers. Read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "system_health_check",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Report the host and the current terminal activity (processes, sessions, ports). Read-only.",
       "effect": null,
       "inputSchema": {
@@ -38916,6 +39194,35 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Create a single-use operator approval card for environment repair ('doctor') or staging a signed upstream release ('stage_update'). Never executes directly.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "action": {
+            "enum": [
+              "doctor",
+              "stage_update"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why this repair or update is requested",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "system_request_repair",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
       "version": "1.0.0"
     },
     {

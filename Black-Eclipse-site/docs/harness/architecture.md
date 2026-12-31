@@ -2096,8 +2096,9 @@ Eclipse's OWN live code carries hazards a disposable-worktree task does not, so
 landing it goes through an extra gate. `classify_landing(paths)` is pure: a path
 under `python/harness/**` needs a RUNTIME RESTART, a path under `src/**` needs a
 BUILD gate, and a path in `AUTHORITY_PATHS` (`code/policy.py`,
-`code/authorizers.py`, `mcp/approvals.py`, `skills/permissions.py`) is REFUSED —
-never hot-swapped, because it could alter Eclipse's own permissions. `guarded_land`
+`code/authorizers.py`, `mcp/approvals.py`, `skills/permissions.py`,
+`security/floor.py`, `security/gateway.py`, `scripts/lib/update-verify.js`) is
+REFUSED - never hot-swapped, because it could alter Eclipse's own permissions. `guarded_land`
 orchestrates apply → (restart) → `verify()` → rollback: on a failed verify it calls
 `rollback_promotion` and refuses (`SELFHOST_VERIFY_FAILED`). Every side effect is
 injected, so the policy is tested without a live process; the process restart is
@@ -2110,6 +2111,23 @@ detects a running runtime whose process started before the newest harness source
 and replaces it, so a landed self-edit takes effect on the next call.
 The promote routes report the verdict (`landing`) so the
 front door can raise a restart/build requirement; `test_selfhost_landing.py`.
+
+**Agent-callable self-repair (`evolution/tools.py`,
+`code/selfhost_tools.py`, `host/self_update_tools.py`).** The agent reaches the
+existing evolution/self-host owners through registered tools instead of ad-hoc
+mutation: read-only diagnostics (`harness_diagnose_fault`, `harness_rsl_status`,
+`system_health_check`) and approval-request writes (`harness_propose_asset_fix`,
+`harness_request_asset_apply`, `harness_rollback_asset`,
+`harness_prepare_code_fix`, `system_request_repair`). Evolution writes only
+propose/admit an inert candidate or create a single-use digest-bound approval
+card (`evolution_asset_apply` / `evolution_asset_rollback`), consumed by
+`POST /evolution/assets/{id}/apply-approved` and `/rollback-approved`; no tool
+applies or rolls back live without the operator decision. `harness_rsl_status`
+reports the persisted autonomy kill switch via `AutonomyKillSwitch.status()`.
+`harness_prepare_code_fix` runs `plan_landing`, Python syntax check, and the
+shadow-boot import; for authority paths it refuses live landing and optionally
+exports the offline maintenance bundle. The finance agent carries only the
+read-only tools; write tools stay on the code/chat agent surfaces.
 
 | To add… | Do this |
 |---|---|

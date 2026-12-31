@@ -458,6 +458,12 @@ ACQUISITION_WRITE_TOOLS: tuple[str, ...] = (
     # Skill lifecycle writes (`skills/lifecycle_tools.py`): evaluation, activation
     # and the learning switch. Also approval-gated in the effect chain.
     "skill_version_evaluate", "skill_version_activate", "skill_learning_set",
+    # Self-repair handoff writes (`evolution/tools.py`, `code/selfhost_tools.py`,
+    # `host/self_update_tools.py`): propose/admit inert candidates or create
+    # single-use approval cards; never apply live. Removed at `plan_only`.
+    "harness_propose_asset_fix", "harness_request_asset_apply",
+    "harness_rollback_asset", "harness_prepare_code_fix",
+    "system_request_repair",
 )
 
 # ── Bulk data acquisition (Phase 16, first slice) ─────────────────────────────

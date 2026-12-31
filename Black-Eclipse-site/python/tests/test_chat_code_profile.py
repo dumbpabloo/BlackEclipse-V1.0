@@ -31,6 +31,15 @@ EXPECTED = (
     # Phase 22 / S1: the project's own rules (read-only, context only).
     'project_rules',
     'eclipse_diagnostics',
+    # Self-repair (read-only diagnostics + approval-request handoffs).
+    'harness_diagnose_fault',
+    'harness_rsl_status',
+    'system_health_check',
+    'harness_propose_asset_fix',
+    'harness_request_asset_apply',
+    'harness_rollback_asset',
+    'harness_prepare_code_fix',
+    'system_request_repair',
     'workspace_diff',
     'workspace_revert',
     'command_run',

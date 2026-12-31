@@ -329,6 +329,12 @@ _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     # quant datasets root; the handler validates the path/attachment.
     "register_local_dataset", "signal_quality_score",
     "save_python_strategy",
+    # Self-repair handoff writes: handlers validate the candidate/approval and
+    # never mutate live assets directly (apply/rollback go through the operator
+    # approval consumer endpoints), so admission here keeps them non-dead.
+    "harness_propose_asset_fix", "harness_request_asset_apply",
+    "harness_rollback_asset", "harness_prepare_code_fix",
+    "system_request_repair",
 })
 
 

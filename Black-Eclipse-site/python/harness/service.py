@@ -352,6 +352,22 @@ class AgenticService:
             register_visual_tools(self.registry)
         except Exception:  # noqa: BLE001 - never block boot
             log.warning("visual tools unavailable", exc_info=True)
+        # Tier 1 declarative self-repair tools over AssetEvolution.
+        try:
+            from .evolution.tools import register_evolution_tools  # noqa: PLC0415
+
+            register_evolution_tools(self.registry)
+        except Exception:  # noqa: BLE001 - never block boot
+            log.warning("evolution tools unavailable", exc_info=True)
+        # Tier 2/3 self-hosting handoff + Tier 4 system health/repair tools.
+        try:
+            from .code.selfhost_tools import register_selfhost_tools  # noqa: PLC0415
+            from .host.self_update_tools import register_system_tools  # noqa: PLC0415
+
+            register_selfhost_tools(self.registry)
+            register_system_tools(self.registry)
+        except Exception:  # noqa: BLE001 - never block boot
+            log.warning("selfhost/system tools unavailable", exc_info=True)
         # Round 5 / C3: the full-text handle pager and the read-only discovery /
         # dispatch pair. Registered on the ONE registry so validation,
         # permission and the effect authorizer apply unchanged.

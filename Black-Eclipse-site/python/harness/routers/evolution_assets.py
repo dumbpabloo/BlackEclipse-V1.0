@@ -40,6 +40,12 @@ class WatchBody(BaseModel):
     keys: list[str] = Field(default_factory=list)
 
 
+class ApprovedAssetActionBody(BaseModel):
+    approvalId: str
+    digest: str
+    watchKeys: list[str] = Field(default_factory=list)
+
+
 class ObserveBody(BaseModel):
     kind: str
     key: str
@@ -134,6 +140,53 @@ async def apply(candidate_id: str) -> dict[str, Any]:
         raise _error(exc)
 
 
+@router.post("/{candidate_id}/apply-approved")
+async def apply_approved(candidate_id: str, body: ApprovedAssetActionBody) -> dict[str, Any]:
+    """Consume a single-use operator approval card and apply the candidate live."""
+    from ..evolution.tools import APPROVAL_KIND, candidate_digest  # noqa: PLC0415
+
+    _require_kernel()
+    if service.approvals is None:
+        raise HTTPException(status_code=503, detail={"code": "APPROVALS_UNAVAILABLE"})
+    current = service.approvals.get(body.approvalId)
+    if current is None or current.get("kind") != APPROVAL_KIND:
+        raise HTTPException(status_code=404, detail={"code": "APPROVAL_NOT_FOUND"})
+
+    evo = asset_evolution()
+    try:
+        candidate = evo.get(candidate_id)
+    except AssetError as exc:
+        raise _error(exc)
+
+    if candidate.status not in (
+        CandidateStatus.ADMITTED, CandidateStatus.APPLIED, CandidateStatus.MEASURED_OK,
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "EVOLUTION_NOT_ADMITTED", "message": f"candidate has status {candidate.status.value!r}"},
+        )
+
+    live_digest = candidate_digest(candidate.to_dict())
+    if live_digest != body.digest:
+        raise HTTPException(status_code=409, detail={"code": "EVOLUTION_PREVIEW_STALE"})
+
+    claimed = service.approvals.consume_kind(
+        kind=APPROVAL_KIND,
+        request_key=candidate_id,
+        digest=body.digest,
+    )
+    if claimed is None:
+        raise HTTPException(status_code=403, detail={"code": "EVOLUTION_NOT_APPROVED"})
+
+    try:
+        applied = evo.apply(candidate_id)
+        if body.watchKeys:
+            applied = evo.watch(candidate_id, body.watchKeys)
+    except AssetError as exc:
+        raise _error(exc)
+    return {"ok": True, "candidate": applied.to_dict()}
+
+
 @router.post("/{candidate_id}/rollback")
 async def rollback(candidate_id: str) -> dict[str, Any]:
     _require_kernel()
@@ -141,6 +194,49 @@ async def rollback(candidate_id: str) -> dict[str, Any]:
         return asset_evolution().rollback(candidate_id).to_dict()
     except AssetError as exc:
         raise _error(exc)
+
+
+@router.post("/{candidate_id}/rollback-approved")
+async def rollback_approved(candidate_id: str, body: ApprovedAssetActionBody) -> dict[str, Any]:
+    """Consume a single-use operator approval card and roll back the candidate."""
+    from ..evolution.tools import ROLLBACK_APPROVAL_KIND, candidate_digest  # noqa: PLC0415
+
+    _require_kernel()
+    if service.approvals is None:
+        raise HTTPException(status_code=503, detail={"code": "APPROVALS_UNAVAILABLE"})
+    current = service.approvals.get(body.approvalId)
+    if current is None or current.get("kind") != ROLLBACK_APPROVAL_KIND:
+        raise HTTPException(status_code=404, detail={"code": "APPROVAL_NOT_FOUND"})
+
+    evo = asset_evolution()
+    try:
+        candidate = evo.get(candidate_id)
+    except AssetError as exc:
+        raise _error(exc)
+
+    if candidate.status not in (CandidateStatus.APPLIED, CandidateStatus.MEASURED_OK):
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "EVOLUTION_STATE", "message": f"cannot roll back a {candidate.status.value!r} candidate"},
+        )
+
+    live_digest = candidate_digest(candidate.to_dict())
+    if live_digest != body.digest:
+        raise HTTPException(status_code=409, detail={"code": "EVOLUTION_PREVIEW_STALE"})
+
+    claimed = service.approvals.consume_kind(
+        kind=ROLLBACK_APPROVAL_KIND,
+        request_key=candidate_id,
+        digest=body.digest,
+    )
+    if claimed is None:
+        raise HTTPException(status_code=403, detail={"code": "EVOLUTION_NOT_APPROVED"})
+
+    try:
+        rolled = evo.rollback(candidate_id)
+    except AssetError as exc:
+        raise _error(exc)
+    return {"ok": True, "candidate": rolled.to_dict()}
 
 
 @router.post("/{candidate_id}/watch")

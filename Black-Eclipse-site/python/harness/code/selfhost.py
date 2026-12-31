@@ -43,6 +43,9 @@ AUTHORITY_PATHS: tuple[str, ...] = (
     "python/harness/code/authorizers.py",
     "python/harness/mcp/approvals.py",
     "python/harness/skills/permissions.py",
+    "python/harness/security/floor.py",
+    "python/harness/security/gateway.py",
+    "scripts/lib/update-verify.js",
 )
 
 

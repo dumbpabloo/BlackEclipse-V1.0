@@ -405,6 +405,10 @@ ECLIPSE_AGENT = AgentConfig(
         # Round 5 / C3: discovery + safe read-only dispatch, and the pager for a
         # truncated tool result's full text.
         "harness_inspect",
+        # Tier 1/4 read-only self-repair diagnostics (no write widening on finance agent).
+        "harness_diagnose_fault",
+        "harness_rsl_status",
+        "system_health_check",
         # One read-only answer to "what happened to run X?" (status, stop reason,
         # steps/tokens, owning goal verdict, produced artifacts).
         "run_inspect",
@@ -875,6 +879,10 @@ CODE_AGENT_TOOLS = [
     # Read / navigate (Phase 1)
     "workspace_status", "workspace_list",
     "workspace_read", "workspace_docs", "project_rules", "eclipse_diagnostics",
+    # Self-repair & self-hosting proposal/handoff tools (approval-gated).
+    "harness_diagnose_fault", "harness_rsl_status", "system_health_check",
+    "harness_propose_asset_fix", "harness_request_asset_apply", "harness_rollback_asset",
+    "harness_prepare_code_fix", "system_request_repair",
     # Change (Phase 2) â€” effectful; removed at plan_only
     "workspace_diff", "workspace_revert",
     # File-system subsystem (Phase FS) â€” read/inspect first, then minimal edits.
@@ -1095,6 +1103,9 @@ CODE_AGENT = AgentConfig(
 CHAT_CODE_TOOLS: tuple[str, ...] = (
     "workspace_status", "workspace_list",
     "workspace_read", "workspace_docs", "project_rules", "eclipse_diagnostics",
+    "harness_diagnose_fault", "harness_rsl_status", "system_health_check",
+    "harness_propose_asset_fix", "harness_request_asset_apply", "harness_rollback_asset",
+    "harness_prepare_code_fix", "system_request_repair",
     "workspace_diff", "workspace_revert",
     "command_run", "terminal_run", "shell_run", "shell_spawn",
     "process_output", "process_kill", "process_list",
