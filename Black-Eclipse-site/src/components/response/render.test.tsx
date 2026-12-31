@@ -60,6 +60,53 @@ describe('block rendering', () => {
     expect(out).toContain('UNAVAILABLE');
   });
 
+  it('renders a metric chart only when the metric carries a series or natural share', () => {
+    const withSeries = html(
+      <MetricGridBlock
+        metrics={[
+          { label: 'Flow', value: 10, series: [1, 2, 3] },
+          { label: 'Plain', value: 5 },
+        ]}
+      />,
+    );
+    expect(withSeries).toContain('be-metric-bars');
+
+    const plain = html(
+      <MetricGridBlock
+        metrics={[
+          { label: 'Lots', value: 123456 },
+          { label: 'More', value: 999 },
+        ]}
+      />,
+    );
+    expect(plain).not.toContain('be-metric-bars');
+    expect(plain).not.toContain('be-metric-track');
+  });
+
+  it('renders every metric in an adaptive grid without any show-more control', () => {
+    const out = html(
+      <MetricGridBlock
+        metrics={[
+          { label: 'Hero', value: 1 },
+          { label: 'Second', value: 2 },
+          { label: 'Third', value: 3 },
+          { label: 'Fourth', value: 4 },
+          { label: 'Fifth', value: 5 },
+        ]}
+      />,
+    );
+    expect(out).toContain('Hero');
+    expect(out).toContain('Second');
+    expect(out).toContain('Third');
+    expect(out).toContain('Fourth');
+    expect(out).toContain('Fifth');
+    expect(out).toContain('be-metric-bento');
+    expect(out).not.toContain('be-metric-hero');
+    expect(out).not.toContain('be-metric-more');
+    expect(out).not.toContain('Show more');
+    expect(out).not.toContain('aria-expanded');
+  });
+
   it('renders a sortable/filterable data table with its rows', () => {
     const out = html(
       <DataTableBlock

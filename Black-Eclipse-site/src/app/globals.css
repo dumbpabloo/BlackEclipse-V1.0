@@ -2023,6 +2023,329 @@ html.dark .graphite-tile {
     0 1px 2px rgb(0 0 0 / 0.30),
     inset 0 1px 0 color-mix(in srgb, var(--foreground) 5%, transparent);
 }
+
+/* ── Metric grid block (adaptive bento) ───────────────────────────────────────
+ * The first metric is the hero card, the second is the secondary card, and
+ * extra metrics collapse behind a "Show N more" tile. Column count and card
+ * spans come from the pure planner in lib/response/metric-grid-layout. Surfaces
+ * reuse the shared frosted-glass recipe (no custom gradients/borders/glow);
+ * icons and charts use the active theme primary; values scale with panel width
+ * (container query units) so large figures never collide with units or charts. */
+.be-metric-panel {
+  container-type: inline-size;
+  --met-text: var(--foreground);
+  --met-muted: var(--muted-foreground);
+  --met-dim: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+  --met-tile: var(--card);
+  --met-chip-bg: color-mix(in srgb, var(--primary) 11%, transparent);
+  --met-icon: var(--primary);
+  --met-track: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --met-bar: var(--primary);
+  --met-bar-soft: color-mix(in srgb, var(--primary) 30%, transparent);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 18px;
+  font-family: var(--font-sans);
+  color: var(--met-text);
+}
+.be-metric-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 14px 18px;
+}
+.be-metric-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--met-text);
+}
+.be-metric-panel-title svg { color: var(--primary); flex-shrink: 0; }
+.be-metric-panel-src {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--met-dim);
+  overflow-wrap: anywhere;
+}
+.be-metric-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+.be-metric-bento {
+  display: grid;
+  grid-template-columns: repeat(var(--met-cols, 2), minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.be-metric-bento--single { grid-template-columns: minmax(0, 1fr); }
+.be-metric-slot {
+  display: flex;
+  min-width: 0;
+}
+.be-metric-slot > .be-metric-hero,
+.be-metric-slot > .be-metric-tile {
+  flex: 1;
+  min-width: 0;
+}
+.be-metric-hero {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px 14px;
+  border-radius: 16px;
+}
+.be-metric-secondary { gap: 10px; padding: 15px 15px 13px; }
+.be-metric-secondary .be-metric-chip { width: 38px; height: 38px; border-radius: 11px; }
+.be-metric-secondary .be-metric-bars--hero { height: 40px; }
+.be-metric-tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px 12px;
+  border-radius: 14px;
+  transition: transform 150ms ease;
+}
+@media (hover: hover) {
+  .be-metric-tile:hover { transform: translateY(-1px); }
+}
+.be-metric-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.be-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--met-chip-bg);
+  color: var(--met-icon);
+}
+.be-metric-chip--hero { width: 42px; height: 42px; border-radius: 12px; }
+.be-metric-label {
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--met-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.be-metric-valrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.be-metric-cur {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--met-muted);
+}
+.be-metric-value {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  color: var(--met-text);
+}
+.be-metric-value--hero {
+  font-size: 30px;
+  font-size: clamp(26px, 4.9cqw, 40px);
+}
+.be-metric-value--secondary {
+  font-size: 26px;
+  font-size: clamp(23px, 4.1cqw, 34px);
+}
+.be-metric-value--tile {
+  font-size: 22px;
+  font-size: clamp(20px, 3.1cqw, 26px);
+}
+.be-metric-valrow--hero .be-metric-cur { font-size: 17px; }
+.be-metric-valrow--secondary .be-metric-cur { font-size: 15px; }
+.be-metric-valrow--tile .be-metric-cur { font-size: 13px; }
+.be-metric-unit {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--met-muted);
+}
+.be-metric-unavailable {
+  display: inline-block;
+  border-radius: 6px;
+  background: var(--met-chip-bg);
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--met-muted);
+}
+.be-metric-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.be-metric-note {
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--met-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.be-metric-hero-meta .be-metric-note { white-space: normal; overflow-wrap: anywhere; }
+.be-metric-prov,
+.be-metric-formula {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--met-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.be-metric-hero-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  min-width: 0;
+  padding-right: 4px;
+}
+.be-metric-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--met-track);
+}
+.be-metric-track--hero { height: 8px; overflow: visible; }
+.be-metric-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--met-bar);
+}
+.be-metric-track--hero .be-metric-fill { position: relative; }
+.be-metric-track--hero .be-metric-fill::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: var(--met-text);
+  box-shadow: 0 0 0 2px var(--met-tile);
+}
+.be-metric-axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--met-dim);
+}
+.be-metric-axis span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.be-metric-tile-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 9px;
+}
+.be-metric-tile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  flex: 1;
+  min-width: 0;
+}
+.be-metric-tile-chart { display: inline-flex; align-items: center; flex-shrink: 0; }
+.be-metric-track--tile { width: 60px; height: 6px; overflow: hidden; }
+.be-metric-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 100%;
+  min-width: 0;
+}
+.be-metric-bars i {
+  display: block;
+  flex: 1;
+  min-width: 3px;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--met-bar-soft);
+}
+.be-metric-bars i[data-current="true"] { background: var(--met-bar); }
+.be-metric-bars--hero { width: 100%; height: 52px; }
+.be-metric-bars--tile { width: 60px; height: 28px; gap: 2px; flex-shrink: 0; }
+.be-metric-dots {
+  display: flex;
+  gap: 2px;
+  width: 56px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.be-metric-dots i {
+  display: block;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--met-track);
+}
+.be-metric-dots i[data-on="true"] { background: var(--met-bar); }
+.be-metric-panel--compact .be-metric-body { gap: 10px; padding: 12px; }
+.be-metric-panel--compact .be-metric-hero { gap: 10px; padding: 14px; }
+.be-metric-panel--compact .be-metric-bento { gap: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .be-metric-tile { transition: none; }
+  .be-metric-tile:hover { transform: none; }
+}
+
 /* Giant ChatBot wordmark. A display-type wordmark (e.g. "ECLIPSE AGENT") painted
  * behind the ChatBot landing, above the wallpaper art but below the transcript
  * and composer. Sits at `z-0` like the wallpaper layer, so the message/composer
@@ -3050,8 +3373,9 @@ html:not(.dark) .be-side-chatsearch { background: color-mix(in srgb, var(--foreg
   gap: 10px;
   padding-right: 2px;
   /* One rail stroke token for every level; nested rails fade with depth so the
-   * main folder spine stays the strongest line in the hierarchy. */
-  --be-side-rail-color: var(--be-side-muted);
+   * main folder spine stays the strongest line in the hierarchy. The stroke is
+   * a softened mix of the muted ink so roots and branches stay quiet. */
+  --be-side-rail-color: color-mix(in srgb, var(--be-side-muted) 62%, transparent);
   --be-side-rail-width: 1px;
 }
 .be-side-chatrow {

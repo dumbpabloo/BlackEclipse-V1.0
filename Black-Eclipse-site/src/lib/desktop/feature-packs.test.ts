@@ -17,7 +17,7 @@ describe("desktop feature packs", () => {
     // moving them into an optional pack makes every chart fail with
     // CHART_RENDER_UNAVAILABLE on a slim install.
     const packed = new Set(Object.values(FEATURE_PACKS).flat());
-    for (const pkg of ["matplotlib", "seaborn", "mplfinance", "plotly", "numpy"]) {
+    for (const pkg of ["PIL", "matplotlib", "seaborn", "mplfinance", "plotly", "numpy"]) {
       expect(CORE_CHART_PACKAGES).toContain(pkg);
       expect(packed.has(pkg)).toBe(false);
     }

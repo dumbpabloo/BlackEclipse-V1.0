@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Folder,
   FolderOpen,
+  FolderPlus,
   GitBranch,
   ListChecks,
   Loader2,
@@ -877,7 +878,7 @@ export function ChatHistoryPanel({
                   aria-label="New project"
                   className="be-side-project-action"
                 >
-                  <Plus size={14} />
+                  <FolderPlus size={14} />
                 </button>
               )}
               <ProjectDisplayButton

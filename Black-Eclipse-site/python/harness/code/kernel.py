@@ -130,6 +130,8 @@ class _Capture(io.TextIOBase):
 
 
 def _bound_outputs(outputs):
+    if not isinstance(outputs, dict):
+        outputs = {"result": outputs}
     out = {}
     for key, value in list(outputs.items())[:50]:
         try:
@@ -221,13 +223,12 @@ def _run(command):
             )
         }
     _captured_matplotlib = _capture_matplotlib_figures()
-    if isinstance(out, dict):
-        if _captured_matplotlib:
-            out = dict(out)
-            out["__matplotlib_figures__"] = _captured_matplotlib
-        if _captured_plotly:
-            out = dict(out)
-            out["__plotly_figures__"] = _captured_plotly
+    if not isinstance(out, dict):
+        out = {"result": out}
+    if _captured_matplotlib:
+        out["__matplotlib_figures__"] = _captured_matplotlib
+    if _captured_plotly:
+        out["__plotly_figures__"] = _captured_plotly
     return _bound_outputs(out)
 
 

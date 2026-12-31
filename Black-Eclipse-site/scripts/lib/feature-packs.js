@@ -15,6 +15,7 @@ const FEATURE_PACKS = {
 };
 
 /** Packages that must stay in the core site-packages for chat charts to draw. */
-const CORE_CHART_PACKAGES = ["matplotlib", "seaborn", "mplfinance", "plotly", "numpy"];
+// `PIL` (Pillow) is required by matplotlib's PNG save path and by seaborn.
+const CORE_CHART_PACKAGES = ["PIL", "matplotlib", "seaborn", "mplfinance", "plotly", "numpy"];
 
 module.exports = { FEATURE_PACKS, CORE_CHART_PACKAGES };

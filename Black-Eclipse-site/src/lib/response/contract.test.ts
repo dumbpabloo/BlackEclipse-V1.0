@@ -59,6 +59,25 @@ describe('response contract', () => {
     }
   });
 
+  it('accepts metric grid layout controls and per-metric series', () => {
+    const parsed = parseResponsePayload({
+      blocks: [
+        {
+          type: 'metric_grid',
+          layout: 'auto',
+          metrics: [{ label: 'Flow', value: 10, series: [1, 2, 3] }],
+        },
+      ],
+    });
+    expect(parsed.diagnostics).toHaveLength(0);
+    const block = parsed.blocks[0];
+    expect(block.type).toBe('metric_grid');
+    if (block.type === 'metric_grid') {
+      expect(block.layout).toBe('auto');
+      expect(block.metrics[0].series).toEqual([1, 2, 3]);
+    }
+  });
+
   it('accepts unavailable metric cards that omit value and fills the honest placeholder', () => {
     const parsed = parseResponsePayload({
       blocks: [

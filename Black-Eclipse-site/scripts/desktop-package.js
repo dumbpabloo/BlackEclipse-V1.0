@@ -92,7 +92,7 @@ function verifyVendoredPython() {
     );
   }
   const probe =
-    "import fastapi, uvicorn, langgraph, langchain_openai, langchain_anthropic, pydantic, mcp, jsonschema, matplotlib, plotly, numpy";
+    "import fastapi, uvicorn, langgraph, langchain_openai, langchain_anthropic, pydantic, mcp, jsonschema, PIL, matplotlib, plotly, numpy, seaborn, mplfinance";
   const result = spawnSync(bin, ["-c", probe], {
     cwd: APP,
     encoding: "utf8",

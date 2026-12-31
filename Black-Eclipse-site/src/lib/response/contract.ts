@@ -168,7 +168,7 @@ const metricSchema = z.object({
   delta: numberOrNumericString.optional(),
   deltaTone: z.enum(['up', 'down', 'flat', 'neutral']).optional(),
   hint: shortString.optional(),
-  unavailable: z.boolean().optional(),
+  unavailable: z.boolean().optional(), series: z.array(z.number().finite()).min(2).max(32).optional(),
   // Populated when `value` is a resolved `$ref`; renderer shows a source chip.
   provenance: figureProvenanceSchema.optional(),
 });
@@ -179,7 +179,7 @@ const metricGridBlock = z.object({
   title: shortString.optional(),
   source: shortString.optional(),
   asOf: shortString.optional(),
-  columns: z.number().int().min(1).max(6).optional(),
+  columns: z.number().int().min(1).max(6).optional(), layout: z.enum(['auto', 'grid', 'list']).optional(),
   metrics: z.array(metricSchema).min(1).max(RESPONSE_LIMITS.maxMetrics),
 });
 

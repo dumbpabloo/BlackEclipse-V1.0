@@ -119,7 +119,7 @@ for (const cmd of candidates) {
   //    had langgraph from an earlier install used to skip it forever.
   let chartStackMissing = [];
   {
-    const chartModules = ["numpy", "pandas", "matplotlib", "seaborn", "mplfinance", "plotly"];
+    const chartModules = ["numpy", "pandas", "PIL", "matplotlib", "seaborn", "mplfinance", "plotly"];
     const missingBefore = chartModules.filter((m) => !hasModule(cmd, m));
     if (missingBefore.length === 0) {
       console.log("[setup] Python analysis and chart stack already installed.");
@@ -156,7 +156,7 @@ for (const cmd of candidates) {
       );
       try {
         execSync(
-          `"${cmd}" -m pip install --force-reinstall "matplotlib>=3.8" "seaborn>=0.13" "mplfinance>=0.12.10b0" "plotly>=5.20" "numpy>=1.26" --disable-pip-version-check`,
+          `"${cmd}" -m pip install --force-reinstall "Pillow>=13.0.0" "matplotlib>=3.8" "seaborn>=0.13" "mplfinance>=0.12.10b0" "plotly>=5.20" "numpy>=1.26" --disable-pip-version-check`,
           { stdio: "inherit", timeout: 600000 }
         );
       } catch {

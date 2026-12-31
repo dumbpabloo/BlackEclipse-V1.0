@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import {
   Check,
   ChevronDown,
+  Filter,
   Folder,
   FolderPlus,
   ListChecks,
@@ -13,7 +14,6 @@ import {
   Pin,
   Plus,
   Search,
-  SlidersHorizontal,
   SquarePen,
   Trash2,
 } from '@/lib/icons';
@@ -128,7 +128,7 @@ export function ProjectDisplayButton(props: ProjectDisplayMenuProps) {
           (open || hasActiveFilter) && 'text-foreground bg-white/[0.06]',
         )}
       >
-        <SlidersHorizontal size={14} />
+        <Filter size={14} />
         {hasActiveFilter && (
           <span
             aria-hidden

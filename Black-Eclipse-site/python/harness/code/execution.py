@@ -314,6 +314,10 @@ class AnalysisResult(BaseModel):
 
 def _bounded_outputs(outputs: dict[str, Any]) -> dict[str, Any]:
     """Keep outputs JSON-safe and size-capped (a runaway result must not bloat)."""
+    # A program may set `result` to a scalar/list/string. Wrap it instead of
+    # crashing on `.items()` — that used to discard every computed figure too.
+    if not isinstance(outputs, dict):
+        outputs = {"result": outputs}
     out: dict[str, Any] = {}
     for key, value in list(outputs.items())[:50]:
         try:
@@ -669,13 +673,12 @@ def main():
             )
         }
     _captured_matplotlib = _capture_matplotlib_figures()
-    if isinstance(out, dict):
-        if _captured_matplotlib:
-            out = dict(out)
-            out["__matplotlib_figures__"] = _captured_matplotlib
-        if _captured_plotly:
-            out = dict(out)
-            out["__plotly_figures__"] = _captured_plotly
+    if not isinstance(out, dict):
+        out = {"result": out}
+    if _captured_matplotlib:
+        out["__matplotlib_figures__"] = _captured_matplotlib
+    if _captured_plotly:
+        out["__plotly_figures__"] = _captured_plotly
     with open(sys.argv[2], "w", encoding="utf-8") as handle:
         json.dump({"ok": True, "outputs": out}, handle, default=str)
 

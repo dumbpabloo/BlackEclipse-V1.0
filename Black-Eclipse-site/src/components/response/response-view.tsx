@@ -108,7 +108,15 @@ const REGISTRY = {
     <DetailsBlock summary={b.summary} markdown={b.markdown} open={b.open} compact={ctx.compact} />
   ),
   metric_grid: (b: BlockOf<'metric_grid'>, ctx: RenderContext) => (
-    <MetricGridBlock title={b.title} source={b.source} asOf={b.asOf} columns={b.columns} metrics={b.metrics} compact={ctx.compact} />
+    <MetricGridBlock
+      title={b.title}
+      source={b.source}
+      asOf={b.asOf}
+      columns={b.columns}
+      layout={b.layout}
+      metrics={b.metrics}
+      compact={ctx.compact}
+    />
   ),
   data_table: (b: BlockOf<'data_table'>, ctx: RenderContext) => (
     <DataTableBlock

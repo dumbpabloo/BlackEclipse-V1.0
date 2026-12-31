@@ -13,21 +13,19 @@ import {
   ExternalLink,
   Info,
   Lightbulb,
-  Minus,
-  TrendingDown,
-  TrendingUp,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import { extractHost, headingTypeClass, isUnavailableText } from '@/lib/chat/markdown';
+import { extractHost, headingTypeClass } from '@/lib/chat/markdown';
 import { Markdown } from '@/components/chat/markdown';
 import type {
   CitationSource,
-  Metric,
   ParsedResponse,
   ResponseDiagnostic,
   UnknownBlock,
   ValidatedBlock,
 } from '@/lib/response/contract';
+
+export { MetricGridBlock } from './metric-grid';
 
 // ── Content ───────────────────────────────────────────────────────────────────
 
@@ -205,117 +203,6 @@ export function DetailsBlock({
         <Markdown content={markdown} compact={compact} className={compact ? 'text-[13px]' : 'text-[14.5px]'} />
       </div>
     </details>
-  );
-}
-
-// ── Data ──────────────────────────────────────────────────────────────────────
-
-function DeltaBadge({ delta, tone }: { delta: string | number; tone?: Metric['deltaTone'] }) {
-  const numeric = typeof delta === 'number' ? delta : Number(String(delta).replace(/[%,$\s]/g, ''));
-  const resolved = tone ?? (Number.isFinite(numeric) ? (numeric > 0 ? 'up' : numeric < 0 ? 'down' : 'flat') : 'neutral');
-  const Icon = resolved === 'up' ? TrendingUp : resolved === 'down' ? TrendingDown : Minus;
-  const cls =
-    resolved === 'up'
-      ? 'text-emerald-400'
-      : resolved === 'down'
-        ? 'text-rose-400'
-        : 'text-muted-foreground/70';
-  return (
-    <span className={cn('inline-flex items-center gap-1 text-[11px] font-medium', cls)}>
-      <Icon size={11} />
-      {typeof delta === 'number' ? `${delta > 0 ? '+' : ''}${delta}` : delta}
-    </span>
-  );
-}
-
-export function MetricGridBlock({
-  title,
-  source,
-  asOf,
-  columns,
-  metrics,
-  compact,
-}: {
-  title?: string;
-  source?: string;
-  asOf?: string;
-  columns?: number;
-  metrics: Metric[];
-  compact?: boolean;
-}) {
-  const cols = columns ?? Math.min(metrics.length, 4);
-  const gridClass =
-    cols <= 1 ? 'grid-cols-1' : cols === 2 ? 'grid-cols-1 sm:grid-cols-2' : cols === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-4';
-  return (
-    <div className="w-full">
-      {(title || source || asOf) && (
-        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-          {title && (
-            <h3 className={cn('text-foreground', headingTypeClass(3, Boolean(compact)))}>{title}</h3>
-          )}
-          {(source || asOf) && (
-            <span className="font-mono text-[10px] text-muted-foreground/60">
-              {source}
-              {source && asOf ? ' · ' : ''}
-              {asOf}
-            </span>
-          )}
-        </div>
-      )}
-      <div className={cn('grid gap-2.5', gridClass)}>
-        {metrics.map((metric, i) => {
-          const unavailable = metric.unavailable || (typeof metric.value === 'string' && isUnavailableText(metric.value));
-          return (
-            <div key={i} className="graphite-tile rounded-xl px-3 py-2.5">
-              <p className="truncate text-[11px] tracking-wide text-muted-foreground/70" title={metric.hint}>
-                {metric.label}
-              </p>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                {unavailable ? (
-                  <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.75em] font-medium tracking-wide text-muted-foreground/80">
-                    UNAVAILABLE
-                  </span>
-                ) : (
-                  <>
-                    {metric.prefix && <span className="text-[13px] text-muted-foreground">{metric.prefix}</span>}
-                    <span className="text-[18px] font-semibold tabular-nums leading-none text-foreground">
-                      {typeof metric.value === 'number'
-                        ? metric.value.toLocaleString()
-                        : typeof metric.value === 'string'
-                          ? metric.value
-                          : ''}
-                    </span>
-                    {metric.unit && <span className="text-[11px] text-muted-foreground">{metric.unit}</span>}
-                  </>
-                )}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                {metric.delta != null && <DeltaBadge delta={metric.delta} tone={metric.deltaTone} />}
-                {metric.hint && <span className="truncate text-[10px] text-muted-foreground/50" title={metric.hint}>{metric.hint}</span>}
-              </div>
-              {metric.provenance && (metric.provenance.source || metric.provenance.asOf) && (
-                <p
-                  className="mt-1 truncate text-[10px] text-muted-foreground/50"
-                  title={metric.provenance.method ?? metric.provenance.source}
-                >
-                  {metric.provenance.source}
-                  {metric.provenance.source && metric.provenance.asOf ? ' · ' : ''}
-                  {metric.provenance.asOf}
-                </p>
-              )}
-              {metric.provenance?.formula && (
-                <p
-                  className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground/60"
-                  title={metric.provenance.formula}
-                >
-                  {metric.provenance.formula}
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 

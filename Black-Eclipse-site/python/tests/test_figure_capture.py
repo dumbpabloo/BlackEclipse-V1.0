@@ -321,3 +321,24 @@ def test_plotly_capture_uses_transparent_eclipse_template():
     assert template_layout.get("paper_bgcolor") == "rgba(0,0,0,0)"
     assert template_layout.get("plot_bgcolor") == "rgba(0,0,0,0)"
     assert template_layout.get("xaxis", {}).get("gridcolor") == "#0f172a14"
+
+
+@requires_runner
+@pytest.mark.parametrize("tail", ["result = 42", "result = [1, 2, 3]", "result = 'done'"])
+def test_matplotlib_capture_survives_non_dict_result(tmp_path, tail):
+    """A scalar/list/str `result` must not crash the host or drop the figure."""
+    source = (
+        "import matplotlib\n"
+        "import matplotlib.pyplot as plt\n"
+        "fig, ax = plt.subplots(figsize=(5, 2.5))\n"
+        "ax.plot([1, 2, 3], [2, 1, 4])\n"
+        f"{tail}\n"
+    )
+    res = run_analysis(
+        AnalysisRequest(source=source, purpose="scalar result capture", timeout_s=90),
+        output_dir=tmp_path,
+    )
+    assert res.status == "ok", res.stderr
+    assert res.figures and res.figures[0].label == "computed"
+    assert res.outputs.get("result") is not None
+    assert "__matplotlib_figures__" in res.outputs

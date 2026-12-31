@@ -6,7 +6,7 @@ import {
   X,
   ChevronDown,
   Settings,
-  SquarePen,
+  Bot,
   ChartCandlestick,
   BrainCircuit,
   Ghost,
@@ -372,7 +372,7 @@ export function Sidebar({
                     }}
                     className="be-side-row"
                   >
-                    <span className="be-side-row-icon"><SquarePen size={16} className="shrink-0" /></span>
+                    <span className="be-side-row-icon"><Bot size={16} className="shrink-0" /></span>
                     <span className="be-side-row-label">New session</span>
                   </button>
                 </div>
