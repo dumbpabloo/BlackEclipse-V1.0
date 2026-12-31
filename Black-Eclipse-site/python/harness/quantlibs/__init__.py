@@ -20,13 +20,24 @@ Rules that hold for every adapter:
   assumptions and limitations that make the number interpretable;
 * library results are research evidence, not an Eclipse-verified experiment —
   the deterministic engine remains the authority for persisted backtests.
+
+Exports resolve lazily so importing the tool-name allowlist does not load the
+adapter stack (numpy/pandas) at runtime boot.
 """
 
 from __future__ import annotations
 
-from .bootstrap import install_quantlib_layer
-from .catalog import CATALOG, inventory, probe
-from .tools import QUANTLIB_TOOLS, register_quantlib_tools
+from typing import Any
+
+from .tool_names import QUANTLIB_TOOLS
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "CATALOG": (".catalog", "CATALOG"),
+    "install_quantlib_layer": (".bootstrap", "install_quantlib_layer"),
+    "inventory": (".catalog", "inventory"),
+    "probe": (".catalog", "probe"),
+    "register_quantlib_tools": (".tools", "register_quantlib_tools"),
+}
 
 __all__ = [
     "CATALOG",
@@ -36,3 +47,20 @@ __all__ = [
     "probe",
     "register_quantlib_tools",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    import importlib  # noqa: PLC0415
+
+    module_name, attribute = target
+    module = importlib.import_module(module_name, __name__)
+    value = getattr(module, attribute)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *__all__})

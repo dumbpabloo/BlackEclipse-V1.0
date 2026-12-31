@@ -22,26 +22,7 @@ _CATEGORY_CAPABILITY: dict[str, str] = {
     "factor": "available",
 }
 
-STATS_TOOLS: tuple[str, ...] = (
-    *TOOL_NAMES,
-    "stats_capabilities",
-    "run_statistical_analysis",
-    "submit_statistical_analysis",
-    "stats_analysis_status",
-    "stats_cancel_analysis",
-    "stats_list_analyses",
-    "stats_get_analysis",
-    "validate_formula",
-    "execute_formula",
-    "stats_save_feature",
-    "stats_list_features",
-    "stats_get_feature",
-    "stats_version_feature",
-    "stats_rollback_feature",
-    "stats_validate_feature",
-    "stats_preview_feature",
-    "stats_feature_dependencies",
-)
+from .tool_names import STATS_TOOLS
 
 
 def _render(envelope: dict[str, Any]) -> str:

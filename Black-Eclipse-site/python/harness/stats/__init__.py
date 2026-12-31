@@ -26,12 +26,26 @@ The fourteen tools:
   calculate_cointegration, calculate_autocorrelation, calculate_regression,
   calculate_regime, build_features, detect_outliers, analyze_lead_lag,
   calculate_information_coefficient
+
+Exports resolve lazily so importing tool names does not load numpy at boot.
 """
 
 from __future__ import annotations
 
-from .base import STATS_VERSION, Provenance, StatsError, make_response
-from .registry import TOOLS, TOOL_NAMES, get_tool, register, run_tool, run_tool_safe
+from typing import Any
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "STATS_VERSION": (".base", "STATS_VERSION"),
+    "Provenance": (".base", "Provenance"),
+    "StatsError": (".base", "StatsError"),
+    "make_response": (".base", "make_response"),
+    "TOOLS": (".registry", "TOOLS"),
+    "TOOL_NAMES": (".registry", "TOOL_NAMES"),
+    "get_tool": (".registry", "get_tool"),
+    "register": (".registry", "register"),
+    "run_tool": (".registry", "run_tool"),
+    "run_tool_safe": (".registry", "run_tool_safe"),
+}
 
 __all__ = [
     "STATS_VERSION",
@@ -45,3 +59,20 @@ __all__ = [
     "run_tool",
     "run_tool_safe",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    import importlib  # noqa: PLC0415
+
+    module_name, attribute = target
+    module = importlib.import_module(module_name, __name__)
+    value = getattr(module, attribute)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *__all__})

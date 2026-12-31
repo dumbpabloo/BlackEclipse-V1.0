@@ -19,7 +19,6 @@ from pydantic import BaseModel, Field
 
 from ..deps import require_operator, service
 from ..automation import trading_policy
-from ..quant.live import LiveStrategyService
 from ..trading_team.apply import ApplyError, apply_candidate, create_candidate
 from .automation import _svc
 
@@ -77,7 +76,7 @@ def _apply_error(exc: Exception) -> None:
     raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-def _required_phrase(body: PrepareBody, live: LiveStrategyService) -> str:
+def _required_phrase(body: PrepareBody, live: Any) -> str:
     """The exact phrase the operator must type, matching the server's check.
 
     A demo trial's phrase is built from the connection LABEL (that is what
@@ -293,10 +292,12 @@ def _prepare_agent(
     }
 
 
-def _live() -> LiveStrategyService:
+def _live() -> Any:
     store = getattr(service, "quant_store", None)
     if store is None:
         raise HTTPException(status_code=503, detail="the strategy store is not available")
+    from ..quant.live import LiveStrategyService  # noqa: PLC0415
+
     return LiveStrategyService(store)
 
 
@@ -380,7 +381,7 @@ def prepare_trading(
     )
 
     brokers = getattr(service, "brokers", None)
-    live: Optional[LiveStrategyService] = _live() if _trading_bot(definition) else None
+    live: Optional[Any] = _live() if _trading_bot(definition) else None
     # Preflight EVERY gate that does not require the new tier BEFORE changing
     # the bot's tier/version. A failed re-prepare (typo, missing proof, wrong
     # connection, missing approval) must not invalidate the working grant.
@@ -559,7 +560,7 @@ def trading_status(
     trial: Optional[dict[str, Any]] = None
     trial_error: Optional[str] = None
     trial_id = str(config.get("trialId") or "")
-    live: Optional[LiveStrategyService] = None
+    live: Optional[Any] = None
     try:
         live = _live()
     except HTTPException:

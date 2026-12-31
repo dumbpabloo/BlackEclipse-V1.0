@@ -15,7 +15,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-import numpy as np
+from ._lazy import LazyNumpy
+
+# Resolved on first array operation; strategy validation only reads metadata.
+np: Any = LazyNumpy(globals())
 
 
 class IndicatorError(ValueError):

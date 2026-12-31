@@ -25,10 +25,28 @@ Design rules (see docs/ml-lab/ARCHITECTURE.md):
   * Temporal correctness is a hard gate: features are only computed from data
     available at the prediction time, and the final test period is never used
     for model selection.
+
+Exports resolve lazily so importing tool names does not load numpy at boot.
 """
 
 from __future__ import annotations
 
-from .models import ML_ENGINE_VERSION, MLError
+from typing import Any
 
-__all__ = ["ML_ENGINE_VERSION", "MLError"]
+from .tool_names import ML_TOOLS
+
+__all__ = ["ML_ENGINE_VERSION", "MLError", "ML_TOOLS"]
+
+
+def __getattr__(name: str) -> Any:
+    if name in ("ML_ENGINE_VERSION", "MLError"):
+        from . import models  # noqa: PLC0415
+
+        value = getattr(models, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *__all__})

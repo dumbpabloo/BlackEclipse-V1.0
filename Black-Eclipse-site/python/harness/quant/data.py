@@ -21,7 +21,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-import numpy as np
+from ._lazy import LazyNumpy
+
+# Resolved on first array operation; importing strategy metadata stays light.
+np: Any = LazyNumpy(globals())
 
 from .errors import (
     CorruptDataset,

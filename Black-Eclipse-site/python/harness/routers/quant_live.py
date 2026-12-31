@@ -13,13 +13,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..deps import require_operator, service
-from ..quant.live import LiveStrategyService
 from .quant import _http, _store
 
 router = APIRouter(tags=["quant"])
 
 
-def _live() -> LiveStrategyService:
+def _live() -> Any:
+    from ..quant.live import LiveStrategyService  # noqa: PLC0415
+
     return LiveStrategyService(_store())
 
 

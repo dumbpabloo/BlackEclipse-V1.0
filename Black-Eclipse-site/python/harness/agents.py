@@ -41,23 +41,23 @@ from .chart_tools.tools import CHART_TOOLS
 # The Quant Engine tools (`run_backtest`, `optimize_parameters`, â€¦). Registered by
 # `quant/bootstrap.py`; imported as the ONE canonical list so the allowlist cannot
 # drift from what is registered.
-from .quant.tools import QUANT_TOOLS
+from .quant.tool_names import QUANT_TOOLS
 # The quant-library bridge tools (`ql_*`). Registered by
 # `quantlibs/bootstrap.py` on the SAME registry. Kept as the canonical tuple so
 # the allowlist below cannot drift from the registration.
-from .quantlibs.tools import QUANTLIB_TOOLS
+from .quantlibs.tool_names import QUANTLIB_TOOLS
 from .projects.tools import PROJECT_TOOLS
 from .projects.workspace_tools import WORKSPACE_TOOLS
 from .workbooks.tools import WORKBOOK_TOOLS
 from .gallery.tools import GALLERY_TOOLS
-from .stats.tools import STATS_TOOLS
+from .stats.tool_names import STATS_TOOLS
 # The shared quantitative-research data tools (verification, resampling,
 # alignment, versioned datasets). Registered by `market/bootstrap.py`; imported as
 # the ONE canonical list.
 from .market.research_tools import RESEARCH_DATA_TOOLS
 # The Factor & Alpha Research Lab tools. Registered by `factors/bootstrap.py`;
 # imported as the ONE canonical list so the allowlist cannot drift.
-from .factors.tools import FACTOR_TOOLS
+from .factors.tool_names import FACTOR_TOOLS
 # The Portfolio Accounting + Portfolio Construction & Risk Engine tools
 # (`portfolio_*`). Registered by `portfolio/bootstrap.py` on the SAME registry;
 # imported as the ONE canonical list so the allowlist cannot drift. A `portfolio_`
@@ -80,7 +80,7 @@ from .research.firecrawl_tools import FIRECRAWL_TOOLS
 from .trade.tools import BROKER_TOOLS
 # The ML Research Lab tools (`ml_*`). Registered by `ml/bootstrap.py` on the SAME
 # registry; imported as the ONE canonical list so the allowlist cannot drift.
-from .ml.tools import ML_TOOLS
+from .ml.tool_names import ML_TOOLS
 from .market.flow_tools import FLOW_TOOL_NAMES
 from .market.polymarket import POLYMARKET_TOOLS
 from .market.intel_snapshots import MARKET_INTEL_TOOLS

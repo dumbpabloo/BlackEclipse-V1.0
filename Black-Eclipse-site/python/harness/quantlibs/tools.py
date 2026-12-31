@@ -24,21 +24,7 @@ from .adapters import portfolio as portfolio_adapter
 from .adapters import technical, timeseries
 from .catalog import GROUPS, inventory
 
-#: The stable agent-facing names. `agents.py` imports this tuple so the allowlist
-#: cannot drift from what is registered.
-QUANTLIB_TOOLS: tuple[str, ...] = (
-    "ql_capabilities",
-    "ql_indicators",
-    "ql_timeseries",
-    "ql_derivatives",
-    "ql_portfolio",
-    "ql_backtest",
-    "ql_performance",
-    "ql_optimize",
-    "ql_factors",
-    "ql_features",
-    "ql_ml",
-)
+from .tool_names import QUANTLIB_TOOLS
 
 _OUTPUT = {
     "type": "object",

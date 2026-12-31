@@ -11,7 +11,6 @@ import hashlib
 import json
 from typing import Any, Optional
 
-from ..quant.live import LiveStrategyService
 from ..tools import ToolDefinition, ToolRegistry
 from .apply import ApplyError, apply_candidate, create_candidate
 from .attribution import broker_outcomes
@@ -289,6 +288,8 @@ async def _apply_candidate_handler(args: dict[str, Any], ctx: Any) -> tuple[str,
     if store is None:
         return ("The strategy store is not available.", {"status": "unavailable"})
     try:
+        from ..quant.live import LiveStrategyService  # noqa: PLC0415 - lazy heavy import
+
         result = apply_candidate(
             store=store,
             automations=_SERVICE.automation_service(),

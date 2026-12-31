@@ -18,22 +18,7 @@ from . import engine as E
 from . import service as S
 from .models import FactorDefinition
 
-FACTOR_TOOLS: tuple[str, ...] = (
-    "list_factor_definitions",
-    "inspect_factor_inputs",
-    "create_factor_definition",
-    "preview_factor_values",
-    "run_factor_evaluation",
-    "run_quantile_portfolio",
-    "analyze_factor_redundancy",
-    "analyze_factor_stability",
-    "compose_alpha_model",
-    "compare_factor_experiments",
-    "validate_alpha_experiment",
-    "promote_factor_to_strategy",
-    "submit_factor_promotion",
-    "factor_capabilities",
-)
+from .tool_names import FACTOR_TOOLS
 
 
 def _error(tool: str, args: dict[str, Any], exc: Exception) -> tuple[str, Any]:
