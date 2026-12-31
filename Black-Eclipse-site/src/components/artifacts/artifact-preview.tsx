@@ -11,6 +11,10 @@ import { cn } from '@/lib/utils';
 import { downloadFromUrlInShell } from '@/lib/desktop/download';
 import { VideoPlayer } from '@/components/media/video-player';
 import { PdfViewer } from '@/components/artifacts/pdf-viewer';
+import { FileViewer } from '@/components/files/file-viewer';
+import { SpreadsheetViewer } from '@/components/files/spreadsheet-viewer';
+import { fileExtension } from '@/lib/files/preview';
+import { parseDelimitedTable } from '@/lib/files/tabular';
 import {
   downloadUrl,
   inlineUrl,
@@ -20,27 +24,15 @@ import {
 } from '@/lib/harness/clients/artifacts-browser';
 import type { MessageQuote } from '@/types/chat';
 
-function CsvPreview({ text, fill }: { text: string; fill?: boolean }) {
-  const rows = useMemo(() => {
-    const lines = text.split(/\r?\n/).filter((l) => l.length > 0).slice(0, 51);
-    return lines.map((line) => line.split(','));
-  }, [text]);
-  if (rows.length === 0) return null;
-  const [header, ...body] = rows;
+function CsvPreview({ name, text, fill }: { name: string; text: string; fill?: boolean }) {
+  const parsed = useMemo(() => {
+    const ext = fileExtension(name);
+    return parseDelimitedTable(text, { format: ext === 'tsv' ? 'tsv' : 'csv' });
+  }, [name, text]);
+  if (parsed.columns.length === 0) return null;
   return (
-    <div className={cn('overflow-auto rounded-lg glass-card-subtle', fill ? 'h-full' : 'max-h-72')}>
-      <table className="w-full text-[11px]">
-        <thead className="sticky top-0 bg-black/40">
-          <tr>{header.map((h, i) => <th key={i} className="px-2 py-1 text-left text-muted-foreground">{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {body.map((row, i) => (
-            <tr key={i} className="border-t border-white/5">
-              {row.map((cell, j) => <td key={j} className="px-2 py-1 text-foreground/80">{cell}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className={cn('flex flex-col overflow-hidden rounded-lg glass-card-subtle', fill ? 'h-full' : 'max-h-80')}>
+      <SpreadsheetViewer data={parsed} />
     </div>
   );
 }
@@ -121,8 +113,22 @@ export function ArtifactPreviewBody({
       );
     case 'table':
       return preview.text
-        ? <CsvPreview text={preview.text} fill={fill} />
+        ? <CsvPreview name={artifact.name} text={preview.text} fill={fill} />
         : <PreviewUnavailable className={className} />;
+    case 'spreadsheet':
+    case 'office_doc':
+    case 'office_slides':
+      return (
+        <div className={cn('flex flex-col overflow-hidden rounded-lg glass-card-subtle', fill ? 'h-full min-h-[24rem]' : 'h-[26rem]', className)}>
+          <FileViewer
+            artifactId={artifact.id}
+            name={artifact.name}
+            url={downloadUrl(artifact.id)}
+            mime={artifact.mimeType}
+            bytes={artifact.sizeBytes}
+          />
+        </div>
+      );
     case 'json':
     case 'code':
     case 'text':

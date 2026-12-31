@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -438,6 +438,90 @@ def raw_file(
     if ext in (".svg", ".html", ".htm", ".xml") or media_type.startswith("text/"):
         headers["Content-Security-Policy"] = "sandbox"
     return FileResponse(str(resolved), media_type=media_type, headers=headers)
+
+
+@router.get("/workspace/file/preview")
+def preview_workspace_file(
+    path: str,
+    rootId: Optional[str] = None,  # noqa: N803
+    sheet: Optional[str] = None,
+    offset: int = 0,
+    limit: int = 200,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Bounded inline preview for workspace spreadsheets/datasets/Office docs."""
+    from ..documents.tabular_preview import (  # noqa: PLC0415
+        MAX_PREVIEW_FILE_BYTES,
+        preview_file_bytes,
+    )
+
+    _root, resolved = _resolve_editor_path(path, rootId, allow_ignored=True)
+    if not resolved.is_file():
+        raise HTTPException(status_code=400, detail="That file is not there.")
+    try:
+        size = resolved.stat().st_size
+        if size > MAX_PREVIEW_FILE_BYTES:
+            return {
+                "success": True,
+                "preview": {
+                    "kind": "unsupported",
+                    "format": resolved.suffix.lower().lstrip(".") or "binary",
+                    "reason": (
+                        f"File is too large for inline preview ({size / (1024 * 1024):.1f} MB; "
+                        f"limit {MAX_PREVIEW_FILE_BYTES // (1024 * 1024)} MB). Download it to open externally."
+                    ),
+                },
+            }
+        data = resolved.read_bytes()
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=f"That file could not be read: {exc}") from exc
+    return {
+        "success": True,
+        "preview": preview_file_bytes(
+            resolved.name, data, sheet=sheet, offset=offset, limit=limit,
+        ),
+    }
+
+
+@router.post("/workspace/file/preview")
+async def preview_uploaded_bytes(
+    request: Request,
+    name: str,
+    sheet: Optional[str] = None,
+    offset: int = 0,
+    limit: int = 200,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Bounded inline preview for local/session bytes (e.g. drag-dropped .xlsx)."""
+    from ..documents.tabular_preview import (  # noqa: PLC0415
+        MAX_PREVIEW_FILE_BYTES,
+        preview_file_bytes,
+    )
+
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_PREVIEW_FILE_BYTES:
+            return {
+                "success": True,
+                "preview": {
+                    "kind": "unsupported",
+                    "format": Path(name or "").suffix.lower().lstrip(".") or "binary",
+                    "reason": (
+                        f"File exceeds the {MAX_PREVIEW_FILE_BYTES // (1024 * 1024)} MB "
+                        "inline preview limit. Download it to open externally."
+                    ),
+                },
+            }
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    return {
+        "success": True,
+        "preview": preview_file_bytes(
+            name, data, sheet=sheet, offset=offset, limit=limit,
+        ),
+    }
 
 
 @router.post("/workspace/file/write")

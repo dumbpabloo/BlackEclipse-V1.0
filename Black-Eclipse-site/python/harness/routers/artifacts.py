@@ -358,6 +358,42 @@ def artifact_preview(
     return {"success": True, "preview": preview}
 
 
+@router.get("/artifacts/{artifact_id}/table")
+def artifact_structured_preview(
+    artifact_id: str,
+    request: Request,
+    sheet: Optional[str] = None,
+    offset: int = 0,
+    limit: int = 200,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Bounded tabular/Office preview for `.xlsx`, `.csv`, `.tsv`, `.parquet`, `.docx`, `.pptx`."""
+    from ..documents.tabular_preview import (  # noqa: PLC0415
+        MAX_PREVIEW_FILE_BYTES,
+        preview_file_bytes,
+    )
+
+    try:
+        handle, artifact = _service().open_content(artifact_id, owner_id=_owner(request))
+    except Exception as exc:  # noqa: BLE001
+        _raise(exc)
+    try:
+        data = handle.read(MAX_PREVIEW_FILE_BYTES + 1)
+    finally:
+        from contextlib import suppress  # noqa: PLC0415
+
+        with suppress(Exception):
+            handle.close()
+    payload = preview_file_bytes(
+        artifact.original_name or artifact.name,
+        data,
+        sheet=sheet,
+        offset=offset,
+        limit=limit,
+    )
+    return {"success": True, "preview": payload}
+
+
 def _content_disposition(name: str, disposition: str = "attachment") -> str:
     safe = name.replace('"', "").replace("\r", "").replace("\n", "")
     fallback = "".join(ch if ch.isascii() and ch.isalnum() or ch in "._- " else "_" for ch in safe)

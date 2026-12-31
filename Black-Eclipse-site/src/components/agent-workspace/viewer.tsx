@@ -16,6 +16,8 @@ import { Check, Copy, Loader2 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
 import { Markdown } from '@/components/chat/markdown';
+import { SpreadsheetViewer } from '@/components/files/spreadsheet-viewer';
+import { parseDelimitedTable } from '@/lib/files/tabular';
 import type { ArtifactRef } from '@/lib/agent-workspace/types';
 import { formatBytes, formatCount } from '@/lib/agent-workspace/format';
 
@@ -70,6 +72,15 @@ export function ArtifactContent({
     }
     if (artifact.type === 'json') {
       return <JsonBody content={loaded.content} />;
+    }
+    if (artifact.type === 'csv') {
+      const parsed = parseDelimitedTable(loaded.content, {
+        format: artifact.name.toLowerCase().endsWith('.tsv') ? 'tsv' : 'csv',
+        sourceTruncated: loaded.truncated,
+      });
+      if (parsed.columns.length > 0) {
+        return <SpreadsheetViewer data={parsed} />;
+      }
     }
     const all = loaded.content.split('\n');
     const slice = all.slice(0, lines);

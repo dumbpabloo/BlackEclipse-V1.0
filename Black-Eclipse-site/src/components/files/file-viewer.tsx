@@ -1,19 +1,31 @@
 'use client';
 
-// Universal file viewer: renders text/code, images, PDF, audio and video inline,
-// and offers an honest open/download fallback for opaque binaries (office docs,
-// archives, parquet, ...). Used by the workbench Open File panel and by chat
-// attachment previews.
+// Universal file viewer: renders text/code, CSV/TSV tables, Excel/Parquet
+// spreadsheets, Word/PowerPoint docs, images, PDF, audio and video inline, and
+// offers an honest open/download fallback for opaque binaries.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, FileText, Loader2 } from '@/lib/icons';
-import { filePreviewKind, fileMime, readTextPrefix } from '@/lib/files/preview';
+import { fileExtension, fileMime, filePreviewKind, readTextPrefix } from '@/lib/files/preview';
+import {
+  fetchStructuredPreview,
+  parseDelimitedTable,
+  type StructuredPreview,
+} from '@/lib/files/tabular';
+import {
+  OfficeDocViewer,
+  OfficeSlidesViewer,
+  SpreadsheetViewer,
+} from '@/components/files/spreadsheet-viewer';
 
 const TEXT_PREVIEW_BYTES = 512 * 1024;
+const SHEET_PAGE_SIZE = 200;
 
 export interface FileViewerProps {
   name: string;
   url: string;
+  /** Optional artifact ID when previewing an Artifact Center item. */
+  artifactId?: string;
   /** Known media type, when the caller already has it. */
   mime?: string | null;
   /** Pre-loaded text (session paste or redacted editor read). */
@@ -33,9 +45,41 @@ function formatBytes(n: number | null | undefined): string | null {
   return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
+function DownloadFallback({
+  name,
+  url,
+  bytes,
+  reason,
+  className,
+}: {
+  name: string;
+  url: string;
+  bytes?: number | null;
+  reason?: string;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center ${className ?? ''}`}>
+      <FileText size={28} className="text-muted-foreground/60" />
+      <p className="max-w-full break-all text-xs font-medium text-foreground">{name}</p>
+      <p className="max-w-md text-[11px] text-muted-foreground">
+        {reason || `This file type cannot be previewed inline${formatBytes(bytes) ? ` (${formatBytes(bytes)})` : ''}.`}
+      </p>
+      <a
+        href={url}
+        download={name}
+        className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-primary/15 px-3 py-1.5 text-[11.5px] font-medium text-foreground transition-colors hover:bg-primary/25"
+      >
+        <Download size={12} /> Open / download {name}
+      </a>
+    </div>
+  );
+}
+
 export function FileViewer({
   name,
   url,
+  artifactId,
   mime,
   text,
   truncated: knownTruncated,
@@ -43,18 +87,31 @@ export function FileViewer({
   className,
 }: FileViewerProps) {
   const kind = filePreviewKind(name, mime ?? fileMime(name));
+  const isTextLike = kind === 'text' || kind === 'table';
+  const isStructured = kind === 'spreadsheet' || kind === 'office';
+
   const [loadedText, setLoadedText] = useState<{ text: string; truncated: boolean } | null>(
     text !== undefined ? { text, truncated: Boolean(knownTruncated) } : null,
   );
-  const [loading, setLoading] = useState(kind === 'text' && text === undefined);
+  const [structured, setStructured] = useState<StructuredPreview | null>(null);
+  const [sheet, setSheet] = useState<string | undefined>(undefined);
+  const [offset, setOffset] = useState(0);
+  const [showingRaw, setShowingRaw] = useState(false);
+  const [loading, setLoading] = useState(
+    (isTextLike && text === undefined) || isStructured,
+  );
   const [error, setError] = useState<string | null>(null);
+
+  // Reset pagination/sheet when switching files.
+  useEffect(() => {
+    setSheet(undefined);
+    setOffset(0);
+    setShowingRaw(false);
+  }, [name, url, artifactId]);
 
   useEffect(() => {
     setError(null);
-    if (kind !== 'text') {
-      setLoading(false);
-      return;
-    }
+    if (!isTextLike) return;
     if (text !== undefined) {
       setLoadedText({ text, truncated: Boolean(knownTruncated) });
       setLoading(false);
@@ -65,12 +122,10 @@ export function FileViewer({
     setLoading(true);
     readTextPrefix(TEXT_PREVIEW_BYTES, url)
       .then((result) => {
-        if (cancelled) return;
-        setLoadedText(result);
+        if (!cancelled) setLoadedText(result);
       })
       .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Could not open that file');
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not open that file');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -78,7 +133,50 @@ export function FileViewer({
     return () => {
       cancelled = true;
     };
-  }, [kind, text, knownTruncated, url]);
+  }, [isTextLike, text, knownTruncated, url]);
+
+  useEffect(() => {
+    if (!isStructured) {
+      setStructured(null);
+      if (!isTextLike) setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setError(null);
+    setLoading(true);
+    fetchStructuredPreview({
+      name,
+      url,
+      artifactId,
+      sheet,
+      offset,
+      limit: SHEET_PAGE_SIZE,
+      signal: controller.signal,
+    })
+      .then((preview) => {
+        if (!controller.signal.aborted) setStructured(preview);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : 'Could not open that file');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [isStructured, isTextLike, name, url, artifactId, sheet, offset]);
+
+  const parsedTable = useMemo(() => {
+    if (kind !== 'table' || !loadedText) return null;
+    const ext = fileExtension(name);
+    return parseDelimitedTable(loadedText.text, {
+      format: ext === 'tsv' ? 'tsv' : 'csv',
+      sourceTruncated: loadedText.truncated,
+    });
+  }, [kind, loadedText, name]);
 
   if (kind === 'image') {
     return (
@@ -117,7 +215,50 @@ export function FileViewer({
     );
   }
 
-  if (kind === 'text') {
+  if (isStructured) {
+    if (loading && !structured) {
+      return (
+        <div className="flex flex-1 items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
+          <Loader2 size={14} className="animate-spin" /> Opening {name}…
+        </div>
+      );
+    }
+    if (error) {
+      return <DownloadFallback name={name} url={url} bytes={bytes} reason={error} className={className} />;
+    }
+    if (!structured || structured.kind === 'unsupported' || structured.kind === 'error') {
+      return (
+        <DownloadFallback
+          name={name}
+          url={url}
+          bytes={bytes}
+          reason={structured && 'reason' in structured ? structured.reason : undefined}
+          className={className}
+        />
+      );
+    }
+    if (structured.kind === 'spreadsheet') {
+      return (
+        <SpreadsheetViewer
+          data={structured}
+          onSheetChange={(nextSheet) => {
+            setSheet(nextSheet);
+            setOffset(0);
+          }}
+          onPageChange={(nextOffset) => setOffset(nextOffset)}
+          className={className}
+        />
+      );
+    }
+    if (structured.kind === 'office_doc') {
+      return <OfficeDocViewer data={structured} className={className} />;
+    }
+    if (structured.kind === 'office_slides') {
+      return <OfficeSlidesViewer data={structured} className={className} />;
+    }
+  }
+
+  if (isTextLike) {
     if (loading) {
       return (
         <div className="flex flex-1 items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
@@ -132,8 +273,28 @@ export function FileViewer({
         </div>
       );
     }
+    if (kind === 'table' && parsedTable && !showingRaw) {
+      return (
+        <SpreadsheetViewer
+          data={parsedTable}
+          rawToggle={{ showingRaw, onToggle: () => setShowingRaw(true) }}
+          className={className}
+        />
+      );
+    }
     return (
       <div className={`flex min-h-0 flex-1 flex-col ${className ?? ''}`}>
+        {kind === 'table' && (
+          <div className="flex items-center justify-end border-b border-border/15 px-3 py-1">
+            <button
+              type="button"
+              onClick={() => setShowingRaw(false)}
+              className="rounded-md border border-border/25 px-2 py-0.5 text-[10.5px] text-muted-foreground hover:bg-white/5 hover:text-foreground"
+            >
+              Table view
+            </button>
+          </div>
+        )}
         {loadedText?.truncated && (
           <p className="border-b border-border/10 px-3 py-1 text-[10px] text-amber-300/80">
             Showing the first {Math.round(TEXT_PREVIEW_BYTES / 1024)} KB — the full file is still attached/downloadable.
@@ -146,21 +307,5 @@ export function FileViewer({
     );
   }
 
-  // Opaque binary (office docs, archives, parquet, ...): never pretend to render it.
-  return (
-    <div className={`flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center ${className ?? ''}`}>
-      <FileText size={28} className="text-muted-foreground/60" />
-      <p className="max-w-full break-all text-xs font-medium text-foreground">{name}</p>
-      <p className="text-[11px] text-muted-foreground">
-        This file type cannot be previewed inline{formatBytes(bytes) ? ` (${formatBytes(bytes)})` : ''}.
-      </p>
-      <a
-        href={url}
-        download={name}
-        className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-primary/15 px-3 py-1.5 text-[11.5px] font-medium text-foreground transition-colors hover:bg-primary/25"
-      >
-        <Download size={12} /> Open / download {name}
-      </a>
-    </div>
-  );
+  return <DownloadFallback name={name} url={url} bytes={bytes} className={className} />;
 }

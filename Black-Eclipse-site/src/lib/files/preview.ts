@@ -1,15 +1,27 @@
 // Client-safe file type classification + bounded text fetch for the universal
 // file viewer (workbench Open File, session attachments, local files).
 
-export type FilePreviewKind = 'image' | 'pdf' | 'audio' | 'video' | 'text' | 'binary';
+export type FilePreviewKind =
+  | 'image'
+  | 'pdf'
+  | 'audio'
+  | 'video'
+  | 'table'
+  | 'spreadsheet'
+  | 'office'
+  | 'text'
+  | 'binary';
 
 const IMAGE_EXT = new Set([
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg', 'tif', 'tiff',
 ]);
 const AUDIO_EXT = new Set(['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus']);
 const VIDEO_EXT = new Set(['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v']);
+const TABLE_EXT = new Set(['csv', 'tsv']);
+const SPREADSHEET_EXT = new Set(['xlsx', 'xlsm', 'xls', 'parquet']);
+const OFFICE_EXT = new Set(['docx', 'pptx']);
 const TEXT_EXT = new Set([
-  'txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'jsonl', 'ndjson', 'yaml', 'yml',
+  'txt', 'md', 'markdown', 'json', 'jsonl', 'ndjson', 'yaml', 'yml',
   'toml', 'ini', 'cfg', 'conf', 'log', 'xml', 'html', 'htm', 'css', 'scss', 'less',
   'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'py', 'rs', 'go', 'java', 'kt', 'c', 'h',
   'cpp', 'hpp', 'cs', 'rb', 'php', 'sh', 'bash', 'zsh', 'ps1', 'sql', 'r', 'ipynb',
@@ -37,6 +49,13 @@ export function fileMime(name: string, declared?: string | null): string {
   if (ext === 'wav') return 'audio/wav';
   if (ext === 'mp4') return 'video/mp4';
   if (ext === 'webm') return 'video/webm';
+  if (ext === 'csv') return 'text/csv';
+  if (ext === 'tsv') return 'text/tab-separated-values';
+  if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  if (ext === 'xlsm') return 'application/vnd.ms-excel.sheet.macroenabled.12';
+  if (ext === 'xls') return 'application/vnd.ms-excel';
+  if (ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (ext === 'pptx') return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
   if (TEXT_EXT.has(ext)) return 'text/plain';
   return 'application/octet-stream';
 }
@@ -48,6 +67,29 @@ export function filePreviewKind(name: string, declared?: string | null): FilePre
   if (mime.startsWith('image/') || IMAGE_EXT.has(ext)) return 'image';
   if (mime.startsWith('audio/') || AUDIO_EXT.has(ext)) return 'audio';
   if (mime.startsWith('video/') || VIDEO_EXT.has(ext)) return 'video';
+  if (
+    TABLE_EXT.has(ext)
+    || mime === 'text/csv'
+    || mime === 'text/tab-separated-values'
+  ) {
+    return 'table';
+  }
+  if (
+    SPREADSHEET_EXT.has(ext)
+    || mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    || mime === 'application/vnd.ms-excel.sheet.macroenabled.12'
+    || mime === 'application/vnd.ms-excel'
+    || mime === 'application/vnd.apache.parquet'
+  ) {
+    return 'spreadsheet';
+  }
+  if (
+    OFFICE_EXT.has(ext)
+    || mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    || mime === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  ) {
+    return 'office';
+  }
   if (
     mime.startsWith('text/')
     || mime === 'application/json'

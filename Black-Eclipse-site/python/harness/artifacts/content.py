@@ -211,6 +211,25 @@ def preview_kind(mime: str, category: ArtifactCategory, name: str = "") -> str:
         return "pdf"
     if lowered in ("text/csv", "text/tab-separated-values") or ext in ("csv", "tsv"):
         return "table"
+    if (
+        lowered in (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-excel.sheet.macroenabled.12",
+            "application/vnd.apache.parquet",
+        )
+        or ext in ("xlsx", "xlsm", "parquet")
+    ):
+        return "spreadsheet"
+    if (
+        lowered == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        or ext == "docx"
+    ):
+        return "office_doc"
+    if (
+        lowered == "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        or ext == "pptx"
+    ):
+        return "office_slides"
     if lowered in ("application/json", "application/x-ndjson") or ext in ("json", "ndjson"):
         return "json"
     if lowered == "text/markdown" or ext in ("md", "markdown"):
@@ -229,7 +248,10 @@ def preview_kind(mime: str, category: ArtifactCategory, name: str = "") -> str:
 #: Preview kinds a client may render inline. `html` is deliberately rendered in
 #: an isolated context by the client, never in the app origin.
 INLINE_PREVIEW_KINDS: frozenset[str] = frozenset(
-    {"image", "pdf", "table", "json", "markdown", "code", "text", "audio", "video", "html"}
+    {
+        "image", "pdf", "table", "spreadsheet", "office_doc", "office_slides",
+        "json", "markdown", "code", "text", "audio", "video", "html",
+    }
 )
 
 

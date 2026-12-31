@@ -63,9 +63,12 @@ export function AttachmentPreview({
           </div>
         </div>
         {preview.text !== undefined ? (
-          <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words px-4 py-3 text-[12.5px] leading-relaxed text-foreground/90">
-            {preview.text}
-          </pre>
+          <FileViewer
+            name={preview.name}
+            url={preview.url ?? ''}
+            text={preview.text}
+            bytes={preview.bytes}
+          />
         ) : preview.url ? (
           <FileViewer name={preview.name} url={preview.url} bytes={preview.bytes} />
         ) : null}

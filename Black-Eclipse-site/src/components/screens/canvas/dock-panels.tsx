@@ -326,7 +326,8 @@ export function FilesPanel() {
     setOpening(hit.path);
     const url = workspaceFileRawUrl(hit.path, rootId);
     try {
-      if (filePreviewKind(hit.name) === 'text') {
+      const previewKind = filePreviewKind(hit.name);
+      if (previewKind === 'text' || previewKind === 'table') {
         try {
           const result = await readWorkspaceFile(hit.path, rootId);
           clearLocalUrl();
@@ -337,7 +338,7 @@ export function FilesPanel() {
             text: result.content,
             truncated: false,
             bytes: hit.bytes ?? null,
-            mime: 'text/plain',
+            mime: fileMime(hit.name),
           });
           return;
         } catch {
