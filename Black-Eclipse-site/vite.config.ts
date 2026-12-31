@@ -55,11 +55,13 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
+          // Dynamic imports are already split into on-demand chunks by Rollup;
+          // forcing heavy engines (mermaid/monaco/tiptap/echarts) into named
+          // manual chunks hoisted Vite's preload helper into them and made the
+          // entry import/preload them at boot. Keep only these shared vendors.
           if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
             return 'vendor-react';
           }
-          if (id.includes('@radix-ui')) return 'vendor-radix';
-          if (id.includes('lucide-react')) return 'vendor-icons';
           if (
             id.includes('react-markdown') ||
             id.includes('remark-') ||
