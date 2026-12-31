@@ -72,15 +72,15 @@ function degrees(graph: LearningJourney): Map<string, number> {
 
 const PENDING_CANDIDATE_STATUSES = new Set(["new", "detected", "pending", "needs_review"]);
 
-/** Obsidian-style graph: every node is a glowing disc sized by importance. */
+/** Obsidian-style graph: every node is a disc sized gently by importance. */
 function nodeSize(kind: string, degree: number): number {
   const d = Math.sqrt(Math.max(0, degree));
-  if (kind === "skill") return Math.min(34, 15 + d * 5);
-  if (kind === "learning_candidate") return Math.min(22, 10 + d * 4);
-  if (kind === "correction" || kind === "mistake") return Math.min(15, 6 + d * 2.5);
-  if (kind === "promotion" || kind === "evaluation") return Math.min(13, 6 + d * 2);
+  if (kind === "skill") return Math.min(20, 10 + d * 3);
+  if (kind === "learning_candidate") return Math.min(16, 8 + d * 2.5);
+  if (kind === "correction" || kind === "mistake") return Math.min(11, 5.5 + d * 1.8);
+  if (kind === "promotion" || kind === "evaluation") return Math.min(10, 5 + d * 1.6);
   // Raw evidence: memory, session, execution, skill_version.
-  return Math.min(10, 4.5 + d * 1.6);
+  return Math.min(8, 4 + d * 1.2);
 }
 
 function isDimKind(kind: string): boolean {
@@ -114,24 +114,41 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
 }, ref) {
   const ref_ = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
-  // Tracks the accumulated roam zoom so "Fit" and label visibility can react.
+  const optionRef = useRef<echarts.EChartsOption | null>(null);
+  // Tracks the accumulated roam zoom so labels can hide on zoom-out and "Fit"
+  // can restore the viewport.
   const zoomRef = useRef(1);
   const labelsVisibleRef = useRef(true);
   const skipRoamEventRef = useRef(false);
+  const labelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const LABEL_ZOOM_THRESHOLD = 0.72;
 
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
 
-  const applyLabelVisibility = (chart: echarts.ECharts, visible: boolean) => {
-    if (labelsVisibleRef.current === visible) return;
-    labelsVisibleRef.current = visible;
-    // Merge only the label switches; this does not rebuild data or reset roam.
-    chart.setOption({
-      series: [{
-        label: { show: visible },
-        emphasis: { label: { show: visible } },
-      }],
-    });
+  const clearLabelTimer = () => {
+    if (labelTimerRef.current) {
+      clearTimeout(labelTimerRef.current);
+      labelTimerRef.current = null;
+    }
+  };
+
+  // Toggle labels after the gesture settles. Calling setOption synchronously
+  // inside `graphroam` resets the viewport mid-gesture and breaks zoom/drag.
+  const scheduleLabelVisibility = (chart: echarts.ECharts) => {
+    clearLabelTimer();
+    labelTimerRef.current = setTimeout(() => {
+      labelTimerRef.current = null;
+      const visible = zoomRef.current >= LABEL_ZOOM_THRESHOLD;
+      if (labelsVisibleRef.current === visible) return;
+      labelsVisibleRef.current = visible;
+      chart.setOption({
+        series: [{
+          label: { show: visible },
+          emphasis: { label: { show: visible } },
+        }],
+      });
+    }, 140);
   };
 
   useImperativeHandle(ref, () => {
@@ -149,28 +166,26 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
     return {
       zoomIn: () => {
         const chart = chartRef.current;
-        if (!chart) return;
+        if (!chart || zoomRef.current >= 4) return;
         roam(chart, 1.25);
-        zoomRef.current *= 1.25;
-        applyLabelVisibility(chart, zoomRef.current >= 0.72);
+        zoomRef.current = Math.min(4, zoomRef.current * 1.25);
+        scheduleLabelVisibility(chart);
       },
       zoomOut: () => {
         const chart = chartRef.current;
-        if (!chart) return;
-        roam(chart, 0.8);
-        zoomRef.current *= 0.8;
-        applyLabelVisibility(chart, zoomRef.current >= 0.72);
+        if (!chart || zoomRef.current <= 0.05) return;
+        roam(chart, 0.75);
+        zoomRef.current = Math.max(0.05, zoomRef.current * 0.75);
+        scheduleLabelVisibility(chart);
       },
       fit: () => {
         const chart = chartRef.current;
-        if (!chart) return;
-        if (zoomRef.current !== 1) {
-          roam(chart, 1 / zoomRef.current);
-          zoomRef.current = 1;
-        }
-        applyLabelVisibility(chart, true);
-        // Re-apply the option once so the viewport and layout fully reset.
-        chart.resize();
+        if (!chart || !optionRef.current) return;
+        clearLabelTimer();
+        zoomRef.current = 1;
+        labelsVisibleRef.current = true;
+        // Re-apply the option so both zoom and pan reset in one step.
+        chart.setOption(optionRef.current, { notMerge: true });
       },
     };
   }, []);
@@ -185,6 +200,7 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
     if (!ref_.current || graph.nodes.length === 0) return;
     const chart = chartRef.current ?? echarts.init(ref_.current, undefined, { renderer: "canvas" });
     chartRef.current = chart;
+    clearLabelTimer();
     zoomRef.current = 1;
     labelsVisibleRef.current = true;
 
@@ -223,7 +239,7 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
           distance: 7,
           color: isSkill ? "#f1f8e6" : "#c7cbd1",
           fontFamily: brandFont,
-          fontSize: isSkill ? 12 : 10,
+          fontSize: isSkill ? 11 : 10,
           fontWeight: isSkill ? ("bold" as const) : ("normal" as const),
           opacity: kindDimmed ? 0.22 : 1,
         },
@@ -278,7 +294,11 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
           layout: layout === "flow" ? "none" : "force",
           roam: true,
           draggable: true,
-          // Bounded force settings so a large graph stays responsive.
+          // Allow zooming all the way out to see the whole graph; cap zoom-in.
+          scaleLimit: { min: 0.05, max: 4 },
+          // Bounded force settings so a large graph stays responsive. A static
+          // layout (no live re-simulation) keeps node dragging and pan/zoom
+          // stable instead of fighting a constantly re-running force loop.
           ...(layout === "force"
             ? {
                 force: {
@@ -286,26 +306,24 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
                   edgeLength: [70, 170],
                   gravity: 0.1,
                   friction: 0.24,
-                  layoutAnimation: true,
+                  layoutAnimation: false,
                 },
               }
             : {}),
           // Obsidian graphs have no arrowheads — the Flow layout carries order.
           edgeSymbol: ["none", "none"] as [string, string],
           label: {
-            show: labelsVisibleRef.current,
+            show: true,
             position: "right",
             color: "#c7cbd1",
             fontFamily: brandFont,
             fontSize: 10,
             formatter: "{b}",
           },
-          // Keep labels visible at normal zoom; they are hidden explicitly
-          // once the user zooms far enough out.
           labelLayout: { hideOverlap: false },
           emphasis: {
             focus: "adjacency",
-            label: { show: labelsVisibleRef.current, color: "#ffffff", fontFamily: brandFont, fontSize: 11 },
+            label: { show: true, color: "#ffffff", fontFamily: brandFont, fontSize: 11 },
             lineStyle: { width: 1.5, opacity: 0.55 },
           },
           blur: { itemStyle: { opacity: 0.2 }, lineStyle: { opacity: 0.05 } },
@@ -315,6 +333,7 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
         },
       ],
     };
+    optionRef.current = option;
     chart.setOption(option, { notMerge: true });
 
     chart.off("click");
@@ -324,21 +343,24 @@ export const LearningGraphChart = forwardRef<LearningGraphHandle, {
       selectRef.current?.(p.data?._node ?? null);
     });
 
-    // Hide labels once zoomed out past the readability threshold (and bring
-    // them back when zooming in), matching Obsidian's graph behaviour.
+    // Track roam zoom only; never call setOption during a gesture, which
+    // would reset the layout/viewport and make zoom and drag feel broken.
     chart.off("graphroam");
     chart.on("graphroam", (params: unknown) => {
       if (skipRoamEventRef.current) return;
       const p = params as { zoom?: number };
       if (typeof p.zoom === "number" && Number.isFinite(p.zoom) && p.zoom > 0) {
-        zoomRef.current *= p.zoom;
+        zoomRef.current = Math.max(0.05, Math.min(4, zoomRef.current * p.zoom));
+        scheduleLabelVisibility(chart);
       }
-      applyLabelVisibility(chart, zoomRef.current >= 0.72);
     });
 
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref_.current);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      clearLabelTimer();
+    };
   }, [graph, degree, highlightKind, layout, flowPoints]);
 
   // Selection is applied through ECharts' highlight/downplay actions instead of

@@ -1,13 +1,22 @@
-'use client';
+"use client";
 
 // Shared filter toolbar for the Learning Journey provenance graph (sidebar
 // dialog + Learning Journey screen). All filtering is client-side over the
 // loaded, read-only graph payload; counts are derived, never fabricated.
 
-import { useMemo, useState } from 'react';
-import { Search } from '@/lib/icons';
-import { cn } from '@/lib/utils';
-import type { LearningJourney } from '@/lib/harness/skills-types';
+import { useMemo, useState } from "react";
+import { Search } from "@/lib/icons";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { LearningJourney } from "@/lib/harness/skills-types";
 import {
   DEFAULT_GRAPH_FILTER,
   GRAPH_DATE_RANGES,
@@ -20,8 +29,8 @@ import {
   type GraphDateRange,
   type GraphPresetId,
   type LearningGraphFilter,
-} from '@/lib/skills/graph-filter';
-import { KIND_COLOR, type GraphLayout } from './learning-graph';
+} from "@/lib/skills/graph-filter";
+import { KIND_COLOR, type GraphLayout } from "./learning-graph";
 
 export function useLearningGraphFilters(
   graph: LearningJourney | null,
@@ -51,7 +60,9 @@ function uniq(values: Array<string | null | undefined>): string[] {
 }
 
 const selectCls =
-  'h-9 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50';
+  "h-9 w-auto rounded-full border border-white/10 bg-white/[0.03] px-3 text-xs text-muted-foreground";
+
+const pillCls = "h-8 cursor-pointer rounded-full px-3 text-xs";
 
 export function LearningGraphFilters({
   graph,
@@ -107,62 +118,59 @@ export function LearningGraphFilters({
   };
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+    <div className="glass-card-subtle flex shrink-0 flex-col gap-2 rounded-2xl border border-white/10 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <div
-          className="inline-flex rounded-lg border border-white/10 bg-white/[0.02] p-0.5"
+          className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.02] p-1"
           role="group"
           aria-label="Graph lens"
         >
           {GRAPH_PRESETS.map((preset) => {
             const on = activePreset === preset.id;
             return (
-              <button
+              <Button
                 key={preset.id}
                 type="button"
+                size="sm"
+                variant={on ? "default" : "ghost"}
                 aria-pressed={on}
                 title={preset.hint}
                 onClick={() => applyPreset(preset.id)}
-                className={cn(
-                  'h-8 cursor-pointer rounded-md px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                  on
-                    ? 'bg-primary/15 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
+                className={cn(pillCls, !on && "text-muted-foreground hover:text-foreground")}
               >
                 {preset.label}
-              </button>
+              </Button>
             );
           })}
         </div>
 
         {layout && onLayoutChange && (
           <div
-            className="inline-flex rounded-lg border border-white/10 bg-white/[0.02] p-0.5"
+            className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.02] p-1"
             role="group"
             aria-label="Graph layout"
           >
-            {(['force', 'flow'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={layout === mode}
-                title={
-                  mode === 'force'
-                    ? 'Force layout — cluster exploration'
-                    : 'Flow layout — left-to-right provenance columns'
-                }
-                onClick={() => onLayoutChange(mode)}
-                className={cn(
-                  'h-8 cursor-pointer rounded-md px-3 text-xs capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                  layout === mode
-                    ? 'bg-white/[0.07] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {mode}
-              </button>
-            ))}
+            {(["force", "flow"] as const).map((mode) => {
+              const on = layout === mode;
+              return (
+                <Button
+                  key={mode}
+                  type="button"
+                  size="sm"
+                  variant={on ? "default" : "ghost"}
+                  aria-pressed={on}
+                  title={
+                    mode === "force"
+                      ? "Force layout — cluster exploration"
+                      : "Flow layout — left-to-right provenance columns"
+                  }
+                  onClick={() => onLayoutChange(mode)}
+                  className={cn(pillCls, "capitalize", !on && "text-muted-foreground hover:text-foreground")}
+                >
+                  {mode}
+                </Button>
+              );
+            })}
           </div>
         )}
 
@@ -171,147 +179,167 @@ export function LearningGraphFilters({
             size={14}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <Input
             value={filter.query}
-            onChange={(e) => set('query', e.target.value)}
+            onChange={(e) => set("query", e.target.value)}
             placeholder="Search label or id"
             aria-label="Search graph"
-            className="h-9 w-full rounded-lg border border-white/10 bg-white/[0.03] pl-9 pr-3 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-primary/50"
+            className="h-9 w-full rounded-full border-white/10 bg-white/[0.03] pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground/60"
           />
         </label>
 
         <div className="ml-auto flex items-center gap-3">
           <span className="font-mono text-[11px] text-muted-foreground">
-            Showing <span className="font-medium text-foreground">{filteredGraph.stats.nodeCount}</span> of{' '}
-            {graph.stats.nodeCount} nodes ·{' '}
-            <span className="font-medium text-foreground">{filteredGraph.stats.edgeCount}</span> of{' '}
+            Showing <span className="font-medium text-foreground">{filteredGraph.stats.nodeCount}</span> of{" "}
+            {graph.stats.nodeCount} nodes ·{" "}
+            <span className="font-medium text-foreground">{filteredGraph.stats.edgeCount}</span> of{" "}
             {graph.stats.edgeCount} edges
           </span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             disabled={!active}
             onClick={() => onChange(DEFAULT_GRAPH_FILTER)}
-            className="cursor-pointer rounded-md px-1.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+            className="h-7 cursor-pointer rounded-full px-2.5 text-[11px] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
           >
             Clear filters
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="space-y-2 border-t border-white/[0.06] pt-2">
+      <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-2">
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex rounded-lg border border-white/10 bg-white/[0.02] p-0.5"
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.02] p-1"
               role="group"
               aria-label="Created date range"
             >
-              {GRAPH_DATE_RANGES.map((range) => (
-                <button
-                  key={range.id}
-                  type="button"
-                  aria-pressed={filter.range === range.id}
-                  onClick={() => set('range', range.id as GraphDateRange)}
-                  className={cn(
-                    'h-8 cursor-pointer rounded-md px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                    filter.range === range.id
-                      ? 'bg-white/[0.07] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {range.label}
-                </button>
-              ))}
+              {GRAPH_DATE_RANGES.map((range) => {
+                const on = filter.range === range.id;
+                return (
+                  <Button
+                    key={range.id}
+                    type="button"
+                    size="sm"
+                    variant={on ? "default" : "ghost"}
+                    aria-pressed={on}
+                    onClick={() => set("range", range.id as GraphDateRange)}
+                    className={cn(pillCls, !on && "text-muted-foreground hover:text-foreground")}
+                  >
+                    {range.label}
+                  </Button>
+                );
+              })}
             </div>
 
             {statuses.length > 1 && (
-              <select
-                aria-label="Status"
-                value={statuses.includes(filter.status) ? filter.status : 'all'}
-                onChange={(e) => set('status', e.target.value)}
-                className={selectCls}
+              <Select
+                items={{
+                  all: "Any status",
+                  ...Object.fromEntries(statuses.map((status) => [status, status.replace(/_/g, " ")])),
+                }}
+                value={statuses.includes(filter.status) ? filter.status : "all"}
+                onValueChange={(value) => set("status", value ?? "all")}
               >
-                <option value="all">Any status</option>
-                {statuses.map((status) => (
-                  <option key={status} value={status}>
-                    {status.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="Status" className={selectCls}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any status</SelectItem>
+                  {statuses.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {status.replace(/_/g, " ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
 
             {scopes.length > 0 && (
-              <select
-                aria-label="Scope"
-                value={scopes.includes(filter.scope) ? filter.scope : 'all'}
-                onChange={(e) => set('scope', e.target.value)}
-                className={selectCls}
+              <Select
+                items={{
+                  all: "Any scope",
+                  ...Object.fromEntries(scopes.map((scope) => [scope, scope])),
+                }}
+                value={scopes.includes(filter.scope) ? filter.scope : "all"}
+                onValueChange={(value) => set("scope", value ?? "all")}
               >
-                <option value="all">Any scope</option>
-                {scopes.map((scope) => (
-                  <option key={scope} value={scope}>
-                    {scope}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="Scope" className={selectCls}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any scope</SelectItem>
+                  {scopes.map((scope) => (
+                    <SelectItem key={scope} value={scope}>
+                      {scope}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
 
             {relations.length > 0 && (
-              <select
-                aria-label="Relation"
-                value={relations.includes(filter.relation) ? filter.relation : 'all'}
-                onChange={(e) => set('relation', e.target.value)}
-                className={selectCls}
+              <Select
+                items={{
+                  all: "Any relation",
+                  ...Object.fromEntries(relations.map((relation) => [relation, relation.replace(/_/g, " ")])),
+                }}
+                value={relations.includes(filter.relation) ? filter.relation : "all"}
+                onValueChange={(value) => set("relation", value ?? "all")}
               >
-                <option value="all">Any relation</option>
-                {relations.map((relation) => (
-                  <option key={relation} value={relation}>
-                    {relation.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="Relation" className={selectCls}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any relation</SelectItem>
+                  {relations.map((relation) => (
+                    <SelectItem key={relation} value={relation}>
+                      {relation.replace(/_/g, " ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
 
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant={filter.connectedOnly ? "default" : "outline"}
               aria-pressed={filter.connectedOnly}
-              onClick={() => set('connectedOnly', !filter.connectedOnly)}
-              className={cn(
-                'inline-flex h-9 cursor-pointer items-center rounded-lg border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                filter.connectedOnly
-                  ? 'border-white/[0.12] bg-white/[0.055] text-foreground'
-                  : 'border-white/10 text-muted-foreground hover:bg-white/[0.03] hover:text-foreground',
-              )}
+              onClick={() => set("connectedOnly", !filter.connectedOnly)}
+              className="h-9 cursor-pointer rounded-full border-white/10 bg-white/[0.03] px-3 text-xs"
             >
               Connected only
-            </button>
+            </Button>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             {allKinds.map((kind) => {
               const on = selectedSet.has(kind);
               return (
-                <button
+                <Button
                   key={kind}
                   type="button"
+                  size="sm"
+                  variant={on ? "default" : "outline"}
                   aria-pressed={on}
                   onClick={() => toggleKind(kind)}
                   className={cn(
-                    'inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                    on
-                      ? 'border-white/[0.12] bg-white/[0.055] text-foreground'
-                      : 'border-transparent text-muted-foreground hover:bg-white/[0.03] hover:text-foreground',
+                    "h-8 cursor-pointer gap-2 rounded-full px-2.5 text-xs",
+                    !on && "border-white/10 bg-white/[0.02] text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                   )}
                 >
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: KIND_COLOR[kind] ?? '#94a3b8' }}
+                    style={{ backgroundColor: KIND_COLOR[kind] ?? "#94a3b8" }}
                     aria-hidden="true"
                   />
                   <span>{kindLabel(kind)}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
+                  <span className="font-mono text-[11px] opacity-70">
                     {kindCounts[kind] ?? 0}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
