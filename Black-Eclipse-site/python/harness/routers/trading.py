@@ -430,14 +430,18 @@ async def trading_position_modify(
     body: dict[str, Any] = Body(default={}),
     _: bool = Depends(require_operator),
 ) -> dict[str, Any]:
-    """Move a demo position's stop/target. Risk-reducing: no approval."""
+    """Move a position's stop/target; widening/removing needs confirmation or approval."""
     stop_loss = body.get("stopLoss")
     take_profit = body.get("takeProfit")
+    allow_risk = bool(body.get("confirmRiskIncrease") or body.get("allowRiskIncrease"))
+    approval_id = str(body.get("approvalId") or "").strip() or None
     try:
         return _brokers().modify_position(
             connection_id, ticket,
             stop_loss=float(stop_loss) if stop_loss is not None else None,
             take_profit=float(take_profit) if take_profit is not None else None,
+            allow_risk_increase=allow_risk,
+            approval_id=approval_id,
         )
     except (TypeError, ValueError):
         raise _refusal(
@@ -471,12 +475,13 @@ async def trading_order_modify(
     body: dict[str, Any] = Body(default={}),
     _: bool = Depends(require_operator),
 ) -> dict[str, Any]:
-    """Re-price/re-bracket a WORKING order. Risk-reducing: no approval."""
+    """Re-price/re-bracket a WORKING order; widening a stop needs confirmation."""
     values = {key: body.get(key) for key in ("price", "stopLoss", "takeProfit")}
     if all(value is None for value in values.values()):
         raise _refusal(
             TradeRefused("INVALID_REQUEST", "pass price, stopLoss and/or takeProfit")
         )
+    allow_risk = bool(body.get("confirmRiskIncrease") or body.get("allowRiskIncrease"))
     try:
         return _brokers().modify_order(
             connection_id,
@@ -488,6 +493,7 @@ async def trading_order_modify(
             take_profit=(
                 float(values["takeProfit"]) if values["takeProfit"] is not None else None
             ),
+            allow_risk_increase=allow_risk,
         )
     except (TypeError, ValueError):
         raise _refusal(

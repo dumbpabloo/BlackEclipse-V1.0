@@ -700,21 +700,15 @@ async def position_close(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
 
 
 async def position_modify(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
-    """Move a position's stop and/or target (no mandate, approval or arm)."""
+    """Move a position's stop/target; tightening is free, widening needs approval."""
     service = _service(ctx)
-    ticket = args.get("ticket")
-    stop_loss = args.get("stopLoss")
-    take_profit = args.get("takeProfit")
+    ticket, stop_loss, take_profit = args.get("ticket"), args.get("stopLoss"), args.get("takeProfit")
+    approval_id = str(args.get("approvalId") or "").strip() or None
     if ticket is None:
         return "Pass `ticket` for the position to modify.", {"status": "INVALID_ARGUMENTS"}
     if stop_loss is None and take_profit is None:
-        return (
-            "Pass `stopLoss` and/or `takeProfit` (a number, or 0 to remove it).",
-            {"status": "INVALID_STOPS"},
-        )
-    connection_id = _known_connection(
-        service, str(args.get("connectionId") or "").strip()
-    )
+        return "Pass `stopLoss` and/or `takeProfit`.", {"status": "INVALID_STOPS"}
+    connection_id = _known_connection(service, str(args.get("connectionId") or "").strip())
     try:
         if not connection_id:
             connection_id = _pick(service, {})
@@ -722,14 +716,20 @@ async def position_modify(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
             connection_id, ticket,
             stop_loss=float(stop_loss) if stop_loss is not None else None,
             take_profit=float(take_profit) if take_profit is not None else None,
+            approval_id=approval_id,
         )
     except ValueError as exc:
         return str(exc), {"status": "CONNECTION_REQUIRED"}
     except TradeRefused as exc:
-        return f"Modify refused ({exc.code}): {exc.message}", {
-            "status": "REFUSED",
-            "error": exc.to_dict(),
-        }
+        from .authorizer import maybe_request_stop_modify_approval  # noqa: PLC0415
+        pending = maybe_request_stop_modify_approval(service, ctx, exc)
+        if pending is not None:
+            return (
+                f"Modify requires operator approval ({exc.code}): {exc.message} "
+                f"(approvalId={pending.get('id')}).",
+                {"status": "APPROVAL_REQUIRED", "approval": pending, "error": exc.to_dict()},
+            )
+        return f"Modify refused ({exc.code}): {exc.message}", {"status": "REFUSED", "error": exc.to_dict()}
     detail = result.get("result") or {}
     if result.get("modified"):
         verify = "" if detail.get("verified") else (
@@ -1097,11 +1097,11 @@ def register_broker_tools(registry: Any) -> None:
     )
     _def(
         "position_modify",
-        "Move a position's stop loss and/or take profit (risk-reducing; no "
-        "approval, mandate or live arm). Pass `ticket` and `stopLoss`/`takeProfit`; "
-        "0 removes a level. Works on a demo or a live connection; the account mode "
-        "must match. The result is verified against the broker's stored bracket. A "
-        "wider stop increases risk — say so when you do it.",
+        "Move a position's stop loss and/or take profit. Tightening a stop, adding "
+        "a stop to an unprotected position, or changing only take profit needs no "
+        "approval, mandate or live arm. Widening or removing (<= 0) an existing "
+        "stop loss is blocked until an operator approves the pending approvalId. "
+        "The result is verified against the broker's stored bracket.",
         position_modify,
         {
             "type": "object",
@@ -1110,6 +1110,7 @@ def register_broker_tools(registry: Any) -> None:
                 "ticket": {"type": "integer"},
                 "stopLoss": {"type": "number"},
                 "takeProfit": {"type": "number"},
+                "approvalId": {"type": "string", "description": "Single-use operator approval id required to widen or remove an existing stop loss."},
             },
             "required": ["ticket"],
         },

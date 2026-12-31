@@ -425,10 +425,16 @@ def test_close_position_can_close_part_of_a_position(tmp_path):
 
 def test_modify_position_moves_the_bracket_without_a_mandate(tmp_path):
     FakeTradingAdapter.MODIFIED = []
-    service = _service(tmp_path)
-    result = service.modify_position(
-        _connection_id(service), 111, stop_loss=1.105, take_profit=1.12,
-    )
+    FakeTradingAdapter.POSITIONS = [
+        {"ticket": 111, "symbol": "EURUSD", "side": "buy", "stopLoss": 1.09},
+    ]
+    try:
+        service = _service(tmp_path)
+        result = service.modify_position(
+            _connection_id(service), 111, stop_loss=1.105, take_profit=1.12,
+        )
+    finally:
+        FakeTradingAdapter.POSITIONS = []
     assert result["modified"] is True
     assert FakeTradingAdapter.MODIFIED == [(111, 1.105, 1.12)]
 
@@ -443,10 +449,16 @@ def test_modify_position_needs_at_least_one_level(tmp_path):
 def test_modify_live_position_is_allowed_without_an_arm(tmp_path):
     """Risk-reducing verbs must still work after a live arm expires."""
     RealLiveAdapter.MODIFIED = []
-    service = _live_service(tmp_path)
-    result = service.modify_position(
-        _connection_id(service), 111, stop_loss=1.1, take_profit=1.12,
-    )
+    RealLiveAdapter.POSITIONS = [
+        {"ticket": 111, "symbol": "EURUSD", "side": "buy", "stopLoss": 1.09},
+    ]
+    try:
+        service = _live_service(tmp_path)
+        result = service.modify_position(
+            _connection_id(service), 111, stop_loss=1.1, take_profit=1.12,
+        )
+    finally:
+        RealLiveAdapter.POSITIONS = []
     assert result["modified"] is True
     assert RealLiveAdapter.MODIFIED == [(111, 1.1, 1.12)]
 

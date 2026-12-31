@@ -581,7 +581,12 @@ export async function closeBrokerPosition(
 export async function modifyBrokerPosition(
   connectionId: string,
   ticket: BrokerTicket,
-  levels: { stopLoss?: number; takeProfit?: number },
+  levels: {
+    stopLoss?: number;
+    takeProfit?: number;
+    confirmRiskIncrease?: boolean;
+    approvalId?: string;
+  },
 ): Promise<{ modified: boolean; result: Record<string, unknown> }> {
   return api<{ modified: boolean; result: Record<string, unknown> }>(
     `connections/${connectionId}/positions/${encodeURIComponent(String(ticket))}/modify`,

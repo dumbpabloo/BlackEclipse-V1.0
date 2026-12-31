@@ -1123,26 +1123,26 @@ class BrokerService:
     def modify_position(
         self, connection_id: str, ticket: Any, *,
         stop_loss: Optional[float] = None, take_profit: Optional[float] = None,
+        allow_risk_increase: bool = False, approval_id: Optional[str] = None,
     ) -> dict[str, Any]:
-        """Move a demo position's stop/target. Risk-reducing: no approval."""
+        """Move a position's stop/target; widening/removing requires approval."""
         from .positions import modify_position  # noqa: PLC0415
-
         return modify_position(
-            self, connection_id, ticket,
-            stop_loss=stop_loss, take_profit=take_profit,
+            self, connection_id, ticket, stop_loss=stop_loss, take_profit=take_profit,
+            allow_risk_increase=allow_risk_increase, approval_id=approval_id,
         )
 
     def modify_order(
         self, connection_id: str, ticket: Any, *,
-        price: Optional[float] = None,
-        stop_loss: Optional[float] = None, take_profit: Optional[float] = None,
+        price: Optional[float] = None, stop_loss: Optional[float] = None,
+        take_profit: Optional[float] = None, allow_risk_increase: bool = False,
     ) -> dict[str, Any]:
-        """Re-price/re-bracket a working order. Risk-reducing: no approval."""
+        """Re-price/re-bracket a working order; widening a stop is blocked."""
         from .positions import modify_order  # noqa: PLC0415
 
         return modify_order(
-            self, connection_id, ticket, price=price,
-            stop_loss=stop_loss, take_profit=take_profit,
+            self, connection_id, ticket, price=price, stop_loss=stop_loss,
+            take_profit=take_profit, allow_risk_increase=allow_risk_increase,
         )
 
     def symbol_info(self, connection_id: str, symbol: str) -> dict[str, Any]:

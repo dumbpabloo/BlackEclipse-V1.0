@@ -12235,3 +12235,30 @@ closed to the deterministic skeleton; tests
 `test_project_state.py`, `test_run_watch.py`, `test_history_compaction.py`,
 `src/lib/harness/code-runtime.test.ts`, `src/app/api/code/tasks/route.test.ts`
 and code screen tests; doc `docs/harness/coding-runtime.md`.
+
+## ADR-H385 - Stop-loss modifications are tighten-only unless operator-approved (amends ADR-H339)
+
+**Decision.** Amend ADR-H339 so `trade/positions.py::modify_position` (and
+`modify_order`) classifies every stop-loss edit against the broker's live
+position/order via `classify_stop_change`. Tightening a stop, adding a stop to
+an unprotected trade, or editing take-profit only remain approval-free,
+mandate-free and arm-free. Widening an existing stop or removing it (`<= 0`) is
+refused (`STOP_WIDEN_REQUIRES_APPROVAL` / `STOP_REMOVAL_REQUIRES_APPROVAL`,
+failing closed if the ticket cannot be verified) unless a single-use
+digest-bound `position_stop_widen` operator approval is consumed (via
+`approvalId`), or the direct operator HTTP route passes `confirmRiskIncrease:
+true`. The `position_modify` tool automatically opens a pending approval request
+when refused and accepts `approvalId` on retry; Graph Studio's
+`trading.broker_modify` stays tighten-only by default.
+
+**Why.** ADR-H339 exempted `position_modify` alongside `position_close` so an
+expired arm or exhausted mandate could never trap a position, leaving wider
+stops as a prompt warning. In practice, widening or zeroing a stop increases
+exposure (potentially unbounded) and must not be reachable autonomously by a bot
+or workflow without explicit operator approval.
+
+**Consequences.** Tightening stops and closing positions remain unblocked under
+all conditions. Widening or removing a stop requires a single-use approval bound
+to `(connectionId, ticket, currentStopLoss, stopLoss, takeProfit)`, audited via
+`modify_refused` events. Tests: `python/tests/test_stop_loss_guard.py`,
+`python/tests/test_broker_orders.py`.

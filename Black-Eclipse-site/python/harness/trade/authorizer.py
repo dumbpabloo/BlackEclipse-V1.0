@@ -276,14 +276,210 @@ def cooling_remaining(approval_row: dict[str, Any], guardrail: Any) -> int:
     return max(0, int(seconds - elapsed))
 
 
+STOP_MODIFY_APPROVAL_KIND = "position_stop_widen"
+STOP_MODIFY_APPROVAL_EFFECT = APPROVAL_EFFECT
+
+
+def stop_modify_request_key(connection_id: str, ticket: Any) -> str:
+    return f"trade:{connection_id}:position:{ticket}"
+
+
+def stop_modify_digest(
+    connection_id: str,
+    ticket: Any,
+    *,
+    current_stop_loss: Optional[float],
+    stop_loss: Optional[float],
+    take_profit: Optional[float],
+) -> str:
+    import hashlib  # noqa: PLC0415
+
+    payload = json.dumps(
+        {
+            "connectionId": str(connection_id),
+            "ticket": str(ticket),
+            "currentStopLoss": current_stop_loss,
+            "stopLoss": stop_loss,
+            "takeProfit": take_profit,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def request_stop_modify_approval(
+    approvals: Any,
+    connection_id: str,
+    ticket: Any,
+    *,
+    symbol: str = "",
+    side: str = "",
+    current_stop_loss: Optional[float],
+    stop_loss: Optional[float],
+    take_profit: Optional[float] = None,
+    classification: str = "widened",
+    run_id: str = "",
+    automation_id: str = "",
+) -> dict[str, Any]:
+    """Create (or reuse) a single-use approval to widen or remove a stop loss."""
+    if approvals is None:
+        raise TradeRefused(
+            "APPROVALS_UNAVAILABLE",
+            "the approval store is not available; refusing to widen or remove stop loss",
+            status_code=503,
+        )
+    req_key = stop_modify_request_key(connection_id, ticket)
+    digest = stop_modify_digest(
+        connection_id, ticket,
+        current_stop_loss=current_stop_loss,
+        stop_loss=stop_loss,
+        take_profit=take_profit,
+    )
+    target_label = "REMOVE (0)" if (stop_loss is None or stop_loss <= 0) else f"{stop_loss:g}"
+    summary = (
+        f"{'Remove' if classification == 'removed' else 'Widen'} stop loss on "
+        f"ticket {ticket}"
+        + (f" ({side.upper()} {symbol})" if symbol else "")
+        + f": {current_stop_loss:g} -> {target_label}"
+        if current_stop_loss is not None
+        else f"Modify stop loss on ticket {ticket} -> {target_label}"
+    )
+    affected = {
+        "connectionId": connection_id,
+        "ticket": ticket,
+        "symbol": symbol or None,
+        "side": side or None,
+        "classification": classification,
+        "currentStopLoss": current_stop_loss,
+        "requestedStopLoss": stop_loss,
+        "takeProfit": take_profit,
+        "automationId": automation_id or None,
+    }
+    try:
+        return approvals.request_kind(
+            kind=STOP_MODIFY_APPROVAL_KIND,
+            request_key=req_key,
+            digest=digest,
+            effect=STOP_MODIFY_APPROVAL_EFFECT,
+            run_id=run_id or None,
+            action_summary=summary,
+            affected_data=affected,
+            risk="high",
+            ttl_seconds=APPROVAL_TTL_SECONDS,
+        )
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        raise TradeRefused(
+            "APPROVAL_REQUEST_FAILED",
+            f"the stop-modification approval could not be created: {exc}",
+            status_code=503,
+        ) from exc
+
+
+def consume_stop_modify_approval(
+    approvals: Any,
+    approval_id: str,
+    connection_id: str,
+    ticket: Any,
+    *,
+    current_stop_loss: Optional[float],
+    stop_loss: Optional[float],
+    take_profit: Optional[float] = None,
+) -> dict[str, Any]:
+    """Verify and claim a single-use approval for THIS exact stop-loss edit."""
+    if approvals is None:
+        raise TradeRefused(
+            "APPROVALS_UNAVAILABLE",
+            "the approval store is unavailable",
+            status_code=503,
+        )
+    req_key = stop_modify_request_key(connection_id, ticket)
+    digest = stop_modify_digest(
+        connection_id, ticket,
+        current_stop_loss=current_stop_loss,
+        stop_loss=stop_loss,
+        take_profit=take_profit,
+    )
+    row = approvals.get(str(approval_id or ""))
+    if not row or row.get("kind") != STOP_MODIFY_APPROVAL_KIND:
+        raise TradeRefused(
+            "APPROVAL_NOT_FOUND",
+            "that stop-modification approval does not exist",
+            status_code=404,
+        )
+    if row.get("serverId") != req_key or row.get("argsDigest") != digest:
+        raise TradeRefused(
+            "APPROVAL_ORDER_MISMATCH",
+            "the approval was for a different position or stop level; request a fresh approval",
+            status_code=409,
+        )
+    status = str(row.get("status") or "")
+    if status != "approved":
+        raise TradeRefused(
+            "APPROVAL_NOT_APPROVED",
+            f"this stop-modification approval is {status or 'not approved'}; approve it first",
+            status_code=409,
+        )
+    try:
+        claimed = approvals.consume_kind(
+            kind=STOP_MODIFY_APPROVAL_KIND,
+            request_key=req_key,
+            digest=digest,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise TradeRefused(
+            "APPROVAL_CONSUME_FAILED",
+            f"the approval could not be claimed: {exc}",
+            status_code=503,
+        ) from exc
+    if not claimed or claimed.get("id") != approval_id:
+        raise TradeRefused(
+            "APPROVAL_USED",
+            "this stop-modification approval is expired or was already used",
+            status_code=409,
+        )
+    return claimed
+
+
+def maybe_request_stop_modify_approval(
+    service: Any, ctx: Any, exc: TradeRefused,
+) -> Optional[dict[str, Any]]:
+    """When a stop edit was refused for widening/removal, open a pending approval."""
+    if exc.code not in ("STOP_WIDEN_REQUIRES_APPROVAL", "STOP_REMOVAL_REQUIRES_APPROVAL"):
+        return None
+    approvals = getattr(service, "approvals", None) or getattr(ctx, "approvals", None)
+    if approvals is None:
+        return None
+    d = exc.detail or {}
+    convo = str(getattr(ctx, "conversation_id", "") or "")
+    auto_id = convo[4:] if convo.startswith("bot-") else ""
+    try:
+        return request_stop_modify_approval(
+            approvals, str(d.get("connectionId") or ""), d.get("ticket"),
+            symbol=str(d.get("symbol") or ""), side=str(d.get("side") or ""),
+            current_stop_loss=d.get("currentStopLoss"),
+            stop_loss=d.get("requestedStopLoss"), take_profit=d.get("takeProfit"),
+            classification=str(d.get("classification") or "widened"),
+            run_id=str(getattr(ctx, "run_id", "") or ""), automation_id=auto_id,
+        )
+    except TradeRefused:
+        return None
+
+
 __all__ = [
     "APPROVAL_KIND",
+    "STOP_MODIFY_APPROVAL_KIND",
     "approval_view",
     "consume_approval",
+    "consume_stop_modify_approval",
     "cooling_remaining",
     "evaluate_guardrails",
+    "maybe_request_stop_modify_approval",
     "money_intent_for",
     "order_summary",
     "request_approval",
+    "request_stop_modify_approval",
+    "stop_modify_digest",
+    "stop_modify_request_key",
     "verify_approval",
 ]

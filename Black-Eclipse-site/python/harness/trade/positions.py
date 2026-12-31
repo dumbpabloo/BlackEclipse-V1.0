@@ -17,9 +17,11 @@ of pretending a partial failure succeeded.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Optional
 
 from .adapter import AdapterUnavailable
+from .authorizer import consume_stop_modify_approval
 from .model import TradeRefused, ticket_ref
 
 
@@ -159,24 +161,222 @@ def close_positions(
     }
 
 
+def _finite_stop(value: Any) -> Optional[float]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def classify_stop_change(
+    side: Any,
+    current_stop: Any,
+    new_stop: Optional[float],
+) -> dict[str, Any]:
+    """Classify a stop-loss edit as risk-reducing/neutral or risk-increasing.
+
+    Tightening a stop or adding a stop to an unprotected position reduces risk
+    and stays approval-free. Widening an existing stop or removing it (<= 0)
+    increases risk and requires explicit operator approval.
+    """
+    if new_stop is None:
+        return {
+            "classification": "unchanged",
+            "riskIncreasing": False,
+            "code": "",
+            "reason": "",
+            "currentStop": _finite_stop(current_stop),
+            "requestedStop": None,
+        }
+    requested = _finite_stop(new_stop)
+    if requested is None:
+        raise TradeRefused("INVALID_STOPS", "stopLoss must be a finite number", status_code=400)
+    raw_current = _finite_stop(current_stop)
+    current = raw_current if (raw_current is not None and raw_current > 0) else None
+    if current is None:
+        kind = "added" if requested > 0 else "unchanged"
+        return {
+            "classification": kind,
+            "riskIncreasing": False,
+            "code": "",
+            "reason": "",
+            "currentStop": None,
+            "requestedStop": requested,
+        }
+    if requested <= 0:
+        return {
+            "classification": "removed",
+            "riskIncreasing": True,
+            "code": "STOP_REMOVAL_REQUIRES_APPROVAL",
+            "reason": (
+                f"removing the existing stop loss ({current:g} -> {requested:g}) "
+                "increases risk and requires operator approval"
+            ),
+            "currentStop": current,
+            "requestedStop": requested,
+        }
+    if math.isclose(requested, current, rel_tol=1e-12, abs_tol=1e-12):
+        return {
+            "classification": "unchanged",
+            "riskIncreasing": False,
+            "code": "",
+            "reason": "",
+            "currentStop": current,
+            "requestedStop": requested,
+        }
+    norm_side = str(side or "").strip().lower()
+    if norm_side in ("buy", "long"):
+        if requested > current:
+            return {
+                "classification": "tightened",
+                "riskIncreasing": False,
+                "code": "",
+                "reason": "",
+                "currentStop": current,
+                "requestedStop": requested,
+            }
+        return {
+            "classification": "widened",
+            "riskIncreasing": True,
+            "code": "STOP_WIDEN_REQUIRES_APPROVAL",
+            "reason": (
+                f"widening the LONG stop loss ({current:g} -> {requested:g}) "
+                "increases risk and requires operator approval"
+            ),
+            "currentStop": current,
+            "requestedStop": requested,
+        }
+    if norm_side in ("sell", "short"):
+        if requested < current:
+            return {
+                "classification": "tightened",
+                "riskIncreasing": False,
+                "code": "",
+                "reason": "",
+                "currentStop": current,
+                "requestedStop": requested,
+            }
+        return {
+            "classification": "widened",
+            "riskIncreasing": True,
+            "code": "STOP_WIDEN_REQUIRES_APPROVAL",
+            "reason": (
+                f"widening the SHORT stop loss ({current:g} -> {requested:g}) "
+                "increases risk and requires operator approval"
+            ),
+            "currentStop": current,
+            "requestedStop": requested,
+        }
+    return {
+        "classification": "unknown_side",
+        "riskIncreasing": True,
+        "code": "STOP_GUARD_UNVERIFIED",
+        "reason": (
+            f"cannot verify stop-loss direction for unknown position side {side!r}; "
+            "refusing without operator approval"
+        ),
+        "currentStop": current,
+        "requestedStop": requested,
+    }
+
+
+def _find_ticket_row(rows: Any, ticket: Any) -> Optional[dict[str, Any]]:
+    wanted = ticket_ref(ticket)
+    for row in rows or ():
+        if not isinstance(row, dict):
+            continue
+        raw_ticket = row.get("ticket")
+        if raw_ticket in (None, ""):
+            continue
+        try:
+            if ticket_ref(raw_ticket) == wanted:
+                return row
+        except TradeRefused:
+            continue
+    return None
+
+
 def modify_position(
     service: Any, connection_id: str, ticket: Any, *,
     stop_loss: Optional[float] = None, take_profit: Optional[float] = None,
+    allow_risk_increase: bool = False,
+    approval_id: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Move a position's stop and/or target. No approval, no mandate.
+    """Move a position's stop and/or target.
 
-    A wider stop can increase risk, so the tool text warns; the broker still enforces
-    its own stops distance and the result is verified against the stored bracket.
+    Tightening a stop, adding a stop to an unprotected position, or changing
+    only take profit is risk-reducing and needs no approval or mandate.
+    Widening an existing stop or removing it (<= 0) is refused unless a
+    single-use `position_stop_widen` approval is consumed or `allow_risk_increase`
+    is explicitly set by an operator-confirmed route.
     """
     if stop_loss is None and take_profit is None:
         raise TradeRefused(
             "INVALID_STOPS", "pass stopLoss and/or takeProfit", status_code=400
         )
+    if stop_loss is not None and _finite_stop(stop_loss) is None:
+        raise TradeRefused("INVALID_STOPS", "stopLoss must be a finite number", status_code=400)
+    ref = ticket_ref(ticket)
     connection, adapter = _execution_adapter(service, connection_id, "modifying")
     try:
+        if stop_loss is not None:
+            try:
+                rows = adapter.positions()
+            except AdapterUnavailable as exc:
+                raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
+            position = _find_ticket_row(rows, ref)
+            if position is None:
+                if not allow_risk_increase:
+                    service.connections.record_event(
+                        connection.id, "modify_refused", "rejected",
+                        {"ticket": ref, "code": "POSITION_NOT_FOUND", "requestedStopLoss": stop_loss},
+                    )
+                    raise TradeRefused(
+                        "POSITION_NOT_FOUND",
+                        f"no open position with ticket {ref}; cannot verify stop-loss direction",
+                        status_code=404,
+                        detail={"ticket": ref, "requestedStopLoss": stop_loss},
+                    )
+            else:
+                check = classify_stop_change(
+                    position.get("side"), position.get("stopLoss"), stop_loss,
+                )
+                if check["riskIncreasing"]:
+                    if approval_id:
+                        consume_stop_modify_approval(
+                            getattr(service, "approvals", None),
+                            approval_id,
+                            connection.id,
+                            ref,
+                            current_stop_loss=check["currentStop"],
+                            stop_loss=stop_loss,
+                            take_profit=take_profit,
+                        )
+                    elif not allow_risk_increase:
+                        detail = {
+                            "ticket": ref,
+                            "connectionId": connection.id,
+                            "symbol": str(position.get("symbol") or ""),
+                            "side": str(position.get("side") or ""),
+                            "classification": check["classification"],
+                            "currentStopLoss": check["currentStop"],
+                            "requestedStopLoss": stop_loss,
+                            "takeProfit": take_profit,
+                        }
+                        service.connections.record_event(
+                            connection.id, "modify_refused", "rejected",
+                            {"code": check["code"], **detail},
+                        )
+                        raise TradeRefused(
+                            check["code"], check["reason"],
+                            status_code=403, detail=detail,
+                        )
         try:
             result = adapter.modify_position(
-                ticket_ref(ticket), stop_loss=stop_loss, take_profit=take_profit,
+                ref, stop_loss=stop_loss, take_profit=take_profit,
             )
         except AdapterUnavailable as exc:
             raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
@@ -186,7 +386,7 @@ def modify_position(
         connection.id,
         "modify",
         "ok" if result.get("ok") else "rejected",
-        {"ticket": ticket_ref(ticket), "retcode": result.get("retcode"),
+        {"ticket": ref, "retcode": result.get("retcode"),
          "stopLoss": result.get("stopLoss"),
          "takeProfit": result.get("takeProfit"),
          "verified": result.get("verified")},
@@ -204,24 +404,53 @@ def modify_order(
     price: Optional[float] = None,
     stop_loss: Optional[float] = None,
     take_profit: Optional[float] = None,
+    allow_risk_increase: bool = False,
 ) -> dict[str, Any]:
-    """Change a WORKING order's price/bracket. Risk-reducing: no approval.
+    """Change a WORKING order's price/bracket. Tighten-only stop guard applies.
 
-    Like `modify_position`, re-pricing or re-bracketing a pending order can only
-    reduce or re-scope exposure, so it needs no mandate, approval or live arm —
-    an expired arm must never leave a stale order unpriced. The order's own
-    ticket is the join key, the connection and account modes must agree, and the
-    adapter reads the order back before claiming it stored the change.
+    Re-pricing or tightening a pending order's stop needs no mandate, approval
+    or live arm — an expired arm must never leave a stale order unpriced.
+    Widening or removing an existing stop on a working order is refused unless
+    `allow_risk_increase` is explicitly set.
     """
     if price is None and stop_loss is None and take_profit is None:
         raise TradeRefused(
             "INVALID_REQUEST", "pass price, stopLoss and/or takeProfit", status_code=400
         )
+    ref = ticket_ref(ticket)
     connection, adapter = _execution_adapter(service, connection_id, "modifying")
     try:
+        if stop_loss is not None and not allow_risk_increase:
+            try:
+                orders = adapter.orders()
+            except AdapterUnavailable as exc:
+                raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
+            order = _find_ticket_row(orders, ref)
+            if order is not None:
+                check = classify_stop_change(
+                    order.get("side"), order.get("stopLoss"), stop_loss,
+                )
+                if check["riskIncreasing"]:
+                    detail = {
+                        "ticket": ref,
+                        "connectionId": connection.id,
+                        "symbol": str(order.get("symbol") or ""),
+                        "side": str(order.get("side") or ""),
+                        "classification": check["classification"],
+                        "currentStopLoss": check["currentStop"],
+                        "requestedStopLoss": stop_loss,
+                    }
+                    service.connections.record_event(
+                        connection.id, "modify_order_refused", "rejected",
+                        {"code": check["code"], **detail},
+                    )
+                    raise TradeRefused(
+                        check["code"], check["reason"],
+                        status_code=403, detail=detail,
+                    )
         try:
             result = adapter.modify_order(
-                ticket_ref(ticket), price=price,
+                ref, price=price,
                 stop_loss=stop_loss, take_profit=take_profit,
             )
         except AdapterUnavailable as exc:
@@ -232,7 +461,7 @@ def modify_order(
         connection.id,
         "modify-order",
         "ok" if result.get("ok") else "rejected",
-        {"ticket": ticket_ref(ticket), "retcode": result.get("retcode"),
+        {"ticket": ref, "retcode": result.get("retcode"),
          "price": result.get("price"), "verified": result.get("verified")},
     )
     return {
@@ -243,4 +472,10 @@ def modify_order(
     }
 
 
-__all__ = ["close_position", "close_positions", "modify_position", "modify_order"]
+__all__ = [
+    "classify_stop_change",
+    "close_position",
+    "close_positions",
+    "modify_position",
+    "modify_order",
+]
