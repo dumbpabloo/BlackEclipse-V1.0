@@ -15,7 +15,7 @@ export type { Autonomy, BudgetProfile, CodeApproval, CodePlan, CodePreview, Code
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    headers: init.body ? { 'Content-Type': 'application/json', ...(init.headers ?? {}) } : init.headers,
   });
   const body = (await res.json().catch(() => ({}))) as T & { error?: string; detail?: string };
   if (!res.ok) throw new Error(body.error ?? body.detail ?? `request failed (${res.status})`);
@@ -23,14 +23,11 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /**
- * The loopback base for the workspace picker. A page served from `localhost`
- * uses `127.0.0.1` (a separate connection pool) so a wedged localhost keep-alive
- * socket cannot freeze folder browsing. Other hosts use same-origin paths.
+ * The workspace routes always live on the same origin as the app. A page
+ * served from `localhost` must NOT cross over to `127.0.0.1`: loopback
+ * servers reject that cross-origin preflight (403) and the picker goes blank.
  */
 function workspaceBase(): string {
-  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-    return `http://127.0.0.1:${window.location.port || '3000'}`;
-  }
   return '';
 }
 

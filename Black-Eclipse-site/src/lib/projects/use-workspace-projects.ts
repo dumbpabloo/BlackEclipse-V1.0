@@ -185,15 +185,16 @@ export function useWorkspaceProjects(options: {
     try {
       if (mode === 'chat' && !chatId) {
         if (rootId) {
-          const root = roots.find((item) => item.id === rootId);
-          const value = { rootId, path: root?.path ?? '' };
-          setPending(value);
           // Sticky default before the chat exists: the first message will bind
           // the pending root, and new chats / Builds should already start there.
-          await callJson('/api/workspace/roots/select', {
+          // Resolve the approved root from the response (not the possibly stale
+          // closure list) so a freshly-added project keeps its real path.
+          const res = await callJson<{ selected?: TrustedRoot | null }>('/api/workspace/roots/select', {
             method: 'POST',
             body: JSON.stringify({ rootId }),
           });
+          const root = res.selected ?? roots.find((item) => item.id === rootId) ?? null;
+          setPending({ rootId, path: root?.path ?? '' });
           await load();
         } else {
           setPending(null);

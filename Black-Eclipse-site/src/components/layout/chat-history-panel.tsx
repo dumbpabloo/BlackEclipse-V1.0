@@ -1074,8 +1074,11 @@ export function ChatHistoryPanel({
                 setProjectCollapsed(DEFAULT_PROJECT_ID, false);
               }
             }
-            void refreshProjects();
-            if (onNewChatInProject) onNewChatInProject(root.id);
+            // Refresh first so the new root exists in the store before the new
+            // chat reads its path from the pending project.
+            void refreshProjects().finally(() => {
+              if (onNewChatInProject) onNewChatInProject(root.id);
+            });
           }}
           approveLabel={pickingParentId ? 'Add sub-project' : 'Add project'}
         />

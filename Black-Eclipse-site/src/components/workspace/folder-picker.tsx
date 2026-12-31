@@ -145,6 +145,7 @@ export function FolderPicker({
   const [createError, setCreateError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
   const firstLoad = useRef(false);
+  const loadSeq = useRef(0);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [roots, setRoots] = useState<TrustedRoot[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
@@ -166,20 +167,24 @@ export function FolderPicker({
   }, []);
 
   const load = useCallback(async (target?: string) => {
+    const seq = ++loadSeq.current;
     setBusy(true);
     setError(null);
     setCreated(null);
     try {
       const result = await browseFolders(target);
+      if (seq !== loadSeq.current) return;
       setPath(result.path);
       setPathInput(result.path ?? '');
       setEntries(result.entries);
       setParent(result.parent);
       setError(result.reason);
     } catch (err) {
+      if (seq !== loadSeq.current) return;
+      setEntries([]);
       setError(browseErrorMessage(err, t('editor.listFailed')));
     } finally {
-      setBusy(false);
+      if (seq === loadSeq.current) setBusy(false);
     }
   }, [t]);
 
@@ -218,7 +223,8 @@ export function FolderPicker({
     const previous = document.activeElement as HTMLElement | null;
     const items = () => Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((node) => node.offsetParent !== null);
     const pathField = el.querySelector<HTMLInputElement>('input[aria-label="Folder path"]');
-    (pathField ?? items()[0])?.focus();
+    const createField = el.querySelector<HTMLInputElement>('#folder-create-name');
+    (createField ?? pathField ?? items()[0])?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -255,6 +261,7 @@ export function FolderPicker({
         ? prev.map((r) => (r.id === root.id ? root : r))
         : [...prev, root]));
       if (selectGlobally) await selectTrustedRoot(root.id);
+      setBusy(false);
       onApproved(root);
     } catch (err) {
       setError(browseErrorMessage(err, t('editor.listFailed')));
@@ -269,7 +276,7 @@ export function FolderPicker({
 
   const create = useCallback(async () => {
     const name = newName.trim();
-    if (!path || !name) return;
+    if (!path || !name || busy || creating) return;
     setCreating(true);
     setCreateError(null);
     setCreated(null);
@@ -285,13 +292,13 @@ export function FolderPicker({
     } finally {
       setCreating(false);
     }
-  }, [newName, path, load]);
+  }, [newName, path, load, busy, creating]);
 
   // Project variant, Create a folder tab: create the child, approve it as a
   // trusted root and hand it straight to the caller (one step, no second click).
   const createAndApprove = useCallback(async () => {
     const name = createName.trim();
-    if (!path || !name || creating) return;
+    if (!path || !name || busy || creating) return;
     setCreating(true);
     setCreateError(null);
     try {
@@ -302,12 +309,13 @@ export function FolderPicker({
         ? prev.map((r) => (r.id === root.id ? root : r))
         : [...prev, root]));
       if (selectGlobally) await selectTrustedRoot(root.id);
+      setCreating(false);
       onApproved(root);
     } catch (err) {
       setCreateError(err instanceof Error && err.message ? err.message : 'That project folder could not be created.');
       setCreating(false);
     }
-  }, [createName, creating, path, selectGlobally, onApproved]);
+  }, [createName, creating, path, selectGlobally, onApproved, busy]);
 
   const folders = entries.filter((entry) => entry.isDir);
 
@@ -501,6 +509,24 @@ export function FolderPicker({
 
         {isProject && mode === 'create' ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            {busy && !path && (
+              <div className="mb-3 flex items-center gap-2 rounded-xl border border-border/40 bg-white/[0.025] px-3 py-2.5 text-[11.5px] text-muted-foreground">
+                <Loader2 size={13} className="animate-spin" /> Reading folder…
+              </div>
+            )}
+            {error && (
+              <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-2.5">
+                <p className="min-w-0 flex-1 text-[11.5px] text-amber-300/90">{error}</p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void load(path ?? undefined)}
+                  className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-40"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             <div className="flex flex-col gap-3 rounded-[13px] border border-border/40 bg-white/[0.025] p-3.5">
               <div>
                 <label htmlFor="folder-create-name" className="mb-1.5 block text-[10.5px] text-muted-foreground/70">
@@ -557,7 +583,7 @@ export function FolderPicker({
               />
               <button
                 type="button"
-                disabled={!newName.trim() || !path || creating}
+                disabled={!newName.trim() || !path || creating || busy}
                 onClick={() => void create()}
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary/90 px-3 text-[11.5px] font-medium text-primary-foreground transition-colors hover:bg-primary disabled:opacity-40"
               >
@@ -653,7 +679,7 @@ export function FolderPicker({
               </button>
               <button
                 type="button"
-                disabled={!path || !createName.trim() || creating}
+                disabled={!path || !createName.trim() || creating || busy}
                 onClick={() => void createAndApprove()}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
               >
