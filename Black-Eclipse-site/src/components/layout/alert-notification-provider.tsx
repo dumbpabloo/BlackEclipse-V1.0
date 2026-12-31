@@ -27,6 +27,8 @@
 // exists exactly once.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { X } from '@/lib/icons';
 import { ALERT_NOTIFY_EVENT, isEnabled, showAlertNotification } from '@/lib/alerts/browser-notifier';
 import { seedSeen, selectNewEvents, type LiveAlertEvent } from '@/lib/alerts/event-diff';
 import { isSoundName, sound } from '@/lib/sounds';
@@ -160,20 +162,24 @@ export function AlertNotificationProvider() {
         <div
           key={t.id}
           role="alert"
-          className="pointer-events-auto w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 dark:border-white/5 glass-card-strong shadow-lg p-3.5 animate-fade-in-up"
+          className="pointer-events-auto relative w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 dark:border-white/5 glass-card-strong shadow-lg p-3.5 pr-10 animate-fade-in-up"
         >
           <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
             {t.title}
           </p>
           <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{t.body}</p>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-            className="absolute top-2 right-3 text-muted-foreground hover:text-foreground text-xs cursor-pointer"
-            aria-label="Dismiss"
+            className="absolute right-2 top-2 h-6 w-6 cursor-pointer rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+            aria-label="Dismiss notification"
+            title="Dismiss"
           >
-            ×
-          </button>
+            <X size={12} />
+          </Button>
         </div>
       ))}
     </div>

@@ -20,6 +20,7 @@ import {
   X,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { openExternal } from '@/lib/desktop/external';
 import {
   totalUnread,
@@ -118,16 +119,18 @@ export function NotificationCenter() {
   // SSR and hydration agree (badge starts at 0 until the ledger hydrates).
   return (
     <div ref={rootRef} className="relative shrink-0">
-      <button
+      <Button
         ref={triggerRef}
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={() => setOpen((v) => !v)}
         aria-label={unread > 0 ? `Notifications — ${unread} unread` : 'Notifications'}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={unread > 0 ? `${unread} unread notification${unread === 1 ? '' : 's'}` : 'Notifications'}
         className={cn(
-          'relative grid h-8 w-8 place-items-center rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+          'relative h-8 w-8 cursor-pointer rounded-full',
           open
             ? 'bg-foreground/[0.08] text-foreground'
             : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
@@ -139,7 +142,7 @@ export function NotificationCenter() {
             {unread > 9 ? '9+' : unread}
           </span>
         )}
-      </button>
+      </Button>
 
       {open && (
         <div
@@ -160,23 +163,27 @@ export function NotificationCenter() {
             </div>
             <div className="ml-auto flex items-center gap-1">
               {unread > 0 && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => useNotificationsStore.getState().markAllRead()}
-                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[11px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  className="h-7 cursor-pointer gap-1.5 rounded-full px-2.5 text-[11px] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
                   title="Mark every notification read"
                 >
                   <Check size={12} /> Mark all read
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => close(true)}
                 aria-label="Close notifications"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                className="h-7 w-7 cursor-pointer rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
               >
                 <X size={14} />
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -274,17 +281,19 @@ export function NotificationCenter() {
 
           {/* Footer */}
           <div className="flex items-center justify-end border-t border-border/20 px-4 py-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 window.dispatchEvent(new CustomEvent('be:navigate', { detail: { tab: 'alerts' } }));
                 useNotificationsStore.getState().markTabRead('alerts');
                 close();
               }}
-              className="cursor-pointer text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              className="h-7 cursor-pointer rounded-full border-white/10 bg-white/[0.03] px-3 text-[11px] hover:bg-white/[0.07]"
             >
               Open Alerts
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -304,19 +313,19 @@ function FilterChip({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      size="sm"
+      variant={active ? "default" : "ghost"}
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-        active
-          ? 'bg-foreground/[0.07] font-medium text-foreground'
-          : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground',
+        'h-7 shrink-0 cursor-pointer gap-1.5 rounded-full px-2.5 text-[11px]',
+        !active && 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground',
       )}
     >
       <span>{label}</span>
-      <span className="font-mono text-[10px] text-muted-foreground">{count}</span>
-    </button>
+      <span className={cn('font-mono text-[10px]', active ? 'opacity-70' : 'text-muted-foreground')}>{count}</span>
+    </Button>
   );
 }
