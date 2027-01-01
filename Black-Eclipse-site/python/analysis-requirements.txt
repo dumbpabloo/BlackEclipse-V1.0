@@ -15,10 +15,10 @@
 # uses the same interpreter on a Windows install). Without it a chart still
 # falls back to the drawn PNG, but the interactive chart is unavailable — so it
 # belongs in the stack that guarantees "charts work out of the box".
-numpy>=2.5.5
+numpy>=2.6.0
 pandas>=3.1.2
 Pillow>=13.0.0
 matplotlib>=3.11.2
 seaborn>=0.13.2,<1
 mplfinance>=0.12.10b0,<1
-plotly>=7.2.0
+plotly>=7.3.0
