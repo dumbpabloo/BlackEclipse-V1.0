@@ -129,9 +129,35 @@ class _Capture(io.TextIOBase):
         return text + ("\\n[output truncated]" if self.truncated else "")
 
 
+def _json_safe(value, _active=None):
+    import math as _math
+    if _active is None:
+        _active = set()
+    if isinstance(value, float):
+        return value if _math.isfinite(value) else None
+    if isinstance(value, dict):
+        if id(value) in _active:
+            return "[Circular]"
+        _active.add(id(value))
+        try:
+            return {str(k): _json_safe(v, _active) for k, v in value.items()}
+        finally:
+            _active.remove(id(value))
+    if isinstance(value, (list, tuple)):
+        if id(value) in _active:
+            return "[Circular]"
+        _active.add(id(value))
+        try:
+            return [_json_safe(v, _active) for v in value]
+        finally:
+            _active.remove(id(value))
+    return value
+
+
 def _bound_outputs(outputs):
     if not isinstance(outputs, dict):
         outputs = {"result": outputs}
+    outputs = _json_safe(outputs)
     out = {}
     for key, value in list(outputs.items())[:50]:
         try:
@@ -150,6 +176,7 @@ def _bound_outputs(outputs):
 
 
 def _write(response_path, payload):
+    payload = _json_safe(payload)
     text = json.dumps(payload, ensure_ascii=False, default=str)
     if len(text.encode("utf-8")) > _MAX_RESPONSE_BYTES:
         text = json.dumps({

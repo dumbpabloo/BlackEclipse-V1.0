@@ -11,6 +11,8 @@ import { useNotebook } from '@/components/chat/notebook-provider';
 import type { ComputedFigureBlock } from '@/lib/response/contract';
 import { Code, Loader2, Maximize2, Minimize2, X } from '@/lib/icons';
 import { PlotlyChart, type PlotlyFigure } from '@/components/charts/plotly-chart';
+import { useThemeStore } from '@/lib/theme/store';
+import { chartSurface } from '@/lib/chart-surface';
 import { cn } from '@/lib/utils';
 
 export interface ComputedFigureViewProps {
@@ -52,6 +54,8 @@ export function ComputedFigureView({
 }: ComputedFigureViewProps) {
   const [focused, setFocused] = useState(false);
   const [notebookBusy, setNotebookBusy] = useState(false);
+  const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
+  const surfaceColor = chartSurface(activeTheme).background;
   const figure = isPlotly(plotly) ? plotly : null;
   const hasImage = Boolean(imageSrc);
 
@@ -106,8 +110,9 @@ export function ComputedFigureView({
         <img
           src={imageSrc ?? ''}
           alt={imageAlt ?? title ?? 'Computed figure'}
+          style={{ backgroundColor: surfaceColor }}
           className={cn(
-            'mx-auto block w-auto max-w-full rounded-lg bg-transparent object-contain',
+            'mx-auto block w-auto max-w-full rounded-lg object-contain',
             focused ? 'max-h-[74vh]' : compact ? 'max-h-[340px]' : 'max-h-[540px]',
           )}
           loading="lazy"
@@ -169,7 +174,10 @@ export function ComputedFigureView({
           )}
         </span>
       </div>
-      <div className="glass-card-subtle rounded-xl border border-white/[0.06] p-2.5">
+      <div
+        className="glass-card-subtle rounded-xl border border-white/[0.06] p-2.5"
+        style={{ backgroundColor: surfaceColor }}
+      >
         {body}
       </div>
       {(caption || source) && (

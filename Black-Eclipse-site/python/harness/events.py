@@ -15,6 +15,7 @@ from typing import Any, Callable, Optional
 
 from .config.flags import get_bool
 from .execution_log import ExecutionEventLog
+from .json_safe import json_safe
 from .persistence import AgentMemoryStore, now_iso
 from .run_activity import forget as forget_activity
 from .run_activity import touch as touch_activity
@@ -191,6 +192,8 @@ class RunEmitter:
         one run cannot allocate the same seq. When `HARNESS_EVENT_SEQ=off` the
         legacy per-emitter behaviour is restored exactly.
         """
+        if data:
+            data = json_safe(data)
         if get_bool("HARNESS_EVENT_SEQ"):
             from .event_sequence import get_event_sequence  # noqa: PLC0415
 

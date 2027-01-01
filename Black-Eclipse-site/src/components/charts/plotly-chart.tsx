@@ -27,6 +27,7 @@ import { useChartPalette } from '@/lib/chart-palette-store';
 import { useThemeStore } from '@/lib/theme/store';
 import type { ChartPalette } from '@/lib/chart-palette';
 import { applyChartPalette } from './apply-palette';
+import { chartSurface, type ChartSurface } from '@/lib/chart-surface';
 import { hasDownloadBridge, saveDownloadViaShell } from '@/lib/desktop/download';
 
 export interface PlotlyFigure {
@@ -109,6 +110,60 @@ export function layoutWithSceneOrbit(
  * hover toolbar at the top of the chart. Force it transparent and give the
  * icons a readable ink while keeping any author-set modebar overrides.
  */
+/** Theme-matched chart background and text colour (same tokens as the app). */
+export function layoutWithThemeBackground(
+  layout: Record<string, unknown>,
+  surface: ChartSurface,
+): Record<string, unknown> {
+  const font = (layout.font as Record<string, unknown> | undefined) ?? {};
+  const out: Record<string, unknown> = {
+    ...layout,
+    paper_bgcolor: surface.background,
+    plot_bgcolor: surface.background,
+    font: { ...font, color: surface.text },
+  };
+  if (layout.title && typeof layout.title === 'object') {
+    const title = layout.title as Record<string, unknown>;
+    out.title = {
+      ...title,
+      font: { ...((title.font as Record<string, unknown> | undefined) ?? {}), color: surface.text },
+    };
+  }
+  if (layout.legend && typeof layout.legend === 'object') {
+    const legend = layout.legend as Record<string, unknown>;
+    out.legend = {
+      ...legend,
+      font: { ...((legend.font as Record<string, unknown> | undefined) ?? {}), color: surface.text },
+    };
+  }
+  for (const [key, value] of Object.entries(layout)) {
+    if (!/^[xy]axis\d*$/.test(key) || !value || typeof value !== 'object') continue;
+    const axis = value as Record<string, unknown>;
+    const title = axis.title && typeof axis.title === 'object'
+      ? (axis.title as Record<string, unknown>)
+      : null;
+    out[key] = {
+      ...axis,
+      tickfont: {
+        ...((axis.tickfont as Record<string, unknown> | undefined) ?? {}),
+        color: surface.mutedText,
+      },
+      ...(title
+        ? {
+            title: {
+              ...title,
+              font: {
+                ...((title.font as Record<string, unknown> | undefined) ?? {}),
+                color: surface.mutedText,
+              },
+            },
+          }
+        : {}),
+    };
+  }
+  return out;
+}
+
 export function layoutWithTransparentModebar(
   layout: Record<string, unknown>,
   dark = true,
@@ -237,7 +292,10 @@ export function PlotlyChart({
   // The user's chart colours (Settings › General › Charts). Applied HERE so a
   // colour change repaints instantly and never needs a redraw by the runtime.
   const palette = useChartPalette();
-  const darkScheme = useThemeStore((s) => (s.previewTheme ?? s.theme).scheme !== 'light');
+  const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
+  const surface = useMemo(() => chartSurface(activeTheme), [activeTheme]);
+  const darkScheme = surface.dark;
+  const surfaceColor = surface.background;
   const styled = useMemo(
     () => (preserveColors ? figure : applyChartPalette(figure, palette)),
     [figure, palette, preserveColors],
@@ -290,12 +348,15 @@ export function PlotlyChart({
           const { width: _ignoredWidth, ...restLayout } = baseLayout;
           const layout = layoutWithSceneOrbit(
             layoutWithTransparentModebar(
-              layoutWithSafeAxes({
-                ...restLayout,
-                autosize: true,
-                height,
-                dragmode: restLayout.dragmode ?? 'zoom',
-              }),
+              layoutWithThemeBackground(
+                layoutWithSafeAxes({
+                  ...restLayout,
+                  autosize: true,
+                  height,
+                  dragmode: restLayout.dragmode ?? 'zoom',
+                }),
+                surface,
+              ),
               darkScheme,
             ),
             styled.data,
@@ -348,7 +409,7 @@ export function PlotlyChart({
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
     };
-  }, [styled, height, visible, darkScheme]);
+  }, [styled, height, visible, surface, darkScheme]);
 
   // Unmount only: Plotly leaves listeners and DOM behind.
   useEffect(() => () => {
@@ -477,8 +538,8 @@ export function PlotlyChart({
         alt={alt ?? 'Chart'}
         loading="eager"
         decoding="async"
-        className={cn('block h-auto max-w-full object-contain', className)}
-        style={{ maxHeight: height }}
+        className={cn('block h-auto max-w-full rounded-lg object-contain', className)}
+        style={{ maxHeight: height, backgroundColor: surfaceColor }}
       />
     );
   }
@@ -492,8 +553,8 @@ export function PlotlyChart({
           boundary of its paint: no legend, axis label, hover label or 3-D
           canvas can spill out and cover the text or the next block. */}
       <div
-        className="relative isolate w-full overflow-hidden"
-        style={{ height }}
+        className="relative isolate w-full overflow-hidden rounded-lg"
+        style={{ height, backgroundColor: surfaceColor }}
       >
         <div
           ref={hostRef}
@@ -509,7 +570,10 @@ export function PlotlyChart({
           data-testid="plotly-chart"
         />
         {(state === 'loading' || state === 'idle') && !showPicture && (
-          <div className="glass-card-subtle pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl">
+          <div
+            className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl"
+            style={{ backgroundColor: surfaceColor }}
+          >
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-border/60 border-t-primary" />
           </div>
         )}
@@ -520,6 +584,7 @@ export function PlotlyChart({
             loading="eager"
             decoding="async"
             className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+            style={{ backgroundColor: surfaceColor }}
           />
         )}
         {state === 'unavailable' && fallbackSrc && (

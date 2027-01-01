@@ -9,6 +9,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChartWidget } from '@/components/chart/chart-widget';
 import { useNotebook } from '@/components/chat/notebook-provider';
+import { useThemeStore } from '@/lib/theme/store';
+import { chartSurface } from '@/lib/chart-surface';
 import { Code } from '@/lib/icons';
 import {
   defaultChartState,
@@ -45,6 +47,8 @@ export function financialChartStarterSource(block: FinancialChartBlock): string 
 
 export function ResponseFinancialChart({ block, height = 500 }: ResponseFinancialChartProps) {
   const notebook = useNotebook();
+  const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
+  const surfaceColor = chartSurface(activeTheme).background;
   const initialState = useMemo(
     () =>
       defaultChartState({
@@ -66,7 +70,10 @@ export function ResponseFinancialChart({ block, height = 500 }: ResponseFinancia
   }, [highlightsKey]);
 
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-white/10">
+    <div
+      className="w-full overflow-hidden rounded-xl border border-white/10"
+      style={{ backgroundColor: surfaceColor }}
+    >
       {notebook && (
         <div className="flex items-center justify-end px-2 pt-1.5">
           <button

@@ -93,7 +93,9 @@ export function ComputedFigures({
         const imageId = isPlotly ? null : artifactIdFor(figure, result.artifacts, artifactIndex);
         const imageSrc = imageId ? inlineUrl(imageId) : null;
         const unavailableNote = isPlotly
-          ? 'The interactive figure payload was not attached to this result.'
+          ? plotly
+            ? undefined
+            : 'The interactive figure payload was not attached to this result.'
           : imageSrc
             ? undefined
             : `The figure artifact ${figure.artifact ?? '(unnamed)'} was not found in the Artifact Center for this run.`;

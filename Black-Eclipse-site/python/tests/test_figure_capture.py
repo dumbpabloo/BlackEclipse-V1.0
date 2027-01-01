@@ -174,6 +174,18 @@ def test_plotting_theme_request_preloads_matplotlib_for_seaborn():
     assert "mplfinance" in mpl_preload and "matplotlib" in mpl_preload
 
 
+def test_analysis_env_puts_managed_site_packages_on_pythonpath(monkeypatch, tmp_path):
+    """Preload runs before extra_paths is inserted, so env must carry it."""
+    import os
+    import harness.python_env.paths as paths
+    from harness.code.quant_imports import analysis_env
+
+    monkeypatch.setattr(paths, "site_packages", lambda: tmp_path)
+    env = analysis_env(tmp_path / "stage", source="import matplotlib\n")
+    parts = env.get("PYTHONPATH", "").split(os.pathsep)
+    assert str(tmp_path) in parts
+
+
 def test_optional_bayesian_library_refuses_honestly_when_absent():
     msg = missing_library_message(["pymc"])
     if msg is None:
@@ -342,3 +354,53 @@ def test_matplotlib_capture_survives_non_dict_result(tmp_path, tail):
     assert res.figures and res.figures[0].label == "computed"
     assert res.outputs.get("result") is not None
     assert "__matplotlib_figures__" in res.outputs
+
+
+@requires_runner
+def test_two_analysis_runs_in_one_dir_get_distinct_figure_names(tmp_path):
+    """Two captures in one run must not collide on figure-1.png."""
+    source = (
+        "import matplotlib\n"
+        "import matplotlib.pyplot as plt\n"
+        "fig, ax = plt.subplots(figsize=(4, 2))\n"
+        "ax.plot([1, 2, 3], [1, 2, 3])\n"
+        "result = 1\n"
+    )
+    first = run_analysis(
+        AnalysisRequest(source=source, purpose="first capture", timeout_s=90),
+        output_dir=tmp_path,
+    )
+    second = run_analysis(
+        AnalysisRequest(source=source, purpose="second capture", timeout_s=90),
+        output_dir=tmp_path,
+    )
+    assert first.status == "ok" and second.status == "ok"
+    name_a = first.figures[0].artifact
+    name_b = second.figures[0].artifact
+    assert name_a and name_b and name_a != name_b
+    assert (tmp_path / name_a).is_file() and (tmp_path / name_b).is_file()
+
+
+@requires_runner
+def test_kernel_matplotlib_capture_survives_non_dict_result(tmp_path):
+    """The persistent notebook kernel keeps the figure when `result` is scalar."""
+    source = (
+        "import matplotlib\n"
+        "import matplotlib.pyplot as plt\n"
+        "fig, ax = plt.subplots(figsize=(4, 2))\n"
+        "ax.plot([1, 2], [2, 1])\n"
+        "result = 7\n"
+    )
+    pool = KernelPool(max_kernels=1, idle_s=30.0)
+    try:
+        kernel = pool.acquire("session:figure-scalar")
+        assert kernel is not None
+        out = kernel.execute(
+            AnalysisRequest(source=source, purpose="kernel scalar", timeout_s=90),
+            output_dir=tmp_path / "kernel",
+        )
+        assert out.status == "ok", out.stderr
+        assert out.figures and out.figures[0].label == "computed"
+        assert out.outputs.get("result") == 7
+    finally:
+        pool.close_all()

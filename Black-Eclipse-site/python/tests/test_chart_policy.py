@@ -11,6 +11,9 @@ def test_chart_guide_includes_charting_policy_override():
     assert "Do not use one chart library by default." in guide
     assert "mplfinance / quantstats" in guide
     assert "Matplotlib / Seaborn / Statsmodels" in guide
+    assert "`analysis_run`" in guide
+    assert "INTERACTIVE FIRST" in guide
+    assert "STATIC PNG" in guide
     assert CHARTING_POLICY_PROMPT in guide
 
 
