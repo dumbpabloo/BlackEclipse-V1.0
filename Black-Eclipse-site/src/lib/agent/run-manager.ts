@@ -192,6 +192,7 @@ function announceCompletedRun(
 class RunManager {
   private runs = new Map<string, LiveRun>();
   private listeners = new Set<Listener>();
+  private chatListeners = new Map<string, Set<Listener>>();
   private lifecycleListeners = new Set<Listener>();
   private focusedChatId: string | null = null;
   private readonly tabId = currentTabId();
@@ -205,6 +206,23 @@ class RunManager {
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  };
+
+  /** Subscribe to updates for ONE conversation only (avoids waking other split panes). */
+  subscribeChat = (chatId: string | null | undefined, listener: Listener): (() => void) => {
+    const key = keyFor(chatId, this.tabId);
+    let set = this.chatListeners.get(key);
+    if (!set) {
+      set = new Set();
+      this.chatListeners.set(key, set);
+    }
+    set.add(listener);
+    return () => {
+      const current = this.chatListeners.get(key);
+      if (!current) return;
+      current.delete(listener);
+      if (current.size === 0) this.chatListeners.delete(key);
+    };
   };
 
   /** Subscribes to start/finish only (never to token deltas). */
@@ -265,7 +283,30 @@ class RunManager {
     return [...this.runs.values()].filter((run) => run.active).map((run) => run.chatId);
   }
 
-  private notify(): void {
+  private notify(chatId?: string | null): void {
+    if (chatId !== undefined) {
+      const key = keyFor(chatId, this.tabId);
+      const scoped = this.chatListeners.get(key);
+      if (scoped) {
+        for (const listener of scoped) {
+          try {
+            listener();
+          } catch {
+            /* a broken subscriber must not stop the others */
+          }
+        }
+      }
+    } else {
+      for (const scoped of this.chatListeners.values()) {
+        for (const listener of scoped) {
+          try {
+            listener();
+          } catch {
+            /* a broken subscriber must not stop the others */
+          }
+        }
+      }
+    }
     for (const listener of this.listeners) {
       try {
         listener();
@@ -313,7 +354,7 @@ class RunManager {
     const emit = () => {
       run.raf = null;
       this.setSnapshot(run);
-      this.notify();
+      this.notify(run.chatId);
       this.broadcastSnapshot(run, immediate);
       run.onTurn?.(run.turn);
     };
@@ -333,7 +374,7 @@ class RunManager {
   private emit(run: LiveRun, immediate: boolean): void {
     if (typeof requestAnimationFrame === 'undefined') {
       this.setSnapshot(run);
-      this.notify();
+      this.notify(run.chatId);
       this.broadcastSnapshot(run, immediate);
       run.onTurn?.(run.turn);
       return;
@@ -650,7 +691,7 @@ class RunManager {
     run.turn.status = 'queued';
     this.runs.set(key, run);
     this.setSnapshot(run);
-    this.notify();
+    this.notify(run.chatId);
     this.notifyLifecycle();
     args.onTurn?.(run.turn);
 
@@ -737,7 +778,7 @@ class RunManager {
         removeSharedRun(chatId, run.runId);
       }
       this.setSnapshot(run);
-      this.notify();
+      this.notify(run.chatId);
       // Final snapshot first: a follower must see the answer before `done`.
       this.broadcastSnapshot(run, true);
       if (run.runId) {
@@ -801,7 +842,7 @@ class RunManager {
     run.turn.status = 'streaming';
     this.runs.set(key, run);
     this.setSnapshot(run);
-    this.notify();
+    this.notify(run.chatId);
     this.notifyLifecycle();
 
     const done = new Promise<AssistantTurn>((resolve) => {
@@ -861,7 +902,7 @@ class RunManager {
     run.releaseActivity?.();
     run.releaseActivity = null;
     this.setSnapshot(run);
-    this.notify();
+    this.notify(run.chatId);
     this.notifyLifecycle();
     if (run.runId) void openReportsForRun(run.runId);
     run.onTurn?.(run.turn);
@@ -883,7 +924,7 @@ class RunManager {
     if (event.type === 'run.snapshot') {
       run.turn = event.turn;
       this.setSnapshot(run);
-      this.notify();
+      this.notify(run.chatId);
       run.onTurn?.(run.turn);
       return;
     }
@@ -924,7 +965,7 @@ class RunManager {
       removeSharedRun(chatId ?? '', runId);
     }
     this.setSnapshot(run);
-    this.notify();
+    this.notify(run.chatId);
     this.notifyLifecycle();
     run.onTurn?.(run.turn);
     run.onDone?.(run.turn);
@@ -1017,7 +1058,7 @@ class RunManager {
       if (run.owner && run.runId) removeSharedRun(chatId ?? '', run.runId);
       if (run.raf != null) cancelAnimationFrame(run.raf);
       this.runs.delete(key);
-      this.notify();
+      this.notify(chatId);
       this.notifyLifecycle();
     }
   }
@@ -1062,7 +1103,7 @@ class RunManager {
     bindRunChat(record.runId, chatId);
     this.runs.set(key, run);
     this.setSnapshot(run);
-    this.notify();
+    this.notify(run.chatId);
     this.notifyLifecycle();
     run.onTurn?.(run.turn);
 
@@ -1156,7 +1197,7 @@ class RunManager {
         forgetActiveRun(record.runId);
         removeSharedRun(chatId, record.runId);
         this.setSnapshot(run);
-        this.notify();
+        this.notify(run.chatId);
         this.notifyLifecycle();
         if (wasActive) {
           run.onTurn?.(run.turn);

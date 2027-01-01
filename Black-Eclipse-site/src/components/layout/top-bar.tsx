@@ -14,7 +14,7 @@
 
 import { Menu } from '@/lib/icons';
 import { useT } from '@/lib/i18n';
-import { AgentWorkspaceToggle } from '@/components/agent-workspace/workspace';
+import { AgentWorkspaceToggle } from '@/components/agent-workspace/workspace-toggle';
 
 interface TopBarProps {
   onToggleMenu?: () => void;

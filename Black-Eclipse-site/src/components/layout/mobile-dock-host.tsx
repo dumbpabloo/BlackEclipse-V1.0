@@ -6,11 +6,21 @@
 // render inside a bottom sheet driven by the shared `useWorkspaceStore.open`
 // flag — one open/close control for the TopBar toggle, the sidebar and here.
 
+import dynamic from '@/lib/compat/next-dynamic';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useWorkspaceStore } from '@/lib/agent-workspace/store';
-import { AgentWorkspace } from '@/components/agent-workspace/workspace';
-import { BotSchedulerDock } from '@/components/bots/scheduler-dock';
 import type { AppTab } from '@/lib/app-tabs';
+
+// Lazy-load both docks so desktop boot never pulls AgentWorkspace or
+// BotSchedulerDock into the initial `index` chunk (defeating lazy-chrome.tsx).
+const AgentWorkspace = dynamic(
+  () => import('@/components/agent-workspace/workspace').then((m) => m.AgentWorkspace),
+  { ssr: false },
+);
+const BotSchedulerDock = dynamic(
+  () => import('@/components/bots/scheduler-dock').then((m) => m.BotSchedulerDock),
+  { ssr: false },
+);
 
 export function MobileDockHost({ activeTab }: { activeTab: AppTab }) {
   const open = useWorkspaceStore((s) => s.open);
@@ -25,9 +35,11 @@ export function MobileDockHost({ activeTab }: { activeTab: AppTab }) {
       >
         {/* Give the dock a definite height so its inner scroll region resolves. */}
         <div className="flex h-full min-h-0 flex-col [&>div]:h-full [&>div]:min-h-0">
-          {activeTab === 'bots'
-            ? <BotSchedulerDock />
-            : <AgentWorkspace showExplain={activeTab === 'chat'} />}
+          {open && (
+            activeTab === 'bots'
+              ? <BotSchedulerDock />
+              : <AgentWorkspace showExplain={activeTab === 'chat'} />
+          )}
         </div>
       </SheetContent>
     </Sheet>

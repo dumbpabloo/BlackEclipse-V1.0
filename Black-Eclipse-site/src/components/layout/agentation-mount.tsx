@@ -11,6 +11,7 @@ export function AgentationMount() {
   const [Toolbar, setToolbar] = useState<ComponentType | null>(null);
 
   useEffect(() => {
+    if (process.env.NODE_ENV === 'production') return;
     if (process.env.NEXT_PUBLIC_AGENTATION !== '1') return;
     let live = true;
     void import('@/components/layout/agentation-toolbar')

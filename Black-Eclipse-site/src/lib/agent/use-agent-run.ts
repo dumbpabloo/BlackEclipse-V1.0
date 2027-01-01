@@ -74,8 +74,13 @@ export function useAgentRun(options: UseAgentRunOptions = {}): UseAgentRun {
   const seedTextRef = useRef(options.seedText);
   seedTextRef.current = options.seedText;
 
+  const subscribe = useCallback(
+    (listener: () => void) => runManager.subscribeChat(chatId, listener),
+    [chatId],
+  );
+
   const snapshot: RunSnapshot = useSyncExternalStore(
-    runManager.subscribe,
+    subscribe,
     () => runManager.get(chatId),
     () => runManager.get(chatId),
   );

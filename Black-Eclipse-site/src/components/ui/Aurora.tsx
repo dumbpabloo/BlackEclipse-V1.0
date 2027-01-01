@@ -245,9 +245,14 @@ export default function Aurora(props: AuroraProps) {
     const ctn = ctnDom.current;
     if (!ctn) return;
 
+    // Render the ambient glow at half CSS resolution (75% fewer fragment shader
+    // invocations per frame). The soft gradient upscales cleanly via CSS while
+    // slashing WebView2 GPU CPU & VRAM usage.
+    const effectiveDpr = 0.5;
     const renderer = new Renderer({
       alpha: true,
       premultipliedAlpha: true,
+      dpr: effectiveDpr,
       // Full-screen triangle: MSAA only costs context setup/bandwidth here.
       antialias: false
     });
@@ -256,6 +261,8 @@ export default function Aurora(props: AuroraProps) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.canvas.style.backgroundColor = 'transparent';
+    gl.canvas.style.width = '100%';
+    gl.canvas.style.height = '100%';
 
     let program: Program | null = null;
 
@@ -265,7 +272,10 @@ export default function Aurora(props: AuroraProps) {
       const height = ctn.offsetHeight;
       renderer.setSize(width, height);
       if (program) {
-        program.uniforms.uResolution.value = [width, height];
+        program.uniforms.uResolution.value = [
+          gl.drawingBufferWidth || Math.max(1, Math.round(width * effectiveDpr)),
+          gl.drawingBufferHeight || Math.max(1, Math.round(height * effectiveDpr)),
+        ];
       }
     }
     window.addEventListener('resize', resize);
@@ -287,11 +297,16 @@ export default function Aurora(props: AuroraProps) {
         uTime: { value: 0 },
         uAmplitude: { value: amplitude },
         uColorStops: { value: colorStopsArray },
-        uResolution: { value: [ctn.offsetWidth, ctn.offsetHeight] },
+        uResolution: {
+          value: [
+            Math.max(1, Math.round(ctn.offsetWidth * effectiveDpr)),
+            Math.max(1, Math.round(ctn.offsetHeight * effectiveDpr)),
+          ],
+        },
         uBlend: { value: blend },
         uNoiseScale: { value: props.noiseScale ?? 2.0 },
         uStyle: { value: styleIndex(props.style) },
-        uGrid: { value: props.grid ?? 22 }
+        uGrid: { value: (props.grid ?? 22) * effectiveDpr }
       }
     });
 
@@ -300,13 +315,65 @@ export default function Aurora(props: AuroraProps) {
 
     let animateId = 0;
     let lastT = 0;
+    let lastRenderT = 0;
+    // Cap ambient animation to ~24 FPS (the ribbon drifts slowly, and every
+    // redraw forces Chromium's compositor to re-blur frosted glass layers).
+    const FRAME_INTERVAL_MS = 1000 / 24;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let renderedOnce = false;
+    let windowFocused = typeof document !== 'undefined' ? document.hasFocus() : true;
+    let onScreen = true;
+
+    const shouldAnimate = () =>
+      !document.hidden && onScreen && (!renderedOnce || (!reducedMotion && windowFocused));
+
+    const scheduleNext = () => {
+      if (animateId === 0 && shouldAnimate()) {
+        animateId = requestAnimationFrame(update);
+      }
+    };
+
+    const stopLoop = () => {
+      if (animateId !== 0) {
+        cancelAnimationFrame(animateId);
+        animateId = 0;
+      }
+    };
+
+    const onFocus = () => {
+      windowFocused = true;
+      lastRenderT = 0;
+      scheduleNext();
+    };
+    const onBlur = () => {
+      windowFocused = false;
+      if (renderedOnce) stopLoop();
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        lastRenderT = 0;
+        scheduleNext();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
+
     // Only touch the GPU when the glow is actually on screen (hidden by the
     // no-glow theme, covered, or scrolled away).
-    let onScreen = true;
     const observer = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver((entries) => {
           const entry = entries[entries.length - 1];
-          if (entry) onScreen = entry.isIntersecting;
+          if (entry) {
+            onScreen = entry.isIntersecting;
+            if (onScreen) scheduleNext();
+            else stopLoop();
+          }
         })
       : null;
     observer?.observe(ctn);
@@ -320,8 +387,14 @@ export default function Aurora(props: AuroraProps) {
     let lastColors = colorStopsArray;
 
     const update = (t: number) => {
-      animateId = requestAnimationFrame(update);
+      animateId = 0;
       if (document.hidden || !onScreen) return;
+      if (!windowFocused && renderedOnce) return;
+      if (renderedOnce && lastRenderT && t - lastRenderT < FRAME_INTERVAL_MS) {
+        scheduleNext();
+        return;
+      }
+      lastRenderT = t;
       const current = propsRef.current;
       const useSentiment = typeof current.sentiment === 'number' && Number.isFinite(current.sentiment);
 
@@ -379,7 +452,7 @@ export default function Aurora(props: AuroraProps) {
       program.uniforms.uBlend.value = effectiveBlend;
       program.uniforms.uNoiseScale.value = noiseScale;
       program.uniforms.uStyle.value = styleIdx;
-      program.uniforms.uGrid.value = grid;
+      program.uniforms.uGrid.value = Math.max(2, grid * effectiveDpr);
       const stopsKey = `${stops[0]}|${stops[1]}|${stops[2]}`;
       if (stopsKey !== lastStopsKey) {
         lastStopsKey = stopsKey;
@@ -390,15 +463,20 @@ export default function Aurora(props: AuroraProps) {
         program.uniforms.uColorStops.value = lastColors;
       }
       renderer.render({ scene: mesh });
+      renderedOnce = true;
+      scheduleNext();
     };
-    animateId = requestAnimationFrame(update);
+    scheduleNext();
 
     resize();
 
     return () => {
-      cancelAnimationFrame(animateId);
+      stopLoop();
       observer?.disconnect();
       window.removeEventListener('resize', resize);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
       if (ctn && gl.canvas.parentNode === ctn) {
         ctn.removeChild(gl.canvas);
       }

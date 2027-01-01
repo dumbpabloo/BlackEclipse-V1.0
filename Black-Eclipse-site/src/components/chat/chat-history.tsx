@@ -844,7 +844,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
           compact ? 'p-3 pr-1.5' : 'pb-6',
         )}
       >
-      <div ref={quoteContentRef} className="relative">
+      <div ref={quoteContentRef} className="relative" style={{ contain: 'layout style' }}>
         {/* One transcript column that fills the pane. A width cap here (or on
             the prose inside it) stranded the whole answer in a narrow strip. */}
         <div
@@ -855,10 +855,14 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
         {messages.map((msg, msgIndex) => {
           const working = msg.role === 'assistant' && msg.status != null && msg.status !== 'completed';
           const inCanvas = msg.role === 'assistant' && canvasMessageId != null && canvasMessageId === msg.id;
+          // Skip off-screen layout/paint for older settled messages so long
+          // transcripts scroll and stream at 60 FPS without full-tree relayout.
+          const virtualizeRow = !working && flashId !== msg.id && msgIndex < messages.length - 6;
           return (
             <div
               key={msg.id}
               data-message-id={msg.id}
+              style={virtualizeRow ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 180px' } : undefined}
               className={cn(
                 'group animate-fade-in-up flex flex-col',
                 msg.role === 'user' ? 'items-end' : 'items-start',

@@ -1,32 +1,35 @@
 'use client';
 
-// Warm the Graph-mode screens while the shell is idle. Their chunks are large
-// (React Flow / node library); without this the first click on Workflows sits on
-// the slim top loader for a long time and reads as a broken page.
+// Warm the Graph-mode screens ONLY when the user enters Graph Studio mode.
+// Previously this prefetched React Flow + ELK unconditionally 15s after boot,
+// pulling ~3.4 MB of JS into V8 even for sessions that never open Graph Studio.
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useSidebarConfigStore } from '@/lib/sidebar/store';
 
 export function GraphScreenPrefetch() {
+  const mode = useSidebarConfigStore((s) => s.mode);
+  const prefetched = useRef(false);
+
   useEffect(() => {
+    if (mode !== 'graph' || prefetched.current) return;
+    prefetched.current = true;
     let idleId: number | null = null;
-    let timer: ReturnType<typeof setTimeout> | null = null;
     const prefetch = () => {
       void import('@/components/screens/overview/overview-screen');
       void import('@/components/screens/tables/tables-screen');
     };
-    // Delay well past initial hydration so React Flow chunks never compete
-    // with first paint or boot API traffic.
-    timer = setTimeout(() => {
-      if (typeof window.requestIdleCallback === 'function') {
-        idleId = window.requestIdleCallback(prefetch, { timeout: 5000 });
-      } else {
-        prefetch();
-      }
-    }, 15_000);
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(prefetch, { timeout: 2000 });
+    } else {
+      prefetch();
+    }
     return () => {
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
-      if (timer) clearTimeout(timer);
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
     };
-  }, []);
+  }, [mode]);
+
   return null;
 }

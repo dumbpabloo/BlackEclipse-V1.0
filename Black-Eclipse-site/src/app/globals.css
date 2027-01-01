@@ -2093,6 +2093,7 @@ html.dark .graphite-tile {
 .be-metric-slot {
   display: flex;
   min-width: 0;
+  container-type: inline-size;
 }
 .be-metric-slot > .be-metric-hero,
 .be-metric-slot > .be-metric-tile {
@@ -2144,8 +2145,9 @@ html.dark .graphite-tile {
 .be-metric-label {
   min-width: 0;
   font-family: var(--font-sans);
-  font-size: 11px;
-  letter-spacing: 0.02em;
+  font-size: 14px;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
   color: var(--met-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2165,12 +2167,18 @@ html.dark .graphite-tile {
 }
 .be-metric-value {
   min-width: 0;
+  max-width: 100%;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   letter-spacing: -0.045em;
   line-height: 0.95;
   color: var(--met-text);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .be-metric-value--hero {
   font-size: 30px;
@@ -2181,8 +2189,8 @@ html.dark .graphite-tile {
   font-size: clamp(23px, 4.1cqw, 34px);
 }
 .be-metric-value--tile {
-  font-size: 22px;
-  font-size: clamp(20px, 3.1cqw, 26px);
+  font-size: 20px;
+  font-size: clamp(15px, 9.5cqw, 26px);
 }
 .be-metric-valrow--hero .be-metric-cur { font-size: 17px; }
 .be-metric-valrow--secondary .be-metric-cur { font-size: 15px; }

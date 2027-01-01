@@ -16,7 +16,8 @@ export const KEEP_ALIVE_MAX = 2;
 export const HEAVY_UNMOUNT_MS = 15_000;
 export const HEAVY_TABS: ReadonlySet<AppTab> = new Set<AppTab>([
   'charts', 'investor-eye', 'browser', 'code', 'backtest', 'strategy-studio',
-  'research-data', 'factor-lab', 'ml-lab', 'ui-builder', 'graph-studio', 'chart',
+  'research-data', 'factor-lab', 'ml-lab', 'ui-builder', 'graph-studio',
+  'overview', 'tables', 'chart',
 ]);
 
 /** Pure bounded LRU calculation for keep-alive tabs (chat + at most one other). */

@@ -9,7 +9,41 @@
 
 import { create } from 'zustand';
 import { DEFAULT_LOCALE, resolveLocale, type LocaleCode, type TextDirection } from './locales';
-import { createTranslator, type TranslateFn } from './translate';
+import { en } from './dictionaries/en';
+import type { TranslateFn } from './translate';
+import type { TranslationKey, TranslationVars } from './types';
+
+function createEnTranslator(): TranslateFn {
+  return (key: TranslationKey, vars?: TranslationVars) => {
+    const template = en[key] ?? key;
+    if (!vars) return template;
+    return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+    );
+  };
+}
+
+const enTranslator = createEnTranslator();
+let localeLoadSeq = 0;
+
+/** Load non-English dictionaries lazily so the boot bundle ships only `en`. */
+function loadLocaleTranslator(
+  locale: LocaleCode,
+  onReady: (t: TranslateFn) => void,
+): void {
+  if (locale === 'en') {
+    onReady(enTranslator);
+    return;
+  }
+  const seq = ++localeLoadSeq;
+  void import('./translate')
+    .then((mod) => {
+      if (seq === localeLoadSeq) onReady(mod.createTranslator(locale));
+    })
+    .catch(() => {
+      /* keep English fallback on chunk load error */
+    });
+}
 
 export const LOCALE_STORAGE_KEY = 'be_locale_v1';
 export const A11Y_STORAGE_KEY = 'be_a11y_v1';
@@ -91,20 +125,40 @@ export const useLocaleStore = create<LocaleStore>((set, get) => ({
   dir: resolveLocale(DEFAULT_LOCALE).dir,
   a11y: DEFAULT_A11Y,
   hydrated: false,
-  t: createTranslator(DEFAULT_LOCALE),
+  t: enTranslator,
 
   hydrate: () => {
     const locale = readLocale();
     const a11y = readA11y();
     applyDocument(locale, a11y);
-    set({ locale, dir: resolveLocale(locale).dir, a11y, hydrated: true, t: createTranslator(locale) });
+    set({
+      locale,
+      dir: resolveLocale(locale).dir,
+      a11y,
+      hydrated: true,
+      t: locale === 'en' ? enTranslator : get().t,
+    });
+    if (locale !== 'en') {
+      loadLocaleTranslator(locale, (t) => {
+        if (get().locale === locale) set({ t });
+      });
+    }
   },
 
   setLocale: (locale) => {
     const a11y = get().a11y;
     persist(LOCALE_STORAGE_KEY, locale);
     applyDocument(locale, a11y);
-    set({ locale, dir: resolveLocale(locale).dir, t: createTranslator(locale) });
+    set({
+      locale,
+      dir: resolveLocale(locale).dir,
+      ...(locale === 'en' ? { t: enTranslator } : {}),
+    });
+    if (locale !== 'en') {
+      loadLocaleTranslator(locale, (t) => {
+        if (get().locale === locale) set({ t });
+      });
+    }
   },
 
   setA11y: (patch) => {

@@ -322,4 +322,28 @@ describe('conversation-scoped run manager', () => {
     );
     vi.unstubAllGlobals();
   });
+
+  it('subscribeChat only notifies listeners for the streaming conversation', async () => {
+    const listenerA = vi.fn();
+    const listenerB = vi.fn();
+    const unsubA = runManager.subscribeChat('chat_iso_a', listenerA);
+    const unsubB = runManager.subscribeChat('chat_iso_b', listenerB);
+
+    chatMock.mockImplementation(async (
+      _messages: unknown,
+      _tools: unknown,
+      options: { onEvent?: (event: unknown) => void },
+    ) => {
+      options.onEvent?.({ kind: 'delta', text: 'hello' });
+      options.onEvent?.({ kind: 'delta', text: ' world' });
+      return 'hello world';
+    });
+
+    await runManager.start(args('chat_iso_a'));
+    unsubA();
+    unsubB();
+
+    expect(listenerA).toHaveBeenCalled();
+    expect(listenerB).not.toHaveBeenCalled();
+  });
 });
