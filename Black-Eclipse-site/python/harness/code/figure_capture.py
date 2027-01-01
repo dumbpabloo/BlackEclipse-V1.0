@@ -34,6 +34,7 @@ MAX_ARTIFACT_BYTES = 64_000_000
 #: child (one-shot or persistent kernel) and never leaks into the model prompt.
 FIGURE_CAPTURE_PRELUDE = r'''
 import io as _figure_io
+import time as _figure_time
 
 _ECLIPSE_THEME = {}
 
@@ -307,7 +308,10 @@ def _capture_matplotlib_figures():
         try:
             _fig = _plt.figure(_num)
             _normalize_figure_theme(_fig)
-            _name = "figure-%d.png" % (_idx + 1)
+            # Unique per capture batch: two analysis calls in one run must not
+            # both write figure-1.png (the second overwrote the first and its
+            # artifact id could not be resolved).
+            _name = "figure-%d-%d.png" % (_figure_time.time_ns(), _idx + 1)
             _buf = _figure_io.BytesIO()
             try:
                 _fig.savefig(
