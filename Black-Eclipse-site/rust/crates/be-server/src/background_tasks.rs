@@ -368,6 +368,10 @@ async fn backup_if_due(db: &JddsDb, db_path: &Path) -> Result<(), String> {
         return Ok(());
     };
     let backups = parent.join("backups");
+    // Keep jdds.db-wal bounded so page-cache/disk overhead stays lean.
+    let _ = sqlx::query("PRAGMA wal_checkpoint(PASSIVE)")
+        .execute(db.pool())
+        .await;
     if newest_backup_age_ms(&backups)
         .map(|age| age < 20 * 60 * 60 * 1000)
         .unwrap_or(false)

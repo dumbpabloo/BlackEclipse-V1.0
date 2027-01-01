@@ -652,11 +652,20 @@ async fn chat_route(
     let run_status = data.get("status").and_then(Value::as_str).unwrap_or("failed");
     let output = data.get("output").and_then(Value::as_str).unwrap_or("");
     if run_status == "completed" {
+        let documents_used: Vec<String> = payload
+            .pointer("/input/documents")
+            .and_then(Value::as_array)
+            .map(|docs| {
+                docs.iter()
+                    .filter_map(|d| d.get("name").and_then(Value::as_str).map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
         return Json(json!({
             "success": true,
             "content": output,
             "runId": run_result_id,
-            "documentsUsed": [],
+            "documentsUsed": documents_used,
         }))
         .into_response();
     }

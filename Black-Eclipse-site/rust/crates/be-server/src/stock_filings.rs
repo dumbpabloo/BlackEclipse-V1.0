@@ -373,7 +373,7 @@ fn parse_cik_map(value: &Value) -> Option<HashMap<String, i64>> {
     Some(out)
 }
 
-async fn load_cik_map(pool: &SqlitePool) -> Result<HashMap<String, i64>, String> {
+pub(crate) async fn load_cik_map(pool: &SqlitePool) -> Result<HashMap<String, i64>, String> {
     if let Some((at, map)) = cik_memory()
         .lock()
         .unwrap_or_else(|e| e.into_inner())

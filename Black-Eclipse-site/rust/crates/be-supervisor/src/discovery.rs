@@ -78,6 +78,21 @@ pub fn build_uvicorn_launch_spec(
     env.push(("HARNESS_CALLBACK_URL".to_string(), cfg.callback_url()));
     env.push(("HARNESS_PY_HOST".to_string(), cfg.harness.host.clone()));
     env.push(("HARNESS_PY_PORT".to_string(), cfg.harness.port.to_string()));
+    // Memory defaults for the embedded Python harness:
+    // OpenBLAS reserves ~32 MB private commit per CPU thread on Windows
+    // (>350 MB on a 12-thread machine) just from `import numpy`. Capping
+    // BLAS/OpenMP threads to 1 saves ~350 MB private memory while keeping
+    // operator overrides respected.
+    for (key, default_val) in [
+        ("OPENBLAS_NUM_THREADS", "1"),
+        ("OMP_NUM_THREADS", "1"),
+        ("MKL_NUM_THREADS", "1"),
+        ("NUMEXPR_NUM_THREADS", "1"),
+    ] {
+        if std::env::var_os(key).is_none() && !env.iter().any(|(k, _)| k == key) {
+            env.push((key.to_string(), default_val.to_string()));
+        }
+    }
     if let Some(tok) = cfg.operator_token.as_ref() {
         env.push(("HARNESS_RUNTIME_OPERATOR_TOKEN".to_string(), tok.clone()));
     }
@@ -130,6 +145,14 @@ mod tests {
             .env
             .iter()
             .any(|(k, v)| k == "OPENAI_API_KEY" && v == "sk-test-env"));
+        assert!(spec
+            .env
+            .iter()
+            .any(|(k, v)| k == "OPENBLAS_NUM_THREADS" && v == "1"));
+        assert!(spec
+            .env
+            .iter()
+            .any(|(k, v)| k == "OMP_NUM_THREADS" && v == "1"));
 
         let _ = std::fs::remove_dir_all(&root);
     }

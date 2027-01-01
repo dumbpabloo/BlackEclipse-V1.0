@@ -18,10 +18,16 @@ use sqlx::Row;
 
 use crate::guard;
 use crate::journal::iso_z;
-use crate::journal_trades::{iso_from_ms, now_ms};
+use crate::journal_trades::{iso_from_ms, now_ms, parse_ms};
+use crate::live_quote::STORED_QUOTE_FRESH_MS;
 use crate::web_search::{configured_search_providers, search_web};
 
 const RESPONSE_CONTRACT: &str = include_str!("response_contract_catalog.json");
+
+fn response_contract_catalog() -> &'static Value {
+    static CATALOG: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    CATALOG.get_or_init(|| serde_json::from_str(RESPONSE_CONTRACT).unwrap_or_else(|_| json!({})))
+}
 
 const CAPABILITIES: [&str; 44] = [
     "market_snapshot",
@@ -140,10 +146,97 @@ fn world_row(event: &Value) -> Value {
     })
 }
 
+fn extract_response_json_source(markdown: &str) -> Option<String> {
+    let trimmed = markdown.trim();
+    if trimmed.starts_with('{') {
+        return Some(trimmed.to_string());
+    }
+    let mut fence_len: Option<usize> = None;
+    let mut body_lines: Vec<&str> = Vec::new();
+    for raw_line in markdown.lines() {
+        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+        let t = line.trim();
+        if let Some(open_len) = fence_len {
+            let tick_count = t.bytes().take_while(|&b| b == b'`').count();
+            if tick_count >= open_len && t[tick_count..].trim().is_empty() {
+                return Some(body_lines.join("\n").trim().to_string());
+            }
+            body_lines.push(line);
+        } else {
+            let tick_count = t.bytes().take_while(|&b| b == b'`').count();
+            if tick_count >= 3 && t[tick_count..].trim().eq_ignore_ascii_case("eclipse-response") {
+                fence_len = Some(tick_count);
+            }
+        }
+    }
+    // An unclosed fence (e.g. truncated draft) still returns its body so the
+    // JSON parser reports `malformed JSON` instead of `NO_FENCE`.
+    fence_len.map(|_| body_lines.join("\n").trim().to_string())
+}
+
+fn count_inline_numbers(value: &Value) -> usize {
+    match value {
+        Value::Number(_) => 1,
+        Value::Array(arr) => arr.iter().map(count_inline_numbers).sum(),
+        Value::Object(map) => map.values().map(count_inline_numbers).sum(),
+        _ => 0,
+    }
+}
+
+fn validate_block_against_spec(
+    block: &Map<String, Value>,
+    spec: &Value,
+    icon_keys: &[&str],
+) -> Option<String> {
+    let Some(fields) = spec.get("fields").and_then(Value::as_array) else {
+        return None;
+    };
+    for field in fields {
+        let Some(name) = field.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let required = field
+            .get("required")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let kind = field.get("kind").and_then(Value::as_str).unwrap_or("");
+        match block.get(name) {
+            None | Some(Value::Null) => {
+                if required {
+                    return Some(format!("BLOCK_INVALID: missing required field `{name}`"));
+                }
+            }
+            Some(val) => {
+                if let Some(rest) = kind.strip_prefix("enum(").and_then(|s| s.strip_suffix(')')) {
+                    if let Some(s) = val.as_str() {
+                        if !rest.split('|').any(|allowed| allowed == s) {
+                            return Some(format!(
+                                "BLOCK_INVALID: `{name}`={s:?} is not one of {rest}"
+                            ));
+                        }
+                    } else {
+                        return Some(format!("BLOCK_INVALID: `{name}` must be a string enum"));
+                    }
+                } else if kind == "icon-key" && !icon_keys.is_empty() {
+                    if let Some(s) = val.as_str() {
+                        if !icon_keys.contains(&s) {
+                            return Some(format!(
+                                "BLOCK_INVALID: `{name}`={s:?} is not a registered icon key"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 fn response_contract(params: &Map<String, Value>) -> Value {
     let op = str_param(params, "op");
+    let base_catalog = response_contract_catalog();
     if op == "schema" {
-        let mut catalog: Value = serde_json::from_str(RESPONSE_CONTRACT).unwrap_or_else(|_| json!({}));
+        let mut catalog = base_catalog.clone();
         let wanted = str_param(params, "block_type");
         if !wanted.is_empty() {
             if let Some(blocks) = catalog.get("blocks").and_then(Value::as_array) {
@@ -162,9 +255,189 @@ fn response_contract(params: &Map<String, Value>) -> Value {
         if markdown.trim().is_empty() {
             return unavailable("markdown is required");
         }
-        return unavailable(format!(
-            "response_contract {op} is not available in the native data bridge yet"
-        ));
+        let Some(raw_json) = extract_response_json_source(&markdown) else {
+            if op == "finalize" {
+                return json!({
+                    "status": "OK",
+                    "blocks": 0,
+                    "blockTypes": {},
+                    "repairedTypes": [],
+                    "degradedTypes": [],
+                    "refs": 0,
+                    "computedRefs": 0,
+                    "stateVars": 0,
+                    "computedVars": 0,
+                });
+            }
+            return json!({
+                "status": "OK",
+                "ok": false,
+                "error": "No ```eclipse-response fence or JSON payload found",
+                "blocks": [],
+                "diagnostics": [{"code": "NO_FENCE", "message": "missing eclipse-response fence", "blockIndex": Value::Null}],
+                "warnings": [],
+            });
+        };
+        let parsed: Value = match serde_json::from_str(&raw_json) {
+            Ok(v) => v,
+            Err(err) => {
+                if op == "finalize" {
+                    return json!({
+                        "status": "OK",
+                        "blocks": 0,
+                        "blockTypes": {},
+                        "repairedTypes": [],
+                        "degradedTypes": ["malformed_json"],
+                        "refs": 0,
+                        "computedRefs": 0,
+                        "stateVars": 0,
+                        "computedVars": 0,
+                    });
+                }
+                return json!({
+                    "status": "OK",
+                    "ok": false,
+                    "error": format!("malformed JSON: {err}"),
+                    "blocks": [],
+                    "diagnostics": [{"code": "MALFORMED_JSON", "message": err.to_string(), "blockIndex": Value::Null}],
+                    "warnings": [],
+                });
+            }
+        };
+        let Some(blocks_arr) = parsed.get("blocks").and_then(Value::as_array) else {
+            if op == "finalize" {
+                return json!({
+                    "status": "OK",
+                    "blocks": 0,
+                    "blockTypes": {},
+                    "repairedTypes": [],
+                    "degradedTypes": ["missing_blocks"],
+                    "refs": 0,
+                    "computedRefs": 0,
+                    "stateVars": 0,
+                    "computedVars": 0,
+                });
+            }
+            return json!({
+                "status": "OK",
+                "ok": false,
+                "error": "Top-level `blocks` array is required",
+                "blocks": [],
+                "diagnostics": [{"code": "MISSING_BLOCKS", "message": "top-level `blocks` array is required", "blockIndex": Value::Null}],
+                "warnings": [],
+            });
+        };
+
+        let catalog_blocks = base_catalog
+            .get("blocks")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let icon_keys: Vec<&str> = base_catalog
+            .get("iconKeys")
+            .and_then(Value::as_array)
+            .map(|arr| arr.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+
+        let mut results = Vec::with_capacity(blocks_arr.len());
+        let mut diagnostics = Vec::new();
+        let mut block_types: Map<String, Value> = Map::new();
+        let mut degraded_types: Vec<String> = Vec::new();
+        let mut all_ok = true;
+
+        for (index, item) in blocks_arr.iter().enumerate() {
+            let Some(obj) = item.as_object() else {
+                all_ok = false;
+                let msg = "BLOCK_INVALID: block entry must be an object".to_string();
+                results.push(json!({"index": index, "type": "unknown", "ok": false, "error": msg}));
+                diagnostics.push(json!({"code": "BLOCK_INVALID", "message": "block entry must be an object", "blockIndex": index}));
+                degraded_types.push("unknown".to_string());
+                continue;
+            };
+            let btype = obj.get("type").and_then(Value::as_str).unwrap_or("").trim();
+            if btype.is_empty() {
+                all_ok = false;
+                let msg = "BLOCK_INVALID: missing `type` field".to_string();
+                results.push(json!({"index": index, "type": "unknown", "ok": false, "error": msg}));
+                diagnostics.push(json!({"code": "BLOCK_INVALID", "message": "missing `type` field", "blockIndex": index}));
+                degraded_types.push("unknown".to_string());
+                continue;
+            }
+            let prev = block_types.get(btype).and_then(Value::as_u64).unwrap_or(0);
+            block_types.insert(btype.to_string(), json!(prev + 1));
+
+            let spec = catalog_blocks
+                .iter()
+                .find(|s| s.get("type").and_then(Value::as_str) == Some(btype));
+            match spec {
+                None => {
+                    all_ok = false;
+                    let msg = format!("UNKNOWN_BLOCK_TYPE: `{btype}` is not a registered block type");
+                    results.push(json!({"index": index, "type": btype, "ok": false, "error": msg}));
+                    diagnostics.push(json!({"code": "UNKNOWN_BLOCK_TYPE", "message": msg, "blockIndex": index}));
+                    if !degraded_types.iter().any(|t| t == btype) {
+                        degraded_types.push(btype.to_string());
+                    }
+                }
+                Some(spec) => {
+                    if let Some(err) = validate_block_against_spec(obj, spec, &icon_keys) {
+                        all_ok = false;
+                        results.push(json!({"index": index, "type": btype, "ok": false, "error": err}));
+                        diagnostics.push(json!({"code": "BLOCK_INVALID", "message": err, "blockIndex": index}));
+                        if !degraded_types.iter().any(|t| t == btype) {
+                            degraded_types.push(btype.to_string());
+                        }
+                    } else {
+                        results.push(json!({"index": index, "type": btype, "ok": true, "error": Value::Null}));
+                    }
+                }
+            }
+        }
+
+        if op == "finalize" {
+            let state_vars = parsed
+                .get("state")
+                .and_then(Value::as_object)
+                .map(|m| m.len())
+                .unwrap_or(0);
+            let computed_vars = parsed
+                .get("computed")
+                .and_then(Value::as_object)
+                .map(|m| m.len())
+                .unwrap_or(0);
+            let refs = parsed
+                .get("sources")
+                .and_then(Value::as_array)
+                .map(|a| a.len())
+                .unwrap_or(0);
+            return json!({
+                "status": "OK",
+                "blocks": blocks_arr.len(),
+                "blockTypes": Value::Object(block_types),
+                "repairedTypes": [],
+                "degradedTypes": degraded_types,
+                "refs": refs,
+                "computedRefs": 0,
+                "stateVars": state_vars,
+                "computedVars": computed_vars,
+            });
+        }
+
+        let mut warnings = Vec::new();
+        let num_count = count_inline_numbers(&parsed);
+        if num_count > 400 {
+            warnings.push(format!(
+                "Payload contains {num_count} inline numbers (recommended <= 400); prefer `dataSource` for long series to prevent truncation."
+            ));
+        }
+
+        return json!({
+            "status": "OK",
+            "ok": all_ok,
+            "blocks": results,
+            "diagnostics": diagnostics,
+            "warnings": warnings,
+        });
     }
     unavailable("op must be schema, validate or finalize")
 }
@@ -512,29 +785,70 @@ async fn live_quote(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Val
     .ok()
     .flatten();
     if let Some(row) = row {
-        let market_id: String = row.try_get("market").unwrap_or_default();
-        let mut out = Map::new();
-        out.insert("status".into(), json!("OK"));
-        out.insert("symbol".into(), json!(row.try_get::<String, _>("symbol").unwrap_or_default()));
-        out.insert("name".into(), row.try_get::<Option<String>, _>("name").ok().flatten().map(Value::String).unwrap_or(Value::Null));
-        out.insert("market".into(), json!(market_id));
-        out.insert("exchange".into(), row.try_get::<Option<String>, _>("exchange").ok().flatten().map(Value::String).unwrap_or(Value::Null));
-        out.insert("currency".into(), json!(crate::global_overview::market_currency(&market_id)));
-        out.insert("provider".into(), row.try_get::<Option<String>, _>("source").ok().flatten().map(Value::String).unwrap_or(Value::Null));
-        out.insert("price".into(), row.try_get::<Option<f64>, _>("price").ok().flatten().map(|v| json!(v)).unwrap_or(Value::Null));
-        out.insert("changePct".into(), row.try_get::<Option<f64>, _>("changePct").ok().flatten().map(|v| json!(v)).unwrap_or(Value::Null));
-        out.insert("marketCap".into(), row.try_get::<Option<f64>, _>("marketCap").ok().flatten().map(|v| json!(v)).unwrap_or(Value::Null));
-        out.insert("volume".into(), row.try_get::<Option<f64>, _>("volume").ok().flatten().map(|v| json!(v)).unwrap_or(Value::Null));
-        out.insert(
-            "observationTime".into(),
-            row.try_get::<Option<String>, _>("updatedAt")
-                .ok()
-                .flatten()
-                .map(|s| json!(iso_z(&s)))
-                .unwrap_or(Value::Null),
-        );
-        out.insert("observationSource".into(), json!("JDDS"));
-        return Value::Object(out);
+        let stored_price = row
+            .try_get::<Option<f64>, _>("price")
+            .ok()
+            .flatten()
+            .filter(|p| p.is_finite() && *p > 0.0);
+        if let Some(price) = stored_price {
+            let market_id: String = row.try_get("market").unwrap_or_default();
+            let updated_raw = row.try_get::<Option<String>, _>("updatedAt").ok().flatten();
+            let is_fresh = updated_raw
+                .as_deref()
+                .and_then(parse_ms)
+                .map(|ts| now_ms() - ts < STORED_QUOTE_FRESH_MS)
+                .unwrap_or(false);
+            let mut out = Map::new();
+            out.insert("status".into(), json!("OK"));
+            out.insert("symbol".into(), json!(row.try_get::<String, _>("symbol").unwrap_or_default()));
+            out.insert("name".into(), row.try_get::<Option<String>, _>("name").ok().flatten().map(Value::String).unwrap_or(Value::Null));
+            out.insert("market".into(), json!(market_id));
+            out.insert("exchange".into(), row.try_get::<Option<String>, _>("exchange").ok().flatten().map(Value::String).unwrap_or(Value::Null));
+            out.insert("marketCap".into(), row.try_get::<Option<f64>, _>("marketCap").ok().flatten().map(|v| json!(v)).unwrap_or(Value::Null));
+            out.insert("volume".into(), row.try_get::<Option<f64>, _>("volume").ok().flatten().map(|v| json!(v)).unwrap_or(Value::Null));
+            // When the stored JDdS row is older than 60s, perform a bounded
+            // pure-Rust live read-through (15s cache, no Python spawn), falling
+            // back honestly to the stored row if the upstream is unreachable.
+            if !is_fresh {
+                if let Some(live) = crate::live_quote::get_live_quote(&symbol, &market_id).await {
+                    out.insert("currency".into(), json!(live.currency.unwrap_or_else(|| crate::global_overview::market_currency(&market_id).to_string())));
+                    out.insert("provider".into(), json!("yahoo"));
+                    out.insert("price".into(), json!(live.price));
+                    out.insert("changePct".into(), live.change_pct.map(|v| json!(v)).unwrap_or(Value::Null));
+                    out.insert("observationTime".into(), json!(iso_from_ms(live.at)));
+                    out.insert("observationSource".into(), json!("live"));
+                    return Value::Object(out);
+                }
+            }
+            out.insert("currency".into(), json!(crate::global_overview::market_currency(&market_id)));
+            out.insert("provider".into(), row.try_get::<Option<String>, _>("source").ok().flatten().map(Value::String).unwrap_or(Value::Null));
+            out.insert("price".into(), json!(price));
+            out.insert("changePct".into(), row.try_get::<Option<f64>, _>("changePct").ok().flatten().map(|v| json!(v)).unwrap_or(Value::Null));
+            out.insert(
+                "observationTime".into(),
+                updated_raw
+                    .map(|s| json!(iso_z(&s)))
+                    .unwrap_or(Value::Null),
+            );
+            out.insert("observationSource".into(), json!("JDDS"));
+            return Value::Object(out);
+        }
+    }
+    // Fast path: pure-Rust Yahoo v8 chart read-through (15s shared cache +
+    // in-flight dedup, zero Python subprocess spawn).
+    let live_market = if market.is_empty() { "US" } else { market.as_str() };
+    if let Some(q) = crate::live_quote::get_live_quote(&symbol, live_market).await {
+        return json!({
+            "status": "OK",
+            "symbol": symbol,
+            "market": live_market,
+            "price": q.price,
+            "changePct": q.change_pct,
+            "currency": q.currency.unwrap_or_else(|| crate::global_overview::market_currency(live_market).to_string()),
+            "provider": "yahoo",
+            "observationSource": "live",
+            "observationTime": iso_from_ms(q.at),
+        });
     }
     let symbols = vec![symbol.clone()];
     match crate::yahoo_bridge::fetch_quotes(&symbols, &market).await {
@@ -918,7 +1232,7 @@ async fn mcp_secret_resolve_cap(pool: &sqlx::SqlitePool, params: &Map<String, Va
     }
 }
 
-async fn sec_filing_list_cap(params: &Map<String, Value>) -> Value {
+async fn sec_filing_list_cap(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Value {
     let symbol = str_param(params, "symbol").to_uppercase();
     if symbol.is_empty() {
         return unavailable_class("invalid_request", "symbol is required");
@@ -939,36 +1253,15 @@ async fn sec_filing_list_cap(params: &Map<String, Value>) -> Value {
         .and_then(Value::as_u64)
         .unwrap_or(50)
         .clamp(1, 200) as usize;
-    let client = crate::safe_http::shared_client();
-    let ua = "BlackEclipse/1.0 (research@blackeclipse.local)";
-    let tickers_resp = match client
-        .get("https://www.sec.gov/files/company_tickers.json")
-        .header("user-agent", ua)
-        .timeout(std::time::Duration::from_secs(10))
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => r,
-        Ok(r) => return unavailable_class("source_failure", format!("SEC ticker index HTTP {}", r.status().as_u16())),
-        Err(_) => return unavailable_class("source_failure", "SEC ticker index could not be read"),
+    let cik_map = match crate::stock_filings::load_cik_map(pool).await {
+        Ok(m) => m,
+        Err(err) => return unavailable_class("source_failure", err),
     };
-    let tickers: Value = match tickers_resp.json().await {
-        Ok(v) => v,
-        Err(_) => return unavailable_class("source_failure", "SEC ticker index returned invalid JSON"),
-    };
-    let mut cik: Option<u64> = None;
-    if let Some(map) = tickers.as_object() {
-        for entry in map.values() {
-            let t = entry.get("ticker").and_then(Value::as_str).unwrap_or("");
-            if t.eq_ignore_ascii_case(&symbol) {
-                cik = entry.get("cik_str").and_then(Value::as_u64);
-                break;
-            }
-        }
-    }
-    let Some(cik) = cik else {
+    let Some(cik) = cik_map.get(&symbol).copied().filter(|c| *c > 0).map(|c| c as u64) else {
         return unavailable_class("not_found", format!("{symbol} has no SEC CIK"));
     };
+    let client = crate::safe_http::shared_client();
+    let ua = "BlackEclipse/1.0 (research@blackeclipse.local)";
     let url = format!("https://data.sec.gov/submissions/CIK{cik:010}.json");
     let sub_resp = match client
         .get(&url)
@@ -1252,13 +1545,53 @@ impl StrFallback for String {
     }
 }
 
+async fn provider_key_status_cap(db: &JddsDb) -> Value {
+    let keys = crate::provider_vault::list_provider_key_status(db).await;
+    json!({
+        "status": "OK",
+        "keys": keys,
+    })
+}
+
+async fn coverage_cap(pool: &sqlx::SqlitePool) -> Value {
+    let rows = sqlx::query(
+        "SELECT m.id AS id, m.country AS country, m.exchange AS exchange, m.enabled AS enabled, \
+         COUNT(a.id) AS assets \
+         FROM Market m LEFT JOIN Asset a ON a.marketId = m.id AND a.isActive = 1 \
+         GROUP BY m.id ORDER BY m.id ASC",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default();
+    let markets: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "market": r.try_get::<String, _>("id").unwrap_or_default(),
+                "country": r.try_get::<Option<String>, _>("country").ok().flatten(),
+                "exchange": r.try_get::<Option<String>, _>("exchange").ok().flatten(),
+                "enabled": r.try_get::<i64, _>("enabled").unwrap_or(1) != 0,
+                "assets": r.try_get::<i64, _>("assets").unwrap_or(0),
+            })
+        })
+        .collect();
+    json!({
+        "status": "OK",
+        "markets": markets,
+        "filings": ["US", "PK"],
+        "capabilities": CAPABILITIES.as_slice(),
+    })
+}
+
 async fn dispatch(state: &DataBridgeState, capability: &str, params: &Map<String, Value>) -> Value {
     let pool = state.db.pool();
     match capability {
         "response_contract" => response_contract(params),
         "world_events" => world_events(pool, params).await,
         "news" => news(pool, params).await,
-        "source_health" => source_health(pool).await,
+        "source_health" | "research_health" => source_health(pool).await,
+        "provider_key_status" => provider_key_status_cap(&state.db).await,
+        "coverage" | "capability_matrix" => coverage_cap(pool).await,
         "fundamentals" => fundamentals(pool, params).await,
         "financial_statements" => financial_statements(pool, params).await,
         "live_quote" => live_quote(pool, params).await,
@@ -1273,7 +1606,7 @@ async fn dispatch(state: &DataBridgeState, capability: &str, params: &Map<String
         "crypto_market_data" => crypto_market_data_cap(params).await,
         "journal_trades" => journal_trades_cap(pool, params).await,
         "mcp_secret_resolve" => mcp_secret_resolve_cap(pool, params).await,
-        "sec_filings" | "sec_filing_list" => sec_filing_list_cap(params).await,
+        "sec_filings" | "sec_filing_list" => sec_filing_list_cap(pool, params).await,
         other => unavailable(format!(
             "capability \"{other}\" is not available in the native data bridge yet"
         )),
@@ -1348,7 +1681,8 @@ mod tests {
             .execute(db.pool()).await.unwrap();
         sqlx::query("INSERT INTO Asset (id, symbol, name, marketId, sector, industry, country, securityType, assetClass, isActive) VALUES ('a1','AAPL','Apple Inc.','US','Technology','Consumer Electronics','US','Common Stock','Equity',1)")
             .execute(db.pool()).await.unwrap();
-        sqlx::query("INSERT INTO Price (assetId, price, changePct, marketCap, volume, peRatio, forwardPE, dividendYield, eps, beta, source, updatedAt) VALUES ('a1',190.5,1.25,2950000000000,52000000,30.1,28.5,0.55,6.42,1.3,'yfinance','2026-12-21T10:00:00+00:00')")
+        sqlx::query("INSERT INTO Price (assetId, price, changePct, marketCap, volume, peRatio, forwardPE, dividendYield, eps, beta, source, updatedAt) VALUES ('a1',190.5,1.25,2950000000000,52000000,30.1,28.5,0.55,6.42,1.3,'yfinance',?1)")
+            .bind(iso_from_ms(now_ms()))
             .execute(db.pool()).await.unwrap();
         (db, path)
     }
@@ -1420,6 +1754,54 @@ mod tests {
         let (status, body) = post_json(&base, json!({"capability": "source_health", "params": {}}), &base).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["sources"][0]["successCount"], 4);
+
+        let (status, body) = post_json(&base, json!({"capability": "research_health", "params": {}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["sources"][0]["successCount"], 4);
+
+        let (status, body) = post_json(&base, json!({"capability": "coverage", "params": {}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["status"], "OK");
+        assert_eq!(body["markets"][0]["market"], "US");
+
+        // response_contract validate (valid, invalid field, malformed JSON) & finalize
+        let valid_md = "Verdict.\n```eclipse-response\n{\"blocks\":[{\"type\":\"markdown\",\"markdown\":\"Hello\"},{\"type\":\"callout\",\"tone\":\"info\",\"markdown\":\"Note\"}]}\n```";
+        let (status, body) = post_json(&base, json!({"capability": "response_contract", "params": {"op": "validate", "markdown": valid_md}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["status"], "OK");
+        assert_eq!(body["ok"], true);
+        assert_eq!(body["blocks"].as_array().unwrap().len(), 2);
+
+        let bad_md = "```eclipse-response\n{\"blocks\":[{\"type\":\"callout\",\"tone\":\"bogus\",\"markdown\":\"x\"},{\"type\":\"heading\"}]}\n```";
+        let (status, body) = post_json(&base, json!({"capability": "response_contract", "params": {"op": "validate", "markdown": bad_md}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["ok"], false);
+        assert_eq!(body["blocks"][0]["ok"], false);
+        assert_eq!(body["blocks"][1]["ok"], false);
+
+        let syntax_md = "```eclipse-response\n{\"blocks\":[}\n```";
+        let (status, body) = post_json(&base, json!({"capability": "response_contract", "params": {"op": "validate", "markdown": syntax_md}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["ok"], false);
+        assert!(body["error"].as_str().unwrap().contains("malformed JSON"));
+
+        // CRLF + inline backticks inside JSON string + unclosed fence edge cases
+        let inline_ticks_md = "````eclipse-response\r\n{\"blocks\":[{\"type\":\"markdown\",\"markdown\":\"```py\\nprint(1)\\n```\"}]}\r\n````";
+        let (status, body) = post_json(&base, json!({"capability": "response_contract", "params": {"op": "validate", "markdown": inline_ticks_md}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["ok"], true);
+
+        let unclosed_md = "```eclipse-response\n{\"blocks\":[{\"type\":\"markdown\"";
+        let (status, body) = post_json(&base, json!({"capability": "response_contract", "params": {"op": "validate", "markdown": unclosed_md}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["ok"], false);
+        assert!(body["error"].as_str().unwrap().contains("malformed JSON"));
+
+        let (status, body) = post_json(&base, json!({"capability": "response_contract", "params": {"op": "finalize", "markdown": valid_md}}), &base).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["blocks"], 2);
+        assert_eq!(body["blockTypes"]["markdown"], 1);
+        assert_eq!(body["blockTypes"]["callout"], 1);
 
         db.pool().close().await;
         let _ = std::fs::remove_file(path);
