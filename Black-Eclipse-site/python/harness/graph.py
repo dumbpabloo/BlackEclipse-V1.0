@@ -835,6 +835,12 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # Quant Engine store (strategies + experiments) on the ONE agent-memory
         # connection, so `quant_*` tools persist and replay research.
         quant_store=getattr(quant, "store", None),
+        # The same bundles, carried on the context so a delegated child run
+        # inherits every store instead of losing them at the delegation seam.
+        market_bundle=market,
+        portfolio_bundle=portfolio,
+        ledger_bundle=ledger,
+        quant_bundle=quant,
         project_store=project_store,
         project_id=getattr(request, "projectId", None),
         project_workspace=(

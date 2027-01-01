@@ -123,6 +123,21 @@ async def test_a_tool_argument_called_name_does_not_collide_with_the_tool_name(m
 
 
 @pytest.mark.asyncio
+async def test_code_mode_accepts_a_positional_arguments_mapping(monkeypatch):
+    """Models sometimes write tools.call('tool', {'arg': value}); accept both."""
+    if not sandbox.isolation_satisfied():
+        pytest.skip("no process-isolation primitive on this host")
+    monkeypatch.setenv("HARNESS_CODE_MODE", "1")
+    result = await run_code_mode(
+        "x = tools.call('echo', {'n': 2})\nresult = x['n'] * 3\n",
+        ctx=_ctx(_registry()),
+    )
+    assert result.ok is True, result.error
+    assert "6" in result.output
+    assert result.tool_calls == 1
+
+
+@pytest.mark.asyncio
 async def test_code_mode_exposes_attached_files_as_readable_paths(monkeypatch, tmp_path):
     if not sandbox.isolation_satisfied():
         pytest.skip("no process-isolation primitive on this host")

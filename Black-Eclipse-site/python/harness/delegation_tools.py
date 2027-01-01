@@ -34,6 +34,39 @@ from .delegation import (
 from .tools import ToolContext
 
 
+def _child_runtime_kwargs(ctx: ToolContext) -> dict[str, Any]:
+    """Subsystem stores a delegated child inherits from its parent run.
+
+    A child is a normal `execute_run`; passing only the tool registry leaves
+    quant/market/portfolio/ledger (and the other stores) unbound, so every
+    store-backed tool returns STORE_UNAVAILABLE inside the child even though the
+    parent holds the live stores. Carry the parent's bundles across the seam.
+    """
+    return {
+        "retrieval_cache": getattr(ctx, "retrieval_cache", None),
+        "memory_service": getattr(ctx, "memory_service", None),
+        "skill_registry": getattr(ctx, "skill_registry", None),
+        "approvals": getattr(ctx, "approvals", None),
+        "memory_router": getattr(ctx, "memory_router", None),
+        "mcp_manager": getattr(ctx, "mcp_manager", None),
+        "code_store": getattr(ctx, "code_store", None),
+        "code_intel_runtime": getattr(ctx, "code_intel_runtime", None),
+        "evidence_store": getattr(ctx, "evidence_store", None),
+        "learning_store": getattr(ctx, "learning_store", None),
+        "market": getattr(ctx, "market_bundle", None),
+        "portfolio": getattr(ctx, "portfolio_bundle", None),
+        "ledger": getattr(ctx, "ledger_bundle", None),
+        "advisory": getattr(ctx, "advisory_service", None),
+        "decision": getattr(ctx, "decision_service", None),
+        "quant": getattr(ctx, "quant_bundle", None),
+        "project_store": getattr(ctx, "project_store", None),
+        "search": getattr(ctx, "search", None),
+        "artifact_service": getattr(ctx, "artifact_service", None),
+        "ui_service": getattr(ctx, "ui_service", None),
+        "task_manager": getattr(ctx, "task_manager", None),
+    }
+
+
 class DelegateChildModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -398,16 +431,12 @@ async def delegate_handler(args: dict[str, Any], ctx: ToolContext) -> tuple[str,
         # browser, shell). `run_delegation` cancels the task; this also tells the
         # work inside it to stop rather than leaving a process running.
         cancel_event = asyncio.Event()
+        child_kwargs = _child_runtime_kwargs(ctx)
         try:
             result = await execute_run(
                 child_request, ctx.tool_registry, ctx.data_bridge, ctx.memory_store, getattr(ctx, "bus", None),
                 cancel_event=cancel_event,
-                retrieval_cache=getattr(ctx, "retrieval_cache", None),
-                memory_service=getattr(ctx, "memory_service", None),
-                skill_registry=getattr(ctx, "skill_registry", None),
-                memory_router=getattr(ctx, "memory_router", None),
-                mcp_manager=getattr(ctx, "mcp_manager", None),
-                code_store=getattr(ctx, "code_store", None),
+                **child_kwargs,
             )
         except asyncio.CancelledError:
             # A stopped part is STOPPED, not failed. Tell cooperating tools, then
@@ -456,6 +485,7 @@ async def delegate_handler(args: dict[str, Any], ctx: ToolContext) -> tuple[str,
                 repaired = await execute_run(
                     repair_request, ctx.tool_registry, ctx.data_bridge, ctx.memory_store,
                     getattr(ctx, "bus", None),
+                    **_child_runtime_kwargs(ctx),
                 )
                 repaired_dump = repaired.model_dump() if hasattr(repaired, "model_dump") else dict(repaired)
                 if repaired_dump.get("status") == "completed":

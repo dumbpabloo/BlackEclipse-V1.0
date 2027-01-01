@@ -372,6 +372,14 @@ class ToolContext:
     # agent-memory connection. Set by the graph from the service; None = the
     # `quant_*` tools report STORE_UNAVAILABLE rather than losing a result.
     quant_store: Any = None
+    # The parent run's subsystem bundles (market / portfolio / ledger / quant) as
+    # handed to this run. A delegated child passes these straight back into
+    # `execute_run`, so its tools reach the SAME live stores instead of starting
+    # empty and reporting STORE_UNAVAILABLE.
+    market_bundle: Any = None
+    portfolio_bundle: Any = None
+    ledger_bundle: Any = None
+    quant_bundle: Any = None
     # The process-wide Project store (projects + their members) on the ONE
     # agent-memory connection. Set by the graph from the service; None = the
     # `project_*` tools report the store as unavailable rather than pretending.

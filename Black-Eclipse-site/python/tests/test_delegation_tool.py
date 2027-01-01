@@ -130,6 +130,65 @@ def test_child_token_usage_reaches_the_budget_report(monkeypatch):
     assert result.data["budget"]["consumedTokens"] == 1_400
 
 
+def test_delegated_child_inherits_parent_subsystem_bundles(monkeypatch):
+    """A child reaches the parent's live stores instead of STORE_UNAVAILABLE."""
+    seen_kwargs: list[dict] = []
+
+    async def fake_execute_run(request, *args, **kwargs):
+        seen_kwargs.append(kwargs)
+        return _FakeResult(request.runId)
+
+    monkeypatch.setattr(graph_mod, "execute_run", fake_execute_run)
+
+    quant = object()
+    market = object()
+    portfolio = object()
+    ledger = object()
+    project_store = object()
+    search = object()
+    artifacts = object()
+    ui = object()
+    tasks = object()
+    approvals = object()
+    evidence = object()
+    learning = object()
+    code_intel = object()
+    ctx = _ctx(
+        quant_bundle=quant,
+        market_bundle=market,
+        portfolio_bundle=portfolio,
+        ledger_bundle=ledger,
+        project_store=project_store,
+        search=search,
+        artifact_service=artifacts,
+        ui_service=ui,
+        task_manager=tasks,
+        approvals=approvals,
+        evidence_store=evidence,
+        learning_store=learning,
+        code_intel_runtime=code_intel,
+    )
+    reg = ToolRegistry()
+    register_code_tools(reg)
+    result = asyncio.run(reg.execute("delegate", "c1", {"children": [{"goal": "a"}]}, ctx))
+    assert result.ok is True
+    assert len(seen_kwargs) == 1
+    passed = seen_kwargs[0]
+    assert passed["quant"] is quant
+    assert passed["market"] is market
+    assert passed["portfolio"] is portfolio
+    assert passed["ledger"] is ledger
+    assert passed["project_store"] is project_store
+    assert passed["search"] is search
+    assert passed["artifact_service"] is artifacts
+    assert passed["ui_service"] is ui
+    assert passed["task_manager"] is tasks
+    assert passed["approvals"] is approvals
+    assert passed["evidence_store"] is evidence
+    assert passed["learning_store"] is learning
+    assert passed["code_intel_runtime"] is code_intel
+
+
 class _RecordingEmitter:
     def __init__(self) -> None:
         self.events: list[tuple[str, dict]] = []

@@ -138,9 +138,22 @@ _RUNNER = textwrap.dedent(
         # called `name` (ml_build_dataset's dataset name), and a normal
         # parameter would collide with it: "Tools.call() got multiple values
         # for argument 'name'". The `/` keeps both working.
-        def call(self, name, /, **args):
+        def _args(self, args, kwargs):
+            # Models often write the JS-style `tools.call("tool", {"a": 1})`.
+            # Accept one optional positional arguments mapping as well as kwargs.
+            if len(args) > 1:
+                raise TypeError("tools.call(name, args): pass at most one arguments mapping")
+            if args:
+                extra = args[0]
+                if not isinstance(extra, dict):
+                    raise TypeError("tools.call(name, args): args must be a mapping")
+                merged = dict(extra)
+                merged.update(kwargs)
+                return merged
+            return kwargs
+        def call(self, name, /, *args, **kwargs):
             self.calls += 1
-            send({"type": "tool_call", "id": self.calls, "name": str(name), "args": args})
+            send({"type": "tool_call", "id": self.calls, "name": str(name), "args": self._args(args, kwargs)})
             line = PROTO_IN.readline()
             if not line:
                 raise RuntimeError("the harness closed the tool bridge")
@@ -148,8 +161,8 @@ _RUNNER = textwrap.dedent(
             if not msg.get("ok"):
                 raise RuntimeError(str(msg.get("error") or "tool failed"))
             return msg.get("data") if msg.get("data") is not None else msg.get("text", "")
-        def text(self, name, /, **args):
-            value = self.call(name, **args)
+        def text(self, name, /, *args, **kwargs):
+            value = self.call(name, *args, **kwargs)
             return value if isinstance(value, str) else json.dumps(value, default=str)
 
     class Data:
