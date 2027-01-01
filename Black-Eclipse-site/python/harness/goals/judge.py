@@ -14,8 +14,6 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from ..models import build_chat_model
 from ..model_runtime.structured import StructuredOutputManager
 from ..schemas import ModelSettings
@@ -246,6 +244,7 @@ async def judge_goal(
             "blocked", f"the judge provider is not configured: {exc}",
         )
 
+    from langchain_core.messages import HumanMessage, SystemMessage  # noqa: PLC0415
     structured = manager or StructuredOutputManager(max_repair_attempts=1)
     prompt = build_judge_prompt(contract, gate_results, run_summary, evidence)
     messages: list[Any] = [SystemMessage(content=_SYSTEM), HumanMessage(content=prompt)]

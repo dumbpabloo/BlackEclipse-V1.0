@@ -109,14 +109,27 @@ class ThreadLocalConnections:
             except sqlite3.OperationalError:
                 pass
         ident = threading.get_ident()
+        stale_conns: list[sqlite3.Connection] = []
         with self._lock:
             previous = self._connections.get(ident)
             self._connections[ident] = db
-        # A reused OS thread ident can only appear here after the previous
-        # thread exited; close its stale connection before dropping the ref.
+            if len(self._connections) > 8:
+                alive = {t.ident for t in threading.enumerate() if t.ident is not None}
+                dead_ids = [
+                    tid for tid in self._connections
+                    if tid != ident and tid not in alive
+                ]
+                for tid in dead_ids:
+                    conn = self._connections.pop(tid, None)
+                    if conn is not None and conn is not db:
+                        stale_conns.append(conn)
+        # A reused OS thread ident or exited worker thread cannot touch its old
+        # connection again; close stale connections to free their 2 MB caches.
         if previous is not None and previous is not db:
+            stale_conns.append(previous)
+        for conn in stale_conns:
             try:
-                previous.close()
+                conn.close()
             except Exception:  # noqa: BLE001
                 pass
         return db

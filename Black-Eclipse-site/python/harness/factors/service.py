@@ -310,11 +310,15 @@ def list_library(*, available_only: bool = False) -> list[dict[str, Any]]:
 def install_builtins() -> list[dict[str, Any]]:
     """Register the evaluable built-in factors into the registry (idempotent)."""
     store = _require_store()
+    db = getattr(store, "_db", None)
+    existing_names = {
+        str(r[0]) for r in db.execute("SELECT name FROM Factor").fetchall()
+    } if db is not None else set()
+    missing = [s for s in list_builtins(available_only=True) if s["name"] not in existing_names]
+    if not missing:
+        return []
     created = []
-    for spec in list_builtins(available_only=True):
-        existing = store.get_factor_by_name(spec["name"])
-        if existing:
-            continue
+    for spec in missing:
         defn = FactorDefinition(
             name=spec["name"], description=spec.get("description", ""), family=spec["family"],
             direction=spec.get("direction"), frequency="1d", asset_class="equity",

@@ -54,7 +54,7 @@ def _warm_code_index(service: Any) -> None:
     The initial SCAN stays lazy: `warm` opens the state without indexing it.
     Best-effort; disabled with `BLACK_ECLIPSE_CODE_INTEL_WARM=0`.
     """
-    if os.environ.get("BLACK_ECLIPSE_CODE_INTEL_WARM", "1") == "0":
+    if os.environ.get("BLACK_ECLIPSE_CODE_INTEL_WARM", "0") != "1":
         return
     runtime = getattr(service, "code_intel", None)
     if runtime is None:
@@ -87,13 +87,13 @@ async def _deferred_warmers(service: Any) -> None:
     except ValueError:
         delay = 20.0
     await asyncio.sleep(delay)
-    if os.environ.get("BLACK_ECLIPSE_CODE_INTEL_WARM", "1") != "0":
+    if os.environ.get("BLACK_ECLIPSE_CODE_INTEL_WARM", "0") == "1":
         try:
             _warm_code_index(service)
         except Exception:  # noqa: BLE001 - warm-up is best-effort
             log.warning("code-intel warm-up failed", exc_info=True)
     search_layer = getattr(service, "search", None)
-    if search_layer is not None and os.environ.get("HARNESS_SEARCH_WARM_INDEX", "1") != "0":
+    if search_layer is not None and os.environ.get("HARNESS_SEARCH_WARM_INDEX", "0") == "1":
         try:
             search_layer.schedule_warm_index()
         except Exception:  # noqa: BLE001 - warm-up must never crash boot

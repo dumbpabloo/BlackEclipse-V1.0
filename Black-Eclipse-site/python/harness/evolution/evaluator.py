@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from ..evaluation.improvement import ImprovementProposal, evaluate_candidate
 from .assets import AssetError, CandidateStatus
 
 
@@ -61,6 +60,7 @@ class AssetEvaluator:
                 "decision": decision,
             }
 
+        from ..evaluation.improvement import ImprovementProposal, evaluate_candidate  # noqa: PLC0415
         proposal = ImprovementProposal(
             id=candidate.id,
             description=f"{candidate.kind.value}:{candidate.target}",

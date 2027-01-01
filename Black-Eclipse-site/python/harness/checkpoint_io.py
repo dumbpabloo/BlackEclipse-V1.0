@@ -8,13 +8,10 @@ messages (truncating each), restore them, and build a minimal terminal payload.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from langchain_core.messages import (
-    BaseMessage,
-    messages_from_dict,
-    messages_to_dict,
-)
+if TYPE_CHECKING:
+    from langchain_core.messages import BaseMessage
 
 # A checkpoint payload is a bounded reference, not a second trace. The full
 # conversation already lives once in RunMessage; keep only a small tail here
@@ -37,6 +34,7 @@ def serialize_messages(messages: list[BaseMessage]) -> list[dict[str, Any]]:
     Keeps the most recent messages, truncating each message's text, so a resume
     has enough to continue without duplicating the whole trace.
     """
+    from langchain_core.messages import messages_to_dict  # noqa: PLC0415
     tail = messages[-MAX_CHECKPOINT_MESSAGES:]
     out: list[dict[str, Any]] = []
     for msg in tail:
@@ -55,6 +53,7 @@ def restore_messages(serialized: list[dict[str, Any]]) -> list[BaseMessage]:
     """Rebuild a message list from a checkpoint's serialized tail."""
     if not serialized:
         return []
+    from langchain_core.messages import messages_from_dict  # noqa: PLC0415
     try:
         return list(messages_from_dict(serialized))
     except Exception:  # noqa: BLE001 - an unreadable payload yields no seed
@@ -63,6 +62,7 @@ def restore_messages(serialized: list[dict[str, Any]]) -> list[BaseMessage]:
 
 def serialize_run_messages(messages: list[BaseMessage]) -> list[dict[str, Any]]:
     """Serialize the full conversation for the durable `RunMessage` cursor."""
+    from langchain_core.messages import messages_to_dict  # noqa: PLC0415
     out: list[dict[str, Any]] = []
     for msg in messages[-MAX_RUN_MESSAGES:]:
         try:

@@ -345,6 +345,10 @@ class AgenticService:
         from .ui_tools import register_native_ui_tools  # noqa: PLC0415
 
         register_native_ui_tools(self.registry)
+        # Deterministic symbolic/numeric math & interactive equation plotting.
+        from .math_tools import register_math_tools  # noqa: PLC0415
+
+        register_math_tools(self.registry)
         # Agent-verified visual pipeline: visual_preview -> visual_render.
         try:
             from .visuals.tools import register_visual_tools  # noqa: PLC0415
@@ -551,11 +555,7 @@ class AgenticService:
         # MCP (Phase 5): configured local stdio servers. Construction only reads
         # config; nothing is launched until `start_mcp()`. Selected read-only MCP
         # tools register into THIS registry, so execution stays authoritative.
-        self.mcp = build_mcp_manager() if MCP_AVAILABLE else None
-        if self.mcp is not None:
-            # Attach the registry now so saving the first MCP server after boot
-            # (reload without a prior start_mcp call) can register its tools.
-            self.mcp.set_registry(self.registry)
+        self.mcp = build_mcp_manager(registry=self.registry) if MCP_AVAILABLE else None
         self.mcp_registered_tools: list[str] = []
         # Effectful-tool approvals (5G): persisted in the runtime's own DB and
         # consulted by every run's effect authorizer.
@@ -1698,6 +1698,8 @@ class AgenticService:
             )
             return RunResult(runId=request.runId, status="cancelled")
         await self._schedule_review(request.runId, result.status)
+        if getattr(result, "toolCalls", 0) >= 5:
+            asyncio.create_task(asyncio.to_thread(__import__("gc").collect))
         return result
 
     def _run_kwargs(self) -> dict[str, Any]:

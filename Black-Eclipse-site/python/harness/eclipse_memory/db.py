@@ -90,10 +90,10 @@ class EclipseMemoryDb:
         # immediately with "database is locked" (local app: SQLite serialises).
         self._db = sqlite3.connect(self.path, check_same_thread=False, timeout=30.0)
         self._db.row_factory = sqlite3.Row
-        self._db.execute("PRAGMA journal_mode = WAL;")
-        self._db.execute("PRAGMA synchronous = NORMAL;")
-        self._db.execute("PRAGMA foreign_keys = ON;")
-        self._db.execute("PRAGMA busy_timeout = 30000;")
+        self._db.executescript(
+            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; "
+            "PRAGMA busy_timeout=30000; PRAGMA cache_size=-2000; PRAGMA temp_store=FILE;"
+        )
         with self._lock:
             self._migrate()
         if self._is_stable_default:

@@ -25,7 +25,6 @@ from __future__ import annotations
 import time
 from typing import Any, Optional
 
-from ..mcp.client import MCPClosedError, MCPError, MCPTimeoutError
 from .protocol import (
     DEFAULT_EXTERNAL_PROVENANCE,
     MAX_RESULT_CHARS,
@@ -148,6 +147,7 @@ class MCPMemoryProvider:
         arguments: dict[str, Any] = {"query": req.query}
         if req.limit:
             arguments["limit"] = req.limit
+        from ..mcp.client import MCPClosedError, MCPError, MCPTimeoutError  # noqa: PLC0415
         try:
             outcome = await rt.connection.call_tool(tool, arguments, timeout_ms=rt.limits["callTimeoutMs"])
         except MCPTimeoutError:

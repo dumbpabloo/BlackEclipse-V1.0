@@ -82,6 +82,17 @@ def plan(
             f"SELECT id FROM HarnessRun WHERE {_TERMINAL_PREDICATE})",
             (cutoff,),
         ).fetchone()["n"])
+    if _table_exists(db, "RetrievalRecord"):
+        counts["RetrievalRecord"] = int(db.execute(
+            "SELECT COUNT(*) AS n FROM RetrievalRecord WHERE retrievedAt < ?",
+            (cutoff,),
+        ).fetchone()["n"])
+    if _table_exists(db, "ExecutionEvent"):
+        counts["ExecutionEvent"] = int(db.execute(
+            f"SELECT COUNT(*) AS n FROM ExecutionEvent WHERE source = 'run' AND entityId IN ("
+            f"SELECT id FROM HarnessRun WHERE {_TERMINAL_PREDICATE})",
+            (cutoff,),
+        ).fetchone()["n"])
     leases_for_unknown_runs = 0
     try:
         leases_for_unknown_runs = int(db.execute(
@@ -125,6 +136,19 @@ def apply(
             (cutoff,),
         )
         deleted[table] = int(cursor.rowcount or 0)
+    if _table_exists(db, "RetrievalRecord"):
+        cursor = db.execute(
+            "DELETE FROM RetrievalRecord WHERE retrievedAt < ?",
+            (cutoff,),
+        )
+        deleted["RetrievalRecord"] = int(cursor.rowcount or 0)
+    if _table_exists(db, "ExecutionEvent"):
+        cursor = db.execute(
+            f"DELETE FROM ExecutionEvent WHERE source = 'run' AND entityId IN ("
+            f"SELECT id FROM HarnessRun WHERE {_TERMINAL_PREDICATE})",
+            (cutoff,),
+        )
+        deleted["ExecutionEvent"] = int(cursor.rowcount or 0)
     # A lease whose run no longer exists can never be useful and blocks nothing.
     try:
         cursor = db.execute(

@@ -32,6 +32,18 @@ _REPO_MAP_HARD_GRACE_S = 2.0
 
 
 
+def _can_offload_memory_store(memory_service: Any) -> bool:
+    """Only offload SQLite reads to a worker thread for file-backed WAL stores.
+
+    An `:memory:` database is isolated per connection/thread in sqlite3, so
+    offloading in-memory unit-test stores would open an empty database.
+    """
+    store = getattr(memory_service, "store", None)
+    db = getattr(store, "db", None)
+    path = getattr(db, "path", None) or getattr(store, "path", None)
+    return isinstance(path, str) and bool(path) and path != ":memory:"
+
+
 async def _memory_context(
     request: RunRequest,
     memory_service: Optional[Any],
@@ -74,7 +86,7 @@ async def _memory_context(
         # `EclipseMemoryService.retrieve` falls back to the policy when
         # `budget_chars` is omitted. Passing an explicit value here would bypass
         # Settings and make the operator's budget ineffective.
-        result = memory_service.retrieve(
+        _retrieve_kwargs = dict(
             query=request.input.query,
             subject=request.input.ticker,
             actor_scope="user" if request.userId else None,
@@ -83,6 +95,10 @@ async def _memory_context(
             run_id=request.runId,
             limit=8,
         )
+        if _can_offload_memory_store(memory_service):
+            result = await asyncio.to_thread(memory_service.retrieve, **_retrieve_kwargs)
+        else:
+            result = memory_service.retrieve(**_retrieve_kwargs)
     except Exception as exc:  # noqa: BLE001 - memory must never break a run
         await emitter.emit("memory.retrieval_failed", {"error": str(exc)})
         return ""
@@ -152,12 +168,16 @@ async def _profile_context(
     if not bool(settings.get("profile_enabled", True)):
         return "", None
     try:
-        snapshot = memory_service.build_profile(
+        _profile_kwargs = dict(
             scope_id=request.userId,
             run_scope=None,
             run_id=request.runId,
             persist=True,
         )
+        if _can_offload_memory_store(memory_service):
+            snapshot = await asyncio.to_thread(memory_service.build_profile, **_profile_kwargs)
+        else:
+            snapshot = memory_service.build_profile(**_profile_kwargs)
     except Exception as exc:  # noqa: BLE001 - a profile must never break a run
         await emitter.emit("memory.profile_failed", {"error": str(exc)})
         return "", None

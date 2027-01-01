@@ -41,11 +41,13 @@ class MemoryProviderRegistry:
         self._providers[NATIVE_NAME] = self._native
         self._mcp_manager = mcp_manager
         if mcp_manager is not None:
-            # Register a candidate per configured server; candidates are inert
-            # until connected + explicitly allowed at call time.
-            for server_id in getattr(mcp_manager, "_runtimes", {}):
-                provider = MCPMemoryProvider(mcp_manager, server_id)
-                self._providers[provider.name] = provider
+            from ..mcp_lazy import _LazyObject, has_configured_mcp_servers  # noqa: PLC0415
+            if not isinstance(mcp_manager, _LazyObject) or has_configured_mcp_servers():
+                # Register a candidate per configured server; candidates are inert
+                # until connected + explicitly allowed at call time.
+                for server_id in getattr(mcp_manager, "_runtimes", {}):
+                    provider = MCPMemoryProvider(mcp_manager, server_id)
+                    self._providers[provider.name] = provider
 
     # -- configuration ------------------------------------------------------
 

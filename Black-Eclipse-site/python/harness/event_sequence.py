@@ -61,6 +61,10 @@ class EventSequence:
         # serializes allocation, while the transaction serializes across
         # processes. The connection is resolved per call, never cached.
         self._lock = threading.RLock()
+        # In-process monotonic seq cache per active runId so steady-state event
+        # writes skip `SELECT COALESCE(MAX(seq), 0)`. Multi-process collisions
+        # invalidate the cached entry and re-read MAX(seq) inside retry.
+        self._last_seq: dict[str, int] = {}
 
     @property
     def _store(self) -> Any:
@@ -133,11 +137,14 @@ class EventSequence:
             try:
                 self._db.execute("BEGIN IMMEDIATE")
                 try:
-                    row = self._db.execute(
-                        "SELECT COALESCE(MAX(seq), 0) AS m FROM HarnessEvent WHERE runId=?",
-                        (run_id,),
-                    ).fetchone()
-                    seq = int(row["m"]) + 1
+                    cached = self._last_seq.get(run_id)
+                    if cached is None:
+                        row = self._db.execute(
+                            "SELECT COALESCE(MAX(seq), 0) AS m FROM HarnessEvent WHERE runId=?",
+                            (run_id,),
+                        ).fetchone()
+                        cached = int(row["m"])
+                    seq = cached + 1
                     event = {
                         "id": f"evt_{run_id}_{seq}",
                         "runId": run_id,
@@ -153,12 +160,16 @@ class EventSequence:
                          json.dumps(event["data"])),
                     )
                     self._db.execute("COMMIT")
+                    if len(self._last_seq) >= 256 and run_id not in self._last_seq:
+                        self._last_seq.pop(next(iter(self._last_seq)), None)
+                    self._last_seq[run_id] = seq
                     return event
                 except Exception:
                     self._db.execute("ROLLBACK")
                     raise
             except sqlite3.IntegrityError as exc:
                 last_error = exc
+                self._last_seq.pop(run_id, None)
                 _notify("event.seq_retry", {"attempt": _attempt + 1}, run_id=run_id)
                 continue
         _notify("event.seq_collision", {"attempts": 2}, run_id=run_id)

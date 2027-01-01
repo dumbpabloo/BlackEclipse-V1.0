@@ -31,6 +31,11 @@ def _round_half_away(value: float, digits: float = 0) -> float:
     return math.copysign(math.floor(abs(value) * factor + 0.5) / factor, value)
 
 
+_CONSTANTS = {
+    "pi": math.pi,
+    "e": math.e,
+}
+
 _FUNCTIONS = {
     "abs": (1, 1, lambda a: abs(a[0])),
     "sqrt": (1, 1, lambda a: math.sqrt(a[0])),
@@ -40,6 +45,16 @@ _FUNCTIONS = {
     "round": (1, 2, lambda a: _round_half_away(a[0], a[1] if len(a) > 1 else 0)),
     "clamp": (3, 3, lambda a: min(max(a[0], a[1]), a[2])),
     "pow": (2, 2, lambda a: math.pow(a[0], a[1])),
+    "sin": (1, 1, lambda a: math.sin(a[0])),
+    "cos": (1, 1, lambda a: math.cos(a[0])),
+    "tan": (1, 1, lambda a: math.tan(a[0])),
+    "asin": (1, 1, lambda a: math.asin(a[0])),
+    "acos": (1, 1, lambda a: math.acos(a[0])),
+    "atan": (1, 1, lambda a: math.atan(a[0])),
+    "exp": (1, 1, lambda a: math.exp(a[0])),
+    "ln": (1, 1, lambda a: math.log(a[0])),
+    "log": (1, 2, lambda a: math.log(a[0], a[1]) if len(a) > 1 else math.log(a[0])),
+    "log10": (1, 1, lambda a: math.log10(a[0])),
     "min": (1, _MAX_ARGS, lambda a: min(a)),
     "max": (1, _MAX_ARGS, lambda a: max(a)),
     "sum": (1, _MAX_ARGS, lambda a: sum(a)),
@@ -84,7 +99,7 @@ def validate_expression(expr: str, known_variables: Optional[set] = None) -> dic
     if unknown_fn:
         return {"ok": False, "error": f"unknown function(s): {unknown_fn}", "variables": sorted(variables), "functions": sorted(functions)}
     if known_variables is not None:
-        unknown_var = sorted(variables - set(known_variables))
+        unknown_var = sorted(variables - set(known_variables) - set(_CONSTANTS))
         if unknown_var:
             return {"ok": False, "error": f"unknown variable(s): {unknown_var}", "variables": sorted(variables), "functions": sorted(functions)}
     return {"ok": True, "variables": sorted(variables), "functions": sorted(functions)}
@@ -96,7 +111,7 @@ def _eval(node: tuple, variables: dict) -> Optional[float]:
         value = float(node[1])
         return value if math.isfinite(value) else None
     if kind == "var":
-        value = variables.get(node[1])
+        value = variables.get(node[1], _CONSTANTS.get(node[1]))
         if not isinstance(value, (int, float)) or not math.isfinite(float(value)):
             return None
         return float(value)

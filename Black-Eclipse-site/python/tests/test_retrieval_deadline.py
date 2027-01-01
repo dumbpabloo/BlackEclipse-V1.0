@@ -97,3 +97,40 @@ async def test_a_recently_timed_out_source_is_skipped_next_time():
     assert fast.calls == 0, "the plan budget must stop the next source"
     assert result.status == "UNAVAILABLE"
     assert any("budget" in str(d.get("detail", "")) for d in result.diagnostics)
+
+
+def test_durable_replay_enforces_freshness_ttl():
+    import datetime as dt
+    from harness.retrieval.contract import FinancialRetrievalResult
+
+    stale_ts = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    fresh_ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+    class _FakeStore:
+        def __init__(self, retrieved_at: str) -> None:
+            self._retrieved_at = retrieved_at
+
+        def get_retrieval(self, _key: str):
+            res = FinancialRetrievalResult(
+                status="OK",
+                objective="fundamentals",
+                dataType="financial_statements",
+                instrument="AAPL",
+                freshness="slow",
+                quality="valid",
+                data={"revenue": 100},
+                retrievedAt=self._retrieved_at,
+            )
+            return {"result": res.model_dump(mode="json"), "retrievedAt": self._retrieved_at}
+
+    req = FinancialRetrievalRequest(
+        objective="fundamentals", dataType="financial_statements", instrument="AAPL",
+    )
+    stale_layer = _layer(store=_FakeStore(stale_ts))
+    assert stale_layer._recall_durable(req) is None, "stale durable record must not replay past TTL"
+
+    fresh_layer = _layer(store=_FakeStore(fresh_ts))
+    replayed = fresh_layer._recall_durable(req)
+    assert replayed is not None
+    assert replayed.cached is True
+    assert replayed.data == {"revenue": 100}

@@ -32,6 +32,7 @@ class CacheEntry:
     source: str
     dataTimestamp: Optional[str]
     freshness: str
+    sizeBytes: int = 0
 
     def age_seconds(self, now: Optional[float] = None) -> float:
         return (now if now is not None else time.time()) - self.cachedAt
@@ -41,12 +42,14 @@ class CacheEntry:
 
 
 class RetrievalCache:
-    """In-process, TTL'd, with in-flight deduplication."""
+    """In-process, TTL'd, with in-flight deduplication and byte-size cap."""
 
-    def __init__(self, max_entries: int = 128) -> None:
+    def __init__(self, max_entries: int = 128, max_bytes: int = 16 * 1024 * 1024) -> None:
         self._entries: dict[str, CacheEntry] = {}
         self._inflight: dict[str, asyncio.Future[FinancialRetrievalResult]] = {}
         self._max_entries = max_entries
+        self._max_bytes = max_bytes
+        self._total_bytes = 0
         # Basic hit/miss instrumentation (exposed for the performance report).
         self.hits = 0
         self.misses = 0
@@ -94,18 +97,31 @@ class RetrievalCache:
         if not result.data and not result.evidence:
             return  # never cache an empty answer as if it were data
         key = self.key_for(request)
+        copied = result.model_copy(deep=True)
+        size_bytes = len(str(copied.data)) + len(str(copied.evidence))
+        if size_bytes > self._max_bytes:
+            return  # skip caching single giant payloads that exceed the cap
+        prev = self._entries.pop(key, None)
+        if prev is not None:
+            self._total_bytes = max(0, self._total_bytes - prev.sizeBytes)
         self._entries[key] = CacheEntry(
             key=key,
-            result=result.model_copy(deep=True),
+            result=copied,
             cachedAt=time.time(),
             originalRetrievedAt=result.retrievedAt,
             source=source,
             dataTimestamp=data_timestamp,
             freshness=result.freshness,
+            sizeBytes=size_bytes,
         )
-        if len(self._entries) > self._max_entries:
+        self._total_bytes += size_bytes
+        while len(self._entries) > self._max_entries or (
+            self._total_bytes > self._max_bytes and len(self._entries) > 1
+        ):
             oldest = min(self._entries.values(), key=lambda e: e.cachedAt)
-            self._entries.pop(oldest.key, None)
+            evicted = self._entries.pop(oldest.key, None)
+            if evicted is not None:
+                self._total_bytes = max(0, self._total_bytes - evicted.sizeBytes)
 
     async def get_or_retrieve(
         self,

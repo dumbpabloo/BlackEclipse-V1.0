@@ -305,6 +305,8 @@ WEB_RESEARCH_TOOLS = [
     "finance_valuation",
     "finance_growth",
     "finance_calc",
+    "math_compute",
+    "math_plot",
     "finance_fcf",
     "finance_security_analysis",
     "finance_portfolio_analysis",

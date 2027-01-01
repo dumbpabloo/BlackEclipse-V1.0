@@ -69,16 +69,19 @@ class _LazyObject:
         return f"<LazyMCP built={obj is not None}>"
 
 
-def _load_manager() -> Any:
+def _load_manager(registry: Any = None) -> Any:
     from .mcp.manager import MCPManager  # noqa: PLC0415
 
-    return MCPManager()
+    mgr = MCPManager()
+    if registry is not None:
+        mgr.set_registry(registry)
+    return mgr
 
 
-def build_mcp_manager() -> Any:
+def build_mcp_manager(registry: Any = None) -> Any:
     if not MCP_AVAILABLE:
         return None
-    return _LazyObject(_load_manager)
+    return _LazyObject(lambda: _load_manager(registry))
 
 
 def _config_state() -> tuple[bool, list[Any]]:

@@ -43,7 +43,7 @@ from .contract import (
 from .crypto import CryptoSource
 from .health import apply_breaker, build_health_index, rank_sources
 from .parallel import run_parallel
-from .policies import cadence_for, max_age_seconds
+from .policies import cadence_for, max_age_seconds, ttl_seconds
 from .planner import (
     SEC_FILINGS,
     STRUCTURED_LIVE,
@@ -300,9 +300,26 @@ class FinancialRetrievalLayer:
             result = FinancialRetrievalResult(**record["result"])
         except Exception:  # noqa: BLE001
             return None
-        # Honor freshness: a slow/frozen series is fine; a realtime one is not.
+        # Honor freshness: a realtime/series type is never replayed from durable
+        # storage, and slower types expire according to their declared TTL and
+        # the request's freshness requirement so stale fundamentals/news are not
+        # replayed indefinitely.
         if request.dataType in ("current_quote", "historical_prices"):
             return None
+        raw_ts = record.get("retrievedAt") or getattr(result, "retrievedAt", None)
+        if isinstance(raw_ts, str) and raw_ts.strip():
+            try:
+                parsed_ts = dt.datetime.fromisoformat(raw_ts.strip().replace("Z", "+00:00"))
+                if parsed_ts.tzinfo is None:
+                    parsed_ts = parsed_ts.replace(tzinfo=dt.timezone.utc)
+                age_s = (dt.datetime.now(dt.timezone.utc) - parsed_ts).total_seconds()
+                allowed_s = ttl_seconds(request.dataType)
+                if request.freshnessRequirement and request.freshnessRequirement != "any":
+                    allowed_s = min(allowed_s, max_age_seconds(request.freshnessRequirement))
+                if age_s > allowed_s:
+                    return None
+            except ValueError:
+                pass
         return result.model_copy(update={"cached": True})
 
     def _persist_durable(self, request: FinancialRetrievalRequest, result: FinancialRetrievalResult) -> None:

@@ -11,9 +11,10 @@ import asyncio
 import copy
 import os
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from langchain_core.messages import BaseMessage
+if TYPE_CHECKING:
+    from langchain_core.messages import BaseMessage
 
 from .async_timeout import await_bounded
 
