@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   ArrowLeft, Check, ChevronDown, Loader2, Plus, Search, Trash2, X,
 } from '@/lib/icons';
@@ -249,20 +250,21 @@ export function TableGrid({
           </div>
         )}
 
-        <div className="glass-card mt-3 overflow-hidden rounded-xl border border-white/10">
-          <div className="max-h-[calc(100dvh-18rem)] overflow-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left">
-              <thead className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm">
-                <tr className="border-b border-white/10">
-                  <th className="w-10 px-2 py-2 text-center text-[10px] font-semibold tracking-normal text-muted-foreground">#</th>
+        <div className="be-table-frame mt-3 overflow-hidden">
+          <div className="be-table-scroll max-h-[calc(100dvh-18rem)] overflow-auto">
+            <table className="be-table be-table--grid w-full min-w-[680px] text-left">
+              <thead className="be-table-sticky sticky top-0 z-10">
+                <tr>
+                  <th scope="col" className="be-grid-index">#</th>
                   {columns.map((column, index) => (
-                    <th key={column.id} className="group/head min-w-[150px] border-l border-white/5 px-1 py-1.5">
+                    <th key={column.id} scope="col" className="group/head be-grid-col">
                       <div className="flex items-center gap-0.5">
                         <input
                           value={column.name}
+                          aria-label={`Column ${index + 1} name`}
                           onChange={(event) => renameColumn(index, event.target.value)}
                           onBlur={() => void commitColumns(columns)}
-                          className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground outline-none hover:bg-white/5 focus:bg-white/5 focus:text-foreground"
+                          className="be-grid-col-name"
                         />
                         <Button
                           type="button"
@@ -271,63 +273,65 @@ export function TableGrid({
                           title="Delete column"
                           disabled={columns.length === 1}
                           onClick={() => void removeColumn(column)}
-                          className="h-5 w-5 text-muted-foreground opacity-0 group-hover/head:opacity-100 hover:text-rose-400"
+                          className="mr-1 h-5 w-5 shrink-0 text-muted-foreground opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 hover:text-rose-400"
                         >
                           <X size={10} />
                         </Button>
                       </div>
-                      <div className="px-1 text-[10px] text-muted-foreground/60">{column.type}</div>
+                      <div className="be-grid-col-type">{column.type}</div>
                     </th>
                   ))}
-                  <th className="w-9 px-1 py-2" />
+                  <th scope="col" className="be-grid-actions" aria-label="Row actions" />
                 </tr>
               </thead>
               <tbody>
                 {visibleRows.length === 0 && (
-                  <tr>
-                    <td colSpan={columns.length + 2} className="px-3 py-12 text-center text-[11.5px] text-muted-foreground">
+                  <tr className="be-empty-row">
+                    <td colSpan={columns.length + 2} className="be-empty-cell">
                       {rows.length === 0 ? 'No rows yet — click “Add row” to start entering data.' : 'No rows match that search.'}
                     </td>
                   </tr>
                 )}
                 {visibleRows.map((row, rowIndex) => (
-                  <tr key={row.id} className="group/row border-b border-white/5 last:border-0 hover:bg-white/[0.03]">
-                    <td className="px-2 py-0 text-center text-[10px] text-muted-foreground/70">{rowIndex + 1}</td>
+                  <tr key={row.id} className="group/row">
+                    <td className="be-grid-index">{rowIndex + 1}</td>
                     {columns.map((column) => (
-                      <td key={column.id} className="border-l border-white/5 p-0">
+                      <td key={column.id}>
                         {column.type === 'boolean' ? (
-                          <div className="flex h-8 items-center justify-center">
+                          <div className="be-grid-bool">
                             <input
                               type="checkbox"
+                              aria-label={`${column.name} row ${rowIndex + 1}`}
                               checked={Boolean(row.values[column.id])}
                               onChange={(event) => {
                                 const next = { ...row, values: { ...row.values, [column.id]: event.target.checked } };
                                 setCell(row.id, column.id, event.target.checked);
                                 void commitRow(next);
                               }}
-                              className="h-3.5 w-3.5 accent-sky-500"
+                              className="be-grid-check"
                             />
                           </div>
                         ) : (
                           <input
                             type={column.type === 'number' ? 'number' : column.type === 'date' ? 'date' : 'text'}
+                            aria-label={`${column.name} row ${rowIndex + 1}`}
                             value={cellValue(row.values[column.id], column.type)}
                             onChange={(event) => setCell(row.id, column.id, parseCell(event.target.value, column.type))}
                             onBlur={() => void commitRow(row)}
                             onKeyDown={(event) => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }}
-                            className="h-8 w-full min-w-[150px] bg-transparent px-2 text-[11px] text-foreground outline-none focus:bg-sky-500/5 focus:ring-1 focus:ring-inset focus:ring-sky-400/40"
+                            className={cn('be-grid-input', column.type === 'number' && 'be-figure')}
                           />
                         )}
                       </td>
                     ))}
-                    <td className="px-0">
+                    <td className="be-grid-actions">
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-xs"
                         title="Delete row"
                         onClick={() => void removeRow(row.id)}
-                        className="mx-auto h-6 w-6 text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:text-rose-400"
+                        className="mx-auto h-6 w-6 text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:text-rose-400"
                       >
                         <Trash2 size={11} />
                       </Button>

@@ -110,7 +110,7 @@ export function TablesScreen({ onOpenDataSources }: { onOpenDataSources?: () => 
       <div className="w-full px-4 py-6 md:px-6 lg:px-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-medium tracking-normal text-sky-400">
+            <div className="flex items-center gap-2 text-[11px] font-medium tracking-normal text-muted-foreground">
               <Database size={14} /> Data
             </div>
             <h1 className="mt-1 text-[24px] font-semibold tracking-tight text-foreground">Tables</h1>
@@ -174,7 +174,7 @@ export function TablesScreen({ onOpenDataSources }: { onOpenDataSources?: () => 
 
         {!loading && filtered.length === 0 && (
           <div className="glass-card mt-4 flex flex-col items-center gap-2 rounded-xl border border-dashed border-white/15 px-6 py-14 text-center">
-            <Database size={26} className="text-sky-400/80" />
+            <Database size={26} className="text-muted-foreground/80" />
             <p className="text-[13px] font-medium text-foreground">
               {tables.length === 0 ? 'No tables yet' : 'No tables match that search'}
             </p>
@@ -196,12 +196,12 @@ export function TablesScreen({ onOpenDataSources }: { onOpenDataSources?: () => 
             <article
               key={table.id}
               className={cn(
-                'glass-card group relative flex min-h-[128px] flex-col rounded-xl border border-white/10 p-3 transition-colors hover:border-sky-400/30',
+                'glass-card group relative flex min-h-[128px] flex-col rounded-xl border border-white/10 p-3 transition-colors hover:border-white/20',
               )}
             >
               <button type="button" onClick={() => void openTable(table.id)} className="min-w-0 flex-1 text-left">
                 <div className="flex items-start gap-2">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-300">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground">
                     <Database size={15} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -218,7 +218,7 @@ export function TablesScreen({ onOpenDataSources }: { onOpenDataSources?: () => 
                 </div>
               </button>
               <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-1.5">
-                <span className="flex items-center gap-1 text-[10px] font-medium text-sky-300">
+                <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground transition-colors group-hover:text-foreground">
                   Open table <ChevronRight size={10} />
                 </span>
                 <Button

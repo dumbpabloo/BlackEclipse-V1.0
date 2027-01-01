@@ -59,7 +59,7 @@ export function CreateTableDialog({
       <button type="button" aria-label="Cancel" onClick={onCancel} className="absolute inset-0 cursor-default bg-black/50" />
       <div className="glass-card-strong relative flex max-h-[86vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
         <div className="flex items-start gap-2.5 border-b border-white/10 px-4 py-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/50 text-muted-foreground">
             <Database size={17} />
           </span>
           <div className="min-w-0 flex-1">

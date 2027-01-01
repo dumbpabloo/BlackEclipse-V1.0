@@ -1,7 +1,7 @@
 ---
 title: Tables — Spreadsheet Data Store
 status: Current
-last-verified: 2026-10-26
+last-verified: 2027-01-01
 ---
 
 # Tables
@@ -32,6 +32,25 @@ then add/rename/delete columns and rows like a spreadsheet.
 
 Connector-fed datasets remain in **Settings → Market Data → Custom sources**
 (`docs/NAVIGATION.md`). Tables is not a second market-data path.
+
+## Presentation
+
+Reading and editing use the shared **Concept A** table skin in
+`src/app/tables.css` (`.be-table*`), the same recipe as chat Markdown tables and
+`DataTableBlock`: one flat hairline frame with an 8px corner radius, and
+**only the header row carries a fill** — a translucent glass-blur strip with
+13.5px/650 labels. Body cells stay transparent over the frame, separated by
+hairline rules, with 13px left-aligned sans data. Numbers use tabular figures in
+the same sans face: no mono switch, no data-inferred right alignment, no zebra
+or hover fill, and no sign colour. An explicit `DataTableBlock` `align` choice is
+still honoured.
+
+The editable grid keeps its sticky header, column tools and inline cell inputs;
+its sticky header uses a slightly stronger glass tint so scrolled rows blur
+under it. Inputs are cell-shaped — transparent and borderless until focused,
+with no native number/date chrome — and focus uses an inset theme ring rather
+than a permanent fill. Table text is expressed in `rem`, so the accessibility
+text-size setting still scales it.
 
 ## Storage and bounds
 

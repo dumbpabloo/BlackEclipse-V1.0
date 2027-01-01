@@ -1,0 +1,448 @@
+/* ── Shared table skin: Concept A (reference match) ──────────────────────────
+ * One flat dark frame with an 8px radius, a glass-blur header strip and
+ * transparent body cells. Applied to chat Markdown tables, response
+ * DataTableBlocks and the editable Tables grid.
+ *
+ * - Frame:  flat #151515-style surface, 1px hairline, 8px radius, no shadow.
+ * - Header: glass material — translucent gradient + backdrop blur + top
+ *           highlight; 13.5px / 650 type. The header is the ONLY row with a
+ *           fill of its own.
+ * - Body:   cells are transparent; only hairline row rules carry structure.
+ *           All data is left-aligned sans with tabular figures — no mono,
+ *           no right-aligned numbers, no zebra stripes and no tinted rows.
+ * - Grid:   the editable table keeps its sticky header glass over scrolled
+ *           rows, with cell-shaped inputs (no permanent input fill/chrome).
+ */
+
+:root {
+  --table-radius: 8px;
+  --table-surface: rgba(253, 253, 252, 0.90);
+  --table-border: rgba(15, 23, 42, 0.14);
+  --table-head-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.52) 100%);
+  --table-head-sticky-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(248, 248, 247, 0.84) 100%);
+  --table-head-text: #565b63;
+  --table-head-line: rgba(15, 23, 42, 0.12);
+  --table-head-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --table-text: rgba(20, 24, 31, 0.90);
+  --table-row-line: rgba(15, 23, 42, 0.08);
+  --table-foot-text: rgba(28, 33, 43, 0.68);
+  --table-chip-bg: rgba(15, 23, 42, 0.03);
+  --table-chip-border: rgba(15, 23, 42, 0.16);
+  --table-control-bg: rgba(255, 255, 255, 0.50);
+  --table-control-hover: rgba(15, 23, 42, 0.045);
+  --table-control-border: rgba(15, 23, 42, 0.14);
+  --table-scroll-thumb: rgba(15, 23, 42, 0.24);
+}
+
+.dark {
+  --table-surface: rgba(21, 21, 21, 0.88);
+  --table-border: #2a2a2a;
+  --table-head-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.03) 100%);
+  --table-head-sticky-bg: linear-gradient(180deg, rgba(38, 38, 38, 0.86) 0%, rgba(28, 28, 28, 0.82) 100%);
+  --table-head-text: #c0c0be;
+  --table-head-line: rgba(255, 255, 255, 0.10);
+  --table-head-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --table-text: #e4e4e2;
+  --table-row-line: #242424;
+  --table-foot-text: #8c8c8a;
+  --table-chip-bg: rgba(255, 255, 255, 0.025);
+  --table-chip-border: rgba(255, 255, 255, 0.11);
+  --table-control-bg: rgba(255, 255, 255, 0.022);
+  --table-control-hover: rgba(255, 255, 255, 0.045);
+  --table-control-border: #2a2a2a;
+  --table-scroll-thumb: #3a3a3a;
+}
+
+/* ── Frame + scroller ──────────────────────────────────────────────────────── */
+.be-table-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--table-border);
+  border-radius: var(--table-radius);
+  background: var(--table-surface);
+}
+
+.be-table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--table-scroll-thumb) transparent;
+}
+.be-table-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+.be-table-scroll::-webkit-scrollbar-thumb {
+  background: var(--table-scroll-thumb);
+  border-radius: 999px;
+}
+.be-table-scroll:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ring) 42%, transparent);
+}
+
+/* ── Table ─────────────────────────────────────────────────────────────────── */
+.be-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.35;
+}
+
+/* The only row with a fill: glass-blur header. */
+.be-table thead th {
+  padding: 0.5625rem 0.875rem; /* 9px 14px */
+  background: var(--table-head-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  box-shadow: var(--table-head-highlight);
+  color: var(--table-head-text);
+  font-family: var(--font-sans);
+  font-size: 0.84375rem; /* 13.5px */
+  font-weight: 650;
+  letter-spacing: -0.008em;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+  user-select: none;
+  border-bottom: 1px solid var(--table-head-line);
+}
+
+/* Below the header: transparent cells, hairline rules, plain sans data. */
+.be-table tbody td {
+  padding: 0.5625rem 0.875rem; /* 9px 14px → ≈37px rows */
+  background: transparent;
+  color: var(--table-text);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.35;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--table-row-line);
+  overflow-wrap: anywhere;
+}
+.be-table tbody tr:last-child td { border-bottom: 0; }
+
+/* Tabular figures keep digits quiet without switching to mono or right-align. */
+.be-table .be-figure {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.be-unavailable {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--table-chip-border);
+  border-radius: 5px;
+  background: var(--table-chip-bg);
+  color: var(--table-foot-text);
+  font-family: var(--font-mono);
+  font-size: 0.59375rem; /* 9.5px */
+  line-height: 1.25;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+/* Compact density (DataTableBlock `compact`, compact chat mode). */
+.be-table--compact { font-size: 0.78125rem; }
+.be-table--compact thead th { padding: 0.5rem 0.75rem; font-size: 0.78125rem; }
+.be-table--compact tbody td { padding: 0.4375rem 0.75rem; font-size: 0.75rem; }
+
+.be-table tbody td.be-empty-cell {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--table-foot-text);
+  font-size: 0.75rem;
+  border-bottom: 0;
+}
+
+/* ── Sortable headers (DataTableBlock) ─────────────────────────────────────── */
+.be-th-sort {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+.be-th-sort:hover { color: var(--foreground); }
+.be-th-sort:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 42%, transparent);
+}
+/* Explicitly right-aligned columns: icon first, label flush with the values. */
+.be-th-sort--right { flex-direction: row-reverse; justify-content: flex-start; }
+.be-th-sort--center { justify-content: center; }
+
+.be-sort-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--table-head-text);
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+.be-th-sort:hover .be-sort-ico,
+.be-table thead th[aria-sort="ascending"] .be-sort-ico,
+.be-table thead th[aria-sort="descending"] .be-sort-ico { opacity: 0.95; }
+.be-table thead th[aria-sort="ascending"],
+.be-table thead th[aria-sort="descending"] { color: var(--foreground); }
+
+/* ── Toolbar (DataTableBlock) ──────────────────────────────────────────────── */
+.be-table-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.be-table-filter {
+  position: relative;
+  flex: 0 1 230px;
+  min-width: 160px;
+}
+.be-table-filter > svg {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--table-foot-text);
+  pointer-events: none;
+}
+.be-table-filter-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px 0 28px;
+  border: 1px solid var(--table-control-border);
+  border-radius: 8px;
+  background: var(--table-control-bg);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+.be-table-filter-input::placeholder { color: var(--table-foot-text); opacity: 0.9; }
+.be-table-filter-input:focus {
+  border-color: color-mix(in srgb, var(--ring) 55%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 16%, transparent);
+}
+.be-table-toolbar-spacer { flex: 1 1 0; }
+.be-table-tool {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--table-control-border);
+  border-radius: 8px;
+  background: var(--table-control-bg);
+  color: var(--table-foot-text);
+  font-family: var(--font-sans);
+  font-size: 0.71875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+.be-table-tool:hover {
+  color: var(--foreground);
+  background: var(--table-control-hover);
+}
+.be-table-tool:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 42%, transparent);
+}
+.be-table-tool.is-copied { color: var(--foreground); }
+
+/* ── Quiet footer under the frame (DataTableBlock) ─────────────────────────── */
+.be-table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 0 2px;
+  color: var(--table-foot-text);
+  font-size: 0.6875rem; /* 11px */
+  line-height: 1.4;
+}
+.be-table-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.be-pager { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.be-pager-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--table-foot-text);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+.be-pager-btn:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--table-control-hover);
+  border-color: var(--table-control-border);
+}
+.be-pager-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 42%, transparent);
+}
+.be-pager-btn:disabled { opacity: 0.3; cursor: default; }
+.be-pager-count {
+  padding: 0 3px;
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── Editable Tables grid ──────────────────────────────────────────────────── */
+.be-table--grid thead th { padding: 6px 6px; vertical-align: top; }
+/* Sticky header gets a stronger glass tint so scrolled rows blur behind it. */
+.be-table thead.be-table-sticky th { background: var(--table-head-sticky-bg); }
+.be-table--grid thead th.be-grid-index {
+  width: 2.5rem;
+  padding: 8px 4px;
+  text-align: center;
+  vertical-align: middle;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--table-foot-text);
+}
+.be-table--grid thead th.be-grid-actions { width: 2.25rem; padding: 0; }
+.be-grid-col { min-width: 128px; }
+.be-grid-col-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--table-head-text);
+  font-family: var(--font-sans);
+  font-size: 0.84375rem; /* 13.5px */
+  font-weight: 650;
+  letter-spacing: -0.008em;
+  outline: none;
+  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+.be-grid-col-name:hover {
+  color: var(--foreground);
+  background: var(--table-control-hover);
+}
+.be-grid-col-name:focus {
+  color: var(--foreground);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 35%, transparent);
+}
+.be-grid-col-type {
+  padding: 0 4px;
+  color: var(--table-foot-text);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1.4;
+}
+
+.be-table--grid tbody td { padding: 0; background: transparent; }
+.be-table--grid tbody td.be-grid-index {
+  padding: 0 4px;
+  text-align: center;
+  color: var(--table-foot-text);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+.be-table--grid tbody td.be-grid-actions { padding: 0; text-align: center; }
+
+/* Out-specify globals.css's native input chrome (number/date borders/fills):
+ * inside the grid an input is a cell, so it stays transparent and borderless
+ * until focused. */
+.be-table .be-grid-input,
+.be-table .be-grid-input[type="number"],
+.be-table .be-grid-input[type="date"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 2.375rem; /* 38px */
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--table-text);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: left;
+  outline: none;
+  transition: box-shadow 120ms ease;
+}
+.be-table .be-grid-input[type="date"] { color-scheme: inherit; }
+.be-table .be-grid-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.be-table .be-grid-input:focus {
+  border: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 45%, transparent);
+}
+.be-table .be-grid-input.be-figure {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.be-grid-bool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.375rem;
+}
+.be-grid-check {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--primary);
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .be-table-toolbar-spacer { display: none; }
+  .be-table-filter { flex: 1 1 100%; }
+  .be-table-tool { flex: 1 1 auto; }
+  .be-table-foot { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .be-th-sort,
+  .be-sort-ico,
+  .be-table-tool,
+  .be-table-filter-input,
+  .be-pager-btn,
+  .be-grid-input,
+  .be-grid-col-name { transition-duration: 0ms; }
+}

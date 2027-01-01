@@ -89,3 +89,5 @@ describe('isLossColumn', () => {
     expect(isLossColumn('Weight')).toBe(false);
   });
 });
+
+

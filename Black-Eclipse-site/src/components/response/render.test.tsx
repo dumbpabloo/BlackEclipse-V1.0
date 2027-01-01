@@ -126,7 +126,7 @@ describe('block rendering', () => {
     expect(out).toContain('2 rows');
   });
 
-  it('right-aligns numeric columns and formats raw numbers as financial values', () => {
+  it('keeps numeric columns left-aligned by default, formats raw numbers and marks figure cells', () => {
     const out = html(
       <DataTableBlock
         columns={[
@@ -140,21 +140,47 @@ describe('block rendering', () => {
       />,
     );
     const formatted = (-1234.5).toLocaleString(undefined, { maximumFractionDigits: 4 });
-    expect(out).toContain('text-align:right');
+    expect(out).not.toContain('text-align:right');
+    expect(out).toContain('be-figure');
+    expect(out).not.toContain('be-num');
     expect(out).toContain(formatted);
-    expect(out).toContain('text-rose-400/90');
+    expect(out).not.toContain('be-tone-neg');
+    expect(out).toContain('be-table-frame');
+    expect(out).toContain('be-table-foot');
+    expect(out).not.toContain('glass-card-subtle');
   });
 
-  it('keeps a right-aligned header label flush with its values', () => {
+  it('keeps an explicit right-aligned header label flush with its values', () => {
     const out = html(
       <DataTableBlock
         columns={[{ key: 'b', label: 'Weight', align: 'right' }]}
         rows={[{ b: 40 }, { b: 25 }]}
       />,
     );
-    // The sort icon is in the flow, so the header row reverses to keep the
-    // label's right edge aligned with the numbers.
-    expect(out).toContain('flex-row-reverse');
+    // Explicit contract alignment still works: the sort icon reverses so the
+    // label's right edge stays aligned with the values.
+    expect(out).toContain('be-th-sort--right');
+  });
+
+  it('leaves a Change column neutral — no sign colour in the Concept A skin', () => {
+    const out = html(
+      <DataTableBlock
+        columns={[
+          { key: 'asset', label: 'Asset' },
+          { key: 'chg', label: 'Change' },
+        ]}
+        rows={[
+          { asset: 'BTC', chg: '+4.2%' },
+          { asset: 'ETH', chg: '-1.8%' },
+        ]}
+      />,
+    );
+    expect(out).toContain('+4.2%');
+    expect(out).toContain('-1.8%');
+    expect(out).not.toContain('be-tone-pos');
+    expect(out).not.toContain('be-tone-neg');
+    expect(out).not.toContain('text-rose');
+    expect(out).not.toContain('text-emerald');
   });
 
   it('renders inline Markdown in table cells and headers (bold is never literal)', () => {

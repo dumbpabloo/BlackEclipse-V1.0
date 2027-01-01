@@ -2,48 +2,42 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Markdown } from './markdown';
 
-// A table's alignment is per COLUMN, shared by the header and every body cell.
-// It is inferred from the data (never from the model's `:---:` delimiter row,
-// which models emit inconsistently), and unavailable markers do not vote.
+// Concept A (reference match): every column reads left-to-right, numbers
+// included, in the same sans face. Numeric cells only add tabular figures;
+// they are never right-aligned, switched to mono or sign-coloured.
 
-describe('Markdown table alignment', () => {
-  it('right-aligns a numeric column in both the header and the body', () => {
+describe('Markdown table layout (Concept A)', () => {
+  it('keeps every column left-aligned and marks numeric cells as figures', () => {
     const out = renderToStaticMarkup(
       <Markdown content={'| Metric | Value |\n| --- | --- |\n| Revenue | 1,234 |\n| Cost | 567 |'} />,
     );
-    expect(out).toMatch(/<th[^>]*style="text-align:left"[^>]*>Metric<\/th>/);
-    expect(out).toMatch(/<th[^>]*style="text-align:right"[^>]*>Value<\/th>/);
-    expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>1,234<\/td>/);
+    expect(out).toContain('<th scope="col">Metric</th>');
+    expect(out).toContain('<th scope="col">Value</th>');
+    expect(out).toMatch(/<td class="be-figure">1,234<\/td>/);
+    expect(out).toMatch(/<td class="be-figure">567<\/td>/);
+    expect(out).not.toContain('text-align:right');
   });
 
-  it('ignores unavailable markers when deciding a column side', () => {
+  it('leaves signed values neutral — no tone colour and no right alignment', () => {
     const out = renderToStaticMarkup(
-      <Markdown content={'| Note |\n| --- |\n| 1,234 |\n| n/a |'} />,
+      <Markdown content={'| Metric | Change |\n| --- | --- |\n| Spot | +6.3% |\n| Fees | -5.4% |'} />,
     );
-    // `n/a` is missing data, not prose, so the column is numeric -> right.
-    expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>1,234<\/td>/);
+    expect(out).toMatch(/<td class="be-figure">\+6\.3%<\/td>/);
+    expect(out).toMatch(/<td class="be-figure">-5\.4%<\/td>/);
+    expect(out).not.toContain('be-tone-pos');
+    expect(out).not.toContain('be-tone-neg');
+    expect(out).not.toContain('be-num');
+    expect(out).not.toContain('text-rose');
+    expect(out).not.toContain('text-emerald');
   });
 
-  it('treats a signed percentage as numeric', () => {
+  it('wraps the table in the shared flat frame and horizontal scroller', () => {
     const out = renderToStaticMarkup(
-      <Markdown content={'| Change |\n| --- |\n| +1.2% |\n| -0.8% |'} />,
+      <Markdown content={'| Metric | Value |\n| --- | --- |\n| Revenue | 1,234 |'} />,
     );
-    expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>\+1.2%<\/td>/);
-  });
-
-  it('ignores the model GFM alignment and infers from the data', () => {
-    const out = renderToStaticMarkup(
-      <Markdown content={'| Value |\n| :--- |\n| 1,234 |'} />,
-    );
-    // `:---` used to force left; inference is deterministic and wins now.
-    expect(out).toMatch(/<th[^>]*style="text-align:right"[^>]*>Value<\/th>/);
-    expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>1,234<\/td>/);
-  });
-
-  it('keeps a mostly-text column on the left', () => {
-    const out = renderToStaticMarkup(
-      <Markdown content={'| Label |\n| --- |\n| Alpha |\n| Beta |\n| 7 |'} />,
-    );
-    expect(out).toMatch(/<td[^>]*style="text-align:left"[^>]*>Alpha<\/td>/);
+    expect(out).toContain('be-table-frame');
+    expect(out).toContain('be-table-scroll');
+    expect(out).toContain('min-w-[560px]');
+    expect(out).not.toContain('glass-card-subtle');
   });
 });

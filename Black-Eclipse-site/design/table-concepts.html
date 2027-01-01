@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Eclipse — Table concepts</title>
+<style>
+  :root {
+    --bg: #0b0b0b;
+    --fg: #e6e6e4;
+    --muted: #9c9c9a;
+    --prose: #c6c6c3;
+    --dim: #666664;
+    --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", "IBM Plex Mono", "SF Mono", Consolas, ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    padding: 30px 28px 52px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .page { width: 100%; max-width: 950px; margin: 0 auto; }
+
+  .kicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-bottom: 30px;
+    color: #626260;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    line-height: 1.5;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .kicker .sep { color: #393937; }
+
+  /* ── Concept heading ───────────────────────────────────────────────── */
+  .concept + .concept { margin-top: 42px; }
+
+  .concept-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-bottom: 11px;
+  }
+  .letter {
+    flex: none;
+    padding: 1px 5px;
+    border: 1px solid #2c2c2a;
+    border-radius: 4px;
+    color: #929290;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    line-height: 1.45;
+  }
+  .concept-head h2 {
+    margin: 0;
+    color: #d8d8d6;
+    font-size: 12.5px;
+    font-weight: 560;
+    line-height: 1.4;
+    letter-spacing: -.005em;
+  }
+  .concept-head .spec {
+    margin-left: auto;
+    color: #676765;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    line-height: 1.5;
+    letter-spacing: .01em;
+  }
+
+  .lead {
+    max-width: 925px;
+    margin: 0 0 16px;
+    color: var(--prose);
+    font-size: 14.5px;
+    line-height: 1.68;
+  }
+
+  /* ── Shared table recipe ───────────────────────────────────────────── */
+  .table-frame {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--frame-border);
+    border-radius: var(--frame-radius);
+    background: var(--frame-bg);
+    box-shadow: var(--frame-shadow, none);
+    scrollbar-width: thin;
+    scrollbar-color: #3a3a3a transparent;
+  }
+  .table-frame::-webkit-scrollbar { height: 8px; }
+  .table-frame::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 999px; }
+
+  table {
+    width: 100%;
+    min-width: 720px;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+  /* Body cells stay transparent so the frame surface shows through. The
+     header is transparent by default and only concept A opts into glassblur. */
+  tbody td { background: transparent !important; }
+
+  thead th {
+    padding: var(--head-py) 14px;
+    background: var(--head-bg, transparent);
+    -webkit-backdrop-filter: var(--head-blur, none);
+    backdrop-filter: var(--head-blur, none);
+    box-shadow: var(--head-shadow, none);
+    color: var(--head-color);
+    font-size: var(--head-size);
+    font-weight: var(--head-weight, 500);
+    line-height: 1.35;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--head-line);
+    user-select: none;
+  }
+  tbody td {
+    padding: var(--row-py) 14px;
+    color: var(--text-color);
+    font-size: var(--body-size);
+    font-weight: 400;
+    line-height: 1.35;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--row-line);
+    overflow-wrap: anywhere;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+
+  /* Every column reads left-to-right, numbers included, in the same sans
+     face. Tabular figures keep digits aligned without switching to mono. */
+  .wallet,
+  .amount {
+    font-family: var(--font);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  h3.watch {
+    margin: var(--watch-mt) 0 6px;
+    color: #efefed;
+    font-size: var(--watch-size);
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -.008em;
+  }
+  .note {
+    max-width: 900px;
+    margin: 0;
+    color: #bdbdba;
+    font-size: var(--note-size);
+    line-height: 1.66;
+  }
+
+  /* ── A · Reference match ───────────────────────────────────────────── */
+  .concept-a {
+    position: relative;
+    isolation: isolate;
+    --frame-bg: rgba(21, 21, 21, 0.88);
+    --frame-border: #2a2a2a;
+    --frame-radius: 8px;
+    --head-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.03) 100%);
+    --head-blur: blur(18px) saturate(1.35);
+    --head-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --head-color: #c0c0be;
+    --head-size: 13.5px;
+    --head-weight: 650;
+    --head-py: 9px;
+    --head-line: rgba(255, 255, 255, 0.10);
+    --body-size: 13px;
+    --text-color: #e4e4e2;
+    --row-py: 9px;
+    --row-line: #242424;
+    --watch-size: 13px;
+    --watch-mt: 15px;
+    --note-size: 14px;
+  }
+  /* A faint ambient wash behind the translucent frame gives the header's
+     backdrop blur something real to sample; body cells remain transparent
+     and never receive a fill of their own. */
+  .concept-a::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 8%;
+    right: 2%;
+    top: 62px;
+    height: 250px;
+    pointer-events: none;
+    background:
+      radial-gradient(420px 150px at 20% 6%, rgba(156, 186, 156, 0.16), transparent 72%),
+      radial-gradient(380px 140px at 82% 34%, rgba(142, 152, 174, 0.12), transparent 74%);
+    filter: blur(12px);
+  }
+
+  /* ── B · Dense ─────────────────────────────────────────────────────── */
+  .concept-b {
+    --frame-bg: #141414;
+    --frame-border: #262626;
+    --frame-radius: 8px;
+    --head-color: #969694;
+    --head-size: 11.5px;
+    --head-py: 7px;
+    --head-line: #232323;
+    --body-size: 12.5px;
+    --text-color: #e1e1df;
+    --row-py: 7px;
+    --row-line: #202020;
+    --watch-size: 12.5px;
+    --watch-mt: 13px;
+    --note-size: 13.5px;
+  }
+
+  /* ── C · Roomy ─────────────────────────────────────────────────────── */
+  .concept-c {
+    --frame-bg: #171717;
+    --frame-border: #2f2f2f;
+    --frame-radius: 10px;
+    --frame-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    --head-color: #a4a4a2;
+    --head-size: 12.5px;
+    --head-py: 10px;
+    --head-line: #2c2c2c;
+    --body-size: 13.5px;
+    --text-color: #ececea;
+    --row-py: 11px;
+    --row-line: #282828;
+    --watch-size: 14px;
+    --watch-mt: 18px;
+    --note-size: 14.5px;
+  }
+
+  .page-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 20px;
+    margin-top: 46px;
+    padding-top: 14px;
+    border-top: 1px solid #1d1d1d;
+    color: #5d5d5b;
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+  .page-foot .mono {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .02em;
+  }
+
+  @media (max-width: 680px) {
+    body { padding: 26px 18px 42px; }
+    .kicker { margin-bottom: 24px; }
+    .concept + .concept { margin-top: 36px; }
+    .concept-head .spec { flex-basis: 100%; margin-left: 0; }
+    .lead { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+  <main class="page">
+    <div class="kicker">
+      <span>Table concepts</span>
+      <span class="sep" aria-hidden="true">/</span>
+      <span>3 variants</span>
+      <span class="sep" aria-hidden="true">/</span>
+      <span>Transparent cells</span>
+      <span class="sep" aria-hidden="true">/</span>
+      <span>Illustrative data</span>
+    </div>
+
+    <!-- ── A ─────────────────────────────────────────────────────────── -->
+    <section class="concept concept-a" aria-labelledby="concept-a-title">
+      <div class="concept-head">
+        <span class="letter">A</span>
+        <h2 id="concept-a-title">Reference match</h2>
+        <span class="spec">13px data · 13.5px bold header · glass-blur header · 8px radius</span>
+      </div>
+
+      <p class="lead">
+        Net HYPE added is measured over the same window for every wallet, so the column totals stay comparable and no
+        wallet is credited with activity outside the period.
+      </p>
+
+      <div class="table-frame" role="region" aria-label="Concept A, wallets adding HYPE" tabindex="0">
+        <table>
+          <colgroup>
+            <col style="width: 21%" />
+            <col style="width: 17%" />
+            <col style="width: 24%" />
+            <col style="width: 38%" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Wallet</th>
+              <th scope="col">Net HYPE added</th>
+              <th scope="col">How</th>
+              <th scope="col">Last activity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="wallet">0x7a3f…c91e</td>
+              <td class="amount">+182,400</td>
+              <td>Spot buys (TWAP)</td>
+              <td>1 day ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x51b2…a4d0</td>
+              <td class="amount">+96,750</td>
+              <td>Exchange withdrawal</td>
+              <td>2 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x93c1…e27f</td>
+              <td class="amount">+64,200</td>
+              <td>Spot buys</td>
+              <td>3 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x2d8e…0b13</td>
+              <td class="amount">+41,900</td>
+              <td>Unstaked, then re-staked</td>
+              <td>4 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0xc04e…77f2</td>
+              <td class="amount">+28,300</td>
+              <td>Exchange withdrawal</td>
+              <td>6 days ago</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="watch">What to watch</h3>
+      <p class="note">
+        Watch for a shift from exchange withdrawals to spot buying — that would signal fresh demand rather than coins
+        simply moving between venues.
+      </p>
+    </section>
+
+    <!-- ── B ─────────────────────────────────────────────────────────── -->
+    <section class="concept concept-b" aria-labelledby="concept-b-title">
+      <div class="concept-head">
+        <span class="letter">B</span>
+        <h2 id="concept-b-title">Dense</h2>
+        <span class="spec">12.5px data · 11.5px header · 33px rows · 8px radius</span>
+      </div>
+
+      <div class="table-frame" role="region" aria-label="Concept B, each wallet with net HYPE added" tabindex="0">
+        <table>
+          <colgroup>
+            <col style="width: 21%" />
+            <col style="width: 17%" />
+            <col style="width: 24%" />
+            <col style="width: 38%" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Wallet</th>
+              <th scope="col">Net HYPE added</th>
+              <th scope="col">How</th>
+              <th scope="col">Last activity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="wallet">0x7a3f…c91e</td>
+              <td class="amount">+182,400</td>
+              <td>Spot buys (TWAP)</td>
+              <td>1 day ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x51b2…a4d0</td>
+              <td class="amount">+96,750</td>
+              <td>Exchange withdrawal</td>
+              <td>2 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x93c1…e27f</td>
+              <td class="amount">+64,200</td>
+              <td>Spot buys</td>
+              <td>3 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x2d8e…0b13</td>
+              <td class="amount">+41,900</td>
+              <td>Unstaked, then re-staked</td>
+              <td>4 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0xc04e…77f2</td>
+              <td class="amount">+28,300</td>
+              <td>Exchange withdrawal</td>
+              <td>6 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x9f2a…1c80</td>
+              <td class="amount">+19,600</td>
+              <td>Spot buys</td>
+              <td>7 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x4b77…e0a1</td>
+              <td class="amount">+12,400</td>
+              <td>Exchange withdrawal</td>
+              <td>8 days ago</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="watch">What to watch</h3>
+      <p class="note">
+        Watch for a shift from exchange withdrawals to spot buying — that would signal fresh demand rather than coins
+        simply moving between venues.
+      </p>
+    </section>
+
+    <!-- ── C ─────────────────────────────────────────────────────────── -->
+    <section class="concept concept-c" aria-labelledby="concept-c-title">
+      <div class="concept-head">
+        <span class="letter">C</span>
+        <h2 id="concept-c-title">Roomy</h2>
+        <span class="spec">13.5px data · 12.5px header · 41px rows · 10px radius</span>
+      </div>
+
+      <div class="table-frame" role="region" aria-label="Concept C, each wallet with net HYPE added" tabindex="0">
+        <table>
+          <colgroup>
+            <col style="width: 21%" />
+            <col style="width: 17%" />
+            <col style="width: 24%" />
+            <col style="width: 38%" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Wallet</th>
+              <th scope="col">Net HYPE added</th>
+              <th scope="col">How</th>
+              <th scope="col">Last activity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="wallet">0x7a3f…c91e</td>
+              <td class="amount">+182,400</td>
+              <td>Spot buys (TWAP)</td>
+              <td>1 day ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x51b2…a4d0</td>
+              <td class="amount">+96,750</td>
+              <td>Exchange withdrawal</td>
+              <td>2 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x93c1…e27f</td>
+              <td class="amount">+64,200</td>
+              <td>Spot buys</td>
+              <td>3 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0x2d8e…0b13</td>
+              <td class="amount">+41,900</td>
+              <td>Unstaked, then re-staked</td>
+              <td>4 days ago</td>
+            </tr>
+            <tr>
+              <td class="wallet">0xc04e…77f2</td>
+              <td class="amount">+28,300</td>
+              <td>Exchange withdrawal</td>
+              <td>6 days ago</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="watch">What to watch</h3>
+      <p class="note">
+        Watch for a shift from exchange withdrawals to spot buying — that would signal fresh demand rather than coins
+        simply moving between venues.
+      </p>
+    </section>
+
+    <footer class="page-foot">
+      <span>Body cells stay transparent in all three; concept A adds a glass-blur header only, with bigger, bolder header type. Values are illustrative, not live market data.</span>
+      <span class="mono">design/table-concepts.html</span>
+    </footer>
+  </main>
+</body>
+</html>

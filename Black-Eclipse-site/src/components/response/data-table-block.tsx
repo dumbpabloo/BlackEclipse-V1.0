@@ -3,16 +3,26 @@
 // ── DataTableBlock — interactive table block ──────────────────────────────────
 // Fully local interactions (no model calls): column sort, a text filter across
 // all cells, and pagination. Copy serialises the *filtered + sorted* view to TSV.
+// Visual skin: Concept A (`src/app/tables.css`) — flat dark frame, glass-blur
+// header, transparent body cells, left-aligned sans data.
 
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check, Search } from '@/lib/icons';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Search,
+} from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import { inlineText, isNegativeValue, isNumericText, isUnavailableText, parseInline } from '@/lib/chat/markdown';
+import { inlineText, isNumericText, isUnavailableText, parseInline } from '@/lib/chat/markdown';
 import { renderInline } from '@/components/chat/markdown';
 import {
   formatNumericCell,
   numericCellValue,
-  resolveColumnAlign,
 } from '@/lib/response/table-presentation';
 import type { TableCell } from '@/lib/response/contract';
 
@@ -30,6 +40,7 @@ export interface DataTableBlockProps {
 }
 
 type SortState = { key: string; dir: 'asc' | 'desc' } | null;
+type TableAlign = 'left' | 'center' | 'right';
 
 function cellText(cell: TableCell): string {
   if (cell == null) return '';
@@ -43,22 +54,21 @@ function plainText(cell: TableCell): string {
   return inlineText(parseInline(cellText(cell)));
 }
 
+function numericValue(cell: TableCell): number | null {
+  if (cell == null) return null;
+  if (typeof cell === 'number') return Number.isFinite(cell) ? cell : null;
+  if (typeof cell === 'string' && isNumericText(inlineText(parseInline(cell)))) return numericCellValue(cell);
+  return null;
+}
+
 function renderCell(cell: TableCell) {
   const text = cellText(cell);
   if (cell == null || (typeof cell === 'string' && isUnavailableText(text))) {
-    return (
-      <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.75em] font-medium tracking-wide text-muted-foreground/80">
-        {cell == null ? 'UNAVAILABLE' : text}
-      </span>
-    );
+    return <span className="be-unavailable">{cell == null ? 'UNAVAILABLE' : text}</span>;
   }
   // Cells may carry inline Markdown (the deterministic planner lifts GFM table
   // cells verbatim), so render it as real elements — **bold** must be bold.
-  const nodes = parseInline(text);
-  const plain = inlineText(nodes);
-  const numeric = isNumericText(plain) || typeof cell === 'number';
-  const negative = numeric && isNegativeValue(plain);
-  return <span className={cn(numeric && 'tabular-nums', negative && 'text-rose-400/90')}>{renderInline(nodes)}</span>;
+  return renderInline(parseInline(text));
 }
 
 export function DataTableBlock({
@@ -78,11 +88,12 @@ export function DataTableBlock({
   const [page, setPage] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  // Right-align numeric columns unless the planner chose an alignment. This is
-  // what makes a P&L or holdings table read as a financial table, not prose.
-  const alignments = useMemo(
-    () => Object.fromEntries(columns.map((col) => [col.key, resolveColumnAlign(col, rows, col.key)])),
-    [columns, rows],
+  // Concept A: every column reads left-to-right by default; only an explicit
+  // contract alignment (for example a planner-requested right-aligned financial
+  // column) moves a header and its values. No data-inferred numeric right-align.
+  const alignments = useMemo<Record<string, TableAlign>>(
+    () => Object.fromEntries(columns.map((col) => [col.key, col.align ?? 'left'])),
+    [columns],
   );
 
   const filtered = useMemo(() => {
@@ -129,6 +140,8 @@ export function DataTableBlock({
     }
   };
 
+  const showTools = (filterable || sortable) && rows.length > 3;
+
   return (
     <div className="w-full">
       {(title || source || asOf) && (
@@ -144,11 +157,11 @@ export function DataTableBlock({
         </div>
       )}
 
-      {(filterable || sortable) && rows.length > 3 && (
-        <div className="mb-2 flex items-center gap-2">
+      {showTools && (
+        <div className="be-table-toolbar">
           {filterable && (
-            <label className="relative flex-1">
-              <Search size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+            <label className="be-table-filter">
+              <Search size={12} aria-hidden="true" />
               <input
                 value={filter}
                 onChange={(e) => {
@@ -157,119 +170,134 @@ export function DataTableBlock({
                 }}
                 placeholder="Filter rows…"
                 aria-label="Filter table rows"
-                className="w-full rounded-lg border border-border/60 bg-card/60 py-1.5 pl-7 pr-2 text-[12px] text-foreground outline-none focus:ring-1 focus:ring-primary"
+                className="be-table-filter-input"
               />
             </label>
           )}
+          <span className="be-table-toolbar-spacer" />
           <button
             type="button"
             onClick={() => void copyTsv()}
-            className="flex items-center gap-1 rounded-lg border border-border/50 px-2 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className={cn('be-table-tool', copied && 'is-copied')}
             title="Copy table as TSV"
           >
-            {copied ? <Check size={11} /> : <Copy size={11} />}
-            {copied ? 'Copied' : 'TSV'}
+            {copied ? <Check size={11} aria-hidden="true" /> : <Copy size={11} aria-hidden="true" />}
+            {copied ? 'Copied' : 'Copy TSV'}
           </button>
         </div>
       )}
 
-      <div className="glass-card-subtle w-full overflow-x-auto rounded-xl">
-        <table className={cn('w-full border-collapse text-left', compact ? 'text-[12.5px]' : 'text-[14px]')}>
-          <thead>
-            <tr>
-              {columns.map((col) => {
-                const active = sort?.key === col.key;
-                return (
-                  <th
-                    key={col.key}
-                    scope="col"
-                    title={col.hint}
-                    className={cn(
-                      'border-b border-border/40 bg-accent/20 px-3 py-2.5 text-[13px] font-semibold tracking-tight transition-colors',
-                      active ? 'text-primary' : 'text-foreground/85',
-                      sortable && 'group/th cursor-pointer select-none hover:bg-accent/40 hover:text-foreground',
-                    )}
-                    style={{ textAlign: alignments[col.key] }}
-                    onClick={() => toggleSort(col.key)}
-                    aria-sort={active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : sortable ? 'none' : undefined}
-                  >
-                    {/* The sort icon is always in the flow (opacity, not
-                        display), so on a right-aligned column it would push the
-                        label away from the values. Reverse the row there: the
-                        label's right edge then lines up with every cell. */}
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1.5',
-                        alignments[col.key] === 'right' && 'flex-row-reverse',
-                      )}
-                    >
-                      {renderInline(parseInline(col.label))}
-                      {sortable && (
-                        <span
-                          className={cn(
-                            'inline-flex h-3.5 w-3.5 items-center justify-center transition-opacity',
-                            active ? 'text-primary opacity-100' : 'opacity-0 group-hover/th:opacity-60',
-                          )}
-                        >
-                          {active ? (
-                            sort!.dir === 'asc' ? <ArrowUp size={11} /> : <ArrowDown size={11} />
-                          ) : (
-                            <ArrowUpDown size={11} />
-                          )}
-                        </span>
-                      )}
-                    </span>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row, ri) => (
-              <tr key={ri} className="border-b border-border/30 transition-colors hover:bg-accent/15 last:border-0">
-                {columns.map((col) => (
-                  <td key={col.key} className={cn('px-3 align-top break-words', compact ? 'py-1.5' : 'py-2.5')} style={{ textAlign: alignments[col.key] }}>
-                    {renderCell(row[col.key] ?? null)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-            {visible.length === 0 && (
+      <div className="be-table-frame w-full">
+        <div
+          className="be-table-scroll"
+          role="region"
+          aria-label={title ? `${title} table` : 'Data table'}
+          tabIndex={0}
+        >
+          <table className={cn('be-table w-full min-w-[560px] text-left', compact && 'be-table--compact')}>
+            <thead>
               <tr>
-                <td colSpan={columns.length} className="px-3 py-6 text-center text-xs text-muted-foreground/70">
-                  {filtered.length === 0 ? 'No matching rows.' : 'No rows.'}
-                </td>
+                {columns.map((col) => {
+                  const active = sort?.key === col.key;
+                  const align = alignments[col.key];
+                  return (
+                    <th
+                      key={col.key}
+                      scope="col"
+                      title={col.hint}
+                      style={align === 'left' ? undefined : { textAlign: align }}
+                      aria-sort={active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : sortable ? 'none' : undefined}
+                    >
+                      {sortable ? (
+                        <button
+                          type="button"
+                          className={cn(
+                            'be-th-sort',
+                            align === 'right' && 'be-th-sort--right',
+                            align === 'center' && 'be-th-sort--center',
+                          )}
+                          onClick={() => toggleSort(col.key)}
+                        >
+                          <span>{renderInline(parseInline(col.label))}</span>
+                          <span className="be-sort-ico" aria-hidden="true">
+                            {active ? (
+                              sort!.dir === 'asc' ? <ArrowUp size={11} /> : <ArrowDown size={11} />
+                            ) : (
+                              <ArrowUpDown size={11} />
+                            )}
+                          </span>
+                        </button>
+                      ) : (
+                        renderInline(parseInline(col.label))
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visible.map((row, ri) => (
+                <tr key={ri}>
+                  {columns.map((col) => {
+                    const cell = row[col.key] ?? null;
+                    const numeric = numericValue(cell) != null;
+                    const align = alignments[col.key];
+                    return (
+                      <td
+                        key={col.key}
+                        className={cn(numeric && 'be-figure')}
+                        style={align === 'left' ? undefined : { textAlign: align }}
+                      >
+                        {renderCell(cell)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+              {visible.length === 0 && (
+                <tr>
+                  <td colSpan={columns.length} className="be-empty-cell">
+                    {filtered.length === 0 ? 'No matching rows.' : 'No rows.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="text-[10px] text-muted-foreground/60">
-          {caption ? `${caption} · ` : ''}
-          {filtered.length} row{filtered.length === 1 ? '' : 's'}
-        </span>
+      <div className="be-table-foot">
+        <div className="be-table-meta">
+          {caption && <span>{caption}</span>}
+          {caption && <span aria-hidden="true">·</span>}
+          <span>
+            {filtered.length} row{filtered.length === 1 ? '' : 's'}
+          </span>
+        </div>
         {pageCount > 1 && (
-          <div className="flex items-center gap-1 text-[11px]">
+          <div className="be-pager">
             <button
               type="button"
+              className="be-pager-btn"
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={safePage === 0}
-              className="rounded px-2 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
+              aria-label="Previous page"
             >
+              <ChevronLeft size={10} aria-hidden="true" />
               Prev
             </button>
-            <span className="tabular-nums text-muted-foreground/70">
+            <span className="be-pager-count" aria-live="polite">
               {safePage + 1} / {pageCount}
             </span>
             <button
               type="button"
+              className="be-pager-btn"
               onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               disabled={safePage >= pageCount - 1}
-              className="rounded px-2 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
+              aria-label="Next page"
             >
               Next
+              <ChevronRight size={10} aria-hidden="true" />
             </button>
           </div>
         )}

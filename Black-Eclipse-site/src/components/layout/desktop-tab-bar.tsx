@@ -772,8 +772,8 @@ export function DesktopTabBar({
     <div
       data-be-drag=""
       className={cn(
-        'desktop-tab-bar relative z-30 h-10 w-full shrink-0 select-none items-stretch',
-        isMac ? 'pl-3' : 'pl-2',
+        'desktop-tab-bar relative z-30 h-8 w-full shrink-0 select-none items-stretch',
+        isMac ? 'pl-2' : 'pl-1',
         hidden ? 'hidden' : 'flex',
       )}
       onMouseDown={(event) => {
@@ -802,7 +802,7 @@ export function DesktopTabBar({
           aria-label="Show sidebar"
           aria-pressed={!sidebarVisible}
           title="Show sidebar (Ctrl+B)"
-          className="my-1 mr-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-1 focus-visible:ring-white/20"
+          className="mr-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-1 focus-visible:ring-white/20"
         >
           <PanelLeft size={15} />
         </button>
@@ -812,7 +812,7 @@ export function DesktopTabBar({
         role="tablist"
         aria-label="Open tabs"
         className={cn(
-          'flex min-w-0 flex-1 items-center overflow-x-auto scrollbar-hide py-1.5 pr-2',
+          'flex min-w-0 flex-1 items-center overflow-x-auto scrollbar-hide py-0.5 pr-1',
           dense ? 'gap-0.5' : 'gap-1',
         )}
       >
@@ -1057,7 +1057,7 @@ export function DesktopTabBar({
         </button>
       </div>
 
-      <div data-be-no-drag="" className="flex shrink-0 items-center gap-1 pr-1">
+      <div data-be-no-drag="" className="flex shrink-0 items-center gap-0.5 pr-0.5">
         <WorkbenchButton />
         <UpdateButton />
         {/* No separate terminal button: the Workbench launcher owns the

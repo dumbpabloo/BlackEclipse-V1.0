@@ -12,7 +12,6 @@ import {
   extractHost,
   inlineText,
   isLinkOnly,
-  isNegativeValue,
   isNumericText,
   isSourceHeading,
   isUnavailableText,
@@ -23,7 +22,6 @@ import {
   type MarkdownParseCache,
   tableToTsv,
 } from '@/lib/chat/markdown';
-import { resolveColumnAlignFromCells } from '@/lib/response/table-presentation';
 import { CopyButton } from './copy-button';
 import { tokenizeLine, type Language, type Token } from '@/lib/code/highlight';
 import { MathFormula } from '@/lib/chat/math';
@@ -461,60 +459,46 @@ const Block = memo(function Block({
       return <hr className="border-white/10 dark:border-white/5" />;
 
     case 'table': {
-      // ONE alignment per column, shared by the header and every body cell.
-      // Alignment is inferred from the DATA, never from the model's `:---:`
-      // delimiter row: models emit those markers inconsistently, so honouring
-      // them made the same table centre, left or right between answers. Explicit
-      // alignment still wins in the structured contract (DataTableBlock), where
-      // the app — not the model — chooses it.
-      const columnAlign = block.header.map((_, ci) =>
-        resolveColumnAlignFromCells(block.rows.map((row) => inlineText(row[ci] ?? []))),
-      );
+      // Concept A (reference match): every column reads left-to-right, numbers
+      // included, in the same sans face. Numeric cells only add tabular figures
+      // so digits line up quietly; there is no mono switch, right alignment,
+      // sign colour or zebra fill. Body cells stay transparent — only the
+      // header strip carries the glass-blur material.
       return (
-        <div className="group/table my-1 w-full">
-          <div className="w-full overflow-x-auto pb-1">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                {/* A quiet tinted header strip + hairline: the table still reads
-                    as part of the reply, but the header row is legible and
-                    clearly distinguished from the body. */}
-                <tr>
-                  {block.header.map((cell, ci) => (
-                    <th
-                      key={ci}
-                      className="border-b border-white/15 bg-black/[0.03] px-3 pb-2 pt-3 text-[1.05em] font-semibold tracking-tight text-foreground dark:border-white/15 dark:bg-white/[0.04]"
-                      style={{ textAlign: columnAlign[ci] }}
-                    >
-                      {renderInline(cell)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {block.rows.map((row, ri) => (
-                  <tr key={ri} className="border-b border-white/[0.06] transition-colors hover:bg-accent/15 last:border-0">
-                    {row.map((cell, ci) => {
-                      const text = inlineText(cell);
-                      const numeric = isNumericText(text);
-                      const negative = numeric && isNegativeValue(text);
-                      return (
-                        <td
-                          key={ci}
-                          className={cn(
-                            'px-3 py-2.5 align-top break-words',
-                            negative ? 'text-rose-500 dark:text-rose-400/90' : 'text-foreground/90',
-                            numeric && 'tabular-nums',
-                          )}
-                          style={{ textAlign: columnAlign[ci] }}
-                        >
-                          {renderInline(cell)}
-                        </td>
-                      );
-                    })}
+        <div className="group/table my-2 w-full">
+          <div className="be-table-frame w-full">
+            <div className="be-table-scroll w-full" role="region" aria-label="Table" tabIndex={0}>
+              <table className={cn('be-table w-full min-w-[560px]', compact && 'be-table--compact')}>
+                <thead>
+                  <tr>
+                    {block.header.map((cell, ci) => (
+                      <th key={ci} scope="col">
+                        {renderInline(cell)}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, ri) => (
+                    <tr key={ri}>
+                      {row.map((cell, ci) => {
+                        const numeric = isNumericText(inlineText(cell));
+                        return (
+                          <td key={ci} className={cn(numeric && 'be-figure')}>
+                            {renderInline(cell)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                  {block.rows.length === 0 && (
+                    <tr>
+                      <td colSpan={block.header.length} className="be-empty-cell">No rows.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
           <div className="hover-reveal mt-1 flex justify-end opacity-0 transition-opacity group-hover/table:opacity-100 focus-within:opacity-100">
             <CopyButton value={tableToTsv(block.header, block.rows)} label="table data" />
