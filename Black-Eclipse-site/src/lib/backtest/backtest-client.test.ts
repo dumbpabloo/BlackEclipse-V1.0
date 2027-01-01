@@ -4,6 +4,7 @@ import { backtestClient, formatMetric } from './backtest-client';
 describe('backtest client helpers', () => {
   it('formats percentages, ratios and counts', () => {
     expect(formatMetric('total_return', 12.345)).toBe('12.35%');
+    expect(formatMetric('cagr', 92.234)).toBe('92.23%');
     expect(formatMetric('max_drawdown', -9.0909)).toBe('-9.09%');
     expect(formatMetric('sharpe', 1.23456)).toBe('1.23');
     expect(formatMetric('profit_factor', 2.5)).toBe('2.50');

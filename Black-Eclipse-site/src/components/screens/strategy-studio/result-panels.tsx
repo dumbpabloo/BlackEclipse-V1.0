@@ -6,7 +6,7 @@
 // separate full-width panel so its figures have room.
 
 import React from 'react';
-import { EquityChart, DrawdownChart } from '@/components/screens/backtest/shared/charts';
+import { CumulativeReturnPanel, DrawdownChart } from '@/components/screens/backtest/shared/charts';
 import { MetricGrid, MetricDefinitions } from '@/components/screens/backtest/shared/metric-grid';
 import { TradeTable } from '@/components/screens/backtest/shared/trade-table';
 import type { BacktestResult } from '@/lib/backtest/backtest-client';
@@ -33,7 +33,11 @@ export function ResultPanels({
             {result.experimentId ? ` | ${result.experimentId}` : ''}
           </span>
         </div>
-        <MetricGrid metrics={result.metrics} definitions={result.metricDefinitions} />
+        <MetricGrid
+          metrics={result.metrics}
+          definitions={result.metricDefinitions}
+          initialCapital={Number(result.configuration.initialCapital)}
+        />
         <MetricDefinitions definitions={result.metricDefinitions} />
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
@@ -50,13 +54,10 @@ export function ResultPanels({
         </div>
       </div>
 
-      <div className="glass-card rounded-2xl p-4">
-        <h3 className="mb-2 text-xs font-semibold">Equity curve</h3>
-        <EquityChart result={result} />
-      </div>
+      <CumulativeReturnPanel result={result} />
 
       <div className="glass-card rounded-2xl p-4">
-        <h3 className="mb-2 text-xs font-semibold">Drawdown</h3>
+        <h3 className="mb-2 text-sm font-semibold">Drawdown</h3>
         <DrawdownChart result={result} />
       </div>
 

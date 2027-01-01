@@ -1011,7 +1011,7 @@ export const backtestClient = {
 /** A metric's display value (formatted, with a unit-aware suffix). */
 export function formatMetric(name: string, value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  const pct = /(return|drawdown|rate|volatility|exposure|deviation|var_|cvar_)/.test(name);
+  const pct = /(return|cagr|drawdown|rate|volatility|exposure|deviation|var_|cvar_)/.test(name);
   const count = /(count|trades|streak|period)/.test(name);
   if (count) return String(Math.round(value));
   if (pct) return `${value.toFixed(2)}%`;

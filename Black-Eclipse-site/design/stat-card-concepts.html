@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Eclipse — Stat cards & cumulative return concepts</title>
+<style>
+  :root {
+    --bg: #050505;
+    --fg: #ededed;
+    --muted: #9a9da3;
+    --dim: #6d7076;
+    --line: rgba(255,255,255,0.07);
+    --line-strong: rgba(255,255,255,0.11);
+    --lime: #b4ff42;
+    --mint: #2fd17a;
+    --red: #ff3e3e;
+    --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", "IBM Plex Mono", "SF Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: radial-gradient(1100px 520px at 12% -12%, #161916 0%, var(--bg) 58%);
+    color: var(--fg);
+    font-family: var(--font);
+    padding: 40px 36px 80px;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { max-width: 1080px; margin: 0 auto 34px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--lime); margin-bottom: 10px;
+  }
+  h1 { font-size: 26px; font-weight: 620; letter-spacing: -.025em; margin: 0 0 10px; }
+  .lead { color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 800px; margin: 0; }
+  .lead strong { color: var(--fg); font-weight: 550; }
+  .rules { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .rule {
+    font-size: 11px; color: #b9bcbf; border: 1px solid var(--line);
+    background: rgba(255,255,255,.025); border-radius: 999px; padding: 5px 12px;
+  }
+  .rule b { color: var(--lime); font-weight: 600; }
+  .rule.mock b { color: #fbbf24; }
+
+  main { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 46px; }
+
+  .concept-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .concept-title { font-size: 16px; font-weight: 620; letter-spacing: -.01em; }
+  .concept-tag {
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--dim);
+  }
+  .concept-note { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 0 0 18px; max-width: 860px; }
+  .specs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .specs li {
+    font-family: var(--mono); font-size: 10px; color: #a8abaf;
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
+    background: rgba(255,255,255,.02);
+  }
+
+  /* ── shared stage ─────────────────────────────────────────────────── */
+  .stage { display: flex; flex-direction: column; gap: 14px; }
+
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .stat { min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; text-align: left; }
+  .stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-value {
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    letter-spacing: -.015em;
+  }
+  .stat-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pos { color: var(--mint); }
+  .pos-lime { color: var(--lime); }
+  .neg { color: var(--red); }
+
+  /* chart frame */
+  .chart-card { position: relative; }
+  .chart-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .chart-title { font-size: 15px; font-weight: 560; letter-spacing: -.015em; }
+  .chart-dl {
+    width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; color: #a9acb0; border: 1px solid transparent; background: transparent;
+  }
+  .chart-dl:hover { color: var(--fg); background: rgba(255,255,255,.05); border-color: var(--line); }
+  .legend { display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 11px; color: #c8cacd; margin-top: 2px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot-lime { background: var(--lime); }
+  .dot-mint { background: var(--mint); }
+  .dot-bench { background: #8d9095; }
+  .dot-lime-ring { box-shadow: 0 0 0 3px rgba(180,255,66,.16); }
+  .dot-mint-ring { box-shadow: 0 0 0 3px rgba(47,209,122,.16); }
+  .chart-svg { width: 100%; height: auto; display: block; margin-top: -8px; }
+  .axis-text { font-family: var(--font); font-size: 10px; fill: #8f9297; }
+  .grid-line { stroke: rgba(255,255,255,0.055); stroke-width: 1; }
+  .series-mint { fill: none; stroke: var(--mint); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .series-lime { fill: none; stroke: var(--lime); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .series-bench { fill: none; stroke: #7e8186; stroke-width: 1.7; stroke-dasharray: 5 5; stroke-linecap: round; stroke-linejoin: round; }
+  .bench-area { fill: rgba(255,255,255,0.035); }
+  .area-mint { fill: url(#gradMint); }
+  .area-lime { fill: url(#gradLime); }
+  .wm { font-family: var(--font); font-weight: 700; font-size: 76px; fill: rgba(255,255,255,0.028); letter-spacing: -.03em; }
+
+  /* ───────────────────────── Concept A ───────────────────────────── */
+  .a .stat {
+    background: #151517;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 13px 16px 12px;
+    min-height: 84px;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  .a .stat:hover { border-color: var(--line-strong); background: #18181b; }
+  .a .stat-label { font-size: 12.5px; font-weight: 560; color: #a4a7ac; letter-spacing: -.005em; }
+  .a .stat-value { font-size: 22px; font-weight: 620; margin-top: 5px; line-height: 1.15; color: var(--fg); }
+  .a .stat-value.pos { color: var(--mint); }
+  .a .stat-sub { font-size: 11px; color: #8a8d92; margin-top: 4px; }
+  .a .chart-card {
+    background: #151517;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 16px 16px 10px;
+  }
+
+  /* ───────────────────────── Concept B ───────────────────────────── */
+  .b .stat {
+    background: rgba(20, 22, 19, 0.62);
+    backdrop-filter: blur(18px) saturate(1.3);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    border: 1px solid rgba(255,255,255,0.065);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.055), 0 12px 34px rgba(0,0,0,0.35);
+    border-radius: 16px;
+    padding: 14px 17px 13px;
+    min-height: 88px;
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+  .b .stat:hover { border-color: var(--lime); background: rgba(24, 27, 22, 0.72); }
+  .b .stat-label { font-size: 12px; font-weight: 540; color: #9fa3a7; }
+  .b .stat-value { font-size: 23px; font-weight: 640; margin-top: 5px; line-height: 1.12; color: var(--fg); }
+  .b .stat-value.pos { color: var(--lime); }
+  .b .stat-sub { font-size: 11px; color: #818489; margin-top: 5px; }
+  .b .chart-card {
+    background: rgba(20, 22, 19, 0.55);
+    backdrop-filter: blur(18px) saturate(1.3);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    border: 1px solid rgba(255,255,255,0.065);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.055), 0 18px 46px rgba(0,0,0,0.4);
+    border-radius: 20px;
+    padding: 18px 18px 12px;
+  }
+
+  /* ───────────────────────── Concept C ───────────────────────────── */
+  .c .stat {
+    position: relative;
+    background: #0d0d0e;
+    border: 1px solid rgba(255,255,255,0.075);
+    border-radius: 9px;
+    padding: 12px 14px 12px 16px;
+    min-height: 82px;
+    overflow: hidden;
+  }
+  .c .stat::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+    background: rgba(255,255,255,0.12);
+  }
+  .c .stat[data-tone="pos"]::before { background: var(--lime); }
+  .c .stat[data-tone="neg"]::before { background: var(--red); }
+  .c .stat:hover { background: #111113; border-color: rgba(255,255,255,0.13); }
+  .c .stat-label {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 500;
+    letter-spacing: .085em; text-transform: uppercase; color: #8c8f94;
+  }
+  .c .stat-value { font-size: 20px; font-weight: 620; margin-top: 5px; line-height: 1.15; color: var(--fg); }
+  .c .stat-value.pos { color: var(--lime); }
+  .c .stat-sub { font-size: 10.5px; color: #7c7f84; margin-top: 4px; font-family: var(--mono); letter-spacing: -.01em; }
+  .c .chart-card {
+    background: #0d0d0e;
+    border: 1px solid rgba(255,255,255,0.075);
+    border-radius: 10px;
+    padding: 15px 15px 8px;
+  }
+
+  .footnote {
+    max-width: 1080px; margin: 44px auto 0; padding-top: 20px;
+    border-top: 1px solid var(--line); color: var(--dim); font-size: 11.5px; line-height: 1.65;
+  }
+  .footnote b { color: #b9bcbf; font-weight: 550; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Eclipse · Design concepts · Not implemented</div>
+  <h1>Performance stat cards &amp; cumulative return</h1>
+  <p class="lead">
+    Four-column stat grid with a clear three-level hierarchy — <strong>label</strong>,
+    <strong>value</strong>, <strong>context caption</strong> — followed by a
+    <strong>Cumulative return</strong> chart. Same information architecture as the reference;
+    three surface/typography treatments to pick from.
+  </p>
+  <div class="rules">
+    <span class="rule"><b>Hierarchy</b> label › value › caption</span>
+    <span class="rule"><b>Grid</b> 4 × 2, collapses to 2 × 4</span>
+    <span class="rule"><b>Color</b> green = positive · white = neutral · red = negative</span>
+    <span class="rule"><b>Numbers</b> mono, tabular, fixed precision</span>
+    <span class="rule mock"><b>MOCK DATA</b> values copied from reference, concept only</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ══════════════════════ CONCEPT A ══════════════════════ -->
+  <section class="concept a">
+    <div class="concept-head">
+      <span class="concept-title">A — Reference solid</span>
+      <span class="concept-tag">closest to the reference image</span>
+    </div>
+    <p class="concept-note">
+      Flat dark tiles with a hairline border and a calm mint green for positive values. No glass, no glow.
+      Reads like a clean trading-terminal report; the hierarchy matches the reference exactly.
+    </p>
+    <ul class="specs">
+      <li>surface #151517</li>
+      <li>radius 11px</li>
+      <li>value 22px / 620</li>
+      <li>label 12.5px sentence case</li>
+      <li>positive #2fd17a</li>
+      <li>no hover accent</li>
+    </ul>
+    <div class="stage">
+      <div class="grid">
+        <div class="stat"><div class="stat-label">Total Return</div><div class="stat-value pos">+38.77%</div><div class="stat-sub">+$3,877</div></div>
+        <div class="stat"><div class="stat-label">Ann. Return</div><div class="stat-value pos">+92.23%</div><div class="stat-sub">annualized</div></div>
+        <div class="stat"><div class="stat-label">Max Drawdown</div><div class="stat-value">6.84%</div><div class="stat-sub">peak-to-trough</div></div>
+        <div class="stat"><div class="stat-label">Total Trades</div><div class="stat-value">32</div><div class="stat-sub">completed trades</div></div>
+        <div class="stat"><div class="stat-label">Sharpe Ratio</div><div class="stat-value pos">1.62</div><div class="stat-sub">risk-adj. return</div></div>
+        <div class="stat"><div class="stat-label">Calmar Ratio</div><div class="stat-value">13.48</div><div class="stat-sub">Ann. Return / |MaxDD|</div></div>
+        <div class="stat"><div class="stat-label">Alpha</div><div class="stat-value pos">+11.40%</div><div class="stat-sub">vs BTCUSDT, annualized</div></div>
+        <div class="stat"><div class="stat-label">Beta</div><div class="stat-value">0.38</div><div class="stat-sub">vs BTCUSDT</div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-top">
+          <span class="chart-title">Cumulative return</span>
+          <span class="chart-dl" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          </span>
+        </div>
+        <div class="legend">
+          <span><i class="dot dot-mint dot-mint-ring"></i>Cumulative return</span>
+          <span><i class="dot dot-bench"></i>Buy &amp; hold</span>
+        </div>
+        <svg class="chart-svg" viewBox="0 0 1000 250" role="img" aria-label="Concept A cumulative return chart">
+          <defs>
+            <linearGradient id="gradMint" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2fd17a" stop-opacity=".16"/>
+              <stop offset="100%" stop-color="#2fd17a" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <text x="500" y="160" text-anchor="middle" class="wm">ECLIPSE</text>
+          <g>
+            <line x1="72" y1="205" x2="972" y2="205" class="grid-line"/>
+            <line x1="72" y1="160" x2="972" y2="160" class="grid-line"/>
+            <line x1="72" y1="115" x2="972" y2="115" class="grid-line"/>
+            <line x1="72" y1="70" x2="972" y2="70" class="grid-line"/>
+            <line x1="72" y1="25" x2="972" y2="25" class="grid-line"/>
+          </g>
+          <g class="axis-text" text-anchor="end">
+            <text x="58" y="209">-20%</text>
+            <text x="58" y="164">0%</text>
+            <text x="58" y="119">20%</text>
+            <text x="58" y="74">40%</text>
+            <text x="58" y="29">60%</text>
+          </g>
+          <g class="axis-text" text-anchor="middle">
+            <text x="72" y="232">Jul</text>
+            <text x="230" y="232">Aug</text>
+            <text x="388" y="232">Sep</text>
+            <text x="546" y="232">Oct</text>
+            <text x="704" y="232">Nov</text>
+            <text x="862" y="232">Dec</text>
+          </g>
+          <path class="bench-area" d="M72 164 C110 150 150 70 205 48 C255 28 290 60 330 88 C372 118 400 170 450 176 C500 183 530 172 570 170 C615 168 640 150 690 150 C735 150 760 165 800 160 C845 155 880 132 930 120 L960 116 L960 205 L72 205 Z"/>
+          <path class="series-bench" d="M72 164 C110 150 150 70 205 48 C255 28 290 60 330 88 C372 118 400 170 450 176 C500 183 530 172 570 170 C615 168 640 150 690 150 C735 150 760 165 800 160 C845 155 880 132 930 120 L960 116"/>
+          <path class="area-mint" d="M72 166 C120 164 150 160 195 152 C240 144 275 146 320 140 C365 134 400 150 450 148 C500 146 535 138 580 132 C625 126 665 128 710 120 C755 112 800 110 840 102 C880 94 920 88 962 82 L962 205 L72 205 Z"/>
+          <path class="series-mint" d="M72 166 C120 164 150 160 195 152 C240 144 275 146 320 140 C365 134 400 150 450 148 C500 146 535 138 580 132 C625 126 665 128 710 120 C755 112 800 110 840 102 C880 94 920 88 962 82"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ CONCEPT B ══════════════════════ -->
+  <section class="concept b">
+    <div class="concept-head">
+      <span class="concept-title">B — Eclipse glass</span>
+      <span class="concept-tag">native to the current design system</span>
+    </div>
+    <p class="concept-note">
+      Same hierarchy on the existing frosted-glass recipe with the lime brand accent and a lime hover border.
+      Feels like the rest of Eclipse today; values are still mono and scannable, just softer and more premium.
+    </p>
+    <ul class="specs">
+      <li>glass-card-subtle recipe</li>
+      <li>radius 16px</li>
+      <li>value 23px / 640</li>
+      <li>positive #b4ff42</li>
+      <li>hover border lime</li>
+      <li>chart radius 20px</li>
+    </ul>
+    <div class="stage">
+      <div class="grid">
+        <div class="stat"><div class="stat-label">Total Return</div><div class="stat-value pos">+38.77%</div><div class="stat-sub">+$3,877</div></div>
+        <div class="stat"><div class="stat-label">Ann. Return</div><div class="stat-value pos">+92.23%</div><div class="stat-sub">annualized</div></div>
+        <div class="stat"><div class="stat-label">Max Drawdown</div><div class="stat-value">6.84%</div><div class="stat-sub">peak-to-trough</div></div>
+        <div class="stat"><div class="stat-label">Total Trades</div><div class="stat-value">32</div><div class="stat-sub">completed trades</div></div>
+        <div class="stat"><div class="stat-label">Sharpe Ratio</div><div class="stat-value pos">1.62</div><div class="stat-sub">risk-adj. return</div></div>
+        <div class="stat"><div class="stat-label">Calmar Ratio</div><div class="stat-value">13.48</div><div class="stat-sub">Ann. Return / |MaxDD|</div></div>
+        <div class="stat"><div class="stat-label">Alpha</div><div class="stat-value pos">+11.40%</div><div class="stat-sub">vs BTCUSDT, annualized</div></div>
+        <div class="stat"><div class="stat-label">Beta</div><div class="stat-value">0.38</div><div class="stat-sub">vs BTCUSDT</div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-top">
+          <span class="chart-title">Cumulative return</span>
+          <span class="chart-dl" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          </span>
+        </div>
+        <div class="legend">
+          <span><i class="dot dot-lime dot-lime-ring"></i>Cumulative return</span>
+          <span><i class="dot dot-bench"></i>Buy &amp; hold</span>
+        </div>
+        <svg class="chart-svg" viewBox="0 0 1000 250" role="img" aria-label="Concept B cumulative return chart">
+          <defs>
+            <linearGradient id="gradLime" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#b4ff42" stop-opacity=".15"/>
+              <stop offset="100%" stop-color="#b4ff42" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <text x="500" y="160" text-anchor="middle" class="wm">ECLIPSE</text>
+          <g>
+            <line x1="72" y1="205" x2="972" y2="205" class="grid-line"/>
+            <line x1="72" y1="160" x2="972" y2="160" class="grid-line"/>
+            <line x1="72" y1="115" x2="972" y2="115" class="grid-line"/>
+            <line x1="72" y1="70" x2="972" y2="70" class="grid-line"/>
+            <line x1="72" y1="25" x2="972" y2="25" class="grid-line"/>
+          </g>
+          <g class="axis-text" text-anchor="end">
+            <text x="58" y="209">-20%</text>
+            <text x="58" y="164">0%</text>
+            <text x="58" y="119">20%</text>
+            <text x="58" y="74">40%</text>
+            <text x="58" y="29">60%</text>
+          </g>
+          <g class="axis-text" text-anchor="middle">
+            <text x="72" y="232">Jul</text>
+            <text x="230" y="232">Aug</text>
+            <text x="388" y="232">Sep</text>
+            <text x="546" y="232">Oct</text>
+            <text x="704" y="232">Nov</text>
+            <text x="862" y="232">Dec</text>
+          </g>
+          <path class="bench-area" d="M72 164 C110 150 150 70 205 48 C255 28 290 60 330 88 C372 118 400 170 450 176 C500 183 530 172 570 170 C615 168 640 150 690 150 C735 150 760 165 800 160 C845 155 880 132 930 120 L960 116 L960 205 L72 205 Z"/>
+          <path class="series-bench" d="M72 164 C110 150 150 70 205 48 C255 28 290 60 330 88 C372 118 400 170 450 176 C500 183 530 172 570 170 C615 168 640 150 690 150 C735 150 760 165 800 160 C845 155 880 132 930 120 L960 116"/>
+          <path class="area-lime" d="M72 166 C120 164 150 160 195 152 C240 144 275 146 320 140 C365 134 400 150 450 148 C500 146 535 138 580 132 C625 126 665 128 710 120 C755 112 800 110 840 102 C880 94 920 88 962 82 L962 205 L72 205 Z"/>
+          <path class="series-lime" d="M72 166 C120 164 150 160 195 152 C240 144 275 146 320 140 C365 134 400 150 450 148 C500 146 535 138 580 132 C625 126 665 128 710 120 C755 112 800 110 840 102 C880 94 920 88 962 82"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ CONCEPT C ══════════════════════ -->
+  <section class="concept c">
+    <div class="concept-head">
+      <span class="concept-title">C — Terminal hybrid</span>
+      <span class="concept-tag">reference structure + Eclipse terminal character</span>
+    </div>
+    <p class="concept-note">
+      Near-black tiles with a 2px semantic rail on the left edge, mono uppercase micro-labels and mono captions.
+      The densest, most “Bloomberg terminal” of the three; strongest positive/negative signal at a glance.
+    </p>
+    <ul class="specs">
+      <li>surface #0d0d0e</li>
+      <li>radius 9px</li>
+      <li>left tone rail 2px</li>
+      <li>label mono 9.5px caps</li>
+      <li>positive #b4ff42</li>
+      <li>detail captions visible</li>
+    </ul>
+    <div class="stage">
+      <div class="grid">
+        <div class="stat" data-tone="pos"><div class="stat-label">Total Return</div><div class="stat-value pos">+38.77%</div><div class="stat-sub">+$3,877</div></div>
+        <div class="stat" data-tone="pos"><div class="stat-label">Ann. Return</div><div class="stat-value pos">+92.23%</div><div class="stat-sub">annualized</div></div>
+        <div class="stat"><div class="stat-label">Max Drawdown</div><div class="stat-value">6.84%</div><div class="stat-sub">peak-to-trough</div></div>
+        <div class="stat"><div class="stat-label">Total Trades</div><div class="stat-value">32</div><div class="stat-sub">completed trades</div></div>
+        <div class="stat" data-tone="pos"><div class="stat-label">Sharpe Ratio</div><div class="stat-value pos">1.62</div><div class="stat-sub">risk-adj. return</div></div>
+        <div class="stat"><div class="stat-label">Calmar Ratio</div><div class="stat-value">13.48</div><div class="stat-sub">Ann. Return / |MaxDD|</div></div>
+        <div class="stat" data-tone="pos"><div class="stat-label">Alpha</div><div class="stat-value pos">+11.40%</div><div class="stat-sub">vs BTCUSDT, annualized</div></div>
+        <div class="stat"><div class="stat-label">Beta</div><div class="stat-value">0.38</div><div class="stat-sub">vs BTCUSDT</div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-top">
+          <span class="chart-title">Cumulative return</span>
+          <span class="chart-dl" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          </span>
+        </div>
+        <div class="legend">
+          <span><i class="dot dot-lime dot-lime-ring"></i>Cumulative return</span>
+          <span><i class="dot dot-bench"></i>Buy &amp; hold</span>
+        </div>
+        <svg class="chart-svg" viewBox="0 0 1000 250" role="img" aria-label="Concept C cumulative return chart">
+          <defs>
+            <linearGradient id="gradLime" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#b4ff42" stop-opacity=".15"/>
+              <stop offset="100%" stop-color="#b4ff42" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <text x="500" y="160" text-anchor="middle" class="wm">ECLIPSE</text>
+          <g>
+            <line x1="72" y1="205" x2="972" y2="205" class="grid-line"/>
+            <line x1="72" y1="160" x2="972" y2="160" class="grid-line"/>
+            <line x1="72" y1="115" x2="972" y2="115" class="grid-line"/>
+            <line x1="72" y1="70" x2="972" y2="70" class="grid-line"/>
+            <line x1="72" y1="25" x2="972" y2="25" class="grid-line"/>
+          </g>
+          <g class="axis-text" text-anchor="end">
+            <text x="58" y="209">-20%</text>
+            <text x="58" y="164">0%</text>
+            <text x="58" y="119">20%</text>
+            <text x="58" y="74">40%</text>
+            <text x="58" y="29">60%</text>
+          </g>
+          <g class="axis-text" text-anchor="middle">
+            <text x="72" y="232">Jul</text>
+            <text x="230" y="232">Aug</text>
+            <text x="388" y="232">Sep</text>
+            <text x="546" y="232">Oct</text>
+            <text x="704" y="232">Nov</text>
+            <text x="862" y="232">Dec</text>
+          </g>
+          <path class="bench-area" d="M72 164 C110 150 150 70 205 48 C255 28 290 60 330 88 C372 118 400 170 450 176 C500 183 530 172 570 170 C615 168 640 150 690 150 C735 150 760 165 800 160 C845 155 880 132 930 120 L960 116 L960 205 L72 205 Z"/>
+          <path class="series-bench" d="M72 164 C110 150 150 70 205 48 C255 28 290 60 330 88 C372 118 400 170 450 176 C500 183 530 172 570 170 C615 168 640 150 690 150 C735 150 760 165 800 160 C845 155 880 132 930 120 L960 116"/>
+          <path class="area-lime" d="M72 166 C120 164 150 160 195 152 C240 144 275 146 320 140 C365 134 400 150 450 148 C500 146 535 138 580 132 C625 126 665 128 710 120 C755 112 800 110 840 102 C880 94 920 88 962 82 L962 205 L72 205 Z"/>
+          <path class="series-lime" d="M72 166 C120 164 150 160 195 152 C240 144 275 146 320 140 C365 134 400 150 450 148 C500 146 535 138 580 132 C625 126 665 128 710 120 C755 112 800 110 840 102 C880 94 920 88 962 82"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footnote">
+  <b>Data reality check.</b> Values above are mock data from the reference image. Eclipse’s backtest runtime
+  currently supplies total_return, cagr (ann. return), max_drawdown, trade_count, sharpe, calmar, win_rate and
+  profit_factor. <b>Alpha, Beta and the Buy &amp; hold benchmark series are not produced by the backtest engine yet</b> —
+  they need benchmark data work, and until then those cards/lines must render <b>UNAVAILABLE</b> (never simulated).
+</footer>
+
+</body>
+</html>

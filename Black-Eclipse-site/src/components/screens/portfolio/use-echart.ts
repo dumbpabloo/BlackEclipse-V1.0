@@ -9,7 +9,13 @@ import { useEffect, useRef } from 'react';
 import * as echarts from '@/lib/chart/echarts';
 import type { EChartsOption } from 'echarts';
 
-export function useEChart(getOption: () => EChartsOption | null, deps: unknown[]) {
+export type EChartsInstance = ReturnType<typeof echarts.init>;
+
+export function useEChart(
+  getOption: () => EChartsOption | null,
+  deps: unknown[],
+  onChart?: (chart: EChartsInstance | null) => void,
+) {
   const ref = useRef<HTMLDivElement | null>(null);
   const binding = useRef<{
     el: HTMLDivElement;
@@ -17,8 +23,11 @@ export function useEChart(getOption: () => EChartsOption | null, deps: unknown[]
     observer: ResizeObserver;
     deps: unknown[] | null;
   } | null>(null);
+  const onChartRef = useRef(onChart);
+  onChartRef.current = onChart;
 
   useEffect(() => () => {
+    onChartRef.current?.(null);
     binding.current?.observer.disconnect();
     binding.current?.chart.dispose();
     binding.current = null;
@@ -27,6 +36,7 @@ export function useEChart(getOption: () => EChartsOption | null, deps: unknown[]
   useEffect(() => {
     const el = ref.current;
     if (binding.current && binding.current.el !== el) {
+      onChartRef.current?.(null);
       binding.current.observer.disconnect();
       binding.current.chart.dispose();
       binding.current = null;
@@ -39,6 +49,7 @@ export function useEChart(getOption: () => EChartsOption | null, deps: unknown[]
       });
       observer.observe(el);
       binding.current = { el, chart, observer, deps: null };
+      onChartRef.current?.(chart);
     }
     const current = binding.current;
     if (current.deps && current.deps.length === deps.length && deps.every((dep, i) => Object.is(dep, current.deps![i]))) return;

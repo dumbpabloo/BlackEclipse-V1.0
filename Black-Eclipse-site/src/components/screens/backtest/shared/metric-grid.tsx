@@ -2,71 +2,85 @@
 
 // ── Shared metric grid ──────────────────────────────────────────────────────
 // One definition of the performance tiles, used by the Backtest bench and the
-// Strategy Studio. The runtime returns `metricDefinitions`; when it does, the
-// tile explains itself instead of showing a bare number.
+// Strategy Studio. Eight primary cards (4 × 2 on wide panels, 2 × 4 narrow)
+// follow the three-level hierarchy: label › value › context caption. Remaining
+// metrics sit behind "All metrics". Missing data is UNAVAILABLE — never faked.
 
 import React from 'react';
-import { formatMetric } from '@/lib/backtest/backtest-client';
+import {
+  EXTRA_METRIC_CARDS,
+  PRIMARY_METRIC_CARDS,
+  resolveMetricCard,
+  type MetricCardSpec,
+  type ResolvedMetricCard,
+} from '@/lib/backtest/metric-cards';
 import { cn } from '@/lib/utils';
-
-export interface MetricSpec {
-  key: string;
-  label: string;
-}
-
-export const DEFAULT_METRIC_CARDS: MetricSpec[] = [
-  { key: 'total_return', label: 'Total Return' },
-  { key: 'cagr', label: 'CAGR' },
-  { key: 'max_drawdown', label: 'Max Drawdown' },
-  { key: 'volatility', label: 'Volatility' },
-  { key: 'sharpe', label: 'Sharpe' },
-  { key: 'sortino', label: 'Sortino' },
-  { key: 'calmar', label: 'Calmar' },
-  { key: 'win_rate', label: 'Win Rate' },
-  { key: 'profit_factor', label: 'Profit Factor' },
-  { key: 'trade_count', label: 'Trades' },
-  { key: 'expectancy', label: 'Expectancy' },
-  { key: 'avg_gross_exposure', label: 'Avg Exposure' },
-];
 
 /** The subset of the runtime's metric definition we render. */
 export interface MetricDefinitionLike {
   definition?: string;
-  unit?: string;
   method?: string;
 }
 
-export function MetricCard({
-  name,
-  label,
-  value,
-  definition,
+function hintFor(label: string, definition?: MetricDefinitionLike): string {
+  if (!definition?.definition) return label;
+  return `${definition.definition}${definition.method ? ` (${definition.method})` : ''}`;
+}
+
+export function StatCard({
+  card,
+  hint,
+  compact = false,
 }: {
-  name: string;
-  label: string;
-  value: number | null | undefined;
-  definition?: MetricDefinitionLike;
+  card: ResolvedMetricCard;
+  hint?: string;
+  compact?: boolean;
 }) {
-  const hint = definition?.definition
-    ? `${definition.definition}${definition.method ? ` (${definition.method})` : ''}`
-    : label;
-  const negative = value != null && value < 0;
   return (
     <div
-      className="glass-card-subtle rounded-xl px-3 py-2"
-      data-metric={name}
+      className={cn(
+        'min-w-0 border border-border/70 glass-card-subtle transition-colors duration-150 hover:border-primary',
+        compact ? 'rounded-xl px-3 py-2.5' : 'rounded-2xl px-4 py-3.5',
+      )}
+      data-metric={card.key}
       title={hint}
     >
-      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p
         className={cn(
-          'mt-0.5 font-mono text-sm font-semibold text-foreground',
-          negative && /(return|drawdown|cagr)/.test(name) && 'text-rose-400',
-          value != null && value > 0 && /(return|cagr)/.test(name) && 'text-emerald-400',
+          'truncate font-medium text-muted-foreground',
+          compact ? 'text-[11px]' : 'text-[12px]',
         )}
       >
-        {formatMetric(name, value)}
+        {card.label}
       </p>
+      <p
+        className={cn(
+          'mt-1.5 truncate font-mono tabular-nums leading-tight',
+          card.unavailable
+            ? 'text-[13px] font-normal tracking-wide text-muted-foreground'
+            : cn(
+                compact ? 'text-[17px]' : 'text-[23px]',
+                'font-semibold',
+                card.tone === 'positive'
+                  ? 'text-emerald-400'
+                  : card.tone === 'negative'
+                    ? 'text-rose-400'
+                    : 'text-foreground',
+              ),
+        )}
+      >
+        {card.valueText}
+      </p>
+      {card.sub ? (
+        <p
+          className={cn(
+            'truncate text-muted-foreground/80',
+            compact ? 'mt-1 text-[10px]' : 'mt-1.5 text-[11px]',
+          )}
+        >
+          {card.sub}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -74,23 +88,37 @@ export function MetricCard({
 export function MetricGrid({
   metrics,
   definitions,
-  cards = DEFAULT_METRIC_CARDS,
+  initialCapital,
 }: {
-  metrics: Record<string, number | null>;
+  metrics: Record<string, number | null | undefined>;
   definitions?: Record<string, MetricDefinitionLike>;
-  cards?: MetricSpec[];
+  initialCapital?: number | null;
 }) {
+  const renderCard = (spec: MetricCardSpec, compact: boolean) => {
+    const card = resolveMetricCard(spec, metrics, initialCapital);
+    return (
+      <StatCard
+        key={spec.key}
+        card={card}
+        compact={compact}
+        hint={hintFor(card.label, definitions?.[spec.key])}
+      />
+    );
+  };
+
   return (
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-      {cards.map((card) => (
-        <MetricCard
-          key={card.key}
-          name={card.key}
-          label={card.label}
-          value={metrics[card.key]}
-          definition={definitions?.[card.key]}
-        />
-      ))}
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {PRIMARY_METRIC_CARDS.map((spec) => renderCard(spec, false))}
+      </div>
+      {EXTRA_METRIC_CARDS.length > 0 && (
+        <details className="text-[11px] text-muted-foreground">
+          <summary className="cursor-pointer select-none">All metrics</summary>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {EXTRA_METRIC_CARDS.map((spec) => renderCard(spec, true))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
