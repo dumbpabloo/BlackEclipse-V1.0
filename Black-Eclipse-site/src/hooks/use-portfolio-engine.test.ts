@@ -80,7 +80,47 @@ describe("computePortfolioStats with JDDS assets", () => {
     expect(stats.holdings).toHaveLength(1);
     expect(stats.holdings[0].currentPrice).toBe(0);
     expect(stats.holdings[0].value).toBe(0);
+    expect(stats.holdings[0].priced).toBe(false);
+    expect(stats.holdings[0].unrealizedPnL).toBe(0);
     expect(stats.totalValue).toBe(0);
+    expect(stats.costBasis).toBe(0);
+    expect(stats.unpricedCount).toBe(1);
+    expect(stats.unpricedSymbols).toEqual(["NEWCO"]);
+  });
+
+  it("never invents a $0 mark or a -100% loss for a fake/missing ticker", () => {
+    const stats = computePortfolioStats(
+      [tx({ symbol: "FAKECO", quantity: 10, price: 100 })],
+      [{ symbol: "FAKECO", price: 0, changePercent: 0, currency: "USD", fxToUsd: 1 }],
+    );
+    const h = stats.holdings[0];
+    expect(h.priced).toBe(false);
+    expect(h.valueUsd).toBe(0);
+    expect(h.unrealizedPnLUsd).toBe(0);
+    expect(stats.unrealizedPnL).toBe(0);
+    expect(stats.roiPercent).toBe(0);
+    expect(stats.totalValue).toBe(0);
+    expect(stats.unpricedSymbols).toEqual(["FAKECO"]);
+  });
+
+  it("excludes unpriced positions from totals and ROI while keeping priced ones honest", () => {
+    const stats = computePortfolioStats(
+      [
+        tx({ symbol: "AAPL", quantity: 10, price: 100 }),
+        tx({ symbol: "MISSING", quantity: 5, price: 200 }),
+      ],
+      [{ symbol: "AAPL", price: 150, changePercent: 0, currency: "USD", fxToUsd: 1 }],
+    );
+    expect(stats.totalValue).toBeCloseTo(1500, 6);
+    expect(stats.costBasis).toBeCloseTo(1000, 6);
+    expect(stats.unrealizedPnL).toBeCloseTo(500, 6);
+    expect(stats.roiPercent).toBeCloseTo(50, 6);
+    expect(stats.unpricedCount).toBe(1);
+    expect(stats.unpricedSymbols).toEqual(["MISSING"]);
+    const missing = stats.holdings.find((h) => h.symbol === "MISSING")!;
+    expect(missing.priced).toBe(false);
+    expect(missing.unrealizedPnLUsd).toBe(0);
+    expect(missing.allocation).toBe(0);
   });
 
   it("applies FIFO lot matching with correct realized P/L", () => {

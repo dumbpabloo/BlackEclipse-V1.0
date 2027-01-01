@@ -524,14 +524,16 @@ export function useHomeData(active: boolean): HomeData {
   const watchSymbols = useMemo(() => watchItems.map((item) => item.symbol), [watchItems]);
   const watchQuotes = useLiveQuotes(watchSymbols);
   const radar = useMemo(() => {
-    const quotes = Object.values(watchQuotes.quotes).map((quote) => ({
-      symbol: quote.symbol,
-      name: quote.name,
-      price: quote.price,
-      changePercent: quote.changePercent,
-      currency: quote.currency,
-      marketId: quote.marketId,
-    }));
+    const quotes = Object.values(watchQuotes.quotes)
+      .filter((quote) => quote.found && quote.price != null && Number.isFinite(quote.price))
+      .map((quote) => ({
+        symbol: quote.symbol,
+        name: quote.name,
+        price: quote.price as number,
+        changePercent: quote.changePercent,
+        currency: quote.currency,
+        marketId: quote.marketId,
+      }));
     return buildRadar(quotes, new Set(portfolio.stats.holdings.map((holding) => holding.symbol.toUpperCase())));
   }, [watchQuotes.quotes, portfolio.stats.holdings]);
 

@@ -53,6 +53,9 @@ export interface PortfolioStats {
   dailyChangePercent: number;
   /** Reporting currency of the values above (engine base, else USD). */
   base: string;
+  /** Open positions that have no usable market mark (excluded from totals). */
+  unpricedCount: number;
+  unpricedSymbols: string[];
   holdings: Array<{
     symbol: string;
     name: string;
@@ -78,8 +81,8 @@ export interface PortfolioStats {
     dayPct: number;
     /** True when a non-USD position had no FX rate and was converted 1:1. */
     fxMissing: boolean;
-    /** False when the engine has no usable mark for this position. */
-    priced?: boolean;
+    /** False when there is no usable market mark for this position. */
+    priced: boolean;
   }>;
 }
 
@@ -180,18 +183,24 @@ export function computePortfolioStats(
       continue;
     }
 
-    const currentPrice = live?.price ?? 0;
-    const dayPct = live?.changePercent ?? 0;
-    const value = qty * currentPrice;
+    // A missing/non-positive quote is NOT a $0 mark: keep the position visible
+    // as unpriced, leave its value and unrealized P/L unset (0), and exclude its
+    // cost basis from ROI so the book never shows a fabricated -100% loss.
+    const priced = typeof live?.price === 'number' && Number.isFinite(live.price) && live.price > 0;
+    const currentPrice = priced ? (live?.price as number) : 0;
+    const dayPct = priced ? (live?.changePercent ?? 0) : 0;
+    const value = priced ? qty * currentPrice : 0;
     const avgCost = costBasis / qty;
-    const unrealized = value - costBasis;
+    const unrealized = priced ? value - costBasis : 0;
     const valueUsd = value * fxToUsd;
 
     totalValueUsd += valueUsd;
-    totalCostBasisUsd += costBasis * fxToUsd;
+    if (priced) totalCostBasisUsd += costBasis * fxToUsd;
 
-    const prevPrice = currentPrice / (1 + dayPct / 100);
-    dailyChangeValueUsd += (value - qty * prevPrice) * fxToUsd;
+    if (priced) {
+      const prevPrice = currentPrice / (1 + dayPct / 100);
+      dailyChangeValueUsd += (value - qty * prevPrice) * fxToUsd;
+    }
 
     holdings.push({
       symbol,
@@ -208,10 +217,11 @@ export function computePortfolioStats(
       allocation: 0,
       realizedPnL: realized,
       realizedPnLUsd: realized * fxToUsd,
-    dividendIncome: dividendIncome,
-    dividendIncomeUsd: dividendIncome * fxToUsd,
-    dayPct,
-    fxMissing,
+      dividendIncome: dividendIncome,
+      dividendIncomeUsd: dividendIncome * fxToUsd,
+      dayPct,
+      fxMissing,
+      priced,
     });
   }
 
@@ -224,10 +234,13 @@ export function computePortfolioStats(
   const roiPercent = totalCostBasisUsd > 0 ? (unrealizedPnLUsd / totalCostBasisUsd) * 100 : 0;
   const prevTotalUsd = totalValueUsd - dailyChangeValueUsd;
   const dailyChangePercent = prevTotalUsd > 0 ? (dailyChangeValueUsd / prevTotalUsd) * 100 : 0;
+  const unpricedSymbols = holdings.filter(h => !h.priced).map(h => h.symbol);
 
   return {
     totalValue: totalValueUsd,
     costBasis: totalCostBasisUsd,
+    unpricedCount: unpricedSymbols.length,
+    unpricedSymbols,
     unrealizedPnL: unrealizedPnLUsd,
     realizedPnL: totalRealizedUsd + totalDividendUsd,
     dividendsUsd: totalDividendUsd,

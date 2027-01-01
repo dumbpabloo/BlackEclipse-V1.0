@@ -45,8 +45,27 @@ const DEFAULT_STATE: HistoryState = {
   ok: false,
 };
 
-// Number of dates (trading days) to request for portfolio-level charts.
-const HISTORY_RANGE = '3mo';
+/** Lookback windows offered by the portfolio screens (Yahoo chart ranges). */
+export const HISTORY_RANGES = ['1mo', '3mo', '6mo', 'ytd', '1y', '2y'] as const;
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
+export const DEFAULT_HISTORY_RANGE: HistoryRange = '3mo';
+
+export const HISTORY_RANGE_LABELS: Record<HistoryRange, string> = {
+  '1mo': '1M',
+  '3mo': '3M',
+  '6mo': '6M',
+  ytd: 'YTD',
+  '1y': '1Y',
+  '2y': '2Y',
+};
+
+export function historyRangeLabel(range: HistoryRange | undefined): string {
+  return HISTORY_RANGE_LABELS[range ?? DEFAULT_HISTORY_RANGE];
+}
+
+export function isHistoryRange(value: string): value is HistoryRange {
+  return (HISTORY_RANGES as readonly string[]).includes(value);
+}
 
 // ── sessionStorage cache ──────────────────────────────────────────────────────
 // Yahoo history fetches are slow (2–45s observed). Cache each symbol's series
@@ -73,15 +92,23 @@ function readCache(): Record<string, CacheEntry> {
   }
 }
 
-function writeCache(sym: string, entry: { closes: number[]; dates: string[] }) {
+function cacheKey(sym: string, range: HistoryRange): string {
+  return `${sym}|${range}`;
+}
+
+function writeCache(sym: string, range: HistoryRange, entry: { closes: number[]; dates: string[] }) {
   try {
     const cache = readCache();
-    cache[sym] = { ...entry, t: Date.now() };
+    cache[cacheKey(sym, range)] = { ...entry, t: Date.now() };
     sessionStorage.setItem(CACHE_KEY, JSON.stringify(cache));
   } catch { /* quota — cache is best-effort */ }
 }
 
-export function usePriceHistories(symbols: string[], marketsHint: Record<string, string> = {}): HistoryState {
+export function usePriceHistories(
+  symbols: string[],
+  marketsHint: Record<string, string> = {},
+  range: HistoryRange = DEFAULT_HISTORY_RANGE,
+): HistoryState {
   const key = symbols.join(',');
 
   // Stable state, updated by an async fetch loop below.
@@ -115,8 +142,12 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
     setState(prev => ({ ...prev, loading: true }));
 
     const cache = readCache();
+    const cachedFor = (sym: string) => cache[cacheKey(sym, range)];
     const uniq = [...new Set(key.split(','))];
-    const fresh = new Set(uniq.filter(sym => cache[sym] && cache[sym].closes.length >= 2));
+    const fresh = new Set(uniq.filter(sym => {
+      const entry = cachedFor(sym);
+      return Boolean(entry && entry.closes.length >= 2);
+    }));
 
     // Instant paint from cache: a full set renders immediately and only
     // background-refreshes; a partial set paints cached symbols now while the
@@ -125,8 +156,9 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
       const closes: Record<string, number[]> = {};
       const dates: Record<string, string[]> = {};
       for (const sym of fresh) {
-        closes[sym] = cache[sym].closes;
-        dates[sym] = cache[sym].dates;
+        const entry = cachedFor(sym)!;
+        closes[sym] = entry.closes;
+        dates[sym] = entry.dates;
       }
       const allCached = fresh.size === uniq.length;
       setState(prev => ({
@@ -149,7 +181,7 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 symbols: toFetch.map(sym => ({ symbol: sym, market: marketsHint[sym] ?? 'US' })),
-                range: HISTORY_RANGE,
+                range,
               }),
             })
               .then(async (res) => {
@@ -168,7 +200,7 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
             if (!data) {
               const market = marketsHint[sym] ?? 'US';
               const res = await fetch(
-                `/api/price-history?symbol=${encodeURIComponent(sym)}&market=${encodeURIComponent(market)}&range=${HISTORY_RANGE}`
+                `/api/price-history?symbol=${encodeURIComponent(sym)}&market=${encodeURIComponent(market)}&range=${range}`
               );
               data = await res.json();
             }
@@ -188,11 +220,12 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
               dates.push(d);
             }
             const cleaned = { closes, dates };
-            if (closes.length >= 2) writeCache(sym, cleaned);
+            if (closes.length >= 2) writeCache(sym, range, cleaned);
             return [sym, cleaned] as const;
           } catch {
             // Network failure → fall back to a stale cache entry if present.
-            if (cache[sym]) return [sym, { closes: cache[sym].closes, dates: cache[sym].dates }] as const;
+            const stale = cachedFor(sym);
+            if (stale) return [sym, { closes: stale.closes, dates: stale.dates }] as const;
             return [sym, { closes: [] as number[], dates: [] as string[] }] as const;
           }
         })
@@ -204,8 +237,9 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
       let ok = false;
       // Seed with cached symbols first, then overwrite/extend with fetched.
       for (const sym of fresh) {
-        closes[sym] = cache[sym].closes;
-        dates[sym] = cache[sym].dates;
+        const entry = cachedFor(sym)!;
+        closes[sym] = entry.closes;
+        dates[sym] = entry.dates;
         ok = true;
       }
       for (const [sym, r] of results) {
@@ -220,7 +254,7 @@ export function usePriceHistories(symbols: string[], marketsHint: Record<string,
 
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, range]);
 
   return state;
 }

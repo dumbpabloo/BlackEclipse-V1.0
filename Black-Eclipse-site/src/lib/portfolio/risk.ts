@@ -13,13 +13,28 @@ export interface RiskMetrics {
   vol: number | null;
   /** Beta vs the benchmark series. */
   beta: number | null;
+  /** Annualized Jensen's alpha vs the benchmark (rf = 4%), percent. */
+  alpha: number | null;
+  /** Annualized stdev of OLS residuals (idiosyncratic risk), percent. */
+  residualVol: number | null;
+  /** OLS R-squared, percent (0-100). */
+  rSquared: number | null;
+  /** Aligned daily return observations used for the regression. */
+  observations: number;
   /** Annualized Sharpe (rf = 4%). */
   sharpe: number | null;
   /** Max drawdown % (negative). */
   mdd: number | null;
 }
 
-const EMPTY: RiskMetrics = { nav: [], navDates: [], benchmarkNav: [], vol: null, beta: null, sharpe: null, mdd: null };
+const EMPTY: RiskMetrics = {
+  nav: [], navDates: [], benchmarkNav: [], vol: null, beta: null,
+  alpha: null, residualVol: null, rSquared: null, observations: 0,
+  sharpe: null, mdd: null,
+};
+
+const RISK_FREE_ANNUAL = 0.04;
+const TRADING_DAYS = 252;
 
 function dailyReturns(xs: number[]): number[] {
   const out: number[] = [];
@@ -87,10 +102,15 @@ export function computeRiskMetrics(
   const sharpe = vol && annRet !== null && vol > 0 ? (annRet - 4) / vol : null;
 
   let beta: number | null = null;
+  let alpha: number | null = null;
+  let residualVol: number | null = null;
+  let rSquared: number | null = null;
+  let observations = 0;
   if (benchmarkNav.length === nav.length) {
     const pr = dailyReturns(nav);
     const br = dailyReturns(benchmarkNav);
     if (pr.length === br.length && pr.length >= 2) {
+      observations = pr.length;
       const meanP = pr.reduce((a, b) => a + b, 0) / pr.length;
       const meanB = br.reduce((a, b) => a + b, 0) / br.length;
       let cov = 0, varB = 0;
@@ -98,11 +118,32 @@ export function computeRiskMetrics(
         cov += (pr[i] - meanP) * (br[i] - meanB);
         varB += (br[i] - meanB) ** 2;
       }
-      if (varB > 0) beta = cov / varB;
+      if (varB > 0) {
+        beta = cov / varB;
+        const rfDaily = RISK_FREE_ANNUAL / TRADING_DAYS;
+        const alphaDaily = (meanP - rfDaily) - beta * (meanB - rfDaily);
+        alpha = alphaDaily * TRADING_DAYS * 100;
+        const intercept = meanP - beta * meanB;
+        let sse = 0, sst = 0;
+        for (let i = 0; i < pr.length; i++) {
+          const residual = pr[i] - (intercept + beta * br[i]);
+          sse += residual * residual;
+          sst += (pr[i] - meanP) ** 2;
+        }
+        if (pr.length >= 3) {
+          residualVol = Math.sqrt(sse / (pr.length - 2)) * Math.sqrt(TRADING_DAYS) * 100;
+          if (sst > 0) {
+            rSquared = Math.max(0, Math.min(100, (1 - sse / sst) * 100));
+          }
+        }
+      }
     }
   }
 
-  return { nav, navDates, benchmarkNav, vol, beta, sharpe, mdd: maxDrawdown(nav) };
+  return {
+    nav, navDates, benchmarkNav, vol, beta, alpha, residualVol, rSquared,
+    observations, sharpe, mdd: maxDrawdown(nav),
+  };
 }
 
 /** Per-symbol HoldingMeta for computeHealthScore / buildBrief / computeStress. */

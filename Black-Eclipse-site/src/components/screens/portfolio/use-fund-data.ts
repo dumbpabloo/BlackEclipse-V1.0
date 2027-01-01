@@ -10,7 +10,9 @@ import { usePortfolioEngine, type LiveAssetInput } from '@/hooks/use-portfolio-e
 import { portfolioReadToStats } from '@/lib/portfolio/engine-stats';
 import { readEngineFund, readEngineTaxLots } from '@/lib/portfolio/engine-funds';
 import type { MarksMap, PortfolioRead, TaxLotsResult } from '@/lib/harness/clients/portfolio-client';
-import { usePriceHistories, type HistoryState } from '@/hooks/use-price-histories';
+import {
+  DEFAULT_HISTORY_RANGE, usePriceHistories, type HistoryRange, type HistoryState,
+} from '@/hooks/use-price-histories';
 import {
   computeAttribution, computeHealthScore, buildBrief, buildChanges,
   type AttributionRow, type ChangeItem, type HealthScore,
@@ -29,6 +31,8 @@ export interface FundData {
   ready: boolean;
   quotes: Record<string, LiveQuote>;
   histories: HistoryState;
+  /** Selected lookback window for the price-history/risk computations. */
+  range: HistoryRange;
   stats: ReturnType<typeof usePortfolioEngine>;
   cash: number;
   risk: RiskMetrics;
@@ -74,14 +78,22 @@ function currenciesOf(symbols: string[], quotes: Record<string, LiveQuote>): str
   return [...set];
 }
 
-export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): FundData {
+export function useFundData(
+  fund: Fund,
+  taxMethod: 'FIFO' | 'LIFO' = 'FIFO',
+  range: HistoryRange = DEFAULT_HISTORY_RANGE,
+): FundData {
   const symbols = useMemo(
     () => [...new Set(fund.transactions.map(t => t.symbol.toUpperCase()))].filter(s => s && s !== 'CASH'),
     [fund.transactions],
   );
   const { quotes, loading: quotesLoading } = useLiveQuotes(symbols);
-  const histories = usePriceHistories(symbols, Object.fromEntries(symbols.map(s => [s, marketHintFor(s)])));
-  const bench = usePriceHistories([BENCHMARK], { [BENCHMARK]: 'GLOB' });
+  const histories = usePriceHistories(
+    symbols,
+    Object.fromEntries(symbols.map(s => [s, marketHintFor(s)])),
+    range,
+  );
+  const bench = usePriceHistories([BENCHMARK], { [BENCHMARK]: 'GLOB' }, range);
 
   // Live USD→X rates, so a non-USD holding converts at its real rate instead of
   // a hardcoded PKR constant. Only fetched when the book actually holds one.
@@ -103,10 +115,11 @@ export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): Fu
       const currency = q?.currency ?? MARKET_CURRENCY[market] ?? 'USD';
       // 1 unit of `currency` = fxToUsd USD. rates are USD→X, so invert; USD is 1.
       const rate = currency === 'USD' ? 1 : rates[currency];
+      const priced = Boolean(q?.found && q.price != null && Number.isFinite(q.price) && q.price > 0);
       return {
         symbol: sym,
-        price: q?.price,
-        changePercent: q?.changePercent,
+        price: priced ? (q?.price ?? undefined) : undefined,
+        changePercent: priced ? q?.changePercent : undefined,
         currency,
         fxToUsd: currency === 'USD' ? 1 : (rate && rate > 0 ? 1 / rate : undefined),
         name: q?.name,
@@ -121,7 +134,8 @@ export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): Fu
   const marks = useMemo<MarksMap>(() => {
     const out: MarksMap = {};
     for (const [symbol, quote] of Object.entries(quotes)) {
-      if (quote?.price == null || !Number.isFinite(quote.price)) continue;
+      if (!quote?.found) continue;
+      if (quote.price == null || !Number.isFinite(quote.price) || quote.price <= 0) continue;
       out[symbol] = {
         price: String(quote.price),
         currency: quote.currency,
@@ -215,7 +229,11 @@ export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): Fu
 
   const risk = useMemo(() => {
     if (!stats.holdings.length) {
-      return { nav: [], navDates: [], benchmarkNav: [], vol: null, beta: null, sharpe: null, mdd: null };
+      return {
+        nav: [], navDates: [], benchmarkNav: [], vol: null, beta: null,
+        alpha: null, residualVol: null, rSquared: null, observations: 0,
+        sharpe: null, mdd: null,
+      };
     }
     return computeRiskMetrics(
       stats.holdings.map(h => ({ symbol: h.symbol, weight: h.valueUsd })),
@@ -301,7 +319,7 @@ export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): Fu
   const ready = Object.keys(quotes).length > 0 || histories.ok;
 
   return {
-    loading, ready, quotes, histories, stats, cash, risk, correlation, riskMatrix,
+    loading, ready, quotes, histories, range, stats, cash, risk, correlation, riskMatrix,
     health, brief, changes, attribution, missingSeries, fxMissing,
     engine: {
       source: engine.read ? 'engine' : 'preview',

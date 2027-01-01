@@ -2,11 +2,12 @@
 
 // ── Fund dialogs (create / rename / add-transaction / confirm) ────────────────
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { FUND_ACCENTS, FUND_ICONS, FUND_ICON_COMPONENTS } from './fund-store';
 import { newTxId, type Transaction, type TxType } from '@/lib/portfolio/types';
+import { lookupLiveQuote, type LiveQuote } from './use-live-quotes';
 
 const inputCls = 'w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl px-3 py-2.5 text-xs font-semibold focus:ring-1 focus:ring-primary outline-none';
 const labelCls = 'block text-[10px] tracking-normal font-medium text-muted-foreground mb-1';
@@ -124,6 +125,13 @@ export function RenameFundDialog({ current, onRename, onClose }: {
   );
 }
 
+type QuoteLookupState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'found'; quote: LiveQuote }
+  | { status: 'missing'; quote?: LiveQuote }
+  | { status: 'error' };
+
 export function AddTransactionDialog({ onAdd, onClose }: {
   onAdd: (tx: Transaction) => void; onClose: () => void;
 }) {
@@ -133,7 +141,47 @@ export function AddTransactionDialog({ onAdd, onClose }: {
   const [price, setPrice] = useState('');
   const [fee, setFee] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const valid = symbol.trim() && Number(quantity) >= 0 && Number(price) >= 0;
+  const [lookup, setLookup] = useState<QuoteLookupState>({ status: 'idle' });
+  const [allowUnpriced, setAllowUnpriced] = useState(false);
+  const normalizedSymbol = symbol.trim().toUpperCase();
+  const needsTicker = type === 'BUY' || type === 'SELL' || type === 'DIVIDEND';
+
+  useEffect(() => {
+    setAllowUnpriced(false);
+    if (!needsTicker || !normalizedSymbol) {
+      setLookup({ status: 'idle' });
+      return;
+    }
+    let cancelled = false;
+    setLookup({ status: 'loading' });
+    const timer = setTimeout(() => {
+      lookupLiveQuote(normalizedSymbol)
+        .then((quote) => {
+          if (cancelled) return;
+          if (quote && quote.found && quote.price != null) {
+            setLookup({ status: 'found', quote });
+          } else {
+            setLookup({ status: 'missing', quote: quote ?? undefined });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setLookup({ status: 'error' });
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [normalizedSymbol, needsTicker]);
+
+  const tickerVerified = !needsTicker || lookup.status === 'found';
+  const needsUnpricedConfirm = needsTicker && (lookup.status === 'missing' || lookup.status === 'error');
+  const valid = Boolean(
+    symbol.trim()
+    && Number(quantity) >= 0
+    && Number(price) >= 0
+    && (tickerVerified || (needsUnpricedConfirm && allowUnpriced)),
+  );
 
   return (
     <DialogShell
@@ -143,7 +191,7 @@ export function AddTransactionDialog({ onAdd, onClose }: {
         <button className={btnGhost} onClick={onClose}>Cancel</button>
         <button className={btnPrimary} disabled={!valid} onClick={() => {
           onAdd({
-            id: newTxId(), type, symbol: symbol.trim().toUpperCase(),
+            id: newTxId(), type, symbol: normalizedSymbol,
             quantity: Number(quantity) || 0, price: Number(price) || 0,
             fee: Number(fee) || 0, date,
           });
@@ -183,6 +231,48 @@ export function AddTransactionDialog({ onAdd, onClose }: {
           <label className={labelCls}>Fee</label>
           <input className={inputCls} value={fee} onChange={e => setFee(e.target.value.replace(/[^\d.]/g, ''))} />
         </div>
+        {needsTicker && normalizedSymbol.length > 0 && (
+          <div className="col-span-2 rounded-xl border border-border/30 bg-background/40 px-3 py-2 text-[11px]">
+            {lookup.status === 'loading' && (
+              <span className="text-muted-foreground">Checking ticker {normalizedSymbol} in market data...</span>
+            )}
+            {lookup.status === 'found' && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 text-muted-foreground">
+                  <span className="font-semibold text-foreground">{lookup.quote.name}</span>
+                  {' · '}{lookup.quote.marketId} · {lookup.quote.currency}
+                  {lookup.quote.price != null ? ` · ${lookup.quote.price.toLocaleString(undefined, { maximumFractionDigits: 4 })}` : ''}
+                </span>
+                {lookup.quote.price != null && (
+                  <button
+                    type="button"
+                    onClick={() => setPrice(String(lookup.quote.price))}
+                    className="rounded-lg border border-primary/30 bg-primary/10 px-2 py-1 text-[10px] font-medium text-primary hover:bg-primary/20 cursor-pointer"
+                  >
+                    Use live price
+                  </button>
+                )}
+              </div>
+            )}
+            {(lookup.status === 'missing' || lookup.status === 'error') && (
+              <div className="space-y-1.5">
+                <p className="text-amber-300">
+                  {lookup.status === 'error'
+                    ? `Could not verify ticker ${normalizedSymbol} (market data lookup failed).`
+                    : `Ticker ${normalizedSymbol} was not found in live market feeds. Check the spelling.`}
+                </p>
+                <label className="flex items-center gap-2 text-[10px] text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowUnpriced}
+                    onChange={e => setAllowUnpriced(e.target.checked)}
+                  />
+                  Add anyway as an unpriced holding (excluded from totals until a price is available)
+                </label>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </DialogShell>
   );

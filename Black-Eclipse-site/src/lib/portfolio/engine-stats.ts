@@ -34,8 +34,18 @@ export function portfolioReadToStats(
   const missingFX = new Set(
     (read.dataQuality?.missingFX ?? []).map((pair) => String(pair).split('/').pop()?.toUpperCase() ?? ''),
   );
+  const unpriced = new Set(
+    [
+      ...(read.dataQuality?.unpricedPositions ?? []),
+      ...(read.dataQuality?.missingPrices ?? []),
+    ].map((symbol) => String(symbol).toUpperCase()),
+  );
 
   const holdings: PortfolioStats['holdings'] = read.positions.map((p) => {
+    const symbol = String(p.symbol).toUpperCase();
+    const hasMark = p.price != null && p.marketValue != null
+      && String(p.price).trim() !== '' && String(p.marketValue).trim() !== '';
+    const priced = hasMark && !unpriced.has(symbol) && statNumber(p.price) > 0;
     const price = p.price == null ? 0 : statNumber(p.price);
     const value = p.marketValue == null ? 0 : statNumber(p.marketValue);
     const valueUsd = p.marketValueBase == null ? value : statNumber(p.marketValueBase);
@@ -64,7 +74,7 @@ export function portfolioReadToStats(
       dividendIncomeUsd: 0,
       dayPct: change,
       fxMissing: missingFX.has(currency),
-      priced: p.price != null && p.marketValue != null,
+      priced,
     };
   });
 
@@ -76,6 +86,7 @@ export function portfolioReadToStats(
     h.allocation = investedUsd > 0 ? (h.valueUsd / investedUsd) * 100 : 0;
   }
   holdings.sort((a, b) => b.valueUsd - a.valueUsd);
+  const unpricedSymbols = holdings.filter((h) => !h.priced).map((h) => h.symbol);
 
   const totalValue = statNumber(read.valuation?.totalValue);
   const costBasis = statNumber(read.pnl?.costBasis);
@@ -103,6 +114,8 @@ export function portfolioReadToStats(
     dailyChangeValue,
     dailyChangePercent,
     base,
+    unpricedCount: unpricedSymbols.length,
+    unpricedSymbols,
     holdings,
   };
 }

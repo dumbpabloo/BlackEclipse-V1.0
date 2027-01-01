@@ -30,7 +30,8 @@ export function useEngineFundStats(
   const marks = useMemo<MarksMap>(() => {
     const out: MarksMap = {};
     for (const [symbol, quote] of Object.entries(quotes)) {
-      if (quote?.price == null || !Number.isFinite(quote.price)) continue;
+      if (!quote?.found) continue;
+      if (quote.price == null || !Number.isFinite(quote.price) || quote.price <= 0) continue;
       out[symbol] = { price: String(quote.price), currency: quote.currency, source: 'ui-live-quote' };
     }
     return out;

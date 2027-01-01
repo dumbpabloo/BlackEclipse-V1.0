@@ -14,6 +14,9 @@ import { DotGrid } from '@/components/ui/ascii-loader';
 import { useFundData } from './use-fund-data';
 import { FUND_WIDGETS, defaultFundLayout, renderFundWidget, fundWidgetIcon } from './widgets';
 import { AddTransactionDialog } from './fund-dialogs';
+import { RangePicker } from './range-picker';
+import { DEFAULT_HISTORY_RANGE, type HistoryRange } from '@/hooks/use-price-histories';
+import { valuationSummary, valuationWarningText } from '@/lib/portfolio/valuation';
 import type { Fund, Transaction } from '@/lib/portfolio/types';
 
 interface FundWorkspaceProps {
@@ -40,9 +43,13 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
   // The preview fallback understands FIFO/LIFO only; the engine understands all
   // five. When the engine answers, its method is what is shown.
   const previewMethod: 'FIFO' | 'LIFO' = fund.costBasisMethod === 'LIFO' ? 'LIFO' : 'FIFO';
-  const data = useFundData(fund, previewMethod);
+  const [range, setRange] = useState<HistoryRange>(DEFAULT_HISTORY_RANGE);
+  const data = useFundData(fund, previewMethod, range);
   const s = data.stats;
   const loading = data.loading && !data.ready;
+  const valuation = valuationSummary(s, data.cash);
+  const valuationNote = valuationWarningText(valuation);
+  const unavailable = valuation.totalUnavailable;
 
   const rootRef = useRef<HTMLDivElement>(null);
   usePageShortcuts(rootRef, [
@@ -68,11 +75,28 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
         </div>
 
         {/* Key stats ribbon */}
-        <div className="ml-auto flex items-center gap-2 pr-40">
-          <div className="hidden sm:flex items-center gap-2">
-            <StatChip label="Value" value={fmtUsd(s.totalValue)} loading={loading} />
-            <StatChip label="Unreal. P/L" value={fmtUsd(s.unrealizedPnL)} tone={s.unrealizedPnL} sub={fmtPct(s.roiPercent)} loading={loading} />
-            <StatChip label="Day" value={fmtUsd(s.dailyChangeValue)} tone={s.dailyChangeValue} loading={loading} />
+        <div className="ml-auto flex flex-wrap items-center gap-2 pr-40">
+          <div className="hidden sm:flex flex-wrap items-center gap-2">
+            <StatChip
+              label="Value"
+              value={unavailable ? 'Unavailable' : fmtUsd(s.totalValue)}
+              sub={valuation.partial ? 'Partial' : undefined}
+              loading={loading}
+            />
+            <StatChip
+              label="Unreal. P/L"
+              value={unavailable ? 'Unavailable' : fmtUsd(s.unrealizedPnL)}
+              tone={unavailable ? undefined : s.unrealizedPnL}
+              sub={unavailable ? undefined : fmtPct(s.roiPercent)}
+              loading={loading}
+            />
+            <StatChip
+              label="Day"
+              value={unavailable ? 'Unavailable' : fmtUsd(s.dailyChangeValue)}
+              tone={unavailable ? undefined : s.dailyChangeValue}
+              loading={loading}
+            />
+            <RangePicker value={range} onChange={setRange} />
             {/* The engine's cost-basis method, persisted — not a display toggle. */}
             <label
               title="Cost-basis method (saved on the fund and used by the engine)"
@@ -119,6 +143,12 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
           </button>
         </div>
       </div>
+
+      {valuationNote && (
+        <p className="mb-4 rounded-xl border border-amber-400/25 bg-amber-400/5 px-3 py-2 font-mono text-[10px] leading-relaxed text-amber-300/90">
+          {valuationNote}
+        </p>
+      )}
 
       {loading ? (
         <div className="rounded-3xl glass-card p-12 flex flex-col items-center gap-3 animate-fade-in">

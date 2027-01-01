@@ -14,14 +14,18 @@ import { usePageShortcuts } from '@/hooks/use-page-shortcuts';
 import { useChartPalette } from '@/lib/chart-palette-store';
 import { fmtK, fmtPct, fmtUsd } from '@/lib/portfolio-analysis';
 import { computePortfolioStats, type PortfolioStats, type LiveAssetInput } from '@/hooks/use-portfolio-engine';
-import { usePriceHistories } from '@/hooks/use-price-histories';
+import {
+  DEFAULT_HISTORY_RANGE, historyRangeLabel, usePriceHistories, type HistoryRange,
+} from '@/hooks/use-price-histories';
 import { computeRiskMetrics } from '@/lib/portfolio/risk';
+import { valuationSummary } from '@/lib/portfolio/valuation';
+import { RangePicker } from './range-picker';
 import { baseChartOption, useEChart } from './use-echart';
 import { marketHintFor } from './use-live-quotes';
 import { DotGrid } from '@/components/ui/ascii-loader';
 import { PageHeader } from '@/components/layout/page-header';
 import {
-  exportAllFundsJson, exportFundCsv, exportFundJson, isDemoFund, parseFundsPayload,
+  computeCash, exportAllFundsJson, exportFundCsv, exportFundJson, isDemoFund, parseFundsPayload,
 } from './fund-store';
 import { useLiveQuotes } from './use-live-quotes';
 import { useEngineFundStats } from './use-engine-fund-stats';
@@ -33,7 +37,7 @@ const ICONS: Record<string, React.ComponentType<{ size?: number; className?: str
   Target, Home, GraduationCap, Plane, Car, Heart, PiggyBank, TrendingUp,
 };
 
-type Sentiment = 'profitable' | 'losing' | 'flat' | 'empty';
+type Sentiment = 'profitable' | 'losing' | 'flat' | 'empty' | 'unpriced';
 
 const BENCHES: Array<{ symbol: string; name: string; market: string }> = [
   { symbol: 'SPY', name: 'S&P 500', market: 'GLOB' },
@@ -43,8 +47,11 @@ const BENCHES: Array<{ symbol: string; name: string; market: string }> = [
 
 function fundSentiment(s: PortfolioStats | undefined, pricesReady: boolean): Sentiment {
   // Never judge profitability from incomplete prices (engine returns 0 value).
-  if (!s || (s.holdings.length > 0 && !pricesReady)) return 'flat';
+  if (!s) return 'flat';
   if (s.holdings.length === 0) return 'empty';
+  const pricedCount = s.holdings.filter((h) => h.priced).length;
+  if (pricedCount === 0) return pricesReady ? 'unpriced' : 'flat';
+  if (!pricesReady) return 'flat';
   if (s.unrealizedPnL > 0.005) return 'profitable';
   if (s.unrealizedPnL < -0.005) return 'losing';
   return 'flat';
@@ -75,6 +82,12 @@ const SENTIMENT_META: Record<Sentiment, { label: string; border: string; bg: str
     bg: 'glass-card',
     glow: 'bg-primary', text: 'text-muted-foreground',
   },
+  unpriced: {
+    label: 'Unpriced',
+    border: 'border-amber-500/25 dark:border-amber-500/15 hover:border-amber-500/50',
+    bg: 'glass-card',
+    glow: 'bg-amber-500', text: 'text-amber-300',
+  },
 };
 
 interface FundManagerProps {
@@ -89,6 +102,7 @@ interface FundManagerProps {
 
 export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, onAddTransaction, onImport }: FundManagerProps) {
   const palette = useChartPalette();
+  const [range, setRange] = useState<HistoryRange>(DEFAULT_HISTORY_RANGE);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: 'rename'; fund: Fund } | { kind: 'delete'; fund: Fund }
@@ -102,7 +116,11 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
     [funds],
   );
   const { quotes, loading } = useLiveQuotes(symbols);
-  const histories = usePriceHistories(symbols, Object.fromEntries(symbols.map(s => [s, marketHintFor(s)])));
+  const histories = usePriceHistories(
+    symbols,
+    Object.fromEntries(symbols.map(s => [s, marketHintFor(s)])),
+    range,
+  );
   // The cards/totals read the same engine as the detail workspace. A fund the
   // engine cannot answer keeps a client preview, shown as such in the header.
   const engineStats = useEngineFundStats(funds ?? [], quotes);
@@ -117,26 +135,41 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
       }
       const live: LiveAssetInput[] = [...new Set(f.transactions.map(t => t.symbol.toUpperCase()))]
         .filter(s => s && s !== 'CASH')
-        .map(sym => ({
-          symbol: sym,
-          price: quotes[sym]?.price,
-          changePercent: quotes[sym]?.changePercent,
-          currency: quotes[sym]?.currency,
-          name: quotes[sym]?.name,
-        }));
+        .map(sym => {
+          const q = quotes[sym];
+          const priced = Boolean(q?.found && q.price != null && Number.isFinite(q.price) && q.price > 0);
+          return {
+            symbol: sym,
+            price: priced ? (q?.price ?? undefined) : undefined,
+            changePercent: priced ? q?.changePercent : undefined,
+            currency: q?.currency,
+            name: q?.name,
+          };
+        });
       map.set(f.id, computePortfolioStats(f.transactions, live, 'FIFO'));
     }
     return map;
   }, [funds, quotes, engineStats.stats]);
 
   const totals = useMemo(() => {
-    let value = 0, pnl = 0, holdings = 0;
+    let value = 0, pnl = 0, holdings = 0, cash = 0;
+    const allHoldings: PortfolioStats['holdings'] = [];
     for (const f of funds ?? []) {
       const s = statsByFund.get(f.id);
-      if (s) { value += s.totalValue; pnl += s.unrealizedPnL; holdings += s.holdings.length; }
+      if (s) {
+        value += s.totalValue;
+        pnl += s.unrealizedPnL;
+        holdings += s.holdings.length;
+        allHoldings.push(...s.holdings);
+      }
+      cash += computeCash(f.transactions);
     }
-    return { value, pnl, holdings, count: funds?.length ?? 0 };
+    return { value, pnl, holdings, cash, count: funds?.length ?? 0, allHoldings };
   }, [funds, statsByFund]);
+  const totalsValuation = useMemo(
+    () => valuationSummary({ holdings: totals.allHoldings, totalValue: totals.value }, totals.cash),
+    [totals],
+  );
 
   /** True once at least one live quote landed (until then, don't trust P/L math). */
   const pricesReady = Object.keys(quotes).length > 0;
@@ -150,7 +183,11 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
 
   // ── Overall performance: one NAV line per fund + standard benchmarks ────────
   const benchSymbols = useMemo(() => BENCHES.map(b => b.symbol), []);
-  const benchHist = usePriceHistories(benchSymbols, Object.fromEntries(BENCHES.map(b => [b.symbol, b.market])));
+  const benchHist = usePriceHistories(
+    benchSymbols,
+    Object.fromEntries(BENCHES.map(b => [b.symbol, b.market])),
+    range,
+  );
 
   const series = useMemo(() => {
     const out: Array<{ name: string; color: string; nav: number[]; dates: string[]; dashed: boolean }> = [];
@@ -303,8 +340,19 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
 
       {/* Stats ribbon */}
       <div className="mb-5 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <RibbonCard label="Total Value" value={fmtUsd(totals.value)} loading={hasPositionsNeedingPrices} />
-        <RibbonCard label="Unrealized P/L" value={fmtUsd(totals.pnl)} tone={hasPositionsNeedingPrices ? undefined : totals.pnl} loading={hasPositionsNeedingPrices} />
+        <RibbonCard
+          label="Total Value"
+          value={totalsValuation.totalUnavailable ? 'Unavailable' : fmtUsd(totals.value)}
+          sub={totalsValuation.partial ? `Partial · excludes ${totalsValuation.unpricedCount} unpriced` : undefined}
+          loading={hasPositionsNeedingPrices}
+        />
+        <RibbonCard
+          label="Unrealized P/L"
+          value={totalsValuation.totalUnavailable ? 'Unavailable' : fmtUsd(totals.pnl)}
+          tone={hasPositionsNeedingPrices || totalsValuation.totalUnavailable ? undefined : totals.pnl}
+          sub={totalsValuation.partial ? 'Priced holdings only' : undefined}
+          loading={hasPositionsNeedingPrices}
+        />
         <RibbonCard label="Funds" value={String(totals.count)} />
         <RibbonCard label="Holdings" value={String(totals.holdings)} />
       </div>
@@ -315,9 +363,12 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
           <div className="flex items-center gap-2">
             <TrendingUp size={14} className="text-primary" />
             <h3 className="text-sm font-semibold text-foreground">Overall Performance</h3>
-            <span className="font-mono text-[10px] text-muted-foreground/70">FUNDS vs BENCHMARKS · 3MO · INDEXED</span>
+            <span className="font-mono text-[10px] text-muted-foreground/70">
+              FUNDS vs BENCHMARKS · {historyRangeLabel(range)} · INDEXED
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <RangePicker value={range} onChange={setRange} />
             {series.map(x => {
               const ret = ((x.nav[x.nav.length - 1] / x.nav[0]) - 1) * 100;
               return (
@@ -366,7 +417,10 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
             const s = statsByFund.get(fund.id);
             const sent = fundSentiment(s, pricesReady);
             const meta = SENTIMENT_META[sent];
-            const goalPct = pricesReady && fund.goalValue && s ? Math.min(100, (s.totalValue / fund.goalValue) * 100) : null;
+            const fundValuation = s ? valuationSummary(s, computeCash(fund.transactions)) : null;
+            const goalPct = pricesReady && !fundValuation?.totalUnavailable && fund.goalValue && s
+              ? Math.min(100, (s.totalValue / fund.goalValue) * 100)
+              : null;
             const dayPnl = s?.dailyChangeValue ?? 0;
             const dividends = s?.dividendsUsd ?? 0;
             return (
@@ -398,6 +452,14 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
                           : 'border-white/10 dark:border-white/10 bg-accent/40')}>
                       {meta.label}
                     </span>
+                    {fundValuation?.partial && (
+                      <span
+                        title={`Excludes ${fundValuation.unpricedCount} unpriced holding${fundValuation.unpricedCount === 1 ? '' : 's'}: ${fundValuation.unpricedSymbols.join(', ')}`}
+                        className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-amber-500/25 bg-amber-500/5 text-amber-300"
+                      >
+                        Partial valuation
+                      </span>
+                    )}
                     <span className="text-[10px] font-medium text-primary/80 font-mono bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">
                       {fund.transactions.length} tx
                     </span>
@@ -420,14 +482,20 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
                     <div className="text-right shrink-0">
                       {cardPlaceholder ? (
                         <span className="block h-5 w-5 ml-auto animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
+                      ) : fundValuation?.totalUnavailable ? (
+                        <p className="font-mono text-[11px] font-medium text-amber-300">Unavailable</p>
                       ) : (
                         <p className="font-mono text-base font-medium text-foreground">
                           {s && s.totalValue ? fmtUsd(s.totalValue) : '—'}
                         </p>
                       )}
                       <p className={cn('font-mono text-[11px] font-medium',
-                        !cardPlaceholder && (s?.roiPercent ?? 0) > 0 ? 'text-emerald-400' : !cardPlaceholder && (s?.roiPercent ?? 0) < 0 ? 'text-rose-400' : 'text-muted-foreground')}>
-                        {cardPlaceholder ? '' : s && s.costBasis ? `${fmtPct(s.roiPercent)} ROI` : 'no cost basis'}
+                        !cardPlaceholder && !fundValuation?.totalUnavailable && (s?.roiPercent ?? 0) > 0 ? 'text-emerald-400' : !cardPlaceholder && !fundValuation?.totalUnavailable && (s?.roiPercent ?? 0) < 0 ? 'text-rose-400' : 'text-muted-foreground')}>
+                        {cardPlaceholder
+                          ? ''
+                          : fundValuation?.totalUnavailable
+                            ? 'unpriced holdings'
+                            : s && s.costBasis ? `${fmtPct(s.roiPercent)} ROI` : 'no cost basis'}
                       </p>
                     </div>
                   </div>
@@ -440,10 +508,10 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
                   </div>
 
                   {/* Top positions line */}
-                  {s && s.holdings.length > 0 && pricesReady && (
+                  {s && s.holdings.some((h) => h.priced) && pricesReady && (
                     <p className="text-[10px] text-muted-foreground font-mono truncate">
-                      Top: {s.holdings.slice(0, 3).map(h => `${h.symbol} ${(h.allocation).toFixed(0)}%`).join(' · ')}
-                      {s.holdings.length > 3 ? ` · +${s.holdings.length - 3} more` : ''}
+                      Top: {s.holdings.filter((h) => h.priced).slice(0, 3).map(h => `${h.symbol} ${(h.allocation).toFixed(0)}%`).join(' · ')}
+                      {s.holdings.filter((h) => h.priced).length > 3 ? ` · +${s.holdings.filter((h) => h.priced).length - 3} more` : ''}
                     </p>
                   )}
 
@@ -580,17 +648,20 @@ function ToolbarButton({ icon: Icon, label, onClick, primary }: {
   );
 }
 
-function RibbonCard({ label, value, tone, loading }: { label: string; value: string; tone?: number; loading?: boolean }) {
+function RibbonCard({ label, value, tone, sub, loading }: { label: string; value: string; tone?: number; sub?: string; loading?: boolean }) {
   return (
     <div className="rounded-2xl glass-card p-3.5">
       <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</p>
       {loading ? (
         <span className="mt-2 block h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
       ) : (
-        <p className={cn('mt-1 font-mono text-lg font-medium truncate',
-          tone == null ? 'text-foreground' : tone > 0 ? 'text-emerald-400' : tone < 0 ? 'text-rose-400' : 'text-foreground')}>
-          {value}
-        </p>
+        <>
+          <p className={cn('mt-1 font-mono text-lg font-medium truncate',
+            tone == null ? 'text-foreground' : tone > 0 ? 'text-emerald-400' : tone < 0 ? 'text-rose-400' : 'text-foreground')}>
+            {value}
+          </p>
+          {sub && <p className="mt-0.5 truncate font-mono text-[10px] text-amber-300/90">{sub}</p>}
+        </>
       )}
     </div>
   );

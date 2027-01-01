@@ -24,6 +24,8 @@ import type { WidgetDefinition } from '@/lib/workspace/widget-def';
 import { baseChartOption, useEChart } from './use-echart';
 import { EmptyNote, Tile, WidgetHeader, type WidgetProps } from './widget-primitives';
 import { TaxLotsWidget } from './tax-lots-widget';
+import { historyRangeLabel } from '@/hooks/use-price-histories';
+import { isHoldingPriced, valuationSummary, valuationWarningText } from '@/lib/portfolio/valuation';
 
 export type { WidgetProps } from './widget-primitives';
 
@@ -37,16 +39,44 @@ export function KpiBoardWidget({ data }: WidgetProps) {
   const s = data.stats;
   const holdingsCount = s.holdings.length;
   const ld = data.loading && !data.ready;
+  const valuation = valuationSummary(s, data.cash);
+  const valuationNote = valuationWarningText(valuation);
+  const unavailable = valuation.totalUnavailable;
   return (
     <div className="flex h-full flex-col p-4">
       <WidgetHeader icon={Wallet} title="Key Metrics" hint={s.base} />
       <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <Tile label="Total Value" value={fmtUsd(s.totalValue)} sub={`Cash ${fmtUsd(data.cash)}`} loading={ld} />
-        <Tile label="Unrealized P/L" value={fmtUsd(s.unrealizedPnL)} tone={toneClass(s.unrealizedPnL)} sub={fmtPct(s.roiPercent)} loading={ld} />
-        <Tile label="Day Change" value={fmtUsd(s.dailyChangeValue)} tone={toneClass(s.dailyChangeValue)} sub={fmtPct(s.dailyChangePercent)} loading={ld} />
+        <Tile
+          label="Total Value"
+          value={unavailable ? 'Unavailable' : fmtUsd(s.totalValue)}
+          sub={`Cash ${fmtUsd(data.cash)}${valuation.partial ? ' · Partial' : ''}`}
+          loading={ld}
+        />
+        <Tile
+          label="Unrealized P/L"
+          value={unavailable ? 'Unavailable' : fmtUsd(s.unrealizedPnL)}
+          tone={unavailable ? undefined : toneClass(s.unrealizedPnL)}
+          sub={unavailable ? 'No priced holdings' : fmtPct(s.roiPercent)}
+          loading={ld}
+        />
+        <Tile
+          label="Day Change"
+          value={unavailable ? 'Unavailable' : fmtUsd(s.dailyChangeValue)}
+          tone={unavailable ? undefined : toneClass(s.dailyChangeValue)}
+          sub={unavailable ? 'No priced holdings' : fmtPct(s.dailyChangePercent)}
+          loading={ld}
+        />
         <Tile label="Holdings" value={String(holdingsCount)} sub={`Realized ${fmtUsd(s.realizedPnL)}`} />
       </div>
       {holdingsCount === 0 && <EmptyNote>No open positions — add a transaction to this fund.</EmptyNote>}
+      {valuationNote && (
+        <p
+          className="mt-2 shrink-0 rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-mono text-[10px] leading-relaxed text-amber-300/90"
+          title={valuationNote}
+        >
+          {valuationNote}
+        </p>
+      )}
       {data.engine.dataQuality && data.engine.dataQuality.status !== 'OK' && (
         <p
           className="mt-2 shrink-0 rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-mono text-[10px] leading-relaxed text-amber-300/90"
@@ -114,7 +144,7 @@ export function PerformanceWidget({ data }: WidgetProps) {
 
   return (
     <div className="flex h-full flex-col p-4">
-      <WidgetHeader icon={ChartLine} title="Performance" hint="Return % · 3MO" />
+      <WidgetHeader icon={ChartLine} title="Performance" hint={`Return % · ${historyRangeLabel(data.range)}`} />
       {hasNav ? <div ref={ref} className="min-h-[180px] flex-1" />
         : <EmptyNote>Price history unavailable for current holdings yet.</EmptyNote>}
     </div>
@@ -126,7 +156,7 @@ export function PerformanceWidget({ data }: WidgetProps) {
 const DONUT_COLORS = ['#fafafa', '#a1a1aa', '#d4d4d8', '#71717a', '#e4e4e7', '#52525b', '#c4c4cc', '#8b8b94', '#a3a3a3'];
 
 export function AllocationWidget({ data }: WidgetProps) {
-  const holdings = data.stats.holdings;
+  const holdings = data.stats.holdings.filter((h) => isHoldingPriced(h) && h.valueUsd > 0);
   // The user's categorical palette (Settings › General › Charts), so an
   // allocation donut is not the one chart that ignores their colours.
   const paletteSeries = useChartPalette().lines.series;
@@ -157,7 +187,7 @@ export function AllocationWidget({ data }: WidgetProps) {
     return (
       <div className="flex h-full flex-col p-4">
         <WidgetHeader icon={PieChart} title="Allocation" />
-        <EmptyNote>No holdings to allocate yet.</EmptyNote>
+        <EmptyNote>No priced holdings to allocate yet.</EmptyNote>
       </div>
     );
   }
@@ -184,7 +214,7 @@ export function AllocationWidget({ data }: WidgetProps) {
 
 // ── Holdings table ───────────────────────────────────────────────────────────
 
-export function HoldingsWidget({ fund, data }: WidgetProps) {
+export function HoldingsWidget({ data }: WidgetProps) {
   const holdings = data.stats.holdings;
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<'symbol' | 'value' | 'weight' | 'pnl' | 'pnlPct'>('value');
@@ -213,8 +243,11 @@ export function HoldingsWidget({ fund, data }: WidgetProps) {
     });
   }, [holdings, query, sortBy, sortDir]);
 
-  const totalValue = useMemo(() => rows.reduce((s, h) => s + h.valueUsd, 0), [rows]);
-  const totalPnl = useMemo(() => rows.reduce((s, h) => s + h.unrealizedPnLUsd, 0), [rows]);
+  const pricedRows = useMemo(() => rows.filter(isHoldingPriced), [rows]);
+  const unpricedRows = useMemo(() => rows.filter((h) => !isHoldingPriced(h)), [rows]);
+  const totalValue = useMemo(() => pricedRows.reduce((s, h) => s + h.valueUsd, 0), [pricedRows]);
+  const totalPnl = useMemo(() => pricedRows.reduce((s, h) => s + h.unrealizedPnLUsd, 0), [pricedRows]);
+  const allUnpriced = rows.length > 0 && pricedRows.length === 0;
 
   return (
     <div className="flex h-full flex-col p-4">
@@ -260,33 +293,55 @@ export function HoldingsWidget({ fund, data }: WidgetProps) {
             </thead>
             <tbody className="font-mono">
               {rows.map((h) => {
+                const priced = isHoldingPriced(h);
                 const pnlPct = h.avgCost > 0 && h.quantity > 0 ? (h.unrealizedPnLUsd / (h.avgCost * h.quantity)) * 100 : 0;
                 return (
                   <tr key={h.symbol} className="group transition-colors hover:bg-white/[0.05]">
                     <td className="border-b border-white/5 py-2.5 px-3 font-medium text-foreground whitespace-nowrap">
                       <span className="flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: fund?.accent ?? '#34d399' }} />
                         {h.symbol}
                         <span className="rounded border border-border/30 bg-accent/30 px-1 text-[10px] font-semibold text-muted-foreground">{h.currency}</span>
+                        {!priced && (
+                          <span
+                            title="No live market price — excluded from totals"
+                            className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
+                          >
+                            Unpriced
+                          </span>
+                        )}
+                        {priced && h.fxMissing && (
+                          <span
+                            title={`No live ${h.currency}/USD rate — USD value is an estimate`}
+                            className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
+                          >
+                            Est. FX
+                          </span>
+                        )}
                       </span>
                     </td>
                     <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{h.quantity.toLocaleString()}</td>
                     <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{h.avgCost.toFixed(2)}</td>
-                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground tabular-nums whitespace-nowrap">{h.currentPrice ? h.currentPrice.toFixed(2) : '—'}</td>
-                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground font-medium tabular-nums whitespace-nowrap">{fmtUsd(h.valueUsd)}</td>
+                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground tabular-nums whitespace-nowrap">
+                      {priced && h.currentPrice > 0 ? h.currentPrice.toFixed(2) : <span className="text-amber-300">Unpriced</span>}
+                    </td>
+                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground font-medium tabular-nums whitespace-nowrap">
+                      {priced ? fmtUsd(h.valueUsd) : '—'}
+                    </td>
                     <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-1 w-8 overflow-hidden rounded-full bg-white/10">
-                          <span className="block h-full rounded-full bg-primary/80" style={{ width: `${Math.min(100, h.allocation)}%` }} />
+                      {priced ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-1 w-8 overflow-hidden rounded-full bg-white/10">
+                            <span className="block h-full rounded-full bg-primary/80" style={{ width: `${Math.min(100, h.allocation)}%` }} />
+                          </span>
+                          {h.allocation.toFixed(1)}%
                         </span>
-                        {h.allocation.toFixed(1)}%
-                      </span>
+                      ) : '—'}
                     </td>
-                    <td className={cn('border-b border-white/5 py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap', toneClass(h.unrealizedPnLUsd))}>
-                      {h.unrealizedPnLUsd !== 0 ? fmtUsd(h.unrealizedPnLUsd) : '—'}
+                    <td className={cn('border-b border-white/5 py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap', priced ? toneClass(h.unrealizedPnLUsd) : 'text-muted-foreground')}>
+                      {priced && h.unrealizedPnLUsd !== 0 ? fmtUsd(h.unrealizedPnLUsd) : '—'}
                     </td>
-                    <td className={cn('border-b border-white/5 py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap', toneClass(h.unrealizedPnLUsd))}>
-                      {h.unrealizedPnLUsd !== 0 ? fmtPct(pnlPct) : '—'}
+                    <td className={cn('border-b border-white/5 py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap', priced ? toneClass(h.unrealizedPnLUsd) : 'text-muted-foreground')}>
+                      {priced && h.unrealizedPnLUsd !== 0 ? fmtPct(pnlPct) : '—'}
                     </td>
                   </tr>
                 );
@@ -294,15 +349,22 @@ export function HoldingsWidget({ fund, data }: WidgetProps) {
             </tbody>
             <tfoot>
               <tr className="bg-white/[0.03] font-mono text-[11px] font-semibold">
-                <td colSpan={4} className="py-2 px-3 text-muted-foreground">Total ({rows.length})</td>
-                <td className="py-2 px-3 text-right text-foreground tabular-nums">{fmtUsd(totalValue)}</td>
-                <td className="py-2 px-3 text-right text-muted-foreground tabular-nums">100%</td>
-                <td className={cn('py-2 px-3 text-right tabular-nums', toneClass(totalPnl))}>{fmtUsd(totalPnl)}</td>
+                <td colSpan={4} className="py-2 px-3 text-muted-foreground">
+                  Total ({rows.length}){unpricedRows.length > 0 ? ` · excludes ${unpricedRows.length} unpriced` : ''}
+                </td>
+                <td className="py-2 px-3 text-right text-foreground tabular-nums">{allUnpriced ? 'Unavailable' : fmtUsd(totalValue)}</td>
+                <td className="py-2 px-3 text-right text-muted-foreground tabular-nums">{pricedRows.length > 0 ? '100%' : '—'}</td>
+                <td className={cn('py-2 px-3 text-right tabular-nums', toneClass(totalPnl))}>{allUnpriced ? '—' : fmtUsd(totalPnl)}</td>
                 <td className="py-2 px-3" />
               </tr>
             </tfoot>
           </table>
         </div>
+      )}
+      {unpricedRows.length > 0 && (
+        <p className="mt-2 shrink-0 rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-mono text-[10px] leading-relaxed text-amber-300/90">
+          Unpriced holdings are excluded from value and P/L: {unpricedRows.map((h) => h.symbol).join(', ')}.
+        </p>
       )}
     </div>
   );
@@ -367,13 +429,20 @@ export function RiskWidget({ data }: WidgetProps) {
   const ld = data.loading && !data.ready;
   const metrics: Array<{ label: string; value: string; tone?: string }> = [
     { label: 'Beta vs SPY', value: r.beta != null ? r.beta.toFixed(2) : '—' },
+    {
+      label: 'Alpha (ann.)',
+      value: r.alpha != null ? `${r.alpha >= 0 ? '+' : ''}${r.alpha.toFixed(2)}%` : '—',
+      tone: r.alpha != null ? (r.alpha > 0 ? UP : r.alpha < 0 ? DOWN : 'text-muted-foreground') : undefined,
+    },
+    { label: 'Residual Vol', value: r.residualVol != null ? `${r.residualVol.toFixed(1)}%` : '—' },
+    { label: 'R²', value: r.rSquared != null ? `${r.rSquared.toFixed(1)}%` : '—' },
     { label: 'Ann. Volatility', value: r.vol != null ? `${r.vol.toFixed(1)}%` : '—' },
     { label: 'Sharpe', value: r.sharpe != null ? r.sharpe.toFixed(2) : '—' },
     { label: 'Max Drawdown', value: r.mdd != null ? `${r.mdd.toFixed(1)}%` : '—', tone: r.mdd != null ? DOWN : undefined },
   ];
   return (
     <div className="flex h-full flex-col p-4">
-      <WidgetHeader icon={Activity} title="Risk Metrics" hint="3MO DAILY" />
+      <WidgetHeader icon={Activity} title="Risk Metrics" hint={`${historyRangeLabel(data.range)} DAILY`} />
       <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2.5 lg:grid-cols-4">
         {metrics.map(m => <Tile key={m.label} label={m.label} value={m.value} tone={m.tone} loading={ld} />)}
       </div>

@@ -1,11 +1,12 @@
 'use client';
 
-// ── Live quotes hook ─────────────────────────────────────────────────────────
-// Pulls live prices for a fund's symbols from JDDS /api/quote (same source as
-// the rest of the app). The API returns each instrument's REAL market id and
-// currency, and this hook keeps them: it used to re-derive a USD/PKR binary from
-// a hardcoded symbol allowlist, which silently mislabelled an Indian or UK
-// holding as USD (and mis-valued it 1:1 against the dollar).
+// Live quotes hook. Pulls live prices for a fund's symbols from JDDS
+// /api/quote (same source as the rest of the app). The API returns each
+// instrument's REAL market id and currency, and this hook keeps them: it used
+// to re-derive a USD/PKR binary from a hardcoded symbol allowlist, which
+// silently mislabelled an Indian or UK holding as USD (and mis-valued it 1:1
+// against the dollar). A quote whose `found` is false (or whose price is not a
+// positive finite number) carries `price: null` — never a fabricated $0 mark.
 
 import { useEffect, useRef, useState } from 'react';
 import { MARKET_CURRENCY } from '@/lib/markets';
@@ -13,11 +14,12 @@ import { MARKET_CURRENCY } from '@/lib/markets';
 export interface LiveQuote {
   symbol: string;
   name: string;
-  price: number;
+  /** Positive finite live price, or null when the symbol is unpriced/missing. */
+  price: number | null;
   changePercent: number;
-  /** ISO display/quote currency code for the instrument (USD, PKR, INR, …). */
+  /** ISO display/quote currency code for the instrument (USD, PKR, INR, ...). */
   currency: string;
-  /** JDDS market id the quote resolved to (US, PK, IN, …). */
+  /** JDDS market id the quote resolved to (US, PK, IN, ...). */
   marketId: string;
   found: boolean;
 }
@@ -36,6 +38,43 @@ export const MARKET_HINT: Record<string, string> = {
 
 export const marketHintFor = (symbol: string) => MARKET_HINT[symbol.toUpperCase()] ?? 'US';
 
+function normalizeQuote(q: Record<string, unknown>): LiveQuote | null {
+  const rawSymbol = typeof q.symbol === 'string' ? q.symbol.trim() : '';
+  if (!rawSymbol) return null;
+  const symbol = rawSymbol.toUpperCase();
+  const marketId = String(q.marketId || marketHintFor(symbol));
+  const currency = String(q.currency || MARKET_CURRENCY[marketId] || 'USD');
+  const found = Boolean(q.found);
+  const rawPrice = Number(q.price);
+  const price = found && Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : null;
+  const rawChange = Number(q.changePercent);
+  return {
+    symbol,
+    name: typeof q.name === 'string' && q.name.trim() ? q.name : symbol,
+    price,
+    changePercent: price != null && Number.isFinite(rawChange) ? rawChange : 0,
+    currency,
+    marketId,
+    found: found && price != null,
+  };
+}
+
+/** One-shot ticker validation lookup used by the Add Transaction dialog. */
+export async function lookupLiveQuote(symbol: string): Promise<LiveQuote | null> {
+  const sym = symbol.trim().toUpperCase();
+  if (!sym) return null;
+  const res = await fetch(`/api/quote?symbols=${encodeURIComponent(sym)}`, {
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`quote lookup failed (${res.status})`);
+  const data = await res.json();
+  const rows = Array.isArray(data?.quotes) ? data.quotes : [];
+  const raw = rows.find((row: Record<string, unknown>) =>
+    typeof row?.symbol === 'string' && row.symbol.toUpperCase() === sym,
+  ) ?? rows[0];
+  return raw ? normalizeQuote(raw as Record<string, unknown>) : null;
+}
+
 export function useLiveQuotes(symbols: string[]): { quotes: Record<string, LiveQuote>; loading: boolean } {
   const key = [...new Set(symbols.map(s => s.toUpperCase()))].sort().join(',');
   const [quotes, setQuotes] = useState<Record<string, LiveQuote>>({});
@@ -49,7 +88,7 @@ export function useLiveQuotes(symbols: string[]): { quotes: Record<string, LiveQ
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/quote?symbols=${encodeURIComponent(key.split(',').join(','))}`, {
+        const res = await fetch(`/api/quote?symbols=${encodeURIComponent(key)}`, {
           signal: AbortSignal.timeout(20000),
         });
         const data = await res.json();
@@ -57,19 +96,8 @@ export function useLiveQuotes(symbols: string[]): { quotes: Record<string, LiveQ
         const next: Record<string, LiveQuote> = {};
         for (const q of Array.isArray(data.quotes) ? data.quotes : []) {
           if (!q || !q.symbol) continue;
-          // Trust the server's market id; fall back to the hint, then to the
-          // currency table, so an unknown market still labels honestly.
-          const marketId = String(q.marketId || marketHintFor(q.symbol));
-          const currency = String(q.currency || MARKET_CURRENCY[marketId] || 'USD');
-          next[q.symbol] = {
-            symbol: q.symbol,
-            name: q.name || q.symbol,
-            price: Number(q.price) || 0,
-            changePercent: Number(q.changePercent) || 0,
-            currency,
-            marketId,
-            found: Boolean(q.found),
-          };
+          const normalized = normalizeQuote(q as Record<string, unknown>);
+          if (normalized) next[normalized.symbol] = normalized;
         }
         setQuotes(next);
       } catch {

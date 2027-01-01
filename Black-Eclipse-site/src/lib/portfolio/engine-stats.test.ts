@@ -177,4 +177,52 @@ describe('portfolioReadToStats (engine is the source of truth)', () => {
     expect(statNumber(null)).toBe(0);
     expect(statNumber('nonsense')).toBe(0);
   });
+
+  it('flags unpriced positions honestly and never treats a missing mark as priced', () => {
+    const base = read();
+    const stats = portfolioReadToStats({
+      ...base,
+      positions: [
+        position({ symbol: 'AAA' }),
+        position({
+          symbol: 'FAKECO',
+          price: null,
+          marketValue: null,
+          marketValueBase: null,
+          unrealizedPnl: null,
+          unrealizedPnlBase: null,
+          priceFreshness: 'MISSING',
+        }),
+      ],
+      dataQuality: {
+        ...base.dataQuality,
+        status: 'PARTIAL',
+        missingPrices: ['FAKECO'],
+        unpricedPositions: ['FAKECO'],
+      },
+    });
+    const fake = stats.holdings.find((h) => h.symbol === 'FAKECO')!;
+    expect(fake.priced).toBe(false);
+    expect(fake.currentPrice).toBe(0);
+    expect(fake.valueUsd).toBe(0);
+    expect(stats.unpricedCount).toBe(1);
+    expect(stats.unpricedSymbols).toEqual(['FAKECO']);
+    expect(stats.holdings.find((h) => h.symbol === 'AAA')!.priced).toBe(true);
+  });
+
+  it('marks engine-reported missing-price symbols unpriced even if numeric columns remain', () => {
+    const base = read();
+    const stats = portfolioReadToStats({
+      ...base,
+      positions: [position({ symbol: 'AAA' })],
+      dataQuality: {
+        ...base.dataQuality,
+        status: 'PARTIAL',
+        missingPrices: ['AAA'],
+        unpricedPositions: ['AAA'],
+      },
+    });
+    expect(stats.holdings[0].priced).toBe(false);
+    expect(stats.unpricedSymbols).toEqual(['AAA']);
+  });
 });
