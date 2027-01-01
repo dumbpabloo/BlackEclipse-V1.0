@@ -36,6 +36,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from ..json_safe import json_safe
 from . import sandbox as sandbox_mod
 from . import sandbox_tools as st
 from .commands import VENDORED_RELPATH, _resolve_executable
@@ -318,6 +319,7 @@ def _bounded_outputs(outputs: dict[str, Any]) -> dict[str, Any]:
     # crashing on `.items()` — that used to discard every computed figure too.
     if not isinstance(outputs, dict):
         outputs = {"result": outputs}
+    outputs = json_safe(outputs)
     out: dict[str, Any] = {}
     for key, value in list(outputs.items())[:50]:
         try:

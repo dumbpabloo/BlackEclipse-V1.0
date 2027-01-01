@@ -17,6 +17,7 @@ import json
 from typing import Any, AsyncIterator
 
 from .event_finalizer import EventFinalizer
+from .json_safe import json_safe
 from .run_timings import TERMINAL_EVENT_TYPES
 
 _KEEPALIVE_S = 15.0
@@ -121,7 +122,9 @@ async def run_event_frames(
             continue
         seq = int(event.get("seq") or 0)
         prefix = f"id: {seq}\n" if seq else ""
-        yield f"{prefix}event: {event['type']}\ndata: {json.dumps(event)}\n\n"
+        # Standard JSON only: NaN/Infinity would make JSON.parse drop the frame.
+        safe = json_safe(event)
+        yield f"{prefix}event: {safe['type']}\ndata: {json.dumps(safe, allow_nan=False)}\n\n"
     yield "event: stream.end\ndata: {}\n\n"
 
 
