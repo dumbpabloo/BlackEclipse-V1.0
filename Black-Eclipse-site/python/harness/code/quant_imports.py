@@ -142,6 +142,21 @@ def analysis_env(
     names = tuple(preload) if preload is not None else preload_modules(source)
     if names:
         env["BE_ANALYSIS_PRELOAD"] = ",".join(names)
+    # The guard PRELOADS matplotlib/seaborn/mplfinance before main() inserts the
+    # managed python-env site-packages, so put that path on PYTHONPATH now: a
+    # dependency installed there (e.g. Pillow) must be importable during preload
+    # or matplotlib fails halfway and leaves a broken module in sys.modules.
+    try:
+        from ..python_env.paths import site_packages as _managed_site_packages
+
+        managed = _managed_site_packages()
+    except Exception:  # noqa: BLE001 - optional environment helper
+        managed = None
+    if managed is not None and Path(managed).is_dir():
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(
+            part for part in (str(managed), existing) if part
+        )
     env.setdefault("MPLBACKEND", "Agg")
     env.setdefault("MPLCONFIGDIR", str(stage / ".cache" / "matplotlib"))
     env.setdefault("NUMBA_CACHE_DIR", str(stage / ".cache" / "numba"))

@@ -54,7 +54,15 @@ try:
             try:
                 __import__(_preload_name)
             except Exception:
-                pass
+                # A half-imported package (e.g. matplotlib failing on a missing
+                # Pillow) can remain in sys.modules without its attributes; drop
+                # it so a later import after extra_paths loads a fresh module.
+                try:
+                    for _partial in list(_sys.modules):
+                        if _partial == _preload_name or _partial.startswith(_preload_name + "."):
+                            _sys.modules.pop(_partial, None)
+                except Exception:
+                    pass
 except Exception:
     pass
 
