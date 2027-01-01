@@ -22,6 +22,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chartImageSrc, renderChart, type ChartFigure, type ChartSpec } from "@/lib/harness/charts";
 import { useChartPalette } from "@/lib/chart-palette-store";
+import { useThemeStore } from "@/lib/theme/store";
+import { chartSurface } from "@/lib/chart-surface";
 import { generateChartSource } from "@/lib/harness/clients/notebook-client";
 import { openChartInNotebook } from "@/lib/chat/notebook-handoff";
 import { Code, Loader2 } from "@/lib/icons";
@@ -69,6 +71,8 @@ export function PythonChart({
   const [openError, setOpenError] = useState<string | null>(null);
   const requestId = useRef(0);
   const palette = useChartPalette();
+  const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
+  const surfaceColor = chartSurface(activeTheme).background;
 
   // The engine draws with the active chart palette (theme-derived or the
   // user's manual override) so the picture matches the rest of the app.
@@ -180,7 +184,7 @@ export function PythonChart({
   return (
     <div className={cn("flex flex-col", className)}>
       {header}
-      <div className="relative" style={{ height }}>
+      <div className="relative rounded-lg" style={{ height, backgroundColor: surfaceColor }}>
         {state.status === "loading" && (
           <div className="absolute inset-0 z-10 flex items-center justify-center">
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />

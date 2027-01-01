@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutWithSafeAxes, layoutWithSceneOrbit, layoutWithTransparentModebar } from './plotly-chart';
+import { layoutWithSafeAxes, layoutWithSceneOrbit, layoutWithThemeBackground, layoutWithTransparentModebar } from './plotly-chart';
 
 describe('layoutWithSceneOrbit', () => {
   it('forces a 3-D scene to orbit even when the flat layout says pan', () => {
@@ -41,6 +41,24 @@ describe('PlotlyChart host class contract', () => {
     expect(source).toContain('className="h-full w-full transition-opacity duration-300"');
     expect(source).toContain("style={{ opacity: state === 'ready' ? 1 : 0 }}");
     expect(source).not.toContain("state === 'ready' ? 'opacity-100' : 'opacity-0'");
+  });
+});
+
+describe('layoutWithThemeBackground', () => {
+  it('uses the theme background and text colours', () => {
+    const base = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)' };
+    const dark = { background: '#05060f', text: '#e6e8f2', mutedText: '#a1a1aa', border: '#26304a', dark: true };
+    const light = { background: '#f6f6f7', text: '#18181b', mutedText: '#52525b', border: '#e4e4e7', dark: false };
+    expect(layoutWithThemeBackground(base, dark)).toMatchObject({
+      paper_bgcolor: '#05060f',
+      plot_bgcolor: '#05060f',
+      font: { color: '#e6e8f2' },
+    });
+    expect(layoutWithThemeBackground(base, light)).toMatchObject({
+      paper_bgcolor: '#f6f6f7',
+      plot_bgcolor: '#f6f6f7',
+      font: { color: '#18181b' },
+    });
   });
 });
 

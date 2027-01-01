@@ -33,6 +33,7 @@ import { fetchMlFigure, fetchQuantFigure, hydrateChartBlock } from '@/lib/respon
 import { registerChartArtifact, unregisterChart } from '@/lib/response/chart-registry';
 import { Code, Loader2, Maximize2, Minimize2, X } from '@/lib/icons';
 import { useThemeStore } from '@/lib/theme/store';
+import { chartSurface } from '@/lib/chart-surface';
 import { useChartPalette } from '@/lib/chart-palette-store';
 import { generateChartSource } from '@/lib/harness/clients/notebook-client';
 import { NotebookCellView } from '@/components/chat/notebook-cell';
@@ -93,6 +94,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
   // dark chart on a light app.
   const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
   const chartTheme = activeTheme.scheme === 'light' ? 'eclipse-light' : 'eclipse-dark';
+  const surfaceColor = chartSurface(activeTheme).background;
   // The engine draws with the active chart palette (theme-derived or the
   // user's manual override) so the PNG/Plotly figure and downloads match the app.
   const chartPalette = useChartPalette();
@@ -269,7 +271,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
       return (
         <div
           className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-border/10"
-          style={{ height }}
+          style={{ height, backgroundColor: surfaceColor }}
           aria-busy="true"
           data-testid={starting ? 'response-chart-starting' : 'response-chart-loading'}
         >
@@ -297,7 +299,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
           'flex w-full items-center justify-center rounded-xl border border-border/10 px-3 text-center',
           state.status === 'error' && 'border-amber-500/20',
         )}
-        style={{ height }}
+        style={{ height, backgroundColor: surfaceColor }}
         data-testid={state.status === 'error' ? 'response-chart-error' : 'response-chart-empty'}
         data-error-code={state.status === 'error' ? state.code ?? '' : undefined}
       >

@@ -261,7 +261,7 @@ export function buildEclipseChartOption(
       };
     });
     return {
-      backgroundColor: 'transparent',
+      backgroundColor: chartTheme.surface,
       color: chartTheme.series,
       tooltip: {
         trigger: 'item',
@@ -287,7 +287,7 @@ export function buildEclipseChartOption(
   if (kind === 'heatmap') {
     const first = seriesList[0];
     return {
-      backgroundColor: 'transparent',
+      backgroundColor: chartTheme.surface,
       tooltip: {
         position: 'top',
         backgroundColor: chartTheme.tooltipBg,
@@ -393,7 +393,7 @@ export function buildEclipseChartOption(
   });
 
   return {
-    backgroundColor: 'transparent',
+    backgroundColor: chartTheme.surface,
     color: chartTheme.series,
     animationDuration: 220,
     grid: {
