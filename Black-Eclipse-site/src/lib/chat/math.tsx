@@ -25,8 +25,9 @@ export function MathFormula({
 
   useEffect(() => {
     let cancelled = false;
-    import("katex")
-      .then((mod) => {
+    // @ts-expect-error — Vite bundles CSS side-effect dynamic imports; no .d.ts needed.
+    Promise.all([import("katex"), import("../../app/katex.css")])
+      .then(([mod]) => {
         if (cancelled) return;
         const katex = mod.default ?? mod;
         try {

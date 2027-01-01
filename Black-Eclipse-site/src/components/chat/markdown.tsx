@@ -300,7 +300,13 @@ export function Markdown({ content, className, compact = false, streaming = fals
       )}
     >
       {blocks.map((block, i) => (
-        <Block key={i} block={block} compact={compact} streaming={streaming} onFollowup={onFollowup} />
+        <Block
+          key={i}
+          block={block}
+          compact={compact}
+          streaming={streaming && i === blocks.length - 1}
+          onFollowup={onFollowup}
+        />
       ))}
     </div>
   );

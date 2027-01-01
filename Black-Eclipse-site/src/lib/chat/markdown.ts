@@ -128,6 +128,69 @@ const TABLE_DELIM_CELL_RE = /^:?-{1,}:?$/;
 // Display mathematics opens a block even when the previous line was prose with
 // no blank line between them (`**Return definition**\n$$r_t = ...$$`).
 const DISPLAY_MATH_START_RE = /^ {0,3}(?:\$\$|\\\[)/;
+const LATEX_MATH_ENV_NAMES =
+  'equation\\*?|align\\*?|aligned|gather\\*?|multline\\*?|cases|dcases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|array|split';
+const LATEX_ENV_START_RE = new RegExp(`^ {0,3}\\\\begin\\{(${LATEX_MATH_ENV_NAMES})\\}`);
+
+const INLINE_MATH_WORDS = new Set([
+  'sin', 'cos', 'tan', 'csc', 'sec', 'cot', 'sinh', 'cosh', 'tanh',
+  'asin', 'acos', 'atan', 'arcsin', 'arccos', 'arctan', 'exp', 'log', 'ln',
+  'lim', 'max', 'min', 'sup', 'inf', 'det', 'dim', 'ker', 'deg', 'gcd', 'lcm',
+  'mod', 'arg', 'var', 'cov', 'std', 'avg', 'sum', 'abs', 'sqrt', 'sgn', 'mod',
+  'pr', 're', 'im', 'tr', 'rank', 'span', 'diag', 'dom', 'ran', 'for', 'and',
+]);
+
+function looksLikeInlineMath(value: string): boolean {
+  // Never treat pure currency amounts or currency-prose bridges as math.
+  if (/^\d[\d,.]*(?:\s*(?:[KMBT]|bn|mn|m|k|b|t|million|billion|trillion))?$/i.test(value)) {
+    return false;
+  }
+  if (/^\d[\d,.]*\s+[A-Za-z]{2,}\b/.test(value)) {
+    return false;
+  }
+  // Explicit LaTeX / mathematical operators always count as math.
+  if (/[\\^_{}=+<>~±×÷≤≥≠≈∞∑∫∏√∂∇∈∉⊂⊆∪∩∀∃→←↔⇒⇔]/.test(value)) {
+    return true;
+  }
+  // Single non-digit symbol (`$x$`, `$y$`, `$α$`).
+  if (/^[^\d\s]$/.test(value)) {
+    return true;
+  }
+  // Compact algebraic term (`$2x$`, `$3y$`, `$-x$`, `$-2x$`).
+  if (!/\s/.test(value) && /^-?(?:\d+[A-Za-z][A-Za-z0-9']*|[A-Za-z][A-Za-z0-9']*|\d+)$/.test(value)) {
+    if (/^\d[\d,.]*[KMBT]$/i.test(value)) return false;
+    // Bare positive number already filtered above; signed number like `$-5$` or variable `$-x$` passes.
+    if (/^-\d+$/.test(value) || /[A-Za-z]/.test(value)) return true;
+  }
+  // Function notation (`$f(x)$`, `$f'(x)$`, `$g(x, y)$`, `$P(A|B)$`, `$sin(x)$`).
+  if (/^[A-Za-z][A-Za-z0-9']*\s*\([^()]+\)$/.test(value)) {
+    return true;
+  }
+  // Tuples / intervals (`$(x, y)$`, `$[a, b]$`, `$(0, 1]$`).
+  if (/^[(\[][^()\[\]]+,[^()\[\]]+[)\]]$/.test(value)) {
+    return true;
+  }
+  // Absolute value / norm (`$|x|$`, `$|x - a|$`).
+  if (/^\|[^|]+\|$/.test(value)) {
+    return true;
+  }
+  // Factorial (`$n!$`, `$(n - 1)!$`).
+  if (/^[A-Za-z0-9()\s+-]+\!$/.test(value)) {
+    return true;
+  }
+  // Arithmetic / algebraic expressions using `-`, `*`, `/`, or adjacent parens
+  // (`$2x - 3$`, `$x - y$`, `$a / b$`, `$(x - 1)(x - 2)$`, `$sin(x) / x$`).
+  // Require operators not to dangle at the edges so currency ranges like
+  // `$50 - $x` are never misread as math.
+  if (/(?:[-*/]|\)\s*\()/.test(value) && !/^[*/]|[-*/]$/.test(value)) {
+    const words = value.match(/[A-Za-z]{3,}/g) ?? [];
+    const proseWords = words.filter((w) => !INLINE_MATH_WORDS.has(w.toLowerCase()));
+    if (proseWords.length === 0) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function isTableDelimiterRow(line: string): boolean {
   const cells = splitTableRow(line);
@@ -320,12 +383,7 @@ function matchInlineAt(src: string, open: number): InlineMatch | null {
     if (!value) return null;
     const after = src[close + 1] ?? '';
     if (/\d/.test(after)) return null;
-    const compactTerm =
-      !/\s/.test(value) &&
-      /\d/.test(value) &&
-      /[A-Za-z]/.test(value) &&
-      !/^\d[\d,.]*[KMBT]$/i.test(value);
-    if (!/[\\^_{}=+<>]/.test(value) && !/^[^\d\s]$/.test(value) && !compactTerm) {
+    if (!looksLikeInlineMath(value)) {
       return null;
     }
     return { kind: 'math', end: close + 1, value, display: false };
@@ -473,14 +531,42 @@ export function parseInline(src: string): InlineNode[] {
   return nodes;
 }
 
-// Reads a display formula beginning at `start` (`$$` / `\[`), on one line or
-// across several. Returns null when the closing delimiter never appears, so an
-// in-progress stream leaves the source visible rather than swallowing the rest.
+// Reads a display formula beginning at `start` (`$$`, `\[`, or `\begin{...}`),
+// on one line or across several. Returns null when the closing delimiter never
+// appears, so an in-progress stream leaves the source visible rather than
+// swallowing the rest. Preserves any trailing prose on the closing line.
 function readDisplayMath(
   lines: string[],
   start: number,
-): { value: string; next: number } | null {
+): { value: string; next: number; trailing?: string } | null {
   const line = lines[start];
+  const envMatch = line.match(LATEX_ENV_START_RE);
+  if (envMatch) {
+    const envName = envMatch[1];
+    const closeToken = `\\end{${envName}}`;
+    const at = line.indexOf(`\\begin{${envName}}`);
+    const sameEnd = line.indexOf(closeToken, at + envName.length + 8);
+    if (sameEnd !== -1) {
+      const endPos = sameEnd + closeToken.length;
+      const value = line.slice(at, endPos).trim();
+      const trailing = line.slice(endPos).trim();
+      return value ? { value, next: start + 1, trailing: trailing || undefined } : null;
+    }
+    const body = [line.slice(at)];
+    for (let i = start + 1; i < lines.length; i += 1) {
+      const end = lines[i].indexOf(closeToken);
+      if (end !== -1) {
+        const endPos = end + closeToken.length;
+        body.push(lines[i].slice(0, endPos));
+        const value = body.join('\n').trim();
+        const trailing = lines[i].slice(endPos).trim();
+        return value ? { value, next: i + 1, trailing: trailing || undefined } : null;
+      }
+      body.push(lines[i]);
+    }
+    return null;
+  }
+
   const open = line.trimStart().startsWith('$$') ? '$$' : '\\[';
   const close = open === '$$' ? '$$' : '\\]';
   const at = line.indexOf(open);
@@ -488,7 +574,8 @@ function readDisplayMath(
   const sameLine = rest.indexOf(close);
   if (sameLine !== -1) {
     const value = rest.slice(0, sameLine).trim();
-    return value ? { value, next: start + 1 } : null;
+    const trailing = rest.slice(sameLine + close.length).trim();
+    return value ? { value, next: start + 1, trailing: trailing || undefined } : null;
   }
 
   const body = [rest];
@@ -497,7 +584,8 @@ function readDisplayMath(
     if (end !== -1) {
       body.push(lines[i].slice(0, end));
       const value = body.join('\n').trim();
-      return value ? { value, next: i + 1 } : null;
+      const trailing = lines[i].slice(end + close.length).trim();
+      return value ? { value, next: i + 1, trailing: trailing || undefined } : null;
     }
     body.push(lines[i]);
   }
@@ -533,13 +621,16 @@ export function parseMarkdown(src: string, promoteBoldHeadings = true): BlockNod
       continue;
     }
 
-    // A display formula: `$$ ... $$` or `\[ ... \]`, on one line or across
-    // several. Like a fence, it opens a block even when the preceding prose
-    // line had no blank line after it.
-    if (DISPLAY_MATH_START_RE.test(line)) {
+    // A display formula: `$$ ... $$`, `\[ ... \]`, or `\begin{align}...\end{align}`,
+    // on one line or across several. Like a fence, it opens a block even when the
+    // preceding prose line had no blank line after it.
+    if (DISPLAY_MATH_START_RE.test(line) || LATEX_ENV_START_RE.test(line)) {
       const math = readDisplayMath(lines, i);
       if (math) {
         blocks.push({ type: 'math', value: math.value });
+        if (math.trailing) {
+          blocks.push({ type: 'paragraph', children: parseInline(math.trailing) });
+        }
         i = math.next;
         continue;
       }
@@ -735,6 +826,7 @@ export function stableBoundary(src: string): number {
   const candidates: number[] = [];
   let inFence = false;
   let mathOpen = false;
+  let openEnv: string | null = null;
   let candidateBeforeFence = 0;
   let prevNonBlank = '';
   let i = 0;
@@ -750,8 +842,15 @@ export function stableBoundary(src: string): number {
     } else if (FENCE_OPEN_RE.test(line)) {
       inFence = true;
       candidateBeforeFence = candidates.length ? candidates[candidates.length - 1] : 0;
+    } else if (openEnv) {
+      if (trimmed.includes(`\\end{${openEnv}}`)) openEnv = null;
     } else if (mathOpen) {
       if (trimmed.includes('$$') || trimmed.includes('\\]')) mathOpen = false;
+    } else if (LATEX_ENV_START_RE.test(line)) {
+      const envMatch = line.match(LATEX_ENV_START_RE);
+      if (envMatch && !trimmed.includes(`\\end{${envMatch[1]}}`)) {
+        openEnv = envMatch[1];
+      }
     } else if (/^ {0,3}(?:\$\$|\\\[)/.test(line)) {
       // A one-line $$...$$ / \[...\] closes on itself; anything else stays open.
       const rest = line.replace(/^ {0,3}(?:\$\$|\\\[)/, '');
@@ -761,9 +860,9 @@ export function stableBoundary(src: string): number {
     if (nl === -1) break;
 
     // A blank line whose previous line was prose is a candidate boundary.
-    if (!inFence && !mathOpen && trimmed === '' && prevNonBlank !== '') {
+    if (!inFence && !mathOpen && !openEnv && trimmed === '' && prevNonBlank !== '') {
       candidates.push(nl + 1);
-    } else if (!inFence && !mathOpen && trimmed !== '') {
+    } else if (!inFence && !mathOpen && !openEnv && trimmed !== '') {
       prevNonBlank = line;
     }
 
@@ -834,6 +933,8 @@ export function parseMarkdownStream(
 export function isBlockStart(line: string, promoteBoldHeadings = true): boolean {
   return (
     FENCE_RE.test(line) ||
+    DISPLAY_MATH_START_RE.test(line) ||
+    LATEX_ENV_START_RE.test(line) ||
     HEADING_RE.test(line) ||
     (promoteBoldHeadings && standaloneBoldHeading(line) !== null) ||
     HR_RE.test(line) ||
@@ -845,7 +946,9 @@ export function isBlockStart(line: string, promoteBoldHeadings = true): boolean 
 
 function startsBlock(lines: string[], i: number, promoteBoldHeadings = true): boolean {
   const line = lines[i];
-  if (DISPLAY_MATH_START_RE.test(line)) return readDisplayMath(lines, i) !== null;
+  if (DISPLAY_MATH_START_RE.test(line) || LATEX_ENV_START_RE.test(line)) {
+    return readDisplayMath(lines, i) !== null;
+  }
   return isBlockStart(line, promoteBoldHeadings);
 }
 

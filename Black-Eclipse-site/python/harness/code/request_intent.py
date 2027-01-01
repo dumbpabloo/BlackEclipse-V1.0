@@ -408,6 +408,28 @@ def _verdict(
     return CodeIntent(verdict=verdict, confidence=confidence, reason=reason, signals=signals)
 
 
+# Pure mathematical / symbolic-calculus requests must not be hijacked into
+# `code_question` / `code_change` just because they contain words like
+# "function", "variable", "method", or "chart" (e.g. "find the derivative of
+# the function f(x) = x^3 + 2x"). Explicit repository/code anchors override.
+_MATH_REQUEST_RE = re.compile(
+    r"(?:\b(?:derivative|differentiate|integral|integrate|antiderivative|"
+    r"eigenvalue|eigenvector|determinant|polynomial|quadratic|cubic|"
+    r"trigonometry|calculus|algebra|inequality|asymptote|inflection|"
+    r"taylor\s+series|maclaurin|laplace|fourier|system\s+of\s+equations|"
+    r"equations?|roots?\s+of|solve\s+for|limit\s+as|factor(?:ize|ise)?)\b|"
+    r"\b(?:f|g|h|y)\s*\(\s*[a-z](?:\s*,\s*[a-z])?\s*\)\s*=|"
+    r"\bd[a-z]/d[a-z]\b|\bd/d[a-z]\b)",
+    re.IGNORECASE,
+)
+_MATH_CODE_ANCHORS = (
+    "codebase", "repository", "repo", "source code", "unit test", "integration test",
+    "typescript", "javascript", "nextjs", "next.js", "react", "component",
+    "endpoint", "route", "handler", "middleware", "file", "files", "bug",
+    "refactor", "pull request", "commit", "git", "module", "class", "script",
+)
+
+
 def classify_code_request(
     query: str, history: Optional[list[dict]] = None,
 ) -> CodeIntent:
@@ -425,6 +447,22 @@ def classify_code_request(
     text = (query or "").strip()
     if not text:
         return _verdict("not_code", "certain", "The turn was empty.", ("empty",))
+
+    # Pure math requests ("what is the derivative of the function f(x) = x^2?",
+    # "find the roots of the function...") carry math terms alongside overloaded
+    # words like "function" or "variable". Keep them on `data_task` unless an
+    # explicit repository/code anchor or file path is present.
+    if (
+        _MATH_REQUEST_RE.search(text)
+        and not _has_word(text, _MATH_CODE_ANCHORS)
+        and not _PATH_RE.search(text)
+        and not _STACK_TRACE_RE.search(text)
+    ):
+        return _verdict(
+            "data_task", "likely",
+            "The turn asks for mathematical computation or visualization.",
+            ("math_task",),
+        )
 
     # A question about code is read-only — checked FIRST, so a question that
     # merely mentions a path or a verb is not mistaken for a change.

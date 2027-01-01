@@ -75,7 +75,8 @@ REGISTRY_TOOLS = frozenset({"list_strategies", "model_catalog"})
 #: 476, web_search 132, web_extract 215). Binding them eagerly removes a
 #: tool_search round-trip from ordinary finance questions (QA O1 latency).
 HOT_TOOLS = frozenset({
-    "tool_code", "analysis_run", "finance_calc", "get_quote", "get_market_data",
+    "tool_code", "analysis_run", "finance_calc", "math_compute", "math_plot",
+    "get_quote", "get_market_data",
     "get_market_snapshot", "get_historical_prices", "get_ohlcv", "portfolio_get",
     "web_search", "web_extract", "broker_quote", "broker_bars", "broker_account",
     "broker_positions", "broker_symbol_info",
@@ -144,6 +145,7 @@ FOCUS_READ_TOOLS = frozenset({
     "market_get_ohlcv", "get_fundamentals", "web_search", "web_extract",
     # Universal compute, math, memory & skills
     "tool_code", "analysis_run", "finance_calc", "finance_metrics",
+    "math_compute", "math_plot",
     "memory", "session_search", "skill_list", "skill_view",
     # Portfolio, broker & bot awareness
     "portfolio_get", "broker_account", "broker_positions", "bot_list",

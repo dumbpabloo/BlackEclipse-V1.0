@@ -125,6 +125,8 @@ seaborn>=0.13.2,<1
 mplfinance>=0.12.10b0,<1
 numpy>=2.5.5
 pandas>=3.1.2
+scipy>=1.15.0,<2
+sympy>=1.14.0,<2
 
 # The chart engine's LIVE output: the chat's charts are authored in Python and
 # rendered in the browser as vector SVG (zoom, pan, hover, a legend), so they

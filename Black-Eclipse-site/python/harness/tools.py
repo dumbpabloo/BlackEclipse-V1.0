@@ -23,7 +23,6 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Callable, Coroutine, Iterator, Optional
 
-from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, ValidationError, create_model
 
 from .async_timeout import await_bounded
@@ -652,6 +651,8 @@ class ToolRegistry:
         return tools
 
     def _as_langchain(self, tool: ToolDefinition, args_model: type[BaseModel]) -> StructuredTool:
+        from langchain_core.tools import StructuredTool  # noqa: PLC0415
+
         async def _run(**kwargs: Any) -> str:
             args = {k: v for k, v in kwargs.items() if v is not None and k != "_unused"}
             # The graph attaches ctx per call via `run_tool`; the LangChain path
