@@ -1,8 +1,7 @@
 // ── Adaptive metric-grid planner ──────────────────────────────────────────────
 // Pure layout policy for MetricGridBlock. Every metric is an equal-sized card;
 // nothing is hidden and no card stretches across extra columns. The column
-// count adapts to the measured panel width and demotes when content would
-// otherwise be squeezed, so the grid flexes automatically.
+// count adapts to the measured panel width so the grid flexes automatically.
 
 import type { Metric } from './contract';
 
@@ -51,10 +50,13 @@ function valueText(metric: Metric): string {
   return `${metric.prefix ?? ''}${raw}${metric.unit ? ` ${metric.unit}` : ''}`;
 }
 
-/** Rough minimum card width (px) this metric needs to read without wrapping. */
+/**
+ * Rough minimum width (px) a metric's text would like. Kept for diagnostics and
+ * tests: the planner never uses it to collapse columns, because one outlier
+ * value must not turn the whole grid into single-column long cards.
+ */
 export function metricMinWidth(metric: Metric): number {
   const valueW = valueText(metric).length * 8 + 28;
-  // Short labels can ellipsis cleanly; only genuinely long labels force width.
   const labelW = metric.label.length > 26 ? Math.min(metric.label.length * 5.2 + 40, 300) : 0;
   const seriesW = Array.isArray(metric.series) && metric.series.length >= 2 ? 72 : 0;
   const hintW = metric.hint
@@ -70,18 +72,6 @@ export function autoColumnCount(panelWidth: number): number {
   return clamp(fit, 1, 4);
 }
 
-/** Drop column count until the widest card has enough room for its content. */
-function resolveColumnCount(width: number, metrics: Metric[], columnsMax: number): number {
-  if (metrics.length === 0) return Math.max(1, columnsMax);
-  const bodyWidth = Math.max(0, width - PANEL_PADDING);
-  const needed = metrics.reduce((max, metric) => Math.max(max, metricMinWidth(metric)), 0);
-  for (let columns = Math.max(1, columnsMax); columns > 1; columns -= 1) {
-    const perCol = (bodyWidth - GRID_GAP * (columns - 1)) / columns;
-    if (perCol >= needed) return columns;
-  }
-  return 1;
-}
-
 export function planMetricGrid(input: MetricGridPlanInput): MetricGridPlan {
   const metrics = Array.isArray(input.metrics) ? input.metrics : [];
   const width =
@@ -95,10 +85,7 @@ export function planMetricGrid(input: MetricGridPlanInput): MetricGridPlan {
       ? clamp(Math.round(input.columns), 1, 6)
       : null;
 
-  const columns =
-    mode === 'list'
-      ? 1
-      : resolveColumnCount(width, metrics, columnHint ?? autoColumnCount(width));
+  const columns = mode === 'list' ? 1 : columnHint ?? autoColumnCount(width);
 
   const supporting = metrics.map<MetricCardPlan>((metric, index) => ({
     index,

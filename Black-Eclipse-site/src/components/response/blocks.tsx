@@ -15,8 +15,8 @@ import {
   Lightbulb,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import { extractHost, headingTypeClass } from '@/lib/chat/markdown';
-import { Markdown } from '@/components/chat/markdown';
+import { extractHost, headingTypeClass, parseInline } from '@/lib/chat/markdown';
+import { Markdown, renderInline } from '@/components/chat/markdown';
 import type {
   CitationSource,
   ParsedResponse,
@@ -39,7 +39,7 @@ export function HeadingBlock({ text, level, compact }: { text: string; level: nu
   // structured blocks are spaced by ResponseView, and a margin inside a flex
   // header would push the heading out of line with its icon/badge/source.
   const size = headingTypeClass(level, Boolean(compact));
-  return <Tag className={cn('tracking-tight text-foreground', size)}>{text}</Tag>;
+  return <Tag className={cn('tracking-tight text-foreground', size)}>{renderInline(parseInline(text))}</Tag>;
 }
 
 const CALLOUT_TONE = {
@@ -167,14 +167,16 @@ export function KeyValueBlock({
 }) {
   return (
     <div className="w-full">
-      {title && <h4 className="mb-1.5 text-sm font-semibold text-foreground">{title}</h4>}
+      {title && <h4 className="mb-1.5 text-sm font-semibold text-foreground">{renderInline(parseInline(title))}</h4>}
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
         {items.map((item, i) => (
           <div key={i} className="flex items-baseline justify-between gap-3 border-b border-border/30 py-1 last:border-0">
             <dt className="text-[12px] text-muted-foreground" title={item.hint}>
-              {item.label}
+              {renderInline(parseInline(item.label))}
             </dt>
-            <dd className="text-right text-[13px] tabular-nums text-foreground">{String(item.value)}</dd>
+            <dd className="text-right text-[13px] tabular-nums text-foreground">
+              {typeof item.value === 'string' ? renderInline(parseInline(item.value)) : String(item.value)}
+            </dd>
           </div>
         ))}
       </dl>
@@ -197,7 +199,7 @@ export function DetailsBlock({
     <details className="group rounded-xl border border-border/40 bg-accent/10 px-3 py-2" open={open}>
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-foreground">
         <ChevronRight size={13} className="transition-transform group-open:rotate-90" />
-        {summary}
+        <span>{renderInline(parseInline(summary))}</span>
       </summary>
       <div className="mt-2 pl-4">
         <Markdown content={markdown} compact={compact} className={compact ? 'text-[13px]' : 'text-[14.5px]'} />

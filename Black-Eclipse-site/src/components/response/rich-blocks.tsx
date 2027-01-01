@@ -20,7 +20,8 @@ import {
   type LucideIcon,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import { Markdown } from '@/components/chat/markdown';
+import { parseInline } from '@/lib/chat/markdown';
+import { Markdown, renderInline } from '@/components/chat/markdown';
 import { resolveResponseIcon } from '@/lib/response/icons';
 import { downloadUrl, inlineUrl, thumbnailUrl } from '@/lib/harness/clients/artifacts-browser';
 import { downloadFromUrlInShell } from '@/lib/desktop/download';
@@ -66,8 +67,8 @@ const STEP_STATUS: Record<string, { ring: string; label: string }> = {
 export function StepperBlock({ block }: { block: StepperBlockType }) {
   return (
     <div className="w-full">
-      {block.title && <h4 className="mb-1 text-sm font-semibold text-foreground">{block.title}</h4>}
-      {block.description && <p className="mb-2 text-[12px] text-muted-foreground">{block.description}</p>}
+      {block.title && <h4 className="mb-1 text-sm font-semibold text-foreground">{renderInline(parseInline(block.title))}</h4>}
+      {block.description && <p className="mb-2 text-[12px] text-muted-foreground">{renderInline(parseInline(block.description))}</p>}
       <ol className="space-y-2">
         {block.steps.map((step, i) => {
           const status = STEP_STATUS[step.status] ?? STEP_STATUS.pending;
@@ -86,11 +87,11 @@ export function StepperBlock({ block }: { block: StepperBlockType }) {
                 {i < block.steps.length - 1 && <span className="mt-1 w-px flex-1 bg-border/40" />}
               </div>
               <div className="min-w-0 pb-1">
-                <p className="text-[13px] font-medium text-foreground">{step.title}</p>
+                <p className="text-[13px] font-medium text-foreground">{renderInline(parseInline(step.title))}</p>
                 {step.description && (
                   <Markdown content={step.description} compact className="mt-0.5 text-[12px] text-muted-foreground" />
                 )}
-                {step.hint && <p className="mt-0.5 text-[10px] text-muted-foreground/60">{step.hint}</p>}
+                {step.hint && <p className="mt-0.5 text-[10px] text-muted-foreground/60">{renderInline(parseInline(step.hint))}</p>}
               </div>
             </li>
           );

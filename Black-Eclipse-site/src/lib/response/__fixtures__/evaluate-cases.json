@@ -20,6 +20,11 @@
     { "expression": "avg(2, 4, 6)", "vars": {}, "expected": 4 },
     { "expression": "-entry", "vars": { "entry": 5 }, "expected": -5 },
     { "expression": "2 ^ 3 ^ 2", "vars": {}, "expected": 512 },
+    { "expression": "sin(pi / 2) + cos(0)", "vars": {}, "expected": 2 },
+    { "expression": "ln(e ^ 3) + log10(1000)", "vars": {}, "expected": 6 },
+    { "expression": "log(8, 2) + exp(0)", "vars": {}, "expected": 4 },
+    { "expression": "ln(-1)", "vars": {}, "expected": null },
+    { "expression": "asin(2)", "vars": {}, "expected": null },
     { "expression": "unknown_fn(1)", "vars": {}, "expected": null },
     { "expression": "missing + 1", "vars": {}, "expected": null },
     { "expression": "2 +", "vars": {}, "expected": null }

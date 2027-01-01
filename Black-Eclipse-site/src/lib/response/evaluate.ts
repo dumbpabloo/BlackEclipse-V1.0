@@ -181,6 +181,12 @@ class Parser {
   }
 }
 
+/** Built-in mathematical constants (overridable by caller variables). */
+const CONSTANTS: Record<string, number> = {
+  pi: Math.PI,
+  e: Math.E,
+};
+
 /** The closed function whitelist. Each takes fixed arity (min/max checked). */
 type Fn = { min: number; max: number; fn: (args: number[]) => number };
 const FUNCTIONS: Record<string, Fn> = {
@@ -192,6 +198,16 @@ const FUNCTIONS: Record<string, Fn> = {
   round: { min: 1, max: 2, fn: ([x, n = 0]) => roundTo(x, Math.trunc(n)) },
   clamp: { min: 3, max: 3, fn: ([x, lo, hi]) => Math.min(Math.max(x, lo), hi) },
   pow: { min: 2, max: 2, fn: ([a, b]) => Math.pow(a, b) },
+  sin: { min: 1, max: 1, fn: ([x]) => Math.sin(x) },
+  cos: { min: 1, max: 1, fn: ([x]) => Math.cos(x) },
+  tan: { min: 1, max: 1, fn: ([x]) => Math.tan(x) },
+  asin: { min: 1, max: 1, fn: ([x]) => Math.asin(x) },
+  acos: { min: 1, max: 1, fn: ([x]) => Math.acos(x) },
+  atan: { min: 1, max: 1, fn: ([x]) => Math.atan(x) },
+  exp: { min: 1, max: 1, fn: ([x]) => Math.exp(x) },
+  ln: { min: 1, max: 1, fn: ([x]) => Math.log(x) },
+  log: { min: 1, max: 2, fn: ([x, base]) => (base !== undefined ? Math.log(x) / Math.log(base) : Math.log(x)) },
+  log10: { min: 1, max: 1, fn: ([x]) => Math.log10(x) },
   min: { min: 1, max: Infinity, fn: (args) => Math.min(...args) },
   max: { min: 1, max: Infinity, fn: (args) => Math.max(...args) },
   sum: { min: 1, max: Infinity, fn: (args) => args.reduce((a, b) => a + b, 0) },
@@ -250,7 +266,7 @@ export function validateExpression(
   if (unknownFn.length) return { ok: false, error: `unknown function(s): ${unknownFn.join(', ')}`, variables: [...vars], functions: [...fns] };
   if (knownVariables) {
     const known = new Set(knownVariables);
-    const unknownVar = [...vars].filter((name) => !known.has(name));
+    const unknownVar = [...vars].filter((name) => !known.has(name) && !(name in CONSTANTS));
     if (unknownVar.length) return { ok: false, error: `unknown variable(s): ${unknownVar.join(', ')}`, variables: [...vars], functions: [...fns] };
   }
   return { ok: true, variables: [...vars], functions: [...fns] };
@@ -261,7 +277,7 @@ function evalNode(node: Ast, vars: Record<string, number>): number | null {
     case 'num':
       return Number.isFinite(node[1]) ? node[1] : null;
     case 'var': {
-      const value = vars[node[1]];
+      const value = node[1] in vars ? vars[node[1]] : CONSTANTS[node[1]];
       return typeof value === 'number' && Number.isFinite(value) ? value : null;
     }
     case 'unary': {

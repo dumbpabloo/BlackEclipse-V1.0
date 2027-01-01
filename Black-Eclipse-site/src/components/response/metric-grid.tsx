@@ -3,7 +3,8 @@
 // ── Metric grid block (adaptive equal-card grid) ─────────────────────────────
 // Every metric is always rendered as an equal-sized responsive tile; nothing
 // is hidden and no card stretches across extra columns. Column count adapts to
-// panel width and demotes automatically when content needs more room. Cards use
+// panel width; every card keeps an equal column and long values wrap instead of
+// collapsing the grid. Cards use
 // the plain glass-card recipe, theme-primary icons/charts, brand fonts. Charts
 // appear only when the metric carries `series` or a naturally visual value
 // (0–100% share, "x of y" segments).
@@ -235,7 +236,9 @@ function ValueRow({ metric, variant }: { metric: Metric; variant: MetricVariant 
       ) : (
         <>
           {metric.prefix && <span className="be-metric-cur">{metric.prefix}</span>}
-          <span className={cn('be-metric-value', `be-metric-value--${variant}`)}>{formatValue(metric)}</span>
+          <span className={cn('be-metric-value', `be-metric-value--${variant}`)} title={formatValue(metric)}>
+            {formatValue(metric)}
+          </span>
           {metric.unit && <span className="be-metric-unit">{metric.unit}</span>}
         </>
       )}

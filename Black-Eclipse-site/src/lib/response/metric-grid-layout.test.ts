@@ -44,11 +44,13 @@ describe('metric grid planner', () => {
     expect(planMetricGrid({ metrics: eight(), panelWidth: 900 }).columns).toBe(4);
   });
 
-  it('demotes column count when long content needs more width', () => {
-    const long = metric('90th percentile single-day loss event, USD notional (1,000 BTC position)', '$2,671.22');
-    expect(metricMinWidth(long)).toBeGreaterThan(250);
-    const plan = planMetricGrid({ metrics: [long, long, long, long], panelWidth: 681 });
-    expect(plan.columns).toBeLessThan(4);
+  it('keeps equal columns even when one metric has a very long value/label', () => {
+    const long = metric('90th percentile single-day loss event, USD notional (1,000 BTC position)', '$2,671,360.00 USD', {
+      hint: 'One-in-ten losing session moves a 1,000 BTC book by at least this much.',
+    });
+    expect(metricMinWidth(long)).toBeGreaterThan(200);
+    const plan = planMetricGrid({ metrics: [long, metric('A', 1), metric('B', 2), long], panelWidth: 681 });
+    expect(plan.columns).toBe(4);
     expect(plan.supporting.every((card) => card.span === 1)).toBe(true);
   });
 
