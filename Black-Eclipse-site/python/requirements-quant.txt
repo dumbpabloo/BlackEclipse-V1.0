@@ -20,7 +20,7 @@
 
 scipy>=1.18.1,<2
 statsmodels>=0.15,<1
-linearmodels>=7,<8
+linearmodels>=7.1,<8
 arch>=9,<10
 PyPortfolioOpt>=1.6,<2
 QuantLib>=1.44.1,<2

@@ -8,7 +8,7 @@
 # line here plus a catalog entry in harness/models.py.
 
 # Service
-fastapi>=0.168.4,<1
+fastapi>=0.170.1,<1
 uvicorn[standard]>=0.58.0
 pydantic>=2.14.4
 
@@ -19,7 +19,7 @@ jsonschema>=4.26.0,<5
 
 # Agent runtime
 langchain>=1.7.1
-langchain-core>=1.9.6
+langchain-core>=1.9.8
 langgraph>=1.3.6
 
 # MCP client (Phase 5): local stdio servers. The maintained MCP Python SDK;
@@ -32,7 +32,7 @@ mcp>=2.4.1,<3
 # bound so an unrelated upgrade cannot change the transport under us. We do not
 # depend on it anywhere except through the MCP SDK; the lighter alternative
 # (the SDK's own client, which it builds on httpx2) is what we use.
-httpx2>=2.18.1,<3
+httpx2>=2.18.4,<3
 
 # Model providers (universal coverage).
 # langchain-openai also powers EVERY OpenAI-compatible endpoint (Ollama, LM
@@ -70,7 +70,7 @@ MetaTrader5>=5.0.6231; sys_platform == "win32" and platform_machine == "AMD64"
 # optional `ccxt.pro` WebSocket streaming. Bundled so zero-config installs
 # support long-tail exchanges out of the box behind Eclipse's read-only and
 # allowlist guardrails.
-ccxt>=4.5.98
+ccxt>=4.5.99
 
 # Tests
 pytest>=9.2.0
@@ -123,7 +123,7 @@ python-pptx>=1.0.2
 matplotlib>=3.11.2
 seaborn>=0.13.2,<1
 mplfinance>=0.12.10b0,<1
-numpy>=2.5.5
+numpy>=2.6.0
 pandas>=3.1.2
 scipy>=1.15.0,<2
 sympy>=1.14.0,<2
@@ -134,7 +134,7 @@ sympy>=1.14.0,<2
 # package and is served by the app from its own route - never from a CDN, so
 # the app keeps working offline. Without it the chat falls back to the drawn
 # picture (honest degradation, no broken chart).
-plotly>=7.2.0
+plotly>=7.3.0
 
 # PDF editing (preservation-first Office/PDF edit path). OPTIONAL in effect:
 # a missing pypdf makes `document_edit` report an honest PDF_LIBRARY_MISSING
@@ -146,7 +146,7 @@ pypdf>=7.4.2,<8
 # * pypdfium2: self-contained PDFium binding (no system binary) used to render
 #   PDF pages to images for document/PDF vision. Imported lazily; when absent,
 #   PDF rendering reports an honest UNSUPPORTED_FORMAT rather than faking a page.
-pypdfium2>=5.16.0
+pypdfium2>=5.16.1
 
 # Market Data Layer — real-time streaming over provider WebSockets (Binance
 # combined stream). OPTIONAL in effect: when absent, `stream_market_data`

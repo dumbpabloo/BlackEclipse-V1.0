@@ -5,5 +5,5 @@
 # PyTensor (a heavy compiler/runtime stack), which is why this group is NOT in
 # the slim core install. The analysis sandbox allows `pymc` / `arviz` imports
 # but refuses them honestly with LIBRARY_UNAVAILABLE until this group exists.
-pymc>=5.20,<7
-arviz>=0.20,<1
+pymc>=6.5.1,<7
+arviz>=1.4.0,<2
