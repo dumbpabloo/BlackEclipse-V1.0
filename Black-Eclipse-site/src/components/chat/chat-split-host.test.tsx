@@ -21,12 +21,18 @@ describe('ChatSplitHost', () => {
     expect(out).toContain('role="separator"');
   });
 
+  it('marks only the focused pane so the shell can restore its session', () => {
+    const out = html(normalizeSplit('columns', ['a', 'b'], 'b'));
+    expect(out.match(/data-pane-focused=""/g)).toHaveLength(1);
+    expect(out).toMatch(/data-pane-tab="b"[^>]*data-pane-focused=""/);
+  });
+
   it('stretches every pane section so its chat surface fills the slot', () => {
     // Regression: without flex-1 + h-full the section sized to its content and
     // the pane overflowed or collapsed instead of filling the split.
     const out = html(normalizeSplit('columns', ['a', 'b'], 'a'));
     const section = (id: string) =>
-      out.match(new RegExp(`data-pane-tab="${id}" class="([^"]*)"`))?.[1] ?? '';
+      out.match(new RegExp(`data-pane-tab="${id}"[^>]*class="([^"]*)"`))?.[1] ?? '';
     for (const id of ['a', 'b']) {
       expect(section(id)).toContain('flex-1');
       expect(section(id)).toContain('h-full');

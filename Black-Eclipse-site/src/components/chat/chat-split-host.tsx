@@ -90,6 +90,7 @@ export function ChatSplitHost({ split, renderPane, onResize }: ChatSplitHostProp
       <section
         key={tabId}
         data-pane-tab={tabId}
+        data-pane-focused={focused ? '' : undefined}
         className={cn(
           // `flex-1` + `h-full w-full` are load-bearing: without them the
           // section sizes to its content, and its ChatPane (w-full/h-full)

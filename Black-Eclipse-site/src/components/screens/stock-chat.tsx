@@ -1204,6 +1204,21 @@ function StockChatContent() {
     else startNewConversation();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [splitActive, split.focused, mounted]);
+  // Leaving split (pane X, maximize, tab close) makes the surviving tab the
+  // single view; adopt its bound conversation so the removed pane's chat is not
+  // left displayed in its place.
+  const prevSplitActiveRef = useRef(false);
+  useEffect(() => {
+    const was = prevSplitActiveRef.current;
+    prevSplitActiveRef.current = splitActive;
+    if (!was || splitActive || !mounted) return;
+    const snap = desktopTabs.getSnapshot();
+    const tab = snap.tabs.find((item) => item.id === snap.activeId);
+    if (!tab || tab.page !== 'chat') return;
+    if (tab.conversationId) activateConversation(tab.conversationId);
+    else if (tab.conversationId === null) startNewConversation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [splitActive, mounted]);
 
   const splitPanes = isSplit(split)
     ? panesOf(split)
@@ -1516,7 +1531,7 @@ function StockChatContent() {
                   }}
                 />
               ) : (
-                <div data-pane-tab={desktopActiveTabId || undefined} className="h-full w-full min-h-0 min-w-0">
+                <div data-pane-tab={desktopActiveTabId || undefined} data-pane-focused="" className="h-full w-full min-h-0 min-w-0">
                   {renderChatPane(
                     desktopTabList.find((tab) => tab.id === desktopActiveTabId) ?? {
                       id: desktopActiveTabId || 'single',

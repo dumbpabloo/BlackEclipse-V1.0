@@ -384,12 +384,19 @@ export function DesktopTabBar({
   // In-app navigation (sidebar, palette, deep link) moves the ACTIVE tab. When
   // that navigation lands on Chat, the tab adopts the session now in front, so
   // a later switch back restores what this tab was actually showing.
+  const prevSplitForSessionRef = useRef(isSplit(split));
   useEffect(() => {
+    const wasSplit = prevSplitForSessionRef.current;
+    const nowSplit = isSplit(split);
+    prevSplitForSessionRef.current = nowSplit;
     if (!desktop) return;
     setTabs((prev) => {
       const next = setTabPage(prev, activeId, activeTab);
       const live = conversationIdRef.current;
-      if (activeTab !== 'chat' || isSplit(split) || !bootSessionRef.current || live === undefined) return next;
+      if (activeTab !== 'chat' || nowSplit || !bootSessionRef.current || live === undefined) return next;
+      // Collapsing split: the live session may still be the closed pane's;
+      // the surviving tab restores its own binding instead.
+      if (wasSplit && !nowSplit) return next;
       return setTabConversation(next, activeId, live);
     });
   }, [activeTab, activeId, desktop, split]);
@@ -448,13 +455,21 @@ export function DesktopTabBar({
   // changes it. Written to the tab record so switching away and back is stable.
   // Declared BEFORE the boot effect: on launch it must stay inert until the
   // boot session has been settled from the stored record.
+  const prevSplitStateRef = useRef(isSplit(split));
   useEffect(() => {
+    const wasSplit = prevSplitStateRef.current;
+    const nowSplit = isSplit(split);
+    prevSplitStateRef.current = nowSplit;
     if (!desktop || !bootSessionRef.current || bootRestorePendingRef.current || conversationId === undefined) return;
     if (activeTab !== 'chat') return;
     // In split view every pane's binding is maintained by the pane itself. The
     // shell's active conversation can briefly belong to another pane, so writing
     // it into the active tab here would corrupt that pane's transcript.
-    if (isSplit(split) && panesOf(split).includes(activeId)) return;
+    if (nowSplit && panesOf(split).includes(activeId)) return;
+    // Leaving split: the shell conversation can still be the closed pane's.
+    // The shell restores the surviving tab's own binding; never overwrite it
+    // with the stale conversation in between.
+    if (wasSplit && !nowSplit) return;
     // Starting a NEW session while this tab's conversation is still running
     // must not erase the tab that is showing that run. Give the new session its
     // own tab and leave the busy tab bound to its conversation, so switching
@@ -567,6 +582,18 @@ export function DesktopTabBar({
         // The store repaired the layout and picked the pane to focus.
         setActiveId(nextSplit.focused);
         onSelectTab('chat');
+        return;
+      }
+      if (wasSplit && !isSplit(nextSplit)) {
+        // Closing one pane left a single chat: always restore the surviving
+        // tab's own session, even when the closed tab was not the active one.
+        const targetId = nextSplit.focused || result.activeId;
+        const next = result.tabs.find((tab) => tab.id === targetId) ?? result.tabs.find((tab) => tab.id === result.activeId);
+        setActiveId(targetId || result.activeId);
+        if (next) {
+          onSelectTab(next.page);
+          restoreSession(next);
+        }
         return;
       }
       if (result.activeId !== activeIdRef.current) {
@@ -889,6 +916,7 @@ export function DesktopTabBar({
               tabIndex={0}
               data-be-no-drag=""
               data-tab-id={tab.id}
+              data-tab-page={tab.page}
               title={`${label}${inSplitPane ? ' — in split view' : ''} — Ctrl/Cmd-click to select for split, drag to reorder`}
               onClick={(event) => {
                 // A completed drag already moved the tab; do not also activate it.

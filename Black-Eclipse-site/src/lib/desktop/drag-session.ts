@@ -55,17 +55,59 @@ export function setDropHandler(handler: DropHandler | null): () => void {
   };
 }
 
-/** Find the pane element under the pointer and compute its drop zone. */
-function hitTestPane(x: number, y: number): PaneDropTarget | null {
+function rectOf(el: HTMLElement): RectLike {
+  const box = el.getBoundingClientRect();
+  return { left: box.left, top: box.top, width: box.width, height: box.height };
+}
+
+/**
+ * Dragging over ANOTHER tab in the tab strip previews splitting with that tab:
+ * the middle of the tab maps to the left/right half of its pane, while the
+ * outer edges keep the strip's reorder behavior.
+ */
+function hitTestStripTab(
+  x: number,
+  y: number,
+  payload: DragPayload,
+): PaneDropTarget | null {
+  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+  const tabEl = el?.closest<HTMLElement>('[data-tab-id]');
+  if (!tabEl) return null;
+  const targetTabId = tabEl.dataset.tabId;
+  if (!targetTabId) return null;
+  if (payload.kind === 'tab' && payload.tabId === targetTabId) return null;
+  if (tabEl.dataset.tabPage && tabEl.dataset.tabPage !== 'chat') return null;
+  const tabBox = tabEl.getBoundingClientRect();
+  if (tabBox.width <= 0) return null;
+  const rel = (x - tabBox.left) / tabBox.width;
+  // Outer bands: fall through to strip reordering (no split preview).
+  if (rel < 0.16 || rel > 0.84) return null;
+  const zone: SplitSide = rel < 0.5 ? 'left' : 'right';
+
+  const paneEls = Array.from(document.querySelectorAll<HTMLElement>('[data-pane-tab]'));
+  const own = paneEls.find((pane) => pane.dataset.paneTab === targetTabId) ?? null;
+  const visible = own ?? document.querySelector<HTMLElement>('[data-pane-focused]') ?? paneEls[0] ?? null;
+  if (!visible) return null;
+  const rect = rectOf(visible);
+  // In single view the target tab may not be the visible one; the store
+  // anchors the split on the target tab so both chats appear. In a split, a
+  // non-pane tab falls back to the focused pane.
+  const anchor = own || paneEls.length === 1 ? targetTabId : (visible.dataset.paneTab ?? targetTabId);
+  return { kind: 'pane', tabId: anchor, zone, rect };
+}
+
+/** Find the pane (or another tab in the strip) under the pointer + drop zone. */
+function hitTestPane(x: number, y: number, payload: DragPayload): PaneDropTarget | null {
   if (typeof document === 'undefined') return null;
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
   const pane = el?.closest<HTMLElement>('[data-pane-tab]');
-  if (!pane) return null;
-  const tabId = pane.dataset.paneTab;
-  if (!tabId) return null;
-  const box = pane.getBoundingClientRect();
-  const rect: RectLike = { left: box.left, top: box.top, width: box.width, height: box.height };
-  return { kind: 'pane', tabId, zone: dropZoneFor(rect, x, y), rect };
+  if (pane) {
+    const tabId = pane.dataset.paneTab;
+    if (!tabId) return null;
+    const rect = rectOf(pane);
+    return { kind: 'pane', tabId, zone: dropZoneFor(rect, x, y), rect };
+  }
+  return hitTestStripTab(x, y, payload);
 }
 
 export const dragSession = {
@@ -79,12 +121,12 @@ export const dragSession = {
   },
 
   start(payload: DragPayload, x: number, y: number): void {
-    commit({ payload, x, y, target: hitTestPane(x, y) });
+    commit({ payload, x, y, target: hitTestPane(x, y, payload) });
   },
 
   move(x: number, y: number): void {
     if (!state.payload) return;
-    commit({ ...state, x, y, target: hitTestPane(x, y) });
+    commit({ ...state, x, y, target: hitTestPane(x, y, state.payload) });
   },
 
   /** Clear the session, returning the committed pane drop (if any). */

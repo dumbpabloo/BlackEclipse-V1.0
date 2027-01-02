@@ -46,7 +46,10 @@ callbacks, so a split chat runs the same code path as a single chat.
 - **Drag a tab** onto a chat pane: hover its left/right/top/bottom quarter to
   split that pane on that side (a preview rectangle shows where it will land),
   or its center to move the tab into that pane's view. Dropping back on the tab
-  strip reorders tabs. Escape cancels the drag.
+  strip's outer edges reorders tabs. Escape cancels the drag.
+- **Drag a tab (or sidebar chat/project) onto another tab in the tab strip**:
+  the middle of the target tab previews splitting with it — left half of the
+  tab splits left, right half splits right — and dropping creates the split.
 - **Drag a conversation from the sidebar history** onto a pane edge to split a
   new pane showing it, or onto the pane center to open it there. Dragging a
   conversation onto a project row still assigns it to that project.
