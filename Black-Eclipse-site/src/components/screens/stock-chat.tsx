@@ -186,7 +186,11 @@ import { destinationToQuery, parseDeepLink } from '@/lib/search/deep-link';
 import { canHandleKeyboardEvent } from '@/lib/keyboard';
 import { hasDesktopShell } from '@/lib/desktop/window-glass';
 import { desktopTabs, useDesktopTabs } from '@/lib/desktop/tab-store';
-import { resizeSplit } from '@/lib/desktop/split-layout';
+import { isSplit, panesOf } from '@/lib/desktop/split-layout';
+import { dragSession, setDropHandler } from '@/lib/desktop/drag-session';
+import { SplitDropOverlay } from '@/components/chat/split-drop-overlay';
+import { useWorkspaceProjectsStore } from '@/lib/projects/store';
+import { useSidebarConfigStore } from '@/lib/sidebar/store';
 import { useKeepAliveTabs } from '@/lib/desktop/use-keep-alive-tabs';
 import type { DesktopTab } from '@/lib/desktop/tabs';
 import { isNewChatShortcut, isSettingsShortcut, isThemeShortcut } from '@/lib/shortcuts';
@@ -627,8 +631,8 @@ function StockChatContent() {
   const handleSelectConversation = (id: string) => {
     // Never show the same conversation in two panes: focus the pane that has it.
     const live = desktopTabs.getSnapshot();
-    if (live.split.kind !== 'single') {
-      const existing = live.tabs.find((tab) => tab.conversationId === id && live.split.panes.includes(tab.id));
+    if (isSplit(live.split)) {
+      const existing = live.tabs.find((tab) => tab.conversationId === id && panesOf(live.split).includes(tab.id));
       if (existing) {
         desktopTabs.focusPane(existing.id);
         activateConversation(id);
@@ -636,7 +640,7 @@ function StockChatContent() {
       }
     }
     activateConversation(id);
-    if (desktopTabs.getSnapshot().split.kind !== 'single') bindFocusedTab(id);
+    if (isSplit(desktopTabs.getSnapshot().split)) bindFocusedTab(id);
   };
 
   const handleNewChat = () => {
@@ -644,7 +648,7 @@ function StockChatContent() {
     // (and later drain) the old chat's waiting prompts.
     const previous = activeConversationIdRef.current;
     startNewConversation();
-    if (desktopTabs.getSnapshot().split.kind !== 'single') bindFocusedTab(null);
+    if (isSplit(desktopTabs.getSnapshot().split)) bindFocusedTab(null);
     if (previous) messageQueue.clear(previous);
   };
 
@@ -1191,21 +1195,22 @@ function StockChatContent() {
 
   // Focus a pane by activating the conversation bound to its tab. Only runs
   // when the FOCUSED pane changes, never when a pane streams or binds a new id.
+  const splitActive = isSplit(split);
   useEffect(() => {
-    if (split.kind === 'single' || !mounted) return;
+    if (!splitActive || !mounted) return;
     const tab = desktopTabList.find((item) => item.id === split.focused);
     if (!tab || tab.page !== 'chat') return;
     if (tab.conversationId) activateConversation(tab.conversationId);
     else startNewConversation();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [split.kind, split.focused, mounted]);
+  }, [splitActive, split.focused, mounted]);
 
-  const splitPanes = split.kind !== 'single'
-    ? split.panes
+  const splitPanes = isSplit(split)
+    ? panesOf(split)
         .map((id) => desktopTabList.find((tab) => tab.id === id))
         .filter((tab): tab is DesktopTab => Boolean(tab && tab.page === 'chat'))
     : [];
-  const showSplit = !isMobile && split.kind !== 'single' && splitPanes.length >= 2;
+  const showSplit = !isMobile && isSplit(split) && splitPanes.length >= 2;
   // Conversations whose ChatPane is mounted right now. The pane's own drain
   // handles those (it flushes session attachments before dispatch); every
   // OTHER conversation's queue must still drain when its background run ends,
@@ -1254,8 +1259,76 @@ function StockChatContent() {
     setActiveTab('browser');
   }, []);
 
+  // Resolve drops from the shared drag session (tab strip + sidebar history /
+  // projects) into pane splits, conversation opens and project-scoped chats.
+  useEffect(() => {
+    return setDropHandler((payload, target) => {
+      const { tabId, zone } = target;
+      const mode = useSidebarConfigStore.getState().mode;
+      if (payload.kind === 'tab') {
+        const source = desktopTabs.getSnapshot().tabs.find((tab) => tab.id === payload.tabId);
+        // Split panes are chat surfaces; other pages stay single-instance.
+        if (!source || source.page !== 'chat') return;
+        if (payload.tabId === tabId) {
+          desktopTabs.focusPane(tabId);
+        } else if (zone === 'center') {
+          desktopTabs.moveTabIntoPane(payload.tabId, tabId);
+          // Center drop in single view switches the visible tab: adopt its session.
+          if (!isSplit(desktopTabs.getSnapshot().split)) {
+            if (source.conversationId) activateConversation(source.conversationId);
+            else if (source.conversationId === null) startNewConversation();
+          }
+        } else {
+          desktopTabs.moveTabToSide(payload.tabId, tabId, zone);
+        }
+        setActiveTab('chat');
+        return;
+      }
+      if (payload.kind === 'chat') {
+        if (zone === 'center') {
+          desktopTabs.openConversationInPane(tabId, payload.conversationId);
+        } else {
+          desktopTabs.splitPaneWithConversation(tabId, zone, payload.conversationId);
+        }
+        activateConversation(payload.conversationId);
+        setActiveTab('chat');
+        return;
+      }
+      // Project: open a fresh chat scoped to the project in the target pane.
+      const freshId = zone === 'center'
+        ? desktopTabs.openFreshChatInPane(tabId, mode)
+        : desktopTabs.splitPaneWithFreshChat(tabId, zone, mode);
+      if (!freshId) return;
+      const projectStore = useWorkspaceProjectsStore.getState();
+      if (payload.projectId) {
+        const root = projectStore.roots.find((item) => item.id === payload.projectId);
+        projectStore.setPending({ rootId: payload.projectId, path: root?.path ?? '' });
+        void projectStore.selectGlobalProject(payload.projectId).catch(() => undefined);
+      } else {
+        projectStore.setPending(null);
+        void projectStore.selectGlobalProject(null).catch(() => undefined);
+      }
+      // A center drop in single view replaces the visible chat with this fresh one.
+      if (!isSplit(desktopTabs.getSnapshot().split)) startNewConversation();
+      setActiveTab('chat');
+      setTimeout(() => window.dispatchEvent(new CustomEvent('be:focus-chat')), 0);
+    });
+  }, []);
+
+  // Escape cancels an in-flight drag without committing the drop.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && dragSession.getSnapshot().payload) {
+        dragSession.cancel();
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const renderChatPane = (tab: DesktopTab, focused: boolean, chrome: boolean) => {
-    const paneConversation = split.kind === 'single'
+    const paneConversation = !isSplit(split)
       ? activeConversationId
       : (tab.conversationId ?? null);
     return (
@@ -1271,11 +1344,11 @@ function StockChatContent() {
         mentionTargets={mentionTargets}
         delegationBusy={delegationBusy && delegationChatRef.current === paneConversation}
         onFocus={() => {
-          if (split.kind !== 'single') desktopTabs.focusPane(tab.id);
+          if (isSplit(split)) desktopTabs.focusPane(tab.id);
         }}
         onConversationChange={(id) => {
           desktopTabs.bindConversation(tab.id, id);
-          if (split.kind === 'single' || focused) {
+          if (!isSplit(split) || focused) {
             activeConversationIdRef.current = id;
             setActiveConversationId(id);
           }
@@ -1313,6 +1386,7 @@ function StockChatContent() {
       {/* Market Regime panel — headless; opened from the global search / shell.
           Not a header control. */}
       <MarketRegimeControl />
+      <SplitDropOverlay />
 
       {/* The primary row: sidebar | main column | optional right-docked terminal.
           The terminal is a REAL column here, so the main panel shrinks to make
@@ -1435,26 +1509,24 @@ function StockChatContent() {
               {showSplit ? (
                 <ChatSplitHost
                   split={split}
-                  panes={splitPanes.map((tab) => ({
-                    tabId: tab.id,
-                    title: conversations.find((conversation) => conversation.id === tab.conversationId)?.title || 'New chat',
-                  }))}
-                  onResize={(axis, first) => desktopTabs.setSplit(resizeSplit(split, axis, first))}
-                  renderPane={(pane) => {
-                    const tab = splitPanes.find((item) => item.id === pane.tabId);
+                  onResize={(nodeId, first) => desktopTabs.resizeSplit(nodeId, first)}
+                  renderPane={(tabId) => {
+                    const tab = splitPanes.find((item) => item.id === tabId);
                     return tab ? renderChatPane(tab, tab.id === desktopActiveTabId, true) : null;
                   }}
                 />
               ) : (
-                renderChatPane(
-                  desktopTabList.find((tab) => tab.id === desktopActiveTabId) ?? {
-                    id: desktopActiveTabId || 'single',
-                    page: 'chat',
-                    conversationId: activeConversationId,
-                  },
-                  true,
-                  false,
-                )
+                <div data-pane-tab={desktopActiveTabId || undefined} className="h-full w-full min-h-0 min-w-0">
+                  {renderChatPane(
+                    desktopTabList.find((tab) => tab.id === desktopActiveTabId) ?? {
+                      id: desktopActiveTabId || 'single',
+                      page: 'chat',
+                      conversationId: activeConversationId,
+                    },
+                    true,
+                    false,
+                  )}
+                </div>
               )}
             </div>
           )}

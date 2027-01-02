@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
 import { isRowDragMove, rowDragOutcome } from '@/lib/ui/row-drag';
+import { dragSession } from '@/lib/desktop/drag-session';
 import {
   Check,
   ChevronDown,
@@ -138,7 +139,7 @@ export function ChatHistoryPanel({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [anchorId, setAnchorId] = useState<string | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number; label: string } | null>(null);
-  const dragRef = useRef<{ id: string; kind: 'chat' | 'folder' | 'project'; startX: number; startY: number; active: boolean; label: string } | null>(null);
+  const dragRef = useRef<{ id: string; kind: 'chat' | 'folder' | 'project'; startX: number; startY: number; active: boolean; label: string; paneStarted?: boolean } | null>(null);
   const didDragRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -386,9 +387,26 @@ export function ChatHistoryPanel({
         st.active = true;
         document.body.style.userSelect = 'none';
       }
+      if (st.kind === 'chat' || st.kind === 'project') {
+        if (!st.paneStarted) {
+          st.paneStarted = true;
+          dragSession.start(
+            st.kind === 'chat'
+              ? { kind: 'chat', conversationId: st.id, label: st.label }
+              : { kind: 'project', projectId: st.id === DEFAULT_PROJECT_ID ? null : st.id, label: st.label },
+            ev.clientX,
+            ev.clientY,
+          );
+        } else {
+          dragSession.move(ev.clientX, ev.clientY);
+        }
+      }
       setGhost({ x: ev.clientX, y: ev.clientY, label: st.label });
       const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
-      setDropKey(el?.closest('[data-droppable]')?.getAttribute('data-drop-key') ?? null);
+      // A chat pane owns the drop while hovered; sidebar project rows don't fight it.
+      setDropKey(dragSession.getSnapshot().target
+        ? null
+        : el?.closest('[data-droppable]')?.getAttribute('data-drop-key') ?? null);
     };
     const finish = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', onMove);
@@ -401,7 +419,16 @@ export function ChatHistoryPanel({
       const key = el?.closest('[data-droppable]')?.getAttribute('data-drop-key') ?? null;
       setGhost(null);
       setDropKey(null);
-      const outcome = rowDragOutcome(Boolean(st?.active), key);
+      let paneDrop = false;
+      if (st?.paneStarted) {
+        if (ev.type === 'pointercancel') dragSession.cancel();
+        else paneDrop = Boolean(dragSession.finish());
+      }
+      // A committed pane drop already ran through the shared handler; suppress
+      // the follow-up row click. Otherwise fall back to the sidebar project drop.
+      const outcome = paneDrop
+        ? { drop: false, suppressClick: true }
+        : rowDragOutcome(Boolean(st?.active), key);
       if (outcome.drop && st) performDrop(st.kind, st.id, key as string);
       // Suppress the follow-up click ONLY after a real drop; a pointer move that
       // released over nothing must not swallow the row click (QA O3).

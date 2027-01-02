@@ -4,6 +4,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2027-01-02
+
+- **feat(split-view): tree layouts, drag-to-split and dragging chats/projects into panes.** Replaced the flat `kind`/`panes` split model with a binary pane tree (`split-layout.ts`), so any pane can split on any side, nested layouts keep one resizable divider per split node, and v1 stored layouts migrate to v2 (`be_desktop_split_v2`). Tab-strip drags now hit-test chat panes with edge/center drop zones and a live preview overlay (`drag-session.ts`, `split-drop.ts`, `SplitDropOverlay`); dropping on an edge splits that pane on that side, center replaces the pane's view. The tab context menu's Split right/down now keep the clicked tab in place and add the partner on the requested side, plus a **Split with…** chooser per other chat tab (or a new chat) instead of silently creating one. Sidebar history conversations and project rows drag into the same pane zones: a conversation opens/binds in that pane (or splits a new pane bound to it), a project opens a fresh project-scoped chat there; existing sidebar project assignment drops still work. Added pure tests for tree ops, migration, drop zones, store actions and the recursive host; `npx tsc --noEmit` clean.
+
 ## 2027-01-01
 
 - **fix(harness): delegated child runs inherit the parent’s subsystem stores.** `delegate` launched children through `execute_run` with only the tool registry and a few services, so inside a subagent `quant_*`/market/ledger/portfolio tools reported `STORE_UNAVAILABLE` even though the parent held the live stores. The parent’s market/portfolio/ledger/quant bundles now ride on `ToolContext` and are forwarded to every child and schema-repair run, together with project/search/artifact/UI/task/approval/evidence/learning stores. Added a delegation regression test (34 targeted Python tests pass).

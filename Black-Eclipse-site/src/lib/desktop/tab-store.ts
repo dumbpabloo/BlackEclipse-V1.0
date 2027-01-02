@@ -24,12 +24,20 @@ import {
 import {
   assignFocusedPane as assignPaneRule,
   focusPane as focusPaneRule,
+  isSplit,
+  moveTabIntoPane as moveTabIntoPaneRule,
+  moveTabToSide as moveTabToSideRule,
   normalizeSplit,
+  panesOf,
   reconcileSplit,
   removePane as removePaneRule,
+  replacePaneTab as replacePaneTabRule,
+  resizeSplitNode,
   singleLayout,
+  splitPane,
   splitSelection,
   type SplitKind,
+  type SplitSide,
   type SplitState,
 } from './split-layout';
 
@@ -70,10 +78,19 @@ function withTabs(tabs: DesktopTab[], activeId: string): DesktopState {
   const nextActive =
     tabs.some((tab) => tab.id === activeId)
       ? activeId
-      : split.kind !== 'single'
+      : isSplit(split)
         ? split.focused
         : tabs[0]?.id ?? '';
   return { ...state, tabs, activeId: nextActive, split };
+}
+
+/** Base layout for a target pane; single view re-anchors on a non-active tab. */
+function baseForTarget(targetTabId: string): SplitState | null {
+  const target = state.tabs.find((tab) => tab.id === targetTabId);
+  if (!target || target.page !== 'chat') return null;
+  if (panesOf(state.split).includes(targetTabId)) return state.split;
+  if (!isSplit(state.split)) return singleLayout(targetTabId);
+  return null;
 }
 
 export const desktopTabs = {
@@ -102,7 +119,7 @@ export const desktopTabs = {
     const activeId = resolve(value, state.activeId);
     if (activeId === state.activeId) return;
     const split =
-      state.split.kind !== 'single' && state.split.panes.includes(activeId)
+      isSplit(state.split) && panesOf(state.split).includes(activeId)
         ? { ...state.split, focused: activeId }
         : state.split;
     commit({ ...state, activeId, split });
@@ -141,10 +158,17 @@ export const desktopTabs = {
     commit({ ...state, split });
   },
 
+  /** Resize one split node's divider (percent given to the first child). */
+  resizeSplit(nodeId: string, first: number): void {
+    const split = resizeSplitNode(state.split, nodeId, first);
+    if (split === state.split) return;
+    commit({ ...state, split });
+  },
+
   /**
-   * Split the selected chat tabs. With fewer than two chat tabs, a fresh chat
-   * tab is appended so the split always has something to show in the second
-   * pane. `mode` keeps the new tab in the sidebar mode the shell is showing.
+   * Legacy split action (context menu / multi-select). Splits the selected chat
+   * tabs in strip order. With fewer than two chat tabs a fresh chat tab is
+   * appended so the split always has something to show in the second pane.
    */
   split(selectedIds: readonly string[], kind: Exclude<SplitKind, 'single'>, mode?: NavGroup, focusId?: string): void {
     let tabs = state.tabs;
@@ -172,7 +196,7 @@ export const desktopTabs = {
   },
 
   focusPane(tabId: string): void {
-    if (state.split.kind === 'single') {
+    if (!isSplit(state.split)) {
       this.setActiveId(tabId);
       return;
     }
@@ -182,7 +206,7 @@ export const desktopTabs = {
 
   /** Open a tab in the focused pane, replacing what it showed. */
   assignFocusedPane(tabId: string): boolean {
-    if (state.split.kind === 'single') {
+    if (!isSplit(state.split)) {
       if (!state.tabs.some((tab) => tab.id === tabId)) return false;
       commit({ ...state, activeId: tabId, split: singleLayout(tabId) });
       return true;
@@ -193,11 +217,140 @@ export const desktopTabs = {
     return true;
   },
 
+  /** Split the pane showing `targetTabId` on a side, putting `newTabId` there. */
+  splitPaneWithTab(targetTabId: string, side: Exclude<SplitSide, 'center'>, newTabId: string): boolean {
+    if (state.tabs.find((tab) => tab.id === newTabId)?.page !== 'chat') return false;
+    const base = baseForTarget(targetTabId);
+    if (!base) return false;
+    const split = splitPane(base, targetTabId, side, newTabId);
+    if (split === state.split) return false;
+    commit({ ...state, activeId: newTabId, split });
+    return true;
+  },
+
+  /** Move an existing tab into a side of another pane (drag a tab to an edge). */
+  moveTabToSide(sourceTabId: string, targetTabId: string, side: Exclude<SplitSide, 'center'>): boolean {
+    if (sourceTabId === targetTabId) return false;
+    if (state.tabs.find((tab) => tab.id === sourceTabId)?.page !== 'chat') return false;
+    const base = baseForTarget(targetTabId);
+    if (!base) return false;
+    const split = moveTabToSideRule(base, sourceTabId, targetTabId, side);
+    if (split === state.split) return false;
+    commit({ ...state, activeId: sourceTabId, split });
+    return true;
+  },
+
+  /** Move an existing tab into a pane's view (drag a tab to the pane center). */
+  moveTabIntoPane(sourceTabId: string, targetTabId: string): boolean {
+    if (sourceTabId === targetTabId) {
+      this.focusPane(targetTabId);
+      return true;
+    }
+    if (state.tabs.find((tab) => tab.id === sourceTabId)?.page !== 'chat') return false;
+    const split = moveTabIntoPaneRule(state.split, sourceTabId, targetTabId);
+    if (split === state.split) return false;
+    commit({ ...state, activeId: sourceTabId, split });
+    return true;
+  },
+
+  /**
+   * Show a conversation in one pane: focus its pane when already visible,
+   * bind a fresh target pane, or replace the target pane with a new tab bound
+   * to the conversation (the old tab stays open in the strip).
+   */
+  openConversationInPane(targetTabId: string, conversationId: string): boolean {
+    const existing = state.tabs.find(
+      (tab) => tab.conversationId === conversationId && panesOf(state.split).includes(tab.id),
+    );
+    if (existing) {
+      this.focusPane(existing.id);
+      return true;
+    }
+    const target = state.tabs.find((tab) => tab.id === targetTabId);
+    if (!target) return false;
+    if (target.page === 'chat' && target.conversationId === null) {
+      const tabs = setTabConversation(state.tabs, target.id, conversationId);
+      const split = focusPaneRule(state.split, target.id);
+      commit({ ...state, tabs, activeId: target.id, split });
+      return true;
+    }
+    const { tabs, tab } = appendTab(state.tabs, 'chat', target.mode, conversationId);
+    const split = panesOf(state.split).includes(targetTabId)
+      ? replacePaneTabRule(state.split, targetTabId, tab.id)
+      : state.split;
+    if (!panesOf(split).includes(tab.id)) return false;
+    commit({ ...state, tabs, activeId: tab.id, split });
+    return true;
+  },
+
+  /** Split a pane with an existing conversation (creates a tab bound to it). */
+  splitPaneWithConversation(
+    targetTabId: string,
+    side: Exclude<SplitSide, 'center'>,
+    conversationId: string,
+  ): boolean {
+    const existing = state.tabs.find(
+      (tab) => tab.conversationId === conversationId && panesOf(state.split).includes(tab.id),
+    );
+    if (existing) {
+      this.focusPane(existing.id);
+      return true;
+    }
+    const target = state.tabs.find((tab) => tab.id === targetTabId);
+    if (!target) return false;
+    const base = baseForTarget(targetTabId);
+    if (!base) return false;
+    const { tabs, tab } = appendTab(state.tabs, 'chat', target.mode, conversationId);
+    const split = splitPane(base, targetTabId, side, tab.id);
+    if (split === state.split) return false;
+    commit({ ...state, tabs, activeId: tab.id, split });
+    return true;
+  },
+
+  /** Split a pane with a brand-new fresh chat. Returns the new tab id. */
+  splitPaneWithFreshChat(
+    targetTabId: string,
+    side: Exclude<SplitSide, 'center'>,
+    mode?: NavGroup,
+  ): string | null {
+    const target = state.tabs.find((tab) => tab.id === targetTabId);
+    if (!target) return null;
+    const base = baseForTarget(targetTabId);
+    if (!base) return null;
+    const { tabs, tab } = appendTab(state.tabs, 'chat', mode ?? target.mode, null);
+    const split = splitPane(base, targetTabId, side, tab.id);
+    if (split === state.split) return null;
+    commit({ ...state, tabs, activeId: tab.id, split });
+    return tab.id;
+  },
+
+  /**
+   * Open a fresh chat in a pane (center drop). Reuses a fresh target pane or
+   * replaces the target with a new fresh tab. Returns the fresh tab's id.
+   */
+  openFreshChatInPane(targetTabId: string, mode?: NavGroup): string | null {
+    const target = state.tabs.find((tab) => tab.id === targetTabId);
+    if (!target) return null;
+    if (target.page === 'chat' && target.conversationId == null && panesOf(state.split).includes(target.id)) {
+      const split = focusPaneRule(state.split, target.id);
+      commit({ ...state, activeId: target.id, split });
+      return target.id;
+    }
+    const { tabs, tab } = appendTab(state.tabs, 'chat', mode ?? target.mode, null);
+    const split = panesOf(state.split).includes(targetTabId)
+      ? replacePaneTabRule(state.split, targetTabId, tab.id)
+      : state.split;
+    if (!panesOf(split).includes(tab.id)) return null;
+    commit({ ...state, tabs, activeId: tab.id, split });
+    return tab.id;
+  },
+
   /** Remove a pane from the layout; its tab stays open. */
   removePane(tabId: string): void {
     const split = removePaneRule(state.split, tabId);
-    const activeId = split.kind === 'single' ? split.focused : state.activeId;
-    commit({ ...state, activeId, split });
+    // Focus always belongs to a live pane; removing the focused pane hands
+    // focus (and the active tab) to the surviving pane.
+    commit({ ...state, activeId: split.focused || state.activeId, split });
   },
 
   /** Close a tab through the store (used by the pane chrome). */
